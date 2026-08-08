@@ -1280,6 +1280,16 @@ const Sound = (() => {
         }
       } catch (e) {}
     },
+    // Two tones, slow, repeating for as long as the drill runs. Fired from the
+    // event rather than looped internally, so it stops when the event does even
+    // if the race ends underneath it.
+    alarm() {
+      if (!ready) return;
+      try {
+        blip.triggerAttackRelease('A5', '8n', undefined, 0.55);
+        blip.triggerAttackRelease('E5', '8n', '+0.26', 0.55);
+      } catch (e) {}
+    },
     cheer() {
       if (!ready || !crowdGain) return;
       try {
@@ -4781,7 +4791,144 @@ function themeHQ(batcher, CHUNK) {
   //      lap, set well back behind the planting ----
 }
 
+// ---------- the fire drill ----------
+// A whole floor evacuating across the racing line. It differs from the walking
+// meeting in two ways that matter: it lasts long enough that you cannot simply
+// time one gap, and it announces itself, which is the point. Every other hazard
+// arrives unannounced, so the only way to avoid one is to have already been
+// somewhere else. An alarm is a warning that needs no explaining to anybody.
+//
+// The crowd is instanced. buildStanding is about fifteen meshes a figure, which
+// is fine for the four people in a walking meeting and would be two hundred draw
+// calls for a drill. Three parts, three draws, however many people turn up. They
+// can also be far cruder than the trackside figures: at the distance and speed
+// you meet them, three boxes reads the same as fifteen.
+const DRILL_SHIRTS = [0xdfe3e8, 0x5b6c8f];
+
+function makeDrillCrowd(n) {
+  const legG = BoxG(0.62, 1.15, 0.42), torsoG = BoxG(0.78, 0.95, 0.46), headG = BoxG(0.44, 0.44, 0.42);
+  const g = new THREE.Group();
+  const half = Math.ceil(n / 2);
+  const parts = {
+    legs:  new THREE.InstancedMesh(legG, lam(0x39404d), n),
+    headz: new THREE.InstancedMesh(headG, lam(0xe8b48c), n),
+    torsoA: new THREE.InstancedMesh(torsoG, cloth(DRILL_SHIRTS[0]), half),
+    torsoB: new THREE.InstancedMesh(torsoG, cloth(DRILL_SHIRTS[1]), n - half)
+  };
+  for (const k in parts) {
+    const m = parts[k];
+    m.castShadow = false; m.receiveShadow = false;
+    m.frustumCulled = false;          // they move every frame; the bounds would lie
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    g.add(m);
+  }
+  return { group: g, parts, half };
+}
+
+function triggerFireDrill(p) {
+  const N = 14;
+  // A stream sixty units long rather than a rank. Everyone gets their own start
+  // delay and their own pace, so there is a fast line through the gaps, a slow
+  // line through the bodies, and the choice is yours.
+  const i0 = (p.nextWp + 24) % WP_COUNT;
+  const side = Math.random() < 0.5 ? 1 : -1;
+  const crowd = makeDrillCrowd(N);
+  scene.add(crowd.group);
+
+  const walkers = [];
+  for (let k = 0; k < N; k++) {
+    const wi = (i0 + Math.floor(k * 1.5)) % WP_COUNT;
+    const n = wpNormal(wi);
+    // Collision proxies. The obstacle loop only reads a position and a radius,
+    // so these never need to be in the scene, which is what lets the visible
+    // crowd stay instanced.
+    const proxy = new THREE.Object3D();
+    proxy.position.copy(waypoints[wi]).addScaledVector(n, side * (TRACK_HALF + 10));
+    proxy.userData.radius = 0.75;
+    proxy.userData.soft = true;
+    proxy.userData.hr = true;
+    obstacles.push(proxy);
+    walkers.push({
+      proxy,
+      dir: n.clone().multiplyScalar(-side),
+      wait: k * 0.42 + Math.random() * 0.5,
+      spd: 4.2 + Math.random() * 1.6,
+      ph: Math.random() * 6,
+      gone: 0
+    });
+  }
+
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1);
+  const V = new THREE.Vector3();
+  const total = (TRACK_HALF + 10) * 2 + 6;
+  let life = 15, beat = 0, alarmT = 0;
+  Sound.alarm(); Sound.duck(true);
+
+  eventActors.push({
+    update: (dt) => {
+      life -= dt;
+      // Alarm every 1.4s for as long as anyone is still crossing.
+      alarmT -= dt;
+      if (alarmT <= 0 && life > 2) { alarmT = 1.4; Sound.alarm(); }
+
+      let a = 0, b = 0;
+      for (let k = 0; k < walkers.length; k++) {
+        const w = walkers[k];
+        // The pause before the first one appears is the telegraph. You hear it,
+        // you look up the road, you decide whether to lift or commit.
+        if (w.wait > 0) { w.wait -= dt; }
+        else if (w.gone < total) {
+          w.proxy.position.addScaledVector(w.dir, w.spd * dt);
+          w.gone += w.spd * dt;
+        }
+        const walking = w.wait <= 0 && w.gone < total;
+        const bob = walking ? Math.abs(Math.sin(elapsed * 8 + w.ph)) * 0.09 : 0;
+        // Anyone still waiting or already clear is parked under the floor rather
+        // than removed, so the instance count never changes.
+        const y = (w.wait > 0) ? -40 : bob;
+        Q.setFromAxisAngle(V.set(0, 1, 0), Math.atan2(w.dir.x, w.dir.z));
+        const px = w.proxy.position.x, pz = w.proxy.position.z;
+
+        M.compose(V.set(px, y + 0.58, pz), Q, S);
+        crowd.parts.legs.setMatrixAt(k, M);
+        M.compose(V.set(px, y + 1.63, pz), Q, S);
+        if (k < crowd.half) crowd.parts.torsoA.setMatrixAt(a++, M);
+        else crowd.parts.torsoB.setMatrixAt(b++, M);
+        M.compose(V.set(px, y + 2.32, pz), Q, S);
+        crowd.parts.headz.setMatrixAt(k, M);
+
+        // Once someone is clear of the track they stop being an obstacle, so the
+        // scan does not carry fourteen people who are already in the car park.
+        if (w.gone >= total && w.proxy.userData.radius) {
+          w.proxy.userData.radius = 0;
+          const oi = obstacles.indexOf(w.proxy);
+          if (oi >= 0) obstacles.splice(oi, 1);
+        }
+      }
+      crowd.parts.legs.instanceMatrix.needsUpdate = true;
+      crowd.parts.headz.instanceMatrix.needsUpdate = true;
+      crowd.parts.torsoA.instanceMatrix.needsUpdate = true;
+      crowd.parts.torsoB.instanceMatrix.needsUpdate = true;
+      return life > 0;
+    },
+    done: () => {
+      scene.remove(crowd.group);
+      for (const k in crowd.parts) crowd.parts[k].dispose();
+      for (const w of walkers) {
+        const oi = obstacles.indexOf(w.proxy);
+        if (oi >= 0) obstacles.splice(oi, 1);
+      }
+      Sound.duck(false);
+    }
+  });
+}
+
 function startEvents(mapKey) {
+  // Run the teardown on anything still live rather than dropping the array.
+  // Actors own real state: a crowd in the scene, entries in the obstacle list, a
+  // ducked master gain. Abandoning one used to leave the muzak quiet for the rest
+  // of the session, which nobody would ever have traced back to a fire drill.
+  for (const a of eventActors) if (a.done) a.done();
   eventQueue = []; eventActors = []; printerJamT = 0;
   // hazards that actually threaten the racers, on every track
   const hazards = ['rogueChair', 'wetFloor', 'paperStorm', 'runawayCart', 'rogueChair', 'wetFloor'];
@@ -4796,6 +4943,25 @@ function startEvents(mapKey) {
   while (chosen.length < n && guard++ < 40) { chosen.push(pool[Math.floor(Math.random() * pool.length)]); }
   const gap = mapKey === 'hq' ? 12 : 20;   // events land more often on the campus
   chosen.forEach((type, k) => eventQueue.push({ type, at: 8 + k * gap + Math.random() * 8, done: false }));
+  // The drill is not in the pool and does not take a slot from it. Drawn from a
+  // ten-entry pool it turned up in roughly a third of races, which is not often
+  // enough for a fifteen second set piece to be part of what the game is, and
+  // taking a slot meant buying it with one of the ordinary hazards. It is an
+  // extra instead, so every race outside the campus gets one on top of the usual
+  // three or four.
+  //
+  // It gets its own time rather than a slot index. The ordinary slots land at
+  // 8 to 16, 28 to 36 and 48 to 56 seconds, so the drill goes in one of the two
+  // gaps between them, 17 to 27 or 37 to 47. Both are inside the first minute,
+  // so a short race still meets one, and neither starts on top of another event.
+  if (mapKey !== 'hq') {
+    const window = Math.random() < 0.5 ? 17 : 37;
+    eventQueue.push({ type: 'fireDrill', at: window + Math.random() * 10, done: false });
+    // Dispatch scans the whole queue every frame, so order is not required for
+    // correctness. It is here so that two events becoming due in the same frame
+    // draw from the shared hazard stream in the order a player would expect.
+    eventQueue.sort((a, b) => a.at - b.at);
+  }
 }
 function triggerEvent(type) {
   const p = racers[playerIdx];
@@ -4877,6 +5043,8 @@ function triggerEvent(type) {
     scene.add(rv); obstacles.push(rv);
     const dir = n.clone().multiplyScalar(-startSide); let travelled = 0;
     eventActors.push({ update: (dt) => { const spd = 3; rv.position.addScaledVector(dir, spd * dt); rv.rotation.y += dt * 2; travelled += spd * dt; return travelled < (TRACK_HALF + 5) * 2; }, done: () => { scene.remove(rv); const idx = obstacles.indexOf(rv); if (idx >= 0) obstacles.splice(idx, 1); } });
+  } else if (type === 'fireDrill') {
+    triggerFireDrill(p);
   } else if (type === 'printerJam') {
     for (let b = 0; b < 5; b++) { const wp = waypoints[(p.nextWp + b * 3) % WP_COUNT]; spawnPapers(wp.x, 2.6, wp.z, 14); }
     printerJamT = 3.2; Sound.paper();
