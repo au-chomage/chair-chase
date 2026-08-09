@@ -3855,11 +3855,17 @@ function makeStandingFan() {
   const hub = new THREE.Mesh(CylG(0.12, 0.12, 0.1, 10), lam(0x2b2e34)); hub.rotation.x = Math.PI / 2; hub.position.set(0, 1.9, 0.05); g.add(hub);
   g.userData.radius = 0.6; return g;
 }
+// makeTaskChair is sized for a desk, where it stands next to a seated figure and
+// looks right. On the track it stands next to the chair you are driving, which is
+// a heroic 2.86 tall against its 2.08, and it read as a toy. Same model, brought
+// up to racing scale, so a loose chair on the circuit is the same size as yours.
+const STRAY_CHAIR_SCALE = 1.38;
 function makeStrayChair() {
   const g = new THREE.Group();
   const c = makeTaskChair(0x2b2d33); c.rotation.y = Math.random() * Math.PI * 2; g.add(c);
+  g.scale.setScalar(STRAY_CHAIR_SCALE);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.radius = 0.7; g.userData.hr = true; return g;
+  g.userData.radius = 0.7 * STRAY_CHAIR_SCALE; g.userData.hr = true; return g;
 }
 
 // ---------- The Startup: textures + modular props ----------
@@ -3991,13 +3997,15 @@ function makeSolarPanel() {
   for (const sx of [-1, 1]) { const leg = new THREE.Mesh(BoxG(0.1, 1.0, 0.1), metal(0x555a60)); leg.position.set(sx * 1.0, 0.5, 0.3); g.add(leg); }
   g.userData.radius = 1.4; return g;
 }
+// Handlebars now come up to about 1.9, which against a 3.3 figure is roughly
+// waist height, the same as a real one. At 1.15 it was a child's scooter.
 function makeScooter() {
   const g = new THREE.Group();
-  const deck = new THREE.Mesh(BoxG(0.9, 0.08, 0.22), lam(0x2b2e34)); deck.position.y = 0.25; g.add(deck);
-  const stem = new THREE.Mesh(CylG(0.04, 0.04, 0.9, 8), metal(0x9aa0ad)); stem.position.set(0.4, 0.7, 0); stem.rotation.z = -0.2; g.add(stem);
-  const bar = new THREE.Mesh(BoxG(0.05, 0.05, 0.5), metal(0x9aa0ad)); bar.position.set(0.5, 1.1, 0); g.add(bar);
-  for (const x of [-0.4, 0.4]) { const w = new THREE.Mesh(CylG(0.14, 0.14, 0.06, 12), lam(0x18181c)); w.rotation.x = Math.PI / 2; w.position.set(x, 0.14, 0); g.add(w); }
-  g.userData.radius = 0.5; return g;
+  const deck = new THREE.Mesh(BoxG(1.5, 0.13, 0.36), lam(0x2b2e34)); deck.position.y = 0.4; g.add(deck);
+  const stem = new THREE.Mesh(CylG(0.07, 0.07, 1.5, 8), metal(0x9aa0ad)); stem.position.set(0.66, 1.15, 0); stem.rotation.z = -0.2; g.add(stem);
+  const bar = new THREE.Mesh(BoxG(0.09, 0.09, 0.82), metal(0x9aa0ad)); bar.position.set(0.83, 1.83, 0); g.add(bar);
+  for (const x of [-0.66, 0.66]) { const w = new THREE.Mesh(CylG(0.23, 0.23, 0.1, 12), lam(0x18181c)); w.rotation.x = Math.PI / 2; w.position.set(x, 0.23, 0); g.add(w); }
+  g.userData.radius = 0.85; return g;
 }
 function makeRobotVacuum() {
   const g = new THREE.Group();
@@ -4805,22 +4813,40 @@ function themeHQ(batcher, CHUNK) {
 // you meet them, three boxes reads the same as fifteen.
 const DRILL_SHIRTS = [0xdfe3e8, 0x5b6c8f];
 
+// Proportions copied from buildStanding rather than guessed. The first version
+// was 2.54 units tall against the game's 3.3, had no arms and a box for a head,
+// and next to the trackside figures it read as a school trip.
+//
+// One InstancedMesh per part, but a part can carry more than one copy per person:
+// both legs come out of a single instanced draw at two instances each. Nine draws
+// for the whole evacuation, however many people are in it.
+const DRILL_PARTS = [
+  { key: 'legs',  geo: () => BoxG(0.32, 1.5, 0.34),  mat: () => cloth(0x3a3f4d), per: 2 },
+  { key: 'shoes', geo: () => BoxG(0.32, 0.16, 0.55), mat: () => lam(0x4a3626),   per: 2 },
+  { key: 'belt',  geo: () => BoxG(0.9, 0.12, 0.4),   mat: () => lam(0x201d18),   per: 1 },
+  { key: 'hands', geo: () => BoxG(0.17, 0.2, 0.17),  mat: () => lam(0xe8b48c),   per: 2 },
+  { key: 'head',  geo: () => SphG(0.3, 10, 10),      mat: () => lam(0xe8b48c),   per: 1 }
+];
+
 function makeDrillCrowd(n) {
-  const legG = BoxG(0.62, 1.15, 0.42), torsoG = BoxG(0.78, 0.95, 0.46), headG = BoxG(0.44, 0.44, 0.42);
   const g = new THREE.Group();
+  const parts = {};
   const half = Math.ceil(n / 2);
-  const parts = {
-    legs:  new THREE.InstancedMesh(legG, lam(0x39404d), n),
-    headz: new THREE.InstancedMesh(headG, lam(0xe8b48c), n),
-    torsoA: new THREE.InstancedMesh(torsoG, cloth(DRILL_SHIRTS[0]), half),
-    torsoB: new THREE.InstancedMesh(torsoG, cloth(DRILL_SHIRTS[1]), n - half)
-  };
-  for (const k in parts) {
-    const m = parts[k];
+  const fit = m => {
     m.castShadow = false; m.receiveShadow = false;
-    m.frustumCulled = false;          // they move every frame; the bounds would lie
+    m.frustumCulled = false;        // they move every frame; the bounds would lie
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     g.add(m);
+    return m;
+  };
+  for (const p of DRILL_PARTS) parts[p.key] = fit(new THREE.InstancedMesh(p.geo(), p.mat(), n * p.per));
+  // Torso and arms take the shirt colour, so they split by colour rather than
+  // by part. Two shirts, two of each.
+  const counts = [half, n - half];
+  for (let s = 0; s < 2; s++) {
+    const shirt = cloth(DRILL_SHIRTS[s]);
+    parts['torso' + s] = fit(new THREE.InstancedMesh(BoxG(0.95, 1.1, 0.45), shirt, counts[s]));
+    parts['arms' + s] = fit(new THREE.InstancedMesh(BoxG(0.2, 1.0, 0.2), shirt, counts[s] * 2));
   }
   return { group: g, parts, half };
 }
@@ -4858,10 +4884,31 @@ function triggerFireDrill(p) {
     });
   }
 
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1);
-  const V = new THREE.Vector3();
+  // One transform for the person, then each part hung off it by a local offset,
+  // so a limb that swings only needs its own small matrix rebuilt.
+  const S = new THREE.Vector3(1, 1, 1);
+  const V = new THREE.Vector3(), Q = new THREE.Quaternion();
+  const BASE = new THREE.Matrix4(), OUT = new THREE.Matrix4();
+  const HIP = new THREE.Matrix4(), SWING = new THREE.Matrix4(), DROP = new THREE.Matrix4();
+  const fixed = o => new THREE.Matrix4().makeTranslation(o[0], o[1], o[2]);
+  const OFF = {
+    shoeL: fixed([-0.22, 0.08, 0.1]), shoeR: fixed([0.22, 0.08, 0.1]),
+    belt: fixed([0, 1.55, 0]), torso: fixed([0, 2.12, 0]),
+    handL: fixed([-0.66, 1.45, 0]), handR: fixed([0.66, 1.45, 0]),
+    head: fixed([0, 3.0, 0])
+  };
+  // Hips and shoulders are pivots, so those offsets are built per frame from the
+  // swing angle rather than baked.
+  const LEG_X = [-0.22, 0.22], ARM_X = [-0.6, 0.6];
+  const hinge = (x, pivotY, len, ang) => {
+    HIP.makeTranslation(x, pivotY, 0);
+    SWING.makeRotationX(ang);
+    DROP.makeTranslation(0, -len, 0);
+    return HIP.multiply(SWING).multiply(DROP);
+  };
+
   const total = (TRACK_HALF + 10) * 2 + 6;
-  let life = 15, beat = 0, alarmT = 0;
+  let life = 15, alarmT = 0;
   Sound.alarm(); Sound.duck(true);
 
   eventActors.push({
@@ -4871,7 +4918,9 @@ function triggerFireDrill(p) {
       alarmT -= dt;
       if (alarmT <= 0 && life > 2) { alarmT = 1.4; Sound.alarm(); }
 
-      let a = 0, b = 0;
+      const idx = { legs: 0, shoes: 0, belt: 0, hands: 0, head: 0, torso0: 0, torso1: 0, arms0: 0, arms1: 0 };
+      const put = (key, m) => crowd.parts[key].setMatrixAt(idx[key]++, m);
+
       for (let k = 0; k < walkers.length; k++) {
         const w = walkers[k];
         // The pause before the first one appears is the telegraph. You hear it,
@@ -4882,20 +4931,25 @@ function triggerFireDrill(p) {
           w.gone += w.spd * dt;
         }
         const walking = w.wait <= 0 && w.gone < total;
-        const bob = walking ? Math.abs(Math.sin(elapsed * 8 + w.ph)) * 0.09 : 0;
+        const step = walking ? Math.sin(elapsed * 7.5 + w.ph) : 0;
         // Anyone still waiting or already clear is parked under the floor rather
         // than removed, so the instance count never changes.
-        const y = (w.wait > 0) ? -40 : bob;
+        const y = (w.wait > 0) ? -60 : Math.abs(step) * 0.07;
         Q.setFromAxisAngle(V.set(0, 1, 0), Math.atan2(w.dir.x, w.dir.z));
-        const px = w.proxy.position.x, pz = w.proxy.position.z;
+        BASE.compose(V.set(w.proxy.position.x, y, w.proxy.position.z), Q, S);
 
-        M.compose(V.set(px, y + 0.58, pz), Q, S);
-        crowd.parts.legs.setMatrixAt(k, M);
-        M.compose(V.set(px, y + 1.63, pz), Q, S);
-        if (k < crowd.half) crowd.parts.torsoA.setMatrixAt(a++, M);
-        else crowd.parts.torsoB.setMatrixAt(b++, M);
-        M.compose(V.set(px, y + 2.32, pz), Q, S);
-        crowd.parts.headz.setMatrixAt(k, M);
+        const shirt = k < crowd.half ? 0 : 1;
+        for (let s = 0; s < 2; s++) {
+          const sign = s ? 1 : -1;
+          put('legs', OUT.multiplyMatrices(BASE, hinge(LEG_X[s], 1.5, 0.75, step * sign * 0.55)).clone());
+          put('shoes', OUT.multiplyMatrices(BASE, OFF[s ? 'shoeR' : 'shoeL']).clone());
+          put('hands', OUT.multiplyMatrices(BASE, OFF[s ? 'handR' : 'handL']).clone());
+          // Arms counter-swing, which is most of what reads as walking at range.
+          put('arms' + shirt, OUT.multiplyMatrices(BASE, hinge(ARM_X[s], 2.55, 0.5, step * -sign * 0.4)).clone());
+        }
+        put('belt', OUT.multiplyMatrices(BASE, OFF.belt).clone());
+        put('torso' + shirt, OUT.multiplyMatrices(BASE, OFF.torso).clone());
+        put('head', OUT.multiplyMatrices(BASE, OFF.head).clone());
 
         // Once someone is clear of the track they stop being an obstacle, so the
         // scan does not carry fourteen people who are already in the car park.
@@ -4905,10 +4959,7 @@ function triggerFireDrill(p) {
           if (oi >= 0) obstacles.splice(oi, 1);
         }
       }
-      crowd.parts.legs.instanceMatrix.needsUpdate = true;
-      crowd.parts.headz.instanceMatrix.needsUpdate = true;
-      crowd.parts.torsoA.instanceMatrix.needsUpdate = true;
-      crowd.parts.torsoB.instanceMatrix.needsUpdate = true;
+      for (const key in crowd.parts) crowd.parts[key].instanceMatrix.needsUpdate = true;
       return life > 0;
     },
     done: () => {
@@ -4968,7 +5019,7 @@ function triggerEvent(type) {
   if (type === 'rogueChair') {
     // an empty office chair rolls across the track — a hard hazard that spins you out
     const i = (p.nextWp + 24) % WP_COUNT, n = wpNormal(i), side = Math.random() < 0.5 ? 1 : -1;
-    const chair = makeStrayChair(); chair.userData.radius = 0.85; chair.userData.crash = true; chair.userData.hr = true;
+    const chair = makeStrayChair(); chair.userData.radius = 1.15; chair.userData.crash = true; chair.userData.hr = true;
     chair.position.copy(waypoints[i]).addScaledVector(n, side * (TRACK_HALF + 7)).setY(0);
     scene.add(chair); obstacles.push(chair);
     const dir = n.clone().multiplyScalar(-side); let travelled = 0; const total = (TRACK_HALF + 7) * 2;
@@ -5329,16 +5380,27 @@ function makeBenchRun() {
     const x = ((k % 2) ? 1 : -1) * 2.3;
     const mon = new THREE.Mesh(BoxG(1.0, 0.6, 0.07), screenMat);
     mon.position.set(x, 1.86, s * 0.5); g.add(mon);
-    const chair = new THREE.Mesh(BoxG(0.9, 1.5, 0.9), dark);
-    chair.position.set(x, 0.75, s * 2.5); g.add(chair);
+    // Seat and back rather than one block, at makeTaskChair's heights, so the
+    // infield chairs sit at the same level as the trackside ones.
+    const seat = new THREE.Mesh(BoxG(0.92, 0.16, 0.9), dark);
+    seat.position.set(x, 0.98, s * 2.5); g.add(seat);
+    const back = new THREE.Mesh(BoxG(0.92, 1.05, 0.14), dark);
+    back.position.set(x, 1.55, s * 2.92); g.add(back);
     // Roughly half the desks are empty, which is both cheaper and truer to an
     // office at any given moment.
     if (Math.random() < 0.55) {
+      // Torso, lap and head lifted from makeSeated rather than approximated. The
+      // first pass had a slightly short body and a cube for a head, which put
+      // these a head under the trackside figures doing the same job. Arms are the
+      // one thing left off: they would cost a draw call per shirt colour and at
+      // forty units they read as nothing.
       const shirt = cloth(shirts[Math.floor(Math.random() * shirts.length)]);
-      const torso = new THREE.Mesh(BoxG(0.8, 0.95, 0.42), shirt);
-      torso.position.set(x, 1.8, s * 2.3); g.add(torso);
-      const head = new THREE.Mesh(BoxG(0.44, 0.44, 0.42), lam(0xe8b48c));
-      head.position.set(x, 2.45, s * 2.3); g.add(head);
+      const lap = new THREE.Mesh(BoxG(0.72, 0.3, 0.8), cloth(0x3a3f4d));
+      lap.position.set(x, 1.18, s * 2.02); g.add(lap);   // forward of the torso, under the desk
+      const torso = new THREE.Mesh(BoxG(0.86, 1.0, 0.44), shirt);
+      torso.position.set(x, 1.82, s * 2.3); g.add(torso);
+      const head = new THREE.Mesh(SphG(0.28, 8, 8), lam(0xe8b48c));
+      head.position.set(x, 2.5, s * 2.3); g.add(head);
     }
   }
   return g;
