@@ -1051,6 +1051,7 @@
   <ol class="standings" id="standings"></ol>
   <div class="resultBtns">
     <button class="go" id="againBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11 a8 8 0 1 0 -1.6 5.6"/><path d="M20 4 v6 h-6"/></svg></span>Race again</button>
+    <button class="go alt" id="shareBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15 V3"/><path d="M7 8 l5-5 5 5"/><path d="M5 13 v6 a2 2 0 0 0 2 2 h10 a2 2 0 0 0 2-2 v-6"/></svg></span><span class="lbl">Share</span></button>
     <button class="go alt" id="resultMenuBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Main menu</button>
   </div>
 </div>
@@ -7875,6 +7876,14 @@ function showResults(order) {
       ' &nbsp;\u00b7&nbsp; HR complaints <b>' + (p.hr || 0) + '</b>';
   }
   bankRun();
+  // What the share button sends. A spectator has nothing of their own to brag about.
+  lastShare = watching ? null : {
+    place, field: order.length, map: (MAPS[selMap] || {}).name || '',
+    chair: CHAIRS[p.chairKey].name, chr: (CHARACTERS[p.charKey] || {}).name || '',
+    bestLap: p.bestLap || 0, total: p.totalTime || raceT, hr: p.hr || 0, finished: !!p.finished
+  };
+  document.getElementById('shareBtn').classList.toggle('hidden', !lastShare);
+  setShareLabel('Share');
   document.getElementById('resultTitle').textContent =
     watching ? ((order[0] && order[0].name) ? order[0].name + ' wins' : 'Race over')
              : (place === 1 ? 'You win!' : ORD_TXT(place) + ' place');
@@ -8797,6 +8806,94 @@ document.getElementById('againBtn').onclick = () => {
   startRace();
 };
 document.getElementById('resultMenuBtn').onclick = () => { Sound.click(); showTitle(); };
+
+// ---------- share card ----------
+// The results screen turns into a 1200x630 image (the same shape as the link
+// preview) plus a line of text and a link back. Phones get the native share
+// sheet with the image attached; anything that cannot share files falls back
+// to text-only sharing, and a desktop with no share sheet copies the text.
+let lastShare = null;
+const SHARE_URL = 'https://chairchase.com/';
+function setShareLabel(t) { document.querySelector('#shareBtn .lbl').textContent = t; }
+function shareText(d) {
+  const lap = d.bestLap ? ' Best lap ' + fmtTime(d.bestLap) + '.' : '';
+  const hr = d.hr ? ' ' + d.hr + ' HR complaint' + (d.hr === 1 ? '' : 's') + '.' : '';
+  const head = d.finished ? 'I finished ' + ORD_TXT(d.place) + ' of ' + d.field : 'I bailed out of a race';
+  return head + ' in Chair Chase on ' + d.map + '.' + lap + hr + ' Beat that:';
+}
+let _shareLogo = null;
+function shareLogo() {
+  if (!_shareLogo) _shareLogo = new Promise(res => {
+    const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = LOGO_URI;
+  });
+  return _shareLogo;
+}
+async function drawShareCard(d) {
+  const W = 1200, H = 630, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const FACE = "'Arial Rounded MT Bold','Trebuchet MS',Verdana,sans-serif";
+  const bg = g.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#0e171b'); bg.addColorStop(1, '#173a42');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  // A few skewed stripes, echoing the angled menu panels.
+  g.save(); g.globalAlpha = 0.07; g.fillStyle = '#5ce8f2';
+  for (let i = 0; i < 5; i++) { g.beginPath(); const x = 640 + i * 120;
+    g.moveTo(x, 0); g.lineTo(x + 60, 0); g.lineTo(x - 140, H); g.lineTo(x - 200, H); g.fill(); }
+  g.restore();
+  const logo = await shareLogo();
+  if (logo) { const lw = 440, lh = lw * logo.height / logo.width; g.drawImage(logo, 56, 44, lw, lh); }
+  // Place, big, in medal colours for the podium.
+  const medal = { 1: '#ffd34d', 2: '#dfe6ea', 3: '#e0913f' }[d.place] || '#5ce8f2';
+  g.save(); g.translate(1130, 76); g.transform(1, 0, -0.12, 1, 0, 0);
+  g.textAlign = 'right'; g.textBaseline = 'top';
+  g.font = 'italic 900 210px ' + FACE;
+  g.lineWidth = 16; g.strokeStyle = '#0b1215'; g.lineJoin = 'round';
+  const pl = d.finished ? ORD_TXT(d.place) : 'DNF';
+  g.strokeText(pl, 0, 0); g.fillStyle = medal; g.fillText(pl, 0, 0);
+  g.font = 'italic 900 40px ' + FACE; g.fillStyle = '#cfe9ec';
+  g.fillText(d.finished ? 'OF ' + d.field : 'DID NOT FINISH', -8, 214);
+  g.restore();
+  // Stat strip.
+  const stats = [['TRACK', d.map], ['BEST LAP', fmtTime(d.bestLap)], ['TOTAL', fmtTime(d.total)], ['HR COMPLAINTS', String(d.hr)]];
+  const y = 398, cw = (W - 112) / 4;
+  stats.forEach(([k, v], i) => {
+    const x = 56 + i * cw;
+    g.fillStyle = 'rgba(12,20,24,.72)'; g.fillRect(x, y, cw - 14, 116);
+    g.fillStyle = '#35b6c4'; g.fillRect(x, y, 6, 116);
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.font = '900 19px ' + FACE; g.fillStyle = '#8fb3ba'; g.fillText(k, x + 24, y + 40);
+    let fs = 40; g.font = 'italic 900 ' + fs + 'px ' + FACE;
+    while (g.measureText(v).width > cw - 52 && fs > 20) { fs -= 2; g.font = 'italic 900 ' + fs + 'px ' + FACE; }
+    g.fillStyle = '#fff'; g.fillText(v, x + 24, y + 92);
+  });
+  g.textAlign = 'left'; g.font = '900 24px ' + FACE; g.fillStyle = '#cfe9ec';
+  g.fillText((d.chr ? d.chr + ' · ' : '') + d.chair, 56, 572);
+  g.textAlign = 'right'; g.fillStyle = '#5ce8f2'; g.font = 'italic 900 30px ' + FACE;
+  g.fillText('chairchase.com', W - 56, 574);
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+let sharing = false;
+document.getElementById('shareBtn').onclick = async () => {
+  if (!lastShare || sharing) return;
+  sharing = true; Sound.click();
+  const d = lastShare, text = shareText(d);
+  try {
+    let file = null;
+    try { const blob = await drawShareCard(d); if (blob) file = new File([blob], 'chair-chase.png', { type: 'image/png' }); } catch (e) {}
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], text: text + ' ' + SHARE_URL });
+    } else if (navigator.share) {
+      await navigator.share({ title: 'Chair Chase', text, url: SHARE_URL });
+    } else {
+      await navigator.clipboard.writeText(text + ' ' + SHARE_URL);
+      setShareLabel('Copied!'); setTimeout(() => setShareLabel('Share'), 2200);
+    }
+  } catch (e) {
+    // AbortError is the player closing the share sheet, which is not a failure.
+    if (e && e.name !== 'AbortError') { setShareLabel('Could not share'); setTimeout(() => setShareLabel('Share'), 2200); }
+  } finally { sharing = false; }
+};
 
 // audio: unlock on first interaction, mute toggle
 addEventListener('pointerdown', () => Sound.unlock(), true);
