@@ -1610,6 +1610,13 @@ const SPECTATORS = [
   { shirt:0x3a6f9c, pants:0x33628c, cap:0x214a6b, hair:0x3a2a1a, janitor:true }
 ];
 
+// A spectator outfit with a skin tone drawn for this one person. Two draws from
+// the shared sequence, same on every client, so a shared world still matches.
+function pickSpectator() {
+  const base = SPECTATORS[Math.floor(Math.random() * SPECTATORS.length)];
+  return Object.assign({}, base, { skin: SKIN_TONES[Math.floor(Math.random() * SKIN_TONES.length)] });
+}
+
 // ---------- track ----------
 const TRACK_HALF = 6.16;
 let WP_COUNT = 420;
@@ -1735,6 +1742,32 @@ const ConeG     = (...a) => _geo(THREE.ConeGeometry,     'con',  a);
 const CircleG   = (...a) => _geo(THREE.CircleGeometry,   'cir',  a);
 const TorusG    = (...a) => _geo(THREE.TorusGeometry,    'tor',  a);
 const RingG     = (...a) => _geo(THREE.RingGeometry,     'rng',  a);
+// A box with bevelled edges and smooth normals, for anything soft: cushions,
+// limbs, torsos. Built from a 4x4x4 box whose outer ring of vertices is pushed
+// onto a rounded shell, so it costs 192 triangles against a plain box's 12.
+// Shadows never see it: userData.lowPoly hands the shadow proxy the plain box.
+const _rboxCache = {};
+function RBoxG(w, h, d, r) {
+  r = Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3);
+  const key = [w, h, d, r].map(v => Math.round(v * 100) / 100).join(',');
+  if (_rboxCache[key]) return _rboxCache[key];
+  const g = new THREE.BoxGeometry(1, 1, 1, 4, 4, 4);
+  const P = g.attributes.position, N = g.attributes.normal;
+  const e = [w / 2 - r, h / 2 - r, d / 2 - r];
+  // grid values -.5,-.25,0,.25,.5 land at -(e+r), -e, 0, e, e+r on each axis
+  const place = (a, ei) => { const k = Math.round(Math.abs(a) * 4); return Math.sign(a) * (k === 0 ? 0 : k === 1 ? ei : ei + r); };
+  const p = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    p.set(place(P.getX(i), e[0]), place(P.getY(i), e[1]), place(P.getZ(i), e[2]));
+    c.set(Math.max(-e[0], Math.min(e[0], p.x)), Math.max(-e[1], Math.min(e[1], p.y)), Math.max(-e[2], Math.min(e[2], p.z)));
+    n.subVectors(p, c);
+    if (n.lengthSq() < 1e-9) n.set(N.getX(i), N.getY(i), N.getZ(i)); else n.normalize();
+    p.copy(c).addScaledVector(n, r);
+    P.setXYZ(i, p.x, p.y, p.z); N.setXYZ(i, n.x, n.y, n.z);
+  }
+  g.userData.lowPoly = BoxG(w, h, d);
+  return (_rboxCache[key] = g);
+}
 
 function checkerTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -1954,22 +1987,92 @@ const felt      = h => matWith('flt' + h, () => feltTexture(h));
 const clay      = h => matWith('cly' + h, () => feltTexture(h));
 
 // ---------- characters ----------
-function addHeadgear(g, cfg, headY, headZ) {
+// Skin tones for the crowd. The named characters keep the default; everyone
+// else draws from this, so a stand of spectators isn't one face repeated.
+const SKIN_TONES = [0xe8b48c, 0xf1c9a5, 0xc68d62, 0x9c6644, 0x6e4630];
+const DEFAULT_SKIN = 0xe8b48c;
+// The face is painted onto the head sphere's texture rather than built from
+// meshes, so it costs no draw calls and batches with the crowd like any other
+// material. SphereGeometry puts u=0.25 on +z, which is the way every figure
+// faces, so the features sit a quarter of the way across the canvas.
+const _faceCache = {};
+function faceMat(cfg) {
+  const skin = cfg.skin || DEFAULT_SKIN, key = skin + '|' + (cfg.glasses ? 1 : 0);
+  if (_faceCache[key]) return _faceCache[key];
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const x = c.getContext('2d'), cx = 64;
+  x.fillStyle = hexCss(skin); x.fillRect(0, 0, 256, 128);
+  x.fillStyle = 'rgba(214,110,96,.26)';    // cheeks
+  for (const s of [-1, 1]) { x.beginPath(); x.ellipse(cx + s * 17, 70, 7, 4.5, 0, 0, 7); x.fill(); }
+  x.fillStyle = '#2a211c';                 // eyes
+  for (const s of [-1, 1]) { x.beginPath(); x.ellipse(cx + s * 11, 60, 4.2, 6.2, 0, 0, 7); x.fill(); }
+  x.fillStyle = 'rgba(255,255,255,.85)';   // catchlights
+  for (const s of [-1, 1]) x.fillRect(cx + s * 11, 56, 2, 2.4);
+  x.strokeStyle = '#3a2a22'; x.lineWidth = 2.6; x.lineCap = 'round';   // brows
+  for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 16, 49); x.lineTo(cx + s * 6, 48); x.stroke(); }
+  x.strokeStyle = '#7a3a2e'; x.lineWidth = 1.8;                        // small smile
+  x.beginPath(); x.arc(cx, 71, 6, 0.25 * Math.PI, 0.75 * Math.PI); x.stroke();
+  if (cfg.glasses) {
+    x.strokeStyle = '#1c1c22'; x.lineWidth = 2.4;
+    for (const s of [-1, 1]) {
+      x.beginPath(); x.arc(cx + s * 11, 60, 9, 0, 7); x.stroke();
+      x.beginPath(); x.moveTo(cx + s * 20, 59); x.lineTo(cx + s * 34, 58); x.stroke();
+    }
+    x.beginPath(); x.moveTo(cx - 2, 59); x.lineTo(cx + 2, 59); x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+  return (_faceCache[key] = new THREE.MeshLambertMaterial({ map: t }));
+}
+// Skin is the only colour that varies person to person in a crowd, and giving
+// every tone its own materials would split each instanced batch five ways.
+// Instead, batched figures swap their skin and face materials for white ones
+// and carry the tone as a per-instance colour (InstancedMesh.instanceColor).
+function tagSkin(g, cfg) {
+  const skin = cfg.skin || DEFAULT_SKIN, sm = lam(skin), fm = faceMat(cfg);
+  g.traverse(o => {
+    if (!o.isMesh) return;
+    if (o.material === sm) o.userData.tint = { mat: lam(0xffffff), color: skin };
+    else if (o.material === fm) o.userData.tint = { mat: faceMat({ skin: 0xffffff, glasses: cfg.glasses }), color: skin };
+  });
+}
+const _white = new THREE.Color(0xffffff), _tintC = new THREE.Color();
+function applyTints(im, cols) {
+  if (!cols.some(c => c !== null)) return;
+  for (let i = 0; i < cols.length; i++) im.setColorAt(i, cols[i] === null ? _white : _tintC.setHex(cols[i]));
+  im.instanceColor.needsUpdate = true;
+}
+
+// One piece of hair for everyone: a sphere cap tipped backwards, so it sits
+// high over the forehead and comes down to the nape. The chase camera looks at
+// the back of a head all race, and this reads as a haircut from there instead
+// of the old flattened ball.
+function addHeadgear(g, cfg, headY, headZ, headR, opts) {
+  const hr = headR || 0.3, sc = hr / 0.3, rider = opts && opts.fringe;
+  // Under a cap only the riders keep hair: the chase camera is close enough to
+  // see the nape, and for a crowd it would just be one more instanced batch.
+  if (!cfg.cap || rider) {
+    const hair = new THREE.Mesh(SphG(hr * 1.09, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.55), lam(cfg.hair || 0x3a2a1a));
+    hair.rotation.x = -0.55;
+    hair.position.set(0, headY, headZ - 0.01 * sc); g.add(hair);
+  }
+  if (rider && !cfg.cap) {
+    const fr = new THREE.Mesh(RBoxG(0.5, 0.12, 0.2, 0.06), lam(cfg.hair || 0x3a2a1a));
+    fr.position.set(0.04, headY + 0.22, headZ + 0.17); fr.rotation.set(-0.5, 0, -0.12); g.add(fr);
+  }
   if (cfg.cap) {
+    // A real dome now. The old cylinder was shorter than the head, so the scalp
+    // poked through the crown as a flesh-coloured disc.
     const capM = lam(cfg.cap);
-    const dome = new THREE.Mesh(CylG(0.31, 0.33, 0.16, 10), capM);
-    dome.position.set(0, headY + 0.2, headZ); g.add(dome);
-    const brim = new THREE.Mesh(BoxG(0.5, 0.06, 0.34), capM);
-    brim.position.set(0, headY + 0.14, headZ + 0.3); g.add(brim);
-  } else {
-    const hair = new THREE.Mesh(SphG(0.32, 10, 10), lam(cfg.hair || 0x3a2a1a));
-    hair.scale.set(1, 0.72, 1);
-    hair.position.set(0, headY + 0.12, headZ - 0.04); g.add(hair);
+    const dome = new THREE.Mesh(SphG(hr * 1.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), capM);
+    dome.scale.y = 0.85;
+    dome.position.set(0, headY + 0.05 * sc, headZ); g.add(dome);
+    const brim = new THREE.Mesh(BoxG(0.5 * sc, 0.05, 0.34 * sc), capM);
+    brim.position.set(0, headY + 0.11 * sc, headZ + 0.3 * sc); g.add(brim);
   }
   if (cfg.headphones) {
     const hp = lam(0xf5b301);
     const band = new THREE.Mesh(BoxG(0.56, 0.07, 0.14), hp);
-    band.position.set(0, headY + 0.3, headZ); g.add(band);
+    band.position.set(0, headY + 0.34, headZ); g.add(band);
     for (const s of [-1, 1]) {
       const ear = new THREE.Mesh(SphG(0.12, 8, 8), hp);
       ear.position.set(s * 0.3, headY, headZ); g.add(ear);
@@ -1986,55 +2089,78 @@ function addHeadgear(g, cfg, headY, headZ) {
       stem.position.set(sd * 0.29, headY - 0.08, headZ + 0.03); g.add(stem);
     }
   }
-  if (cfg.glasses) {
-    const gl = new THREE.Mesh(BoxG(0.44, 0.1, 0.06), lam(0x111111));
-    gl.position.set(0, headY + 0.03, headZ + 0.28); g.add(gl);
-  }
+  // Glasses are painted on the face texture (see faceMat).
+}
+
+// A limb hung from a pivot and pointed at a target, with the hand on the end.
+// Because the pivot is the shoulder, rotating the group swings the whole arm,
+// and the hand can never drift off it the way the old separate cubes did.
+const _limbUp = new THREE.Vector3(0, -1, 0);
+function limb(parent, from, to, thick, mat, handMat) {
+  const grp = new THREE.Group(); grp.position.copy(from);
+  const dir = new THREE.Vector3().subVectors(to, from); const L = dir.length();
+  const rest = new THREE.Quaternion().setFromUnitVectors(_limbUp, dir.normalize());
+  // Rest orientation lives on an inner group, so animation can write plain
+  // Euler angles on the outer one and still start from the rest pose.
+  const inner = new THREE.Group(); inner.quaternion.copy(rest); grp.add(inner);
+  const seg = new THREE.Mesh(RBoxG(thick, L, thick, thick * 0.45), mat); seg.position.y = -L / 2; inner.add(seg);
+  if (handMat) { const h = new THREE.Mesh(SphG(0.115, 10, 8), handMat); h.scale.set(1, 0.9, 1.15); h.position.y = -L - 0.02; inner.add(h); }
+  grp.userData.anim = true;
+  parent.add(grp); return grp;
 }
 
 function buildRider(cfg) {
   const g = new THREE.Group();
-  const skin = lam(cfg.skin || 0xe8b48c);
+  const skin = lam(cfg.skin || DEFAULT_SKIN);
   const shirt = cloth(cfg.shirt);
   const pants = cloth(cfg.pants || 0x3a3f4d);
-  const shoe = lam(0x22242b);
-  const add = (geo, mat, x, y, z, rx, rz) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    if (rx) m.rotation.x = rx;
-    if (rz) m.rotation.z = rz;
-    g.add(m); return m;
-  };
-  add(BoxG(0.3, 0.28, 0.85), pants, -0.32, 1.42, 0.5);
-  add(BoxG(0.3, 0.28, 0.85), pants,  0.32, 1.42, 0.5);
+  const shoe = lam(0x2a2420);
+  for (const side of [-1, 1]) {
+    const thigh = new THREE.Mesh(RBoxG(0.32, 0.3, 0.88, 0.12), pants);
+    thigh.position.set(side * 0.3, 1.42, 0.5); g.add(thigh);
+  }
   const legs = [];
   for (const side of [-1, 1]) {
     const knee = new THREE.Group();
-    knee.position.set(side * 0.32, 1.32, 0.66);
-    const shin = new THREE.Mesh(BoxG(0.26, 0.86, 0.26), pants);
-    shin.position.set(0, -0.42, 0.2); shin.rotation.x = 0.45; knee.add(shin);
-    const foot = new THREE.Mesh(BoxG(0.28, 0.14, 0.5), shoe);
-    foot.position.set(0, -0.84, 0.5); knee.add(foot);
+    knee.position.set(side * 0.3, 1.32, 0.86);
+    const shin = new THREE.Mesh(RBoxG(0.27, 0.86, 0.27, 0.11), pants);
+    shin.position.set(0, -0.42, 0.08); shin.rotation.x = 0.2; knee.add(shin);
+    const foot = new THREE.Mesh(RBoxG(0.3, 0.17, 0.52, 0.08), shoe);
+    foot.position.set(0, -0.86, 0.26); knee.add(foot);
+    knee.userData.anim = true;
     g.add(knee); legs.push(knee);
   }
   g.userData.legs = legs;
   const upper = new THREE.Group();
   upper.position.set(0, 1.45, 0);
-  const addU = (geo, mat, x, y, z, rx, rz) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y - 1.45, z); if (rx) m.rotation.x = rx; if (rz) m.rotation.z = rz; upper.add(m); return m; };
-  addU(BoxG(0.95, 1.05, 0.5), shirt, 0, 2.05, -0.12, -0.14);
+  upper.userData.anim = true;
+  const addU = (geo, mat, x, y, z, rx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y - 1.45, z); if (rx) m.rotation.x = rx; upper.add(m); return m; };
+  addU(RBoxG(0.95, 1.05, 0.52, 0.2), shirt, 0, 2.05, -0.12, -0.14);
   if (cfg.vest) {
     // Sits just proud of the torso and stops short of the collar, so the tee
     // shows at the neck and the sleeves stay shirt-coloured.
-    addU(BoxG(1.03, 0.86, 0.58), cloth(cfg.vest), 0, 1.99, -0.13, -0.14);
-    addU(BoxG(0.05, 0.8, 0.03), lam(0xb8bec4), 0, 1.99, 0.16, -0.14);
+    addU(RBoxG(1.03, 0.86, 0.58, 0.2), cloth(cfg.vest), 0, 1.99, -0.13, -0.14);
+    addU(BoxG(0.05, 0.8, 0.03), lam(0xb8bec4), 0, 1.99, 0.17, -0.14);
   }
-  if (cfg.tie) addU(BoxG(0.16, 0.72, 0.05), lam(cfg.tie), 0, 2.05, 0.17, -0.14);
-  addU(BoxG(0.22, 0.85, 0.22), shirt, -0.62, 1.95, 0.12, -0.55,  0.42);
-  addU(BoxG(0.22, 0.85, 0.22), shirt,  0.62, 1.95, 0.12, -0.55, -0.42);
-  addU(BoxG(0.18, 0.18, 0.18), skin, -0.76, 1.6, 0.4);
-  addU(BoxG(0.18, 0.18, 0.18), skin,  0.76, 1.6, 0.4);
-  addU(SphG(0.3, 10, 10), skin, 0, 2.88, -0.02);
-  addHeadgear(upper, cfg, 2.88 - 1.45, -0.02);
+  if (cfg.tie) addU(BoxG(0.14, 0.62, 0.05), lam(cfg.tie), 0, 2.08, 0.15, -0.14);
+  addU(CylG(0.13, 0.15, 0.22, 10), skin, 0, 2.64, -0.05);
+  const arms = [];
+  for (const s of [-1, 1]) {
+    arms.push(limb(upper, new THREE.Vector3(s * 0.56, 2.42 - 1.45, -0.08),
+                          new THREE.Vector3(s * 0.8, 1.66 - 1.45, 0.3), 0.22, shirt, skin));
+  }
+  g.userData.arms = arms;
+  const head = new THREE.Group();
+  head.position.set(0, 2.9 - 1.45, -0.02);
+  head.userData.anim = true;
+  upper.add(head);
+  head.add(new THREE.Mesh(SphG(0.31, 16, 12), faceMat(cfg)));
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(SphG(0.07, 8, 6), skin);
+    ear.scale.set(0.6, 1, 0.8); ear.position.set(s * 0.3, -0.01, 0); head.add(ear);
+  }
+  addHeadgear(head, cfg, 0, 0, 0.31, { fringe: true });
+  g.userData.head = head;
   g.add(upper);
   g.userData.upper = upper;
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -2077,7 +2203,7 @@ function buildStanding(cfg, pose) {
     add(BoxG(0.17, 0.2, 0.17), skin, -0.66, 1.45, 0);
     add(BoxG(0.17, 0.2, 0.17), skin,  0.66, 1.45, 0);
   }
-  add(SphG(0.3, 10, 10), skin, 0, 3.0, 0);
+  add(SphG(0.3, 14, 10), faceMat(cfg), 0, 3.0, 0);
   addHeadgear(g, cfg, 3.0, 0);
   if (cfg.janitor) {
     // The mop hangs from a pivot at hand height so it can be swung as a unit.
@@ -2092,6 +2218,7 @@ function buildStanding(cfg, pose) {
     g.userData.mop = mop;
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  tagSkin(g, cfg);
   return g;
 }
 
@@ -2143,7 +2270,7 @@ function buildSpectator(cfg, type) {
   put(box(0.9, 0.12, 0.4), lam(0x201d18), 0, 1.55, 0);
   put(box(0.95, 1.1, 0.45), shirt, 0, 2.12, 0);
   if (cfg.tie) put(box(0.16, 0.8, 0.05), lam(cfg.tie), 0, 2.2, 0.24);
-  put(SphG(0.3, 10, 10), skin, 0, 3.0, 0);
+  put(SphG(0.3, 14, 10), faceMat(cfg), 0, 3.0, 0);
   addHeadgear(g, cfg, 3.0, 0);
   const armsDown = () => { put(box(0.2, 1.0, 0.2), shirt, -0.6, 2.05, 0, 0.1); put(box(0.2, 1.0, 0.2), shirt, 0.6, 2.05, 0, -0.1); put(box(0.17, 0.2, 0.17), skin, -0.66, 1.45, 0); put(box(0.17, 0.2, 0.17), skin, 0.66, 1.45, 0); };
   const parts = {};
@@ -2175,6 +2302,7 @@ function buildSpectator(cfg, type) {
     put(box(0.72, 0.18, 0.2), shirt, 0, 2.2, 0.28, 0.12); put(box(0.72, 0.18, 0.2), shirt, 0, 2.02, 0.3, -0.12);
   } else { armsDown(); }
   g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  tagSkin(g, cfg);
   return { group: g, parts, type };
 }
 
@@ -2191,9 +2319,10 @@ function makeSeated(cfg) {
   const armL = new THREE.Mesh(BoxG(0.18, 0.72, 0.18), shirt);
   armL.position.set(-0.5, 1.75, 0.32); armL.rotation.x = -0.85; g.add(armL);
   const armR = armL.clone(); armR.position.x = 0.5; g.add(armR);
-  const head = new THREE.Mesh(SphG(0.28, 8, 8), skin);
+  const head = new THREE.Mesh(SphG(0.28, 12, 9), faceMat(cfg));
   head.position.set(0, 2.5, 0.03); g.add(head);
-  addHeadgear(g, cfg, 2.5, 0.03);
+  addHeadgear(g, cfg, 2.5, 0.03, 0.28);
+  tagSkin(g, cfg);
   return g;
 }
 function makeTaskChair(color) {
@@ -2226,47 +2355,65 @@ function makeCubicle(cfg) {
   return g;
 }
 
+// A caster: a swivel group at the stem with the wheel trailing behind it, the
+// way a real one does. animateRider turns every caster on a chair to the same
+// angle, so they all line up with the direction the chair is actually moving.
+function makeCaster(host, x, y, z, r) {
+  const sw = new THREE.Group(); sw.position.set(x, y, z);
+  sw.userData.anim = true; sw.userData.caster = true;
+  const stem = new THREE.Mesh(BoxG(0.08, 0.14, 0.08), lam(0x17171b)); stem.position.y = r * 0.95; sw.add(stem);
+  const w = new THREE.Mesh(CylG(r, r, 0.13, 12), lam(0x17171b));
+  w.rotation.z = Math.PI / 2; w.position.set(0, 0, -r * 0.55); sw.add(w);
+  host.add(sw); return sw;
+}
 function starBase(g) {
   const dark = metal(0x2b2d34);
   const pole = new THREE.Mesh(CylG(0.13, 0.13, 0.7, 10), dark);
   pole.position.y = 0.7; g.add(pole);
+  const hub = new THREE.Mesh(CylG(0.2, 0.24, 0.14, 12), dark);
+  hub.position.y = 0.32; g.add(hub);
   for (let i = 0; i < 5; i++) {
     const a = i / 5 * Math.PI * 2;
-    const leg = new THREE.Mesh(BoxG(0.95, 0.1, 0.17), dark);
+    const leg = new THREE.Mesh(RBoxG(0.95, 0.1, 0.17, 0.04), dark);
     leg.position.set(Math.cos(a)*0.47, 0.3, Math.sin(a)*0.47);
     leg.rotation.y = -a; g.add(leg);
-    const w = new THREE.Mesh(CylG(0.16, 0.16, 0.13, 12), lam(0x17171b));
-    w.rotation.z = Math.PI/2; w.position.set(Math.cos(a)*0.88, 0.16, Math.sin(a)*0.88); g.add(w);
+    makeCaster(g, Math.cos(a) * 0.86, 0.16, Math.sin(a) * 0.86, 0.16);
   }
 }
-// gaming: winged leather bucket racer with headrest and accent stripe
-function buildGamingChair(g, color) {
+// gaming: winged leather bucket racer with headrest and accent stripe. The back
+// is what the chase camera looks at all race, so it carries a panel and badge.
+function buildGamingChair(g, color, base) {
   const body = leather(color), trim = leather(0x1c1c22), frame = metal(0x2b2d34);
-  const seat = new THREE.Mesh(BoxG(1.5, 0.34, 1.5), body); seat.position.y = 1.15; g.add(seat);
-  for (const s of [-1, 1]) { const bol = new THREE.Mesh(BoxG(0.2, 0.5, 1.4), body); bol.position.set(s*0.72, 1.3, 0.03); g.add(bol); }
-  const back = new THREE.Mesh(BoxG(1.5, 1.9, 0.24), body); back.position.set(0, 2.2, -0.72); back.rotation.x = -0.06; g.add(back);
-  for (const s of [-1, 1]) { const wing = new THREE.Mesh(BoxG(0.24, 1.55, 0.5), body); wing.position.set(s*0.72, 2.15, -0.55); wing.rotation.x = -0.06; g.add(wing); }
-  const stripe = new THREE.Mesh(BoxG(0.5, 1.55, 0.03), trim); stripe.position.set(0, 2.2, -0.585); stripe.rotation.x = -0.06; g.add(stripe);
-  const hr = new THREE.Mesh(BoxG(0.8, 0.42, 0.26), trim); hr.position.set(0, 3.15, -0.82); g.add(hr);
+  const seat = new THREE.Mesh(RBoxG(1.5, 0.34, 1.5, 0.13), body); seat.position.y = 1.15; g.add(seat);
+  for (const s of [-1, 1]) { const bol = new THREE.Mesh(RBoxG(0.24, 0.5, 1.4, 0.11), body); bol.position.set(s*0.72, 1.3, 0.03); g.add(bol); }
+  const back = new THREE.Mesh(RBoxG(1.5, 1.9, 0.26, 0.12), body); back.position.set(0, 2.2, -0.72); back.rotation.x = -0.06; g.add(back);
+  for (const s of [-1, 1]) { const wing = new THREE.Mesh(RBoxG(0.26, 1.55, 0.5, 0.12), body); wing.position.set(s*0.72, 2.15, -0.55); wing.rotation.x = -0.06; g.add(wing); }
+  const stripe = new THREE.Mesh(RBoxG(0.5, 1.55, 0.04, 0.02), trim); stripe.position.set(0, 2.2, -0.585); stripe.rotation.x = -0.06; g.add(stripe);
+  const hr = new THREE.Mesh(RBoxG(0.8, 0.42, 0.28, 0.13), trim); hr.position.set(0, 3.15, -0.82); g.add(hr);
+  const plate = new THREE.Mesh(RBoxG(1.1, 1.4, 0.05, 0.02), trim); plate.position.set(0, 2.25, -0.86); plate.rotation.x = -0.06; g.add(plate);
+  const badge = new THREE.Mesh(CylG(0.2, 0.2, 0.03, 18), metal(0xe3a14a)); badge.rotation.x = Math.PI / 2 - 0.06; badge.position.set(0, 2.55, -0.9); g.add(badge);
   for (const s of [-1, 1]) {
-    const ar = new THREE.Mesh(BoxG(0.2, 0.14, 0.8), trim); ar.position.set(s*0.83, 1.55, 0.05); g.add(ar);
+    const ar = new THREE.Mesh(RBoxG(0.22, 0.14, 0.8, 0.06), trim); ar.position.set(s*0.83, 1.55, 0.05); g.add(ar);
     const arp = new THREE.Mesh(BoxG(0.14, 0.36, 0.14), frame); arp.position.set(s*0.83, 1.36, 0.05); g.add(arp);
   }
-  starBase(g);
+  starBase(base || g);
 }
 // ergonomic: padded cloth seat, mesh back with frame and lumbar bar
-function buildErgoChair(g, color) {
+function buildErgoChair(g, color, base) {
   const seatMat = cloth(color), backMat = meshMat(0x3a3d45), frame = metal(0x2b2d34);
-  const seat = new THREE.Mesh(BoxG(1.5, 0.28, 1.5), seatMat); seat.position.y = 1.16; g.add(seat);
+  const seat = new THREE.Mesh(RBoxG(1.5, 0.28, 1.5, 0.12), seatMat); seat.position.y = 1.16; g.add(seat);
   const back = new THREE.Mesh(BoxG(1.32, 1.6, 0.1), backMat); back.position.set(0, 2.05, -0.68); back.rotation.x = -0.05; g.add(back);
-  for (const s of [-1, 1]) { const post = new THREE.Mesh(BoxG(0.1, 1.72, 0.13), frame); post.position.set(s*0.72, 2.05, -0.7); post.rotation.x = -0.05; g.add(post); }
-  const top = new THREE.Mesh(BoxG(1.5, 0.12, 0.14), frame); top.position.set(0, 2.86, -0.74); g.add(top);
-  const lum = new THREE.Mesh(BoxG(1.28, 0.16, 0.16), frame); lum.position.set(0, 1.56, -0.6); g.add(lum);
+  for (const s of [-1, 1]) { const post = new THREE.Mesh(RBoxG(0.1, 1.72, 0.13, 0.04), frame); post.position.set(s*0.72, 2.05, -0.7); post.rotation.x = -0.05; g.add(post); }
+  const top = new THREE.Mesh(RBoxG(1.5, 0.12, 0.14, 0.05), frame); top.position.set(0, 2.86, -0.74); g.add(top);
+  const lum = new THREE.Mesh(RBoxG(1.28, 0.16, 0.16, 0.06), frame); lum.position.set(0, 1.56, -0.6); g.add(lum);
+  // the spine that carries the back, visible from behind, and its tilt knob
+  const spine = new THREE.Mesh(RBoxG(0.22, 0.7, 0.1, 0.04), frame); spine.position.set(0, 1.3, -0.74); spine.rotation.x = 0.35; g.add(spine);
+  const knob = new THREE.Mesh(CylG(0.09, 0.09, 0.1, 10), lam(0x1c1c22)); knob.rotation.z = Math.PI / 2; knob.position.set(0.3, 1.0, -0.2); g.add(knob);
   for (const s of [-1, 1]) {
-    const ar = new THREE.Mesh(BoxG(0.16, 0.1, 0.7), lam(0x1c1c22)); ar.position.set(s*0.8, 1.5, 0.02); g.add(ar);
+    const ar = new THREE.Mesh(RBoxG(0.16, 0.1, 0.7, 0.04), lam(0x1c1c22)); ar.position.set(s*0.8, 1.5, 0.02); g.add(ar);
     const arp = new THREE.Mesh(BoxG(0.12, 0.34, 0.12), frame); arp.position.set(s*0.8, 1.33, 0.2); g.add(arp);
   }
-  starBase(g);
+  starBase(base || g);
 }
 // folding: flat metal seat/back on splayed tube legs with small casters
 function buildFoldingChair(g, color) {
@@ -2294,8 +2441,7 @@ function buildFoldingChair(g, color) {
     const l = new THREE.Mesh(legGeo, tube);
     l.position.set(cx*0.5, 0.62, cz*0.5);
     l.rotation.x = cz*0.2; l.rotation.z = -cx*0.2; g.add(l);
-    const w = new THREE.Mesh(CylG(0.13, 0.13, 0.1, 10), lam(0x17171b));
-    w.rotation.z = Math.PI/2; w.position.set(cx*0.62, 0.12, cz*0.62); g.add(w);
+    makeCaster(g, cx * 0.62, 0.13, cz * 0.62, 0.13);
   }
   const b1 = new THREE.Mesh(BoxG(1.3, 0.08, 0.08), tube); b1.position.set(0, 0.5, 0.5); g.add(b1);
   const b2 = new THREE.Mesh(BoxG(0.08, 0.08, 1.3), tube); b2.position.set(0.5, 0.5, 0); g.add(b2);
@@ -2303,20 +2449,28 @@ function buildFoldingChair(g, color) {
 // wheelchair: manual chair with big spoked rear wheels, hand-rims, footplate and push handles
 function buildWheelchair(g, color) {
   const seatMat = cloth(color), frame = metal(0x2b2d34), tube = metal(0x9aa0ad), tire = lam(0x17171b), rim = metal(0xb8bcc2);
-  const seat = new THREE.Mesh(BoxG(1.4, 0.2, 1.3), seatMat); seat.position.y = 1.12; g.add(seat);
-  const back = new THREE.Mesh(BoxG(1.4, 1.5, 0.14), seatMat); back.position.set(0, 1.9, -0.6); back.rotation.x = -0.08; g.add(back);
+  const seat = new THREE.Mesh(RBoxG(1.4, 0.2, 1.3, 0.08), seatMat); seat.position.y = 1.12; g.add(seat);
+  const back = new THREE.Mesh(RBoxG(1.4, 1.5, 0.14, 0.06), seatMat); back.position.set(0, 1.9, -0.6); back.rotation.x = -0.08; g.add(back);
+  // a canvas pouch slung on the back, the one soft thing the chase camera sees
+  const pouch = new THREE.Mesh(RBoxG(0.9, 0.6, 0.16, 0.07), cloth(0xb85f3c)); pouch.position.set(0, 1.72, -0.72); pouch.rotation.x = -0.08; g.add(pouch);
+  const flap = new THREE.Mesh(RBoxG(0.92, 0.2, 0.18, 0.06), cloth(0x8f4a2f)); flap.position.set(0, 1.98, -0.73); flap.rotation.x = -0.08; g.add(flap);
   for (const s of [-1, 1]) { const sf = new THREE.Mesh(BoxG(0.1, 0.1, 1.4), tube); sf.position.set(s * 0.68, 1.0, 0); g.add(sf); }
   // big rear wheels: tyre, hub, spokes, hand-rim
+  // Each rear wheel is its own group so it can roll; the spokes are what make
+  // the rolling visible.
   for (const s of [-1, 1]) {
-    const wheel = new THREE.Mesh(CylG(0.72, 0.72, 0.12, 20), tire); wheel.rotation.z = Math.PI / 2; wheel.position.set(s * 0.86, 0.72, -0.2); g.add(wheel);
-    const hub = new THREE.Mesh(CylG(0.14, 0.14, 0.16, 12), rim); hub.rotation.z = Math.PI / 2; hub.position.set(s * 0.86, 0.72, -0.2); g.add(hub);
-    for (let k = 0; k < 4; k++) { const spoke = new THREE.Mesh(BoxG(0.04, 1.34, 0.04), rim); spoke.position.set(s * 0.86, 0.72, -0.2); spoke.rotation.x = k / 4 * Math.PI; g.add(spoke); }
-    const hr = new THREE.Mesh(TorusG(0.6, 0.03, 6, 20), rim); hr.position.set(s * 0.98, 0.72, -0.2); hr.rotation.y = Math.PI / 2; g.add(hr);
+    const rw = new THREE.Group(); rw.position.set(s * 0.86, 0.72, -0.2);
+    rw.userData.anim = true; rw.userData.roll = 0.72;
+    const wheel = new THREE.Mesh(CylG(0.72, 0.72, 0.12, 20), tire); wheel.rotation.z = Math.PI / 2; rw.add(wheel);
+    const hub = new THREE.Mesh(CylG(0.14, 0.14, 0.16, 12), rim); hub.rotation.z = Math.PI / 2; rw.add(hub);
+    for (let k = 0; k < 4; k++) { const spoke = new THREE.Mesh(BoxG(0.04, 1.34, 0.04), rim); spoke.rotation.x = k / 4 * Math.PI; rw.add(spoke); }
+    const hr = new THREE.Mesh(TorusG(0.6, 0.03, 6, 20), rim); hr.position.x = s * 0.12; hr.rotation.y = Math.PI / 2; rw.add(hr);
+    g.add(rw);
   }
-  // front caster wheels + forks
+  // front casters, forks included in the swivel
   for (const s of [-1, 1]) {
-    const fork = new THREE.Mesh(BoxG(0.06, 0.5, 0.06), frame); fork.position.set(s * 0.55, 0.45, 0.62); g.add(fork);
-    const cw = new THREE.Mesh(CylG(0.2, 0.2, 0.1, 12), tire); cw.rotation.z = Math.PI / 2; cw.position.set(s * 0.55, 0.2, 0.62); g.add(cw);
+    const fork = new THREE.Mesh(BoxG(0.06, 0.3, 0.06), frame); fork.position.set(s * 0.55, 0.55, 0.62); g.add(fork);
+    makeCaster(g, s * 0.55, 0.2, 0.62, 0.2);
   }
   const foot = new THREE.Mesh(BoxG(0.9, 0.06, 0.3), frame); foot.position.set(0, 0.42, 0.8); g.add(foot);
   for (const s of [-1, 1]) {
@@ -2331,13 +2485,13 @@ function buildWheelchair(g, color) {
 }
 // boardroom: reclined plywood shells and buttoned leather, the expensive one.
 // Heavy and slow to wind up, but it carries speed once it is rolling.
-function buildBoardroomChair(g, color) {
+function buildBoardroomChair(g, color, base) {
   const shellM = wood(color), hide = leather(0x14141a), alu = metal(0xb8bcc2);
 
   // seat: wide and low, a deep cushion sitting on a plywood shell
-  const seatShell = new THREE.Mesh(BoxG(1.66, 0.18, 1.52), shellM);
+  const seatShell = new THREE.Mesh(RBoxG(1.66, 0.18, 1.52, 0.06), shellM);
   seatShell.position.set(0, 1.0, 0.06); g.add(seatShell);
-  const seatCush = new THREE.Mesh(BoxG(1.52, 0.36, 1.4), hide);
+  const seatCush = new THREE.Mesh(RBoxG(1.52, 0.36, 1.4, 0.14), hide);
   seatCush.position.set(0, 1.25, 0.06); g.add(seatCush);
 
   // Everything above the seat reclines as one piece, so the shells, cushions
@@ -2345,10 +2499,10 @@ function buildBoardroomChair(g, color) {
   const back = new THREE.Group();
   back.position.set(0, 1.3, -0.62);
   back.rotation.x = -0.24;
-  const bShell = new THREE.Mesh(BoxG(1.52, 1.15, 0.18), shellM); bShell.position.set(0, 0.6, -0.1); back.add(bShell);
-  const bCush  = new THREE.Mesh(BoxG(1.36, 1.02, 0.3), hide);    bCush.position.set(0, 0.6, 0.08);  back.add(bCush);
-  const hShell = new THREE.Mesh(BoxG(1.36, 0.7, 0.16), shellM);  hShell.position.set(0, 1.5, -0.1); back.add(hShell);
-  const hCush  = new THREE.Mesh(BoxG(1.22, 0.6, 0.28), hide);    hCush.position.set(0, 1.5, 0.07);  back.add(hCush);
+  const bShell = new THREE.Mesh(RBoxG(1.52, 1.15, 0.18, 0.06), shellM); bShell.position.set(0, 0.6, -0.1); back.add(bShell);
+  const bCush  = new THREE.Mesh(RBoxG(1.36, 1.02, 0.3, 0.12), hide);    bCush.position.set(0, 0.6, 0.08);  back.add(bCush);
+  const hShell = new THREE.Mesh(RBoxG(1.36, 0.7, 0.16, 0.06), shellM);  hShell.position.set(0, 1.5, -0.1); back.add(hShell);
+  const hCush  = new THREE.Mesh(RBoxG(1.22, 0.6, 0.28, 0.12), hide);    hCush.position.set(0, 1.5, 0.07);  back.add(hCush);
   // the split between backrest and headrest, bridged by a metal spine
   const spine = new THREE.Mesh(BoxG(0.5, 0.26, 0.1), alu); spine.position.set(0, 1.09, -0.1); back.add(spine);
   // buttoned leather
@@ -2356,27 +2510,107 @@ function buildBoardroomChair(g, color) {
     const btn = new THREE.Mesh(SphG(0.05, 6, 6), lam(0x0e0e11));
     btn.position.set(bx, by, 0.23); back.add(btn);
   }
+  // brass maker's plate on the back of the shell
+  const plaque = new THREE.Mesh(RBoxG(0.42, 0.16, 0.03, 0.01), metal(0xe3a14a)); plaque.position.set(0, 0.45, -0.2); back.add(plaque);
   g.add(back);
 
   for (const s of [-1, 1]) {
-    const pad = new THREE.Mesh(BoxG(0.24, 0.18, 1.05), hide); pad.position.set(s * 0.88, 1.52, -0.05); g.add(pad);
+    const pad = new THREE.Mesh(RBoxG(0.24, 0.18, 1.05, 0.07), hide); pad.position.set(s * 0.88, 1.52, -0.05); g.add(pad);
     const brk = new THREE.Mesh(BoxG(0.1, 0.44, 0.14), alu);   brk.position.set(s * 0.88, 1.26, -0.3); g.add(brk);
   }
-  starBase(g);
+  starBase(base || g);
 }
 
 function buildChair(spec, riderCfg) {
   const key = (typeof spec === 'string' && CHAIRS[spec]) ? spec : null;
   const color = key ? CHAIRS[key].color : (typeof spec === 'number' ? spec : 0x2a2c34);
+  // Swivel chairs split in two: the star base rolls the way the chair is
+  // travelling while the seat, and whoever is in it, keeps pointing where they
+  // steer. Folding chairs and wheelchairs are one rigid frame, so base is empty.
   const g = new THREE.Group();
-  if (key === 'gaming') buildGamingChair(g, color);
-  else if (key === 'folding') buildFoldingChair(g, color);
-  else if (key === 'wheelchair') buildWheelchair(g, color);
-  else if (key === 'boardroom') buildBoardroomChair(g, color);
-  else buildErgoChair(g, color);
-  if (riderCfg) { const rider = buildRider(riderCfg); g.add(rider); g.userData.legs = rider.userData.legs; g.userData.upper = rider.userData.upper; }
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const top = new THREE.Group(), base = new THREE.Group();
+  top.userData.anim = base.userData.anim = true;
+  g.add(base); g.add(top);
+  if (key === 'gaming') buildGamingChair(top, color, base);
+  else if (key === 'folding') buildFoldingChair(top, color);
+  else if (key === 'wheelchair') buildWheelchair(top, color);
+  else if (key === 'boardroom') buildBoardroomChair(top, color, base);
+  else buildErgoChair(top, color, base);
+  const ud = g.userData;
+  ud.top = top; ud.base = base; ud.swivel = base.children.length > 0;
+  if (riderCfg) {
+    const rider = buildRider(riderCfg); top.add(rider);
+    ud.legs = rider.userData.legs; ud.upper = rider.userData.upper;
+    ud.arms = rider.userData.arms; ud.head = rider.userData.head;
+  }
+  ud.casters = []; ud.rollers = [];
+  g.traverse(o => {
+    if (o.isMesh) o.castShadow = true;
+    if (o.userData.caster) ud.casters.push(o);
+    if (o.userData.roll) ud.rollers.push(o);
+  });
+  bakeStatic(g);
   return g;
+}
+
+// ---------- static merge ----------
+// A chair with a rider was ~45 separate meshes, each its own draw call. Most of
+// them never move relative to each other, so everything that isn't inside an
+// animated group (userData.anim) is merged by material into one mesh per
+// material. Animated groups are merged the same way inside themselves.
+// Merged geometry keeps a parallel low-poly copy for the shadow proxy.
+const _mm = new THREE.Matrix4(), _nm = new THREE.Matrix3(), _mv = new THREE.Vector3();
+function mergeParts(parts, low) {
+  const pos = [], nor = [], uv = [], idx = [];
+  let off = 0;
+  for (const p of parts) {
+    const geo = low ? (p.geo.userData.lowPoly || p.geo) : p.geo;
+    const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv;
+    _nm.getNormalMatrix(p.m);
+    for (let i = 0; i < P.count; i++) {
+      _mv.fromBufferAttribute(P, i).applyMatrix4(p.m); pos.push(_mv.x, _mv.y, _mv.z);
+      if (N) { _mv.fromBufferAttribute(N, i).applyMatrix3(_nm).normalize(); nor.push(_mv.x, _mv.y, _mv.z); } else nor.push(0, 1, 0);
+      if (U) uv.push(U.getX(i), U.getY(i)); else uv.push(0, 0);
+    }
+    if (geo.index) for (let i = 0; i < geo.index.count; i++) idx.push(geo.index.getX(i) + off);
+    else for (let i = 0; i < P.count; i++) idx.push(i + off);
+    off += P.count;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  return g;
+}
+function bakeStatic(root) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const buckets = new Map(), anims = [];
+  const walk = o => {
+    for (const c of o.children) {
+      if (c.userData.anim) { anims.push(c); continue; }
+      if (c.isMesh && !Array.isArray(c.material) && c.geometry.attributes.position) {
+        const key = c.material.uuid + '|' + (c.castShadow ? 1 : 0);
+        let b = buckets.get(key);
+        if (!b) { b = { mat: c.material, cast: c.castShadow, recv: c.receiveShadow, parts: [] }; buckets.set(key, b); }
+        b.parts.push({ mesh: c, geo: c.geometry, m: new THREE.Matrix4().multiplyMatrices(inv, c.matrixWorld) });
+      }
+      walk(c);
+    }
+  };
+  walk(root);
+  for (const b of buckets.values()) {
+    if (b.parts.length < 2) continue;
+    for (const p of b.parts) p.mesh.parent.remove(p.mesh);
+    const geo = mergeParts(b.parts, false);
+    geo.userData.lowPoly = mergeParts(b.parts, true);
+    const m = new THREE.Mesh(geo, b.mat);
+    m.castShadow = b.cast; m.receiveShadow = b.recv;
+    root.add(m);
+  }
+  anims.forEach(bakeStatic);
 }
 
 // ---------- props ----------
@@ -2618,10 +2852,12 @@ function makeBatcher() {
       if (!c) { c = new Map(); chunks.set(chunkId, c); }
       obj.traverse(o => {
         if (!o.isMesh) return;
-        const key = o.geometry.uuid + '|' + o.material.uuid + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0);
+        const tint = o.userData.tint, mat = tint ? tint.mat : o.material;
+        const key = o.geometry.uuid + '|' + mat.uuid + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0);
         let b = c.get(key);
-        if (!b) { b = { geo: o.geometry, mat: o.material, cast: o.castShadow, recv: o.receiveShadow, mats: [] }; c.set(key, b); }
+        if (!b) { b = { geo: o.geometry, mat, cast: o.castShadow, recv: o.receiveShadow, mats: [], cols: [] }; c.set(key, b); }
         b.mats.push(o.matrixWorld.clone());
+        b.cols.push(tint ? tint.color : null);
       });
     },
     flush(target) {
@@ -2635,6 +2871,7 @@ function makeBatcher() {
             box.expandByPoint(v.setFromMatrixPosition(b.mats[i]));
           }
           im.instanceMatrix.needsUpdate = true;
+          applyTints(im, b.cols);
           im.castShadow = b.cast; im.receiveShadow = b.recv;
           im.frustumCulled = false;
           target.add(im); made.push(im);
@@ -4576,7 +4813,7 @@ function themeHQ(batcher, CHUNK) {
   // a small knot of people, standing and talking rather than lining a barrier
   const cluster = (i, side, off, n) => {
     for (let k = 0; k < n; k++) {
-      const cfg = SPECTATORS[Math.floor(Math.random() * SPECTATORS.length)];
+      const cfg = pickSpectator();
       const p = buildStanding(cfg, 'stand');
       const nm = wpNormal(i);
       p.position.copy(waypoints[i]).addScaledVector(nm, side * (off + (Math.random() - 0.5) * 2.4));
@@ -5092,7 +5329,7 @@ function triggerEvent(type) {
     const dir = n.clone().multiplyScalar(-side);
     const group = [];
     for (let k = 0; k < 4; k++) {
-      const cfg = SPECTATORS[Math.floor(Math.random() * SPECTATORS.length)];
+      const cfg = pickSpectator();
       const m = buildStanding(cfg, 'stand');
       m.traverse(o => { if (o.isMesh) o.castShadow = false; });
       m.position.copy(waypoints[i]).addScaledVector(n, side * (TRACK_HALF + 8 + k * 1.7));
@@ -6221,7 +6458,7 @@ function buildScene(mapKey) {
     const n = wpNormal(i), ang = Math.atan2(n.x, n.z);
     for (const side of [-1, 1]) {
       if (Math.random() > fillChance) continue;
-      const cfg = SPECTATORS[Math.floor(Math.random() * SPECTATORS.length)];
+      const cfg = pickSpectator();
       if (cfg.janitor) continue;
       const cub = makeCubicle(cfg);
       const off = TRACK_HALF + 5.4 + Math.random() * 2.4;
@@ -6257,7 +6494,7 @@ function buildScene(mapKey) {
   for (let i = 2; i < WP_COUNT; i += crowdStep) {
     for (const side of [-1, 1]) {
       if (Math.random() < 0.16) continue;
-      const cfg = SPECTATORS[Math.floor(Math.random() * SPECTATORS.length)];
+      const cfg = pickSpectator();
       const type = cfg.janitor ? 'stand' : BEHAVIORS[Math.floor(Math.random() * BEHAVIORS.length)];
       const spec = buildSpectator(cfg, type);
       const person = spec.group;
@@ -6295,11 +6532,13 @@ function buildScene(mapKey) {
       ch.box.expandByPoint(new THREE.Vector3(px, 0, pz));
       const slots = [];
       for (const o of bodyParts) {
-        const key = o.geometry.uuid + '|' + o.material.uuid;
+        const tint = o.userData.tint, mat = tint ? tint.mat : o.material;
+        const key = o.geometry.uuid + '|' + mat.uuid;
         let b = ch.batches.get(key);
-        if (!b) { b = { geo: o.geometry, mat: o.material, locals: [] }; ch.batches.set(key, b); }
+        if (!b) { b = { geo: o.geometry, mat, locals: [], cols: [] }; ch.batches.set(key, b); }
         slots.push({ batch: b, idx: b.locals.length, local: o.matrixWorld.clone() });
         b.locals.push(null);
+        b.cols.push(tint ? tint.color : null);
       }
       crowd.push({ px, pz, rotY, bob: 0, lean: 0, slots, chunk: null, propGroup,
         parts: spec.parts, type, phase: Math.random() * 6.28, spd: 6 + Math.random() * 4,
@@ -6314,6 +6553,7 @@ function buildScene(mapKey) {
     for (const b of ch.batches.values()) {
       b.im = new THREE.InstancedMesh(b.geo, b.mat, b.locals.length);
       b.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      applyTints(b.im, b.cols);
       b.im.castShadow = false; b.im.receiveShadow = false;
       b.im.frustumCulled = false; // culled per region in updateCrowdInstances
       scene.add(b.im); ch.meshes.push(b.im);
@@ -6432,12 +6672,13 @@ function mergedShadowProxy(root) {
   root.traverse(o => {
     if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
     m.multiplyMatrices(inv, o.matrixWorld);
-    const pos = o.geometry.attributes.position;
+    const src = o.geometry.userData.lowPoly || o.geometry;
+    const pos = src.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(m);
       positions.push(v.x, v.y, v.z);
     }
-    const idx = o.geometry.index;
+    const idx = src.index;
     if (idx) for (let i = 0; i < idx.count; i++) indices.push(idx.getX(i) + offset);
     else for (let i = 0; i < pos.count; i++) indices.push(i + offset);
     offset += pos.count;
@@ -6688,7 +6929,7 @@ function setupCrossers() {
   // or a car park after hours does not have that, so the count is map-specific.
   const n = selMap === 'hq' ? 10 : 3;
   for (let k = 0; k < n; k++) {
-    const cfg = SPECTATORS[Math.floor(Math.random() * SPECTATORS.length)];
+    const cfg = pickSpectator();
     const mesh = buildStanding(cfg, 'stand');
     mesh.traverse(o => { if (o.isMesh) o.castShadow = false; });
     mesh.visible = false;
@@ -6897,24 +7138,117 @@ function cashDrift(r, maxS) {
 // whether the speed came from the keyboard or off the wire.
 function animateRider(r, dt) {
   if (!r.legs) return;
+  const ud = r.mesh.userData, arms = ud.arms, head = ud.head, upper = r.upper;
   const spd = Math.abs(r.speed);
-  const lerp = (a, t) => a + (t - a) * Math.min(dt * 9, 1);
-  if (r.boostT > 0) {
-    // coasting on boost: recline into the chair and kick the legs up
-    r.legs[0].rotation.x = lerp(r.legs[0].rotation.x, -0.85);
-    r.legs[1].rotation.x = lerp(r.legs[1].rotation.x, -0.7);
-    if (r.upper) r.upper.rotation.x = lerp(r.upper.rotation.x, -0.26);
-  } else {
-    if (r.upper) r.upper.rotation.x = lerp(r.upper.rotation.x, 0);
-    if (spd > 0.4) {
-      const amp = Math.min(0.9, 0.4 + spd * 0.03);
-      const ph = elapsed * (5 + spd * 0.6) + r.legPhase;
-      r.legs[0].rotation.x = 0.55 + Math.sin(ph) * amp;
-      r.legs[1].rotation.x = 0.55 + Math.sin(ph + Math.PI) * amp;
-    } else {
-      r.legs[0].rotation.x = lerp(r.legs[0].rotation.x, 0);
-      r.legs[1].rotation.x = lerp(r.legs[1].rotation.x, 0);
+  const k = Math.min(dt * 9, 1);
+  const lerp = (a, t) => a + (t - a) * k;
+  const T = elapsed + (r.legPhase || 0);
+
+  // How hard the chair is turning, from its own direction of travel, so local,
+  // AI and remote chairs all read it the same way. Positive is a left turn.
+  const yawRate = normAngle(r.dir - (r._aDir === undefined ? r.dir : r._aDir)) / Math.max(dt, 1e-3);
+  r._aDir = r.dir;
+  r._turn = (r._turn || 0) + (Math.max(-1, Math.min(1, yawRate * 0.45)) - (r._turn || 0)) * Math.min(dt * 6, 1);
+
+  // Every so often, glance over a shoulder at whoever is closest behind.
+  r._glanceCd = (r._glanceCd === undefined ? 2 + Math.random() * 3 : r._glanceCd) - dt;
+  if (r._glanceCd <= 0) {
+    r._glanceCd = 3 + Math.random() * 4;
+    if (!r.finished && spd > 8 && racers) {
+      const fx = Math.sin(r.heading), fz = Math.cos(r.heading);
+      for (const o of racers) {
+        if (o === r || !o.pos) continue;
+        const dx = o.pos.x - r.pos.x, dz = o.pos.z - r.pos.z;
+        if (dx * fx + dz * fz < 0 && dx * dx + dz * dz < 100) {
+          r._glanceT = 0.9; r._glanceSide = (fz * dx - fx * dz) > 0 ? 1 : -1; break;
+        }
+      }
     }
+  }
+  let glance = 0;
+  if (r._glanceT > 0) { r._glanceT -= dt; glance = Math.sin(Math.PI * (1 - r._glanceT / 0.9)) * r._glanceSide; }
+
+  const dazed = r.wobbleT > 0 || r.slowT > 0;
+  const lastPlace = r.finished && r.place > 1 && r.place === racers.length;
+
+  // ---- legs and torso ----
+  let legA = 0, legB = 0, upX = 0;
+  if (r.finished) {
+    upX = r.place === 1 ? -0.12 : lastPlace ? 0.28 : -0.05;
+  } else if (r.boostT > 0) {
+    // coasting on boost: recline into the chair and kick the legs up
+    legA = -0.85; legB = -0.7; upX = -0.26;
+  } else if (spd > 0.4) {
+    const amp = Math.min(0.9, 0.4 + spd * 0.03);
+    const ph = elapsed * (5 + spd * 0.6) + r.legPhase;
+    legA = 0.55 + Math.sin(ph) * amp;
+    legB = 0.55 + Math.sin(ph + Math.PI) * amp;
+    upX = Math.min(spd / 45, 1) * 0.08;   // a little hunch into the pace
+  } else {
+    // waiting on the grid: idle feet
+    legA = Math.sin(T * 2.1) * 0.1; legB = Math.sin(T * 2.1 + 2) * 0.1;
+  }
+  if (spd > 0.4 && r.boostT <= 0 && !r.finished) { r.legs[0].rotation.x = legA; r.legs[1].rotation.x = legB; }
+  else { r.legs[0].rotation.x = lerp(r.legs[0].rotation.x, legA); r.legs[1].rotation.x = lerp(r.legs[1].rotation.x, legB); }
+  if (upper) {
+    upper.rotation.x = lerp(upper.rotation.x, upX);
+    upper.rotation.z = lerp(upper.rotation.z, -r._turn * 0.14 + (dazed ? Math.sin(T * 7) * 0.1 : 0));
+    upper.rotation.y = lerp(upper.rotation.y, glance * 0.35);
+  }
+
+  // ---- arms ----
+  if (arms) {
+    let ax0 = 0, az0 = 0, ax1 = 0, az1 = 0;
+    if (r.finished) {
+      if (r.place === 1) { az0 = -2.3 + Math.sin(T * 9) * 0.25; az1 = 2.3 - Math.sin(T * 9 + 1) * 0.25; ax0 = ax1 = -0.6; }
+      else if (lastPlace) { ax0 = ax1 = 0.25; }
+      else { az1 = 2.0 + Math.sin(T * 6) * 0.35; ax1 = -0.7; }
+    } else if (r.boostT > 0) {
+      ax0 = ax1 = -1.4; az0 = -1.0; az1 = 1.0;   // arms out, wheee
+    } else if (spd > 0.4) {
+      // arms counter the legs, like running in a seat
+      ax0 = -(legA - 0.55) * 0.45; ax1 = -(legB - 0.55) * 0.45;
+      // the inside hand reaches for the armrest in a hard turn
+      if (r._turn > 0.3) az1 = r._turn * 0.25; else if (r._turn < -0.3) az0 = r._turn * 0.25;
+    }
+    if (dazed) { az0 -= 0.5 + Math.sin(T * 8) * 0.2; az1 += 0.5 + Math.sin(T * 8 + 2) * 0.2; }
+    arms[0].rotation.x = lerp(arms[0].rotation.x, ax0); arms[0].rotation.z = lerp(arms[0].rotation.z, az0);
+    arms[1].rotation.x = lerp(arms[1].rotation.x, ax1); arms[1].rotation.z = lerp(arms[1].rotation.z, az1);
+  }
+
+  // ---- head ----
+  if (head) {
+    let hy = r._turn * 0.5 + glance * 1.0, hx = 0, hz = 0;
+    if (!r.finished && spd <= 0.4) hy = Math.sin(T * 0.7) * 0.45;          // looking around on the grid
+    if (r.finished) { hx = r.place === 1 ? -0.3 : lastPlace ? 0.4 : 0; hy = r.place === 1 ? 0 : Math.sin(T * 0.8) * 0.3; }
+    if (dazed) { hz = Math.sin(T * 9) * 0.3; hx += Math.cos(T * 9) * 0.15; }
+    head.rotation.y = lerp(head.rotation.y, Math.max(-1.3, Math.min(1.3, hy)));
+    head.rotation.x = lerp(head.rotation.x, hx);
+    head.rotation.z = lerp(head.rotation.z, hz);
+  }
+
+  // ---- chair ----
+  // Base follows the direction of travel, seat follows the steering, casters
+  // take up what is left and flip round when rolling backwards.
+  const travel = normAngle(r.dir - r.heading);
+  let baseYaw = 0;
+  if (ud.swivel && ud.base) {
+    baseYaw = Math.max(-0.9, Math.min(0.9, travel * 0.7));
+    ud.base.rotation.y += (baseYaw - ud.base.rotation.y) * Math.min(dt * 6, 1);
+    baseYaw = ud.base.rotation.y;
+  }
+  if (ud.casters && ud.casters.length && spd > 0.3) {
+    let cTarget = normAngle(travel - baseYaw + r._turn * 0.35 + (r.speed < 0 ? Math.PI : 0));
+    let cur = ud.casters[0].rotation.y;
+    cur += normAngle(cTarget - cur) * Math.min(dt * 8, 1);
+    for (const c of ud.casters) c.rotation.y = cur;
+  }
+  if (ud.rollers) for (const w of ud.rollers) w.rotation.x += r.speed * dt / w.userData.roll;
+  // gas lift squash after a landing
+  if (ud.top) {
+    let dip = 0;
+    if (r.landT > 0) { r.landT -= dt; const u = 1 - r.landT / 0.45; dip = Math.sin(Math.PI * u) * Math.exp(-u * 2) * 0.22; }
+    ud.top.position.y = -dip;
   }
 }
 
@@ -6942,7 +7276,7 @@ function updateRacer(r, dt, controlsOn) {
   const slick = onSlick(r.pos);
   if (r.air && r.air.t > 0) r.air.t -= dt;
   const airborne = r.air && r.air.t > 0;
-  if (r.air && r.air.t <= 0) { r.air = null; if (r.isPlayer) spawnDust(r.pos.x, r.pos.z, false); }
+  if (r.air && r.air.t <= 0) { r.air = null; r.landT = 0.45; if (r.isPlayer) spawnDust(r.pos.x, r.pos.z, false); }
 
   // How far the chair can kick out sideways before the casters bite. This is the
   // whole point of the grip stat: a gaming chair swings to ~46 degrees, a folding
