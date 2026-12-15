@@ -40,12 +40,36 @@
 <script src="/vendor/three.r128.min.js"></script>
 <script src="/vendor/tone.14.8.49.js"></script>
 <style>
+  /* Archivo, self-hosted beside three.js and Tone.js. One variable family does
+     every job: its wide, heavy italic is the same voice as the logo lettering,
+     and the normal width at book weight carries the reading text. */
+  @font-face { font-family:'Archivo'; font-style:normal; font-weight:100 900; font-stretch:62% 125%; font-display:swap;
+    src:url(/vendor/fonts/archivo-latin.woff2) format('woff2');
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family:'Archivo'; font-style:normal; font-weight:100 900; font-stretch:62% 125%; font-display:swap;
+    src:url(/vendor/fonts/archivo-latin-ext.woff2) format('woff2');
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family:'Archivo'; font-style:italic; font-weight:100 900; font-stretch:62% 125%; font-display:swap;
+    src:url(/vendor/fonts/archivo-italic-latin.woff2) format('woff2');
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family:'Archivo'; font-style:italic; font-weight:100 900; font-stretch:62% 125%; font-display:swap;
+    src:url(/vendor/fonts/archivo-italic-latin-ext.woff2) format('woff2');
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { width:100%; height:100%; overflow:hidden; background:#14161f;
-    font-family:'Arial Rounded MT Bold','Trebuchet MS','Verdana',sans-serif; font-weight:900;
+    font-family:var(--f-display); font-weight:800; font-stretch:112%;
+    font-synthesis:none; -webkit-font-smoothing:antialiased;
     overscroll-behavior:none; -webkit-text-size-adjust:100%; }
   body { touch-action:manipulation; }
-  :root { --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+  :root { --f-display:'Archivo','Arial Narrow',Arial,sans-serif; --f-body:'Archivo',Arial,sans-serif;
+          /* Palette lifted from the logo: its teal, the sticky note, the label
+             tape it is printed on, and the dark keyline round every letter. */
+          --ink:#0e1a20; --ink-2:#16262d; --ink-3:#1f343c; --line:rgba(53,182,196,.28);
+          --teal:#35b6c4; --teal-hi:#5ccbd7; --teal-deep:#1b7f8c; --cyan:#5ce8f2;
+          --sticky:#ffd34d; --paper:#f3ead3; --paper-ink:#17262c;
+          --text:#eaf2f3; --muted:#94b3b9; --faint:#6d8d94; --warn:#ee9a62;
+          --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
           --sal:env(safe-area-inset-left,0px); --sar:env(safe-area-inset-right,0px);
           /* Every touch control is sized against the short axis. A landscape
              phone is starved of height and never of width, so controls sized in
@@ -56,14 +80,17 @@
   #game { position:fixed; inset:0; }
   .screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(14,20,24,.93); color:#fff; z-index:10; padding:20px; }
   .hidden { display:none !important; }
-  .brand { font-style:italic; text-transform:uppercase; line-height:.8; transform:skewX(-6deg); }
-  .brand span { display:block; font-size:clamp(58px,13vw,138px); color:#fff; -webkit-text-stroke:7px #0f1519; paint-order:stroke; filter:drop-shadow(5px 7px 0 rgba(0,0,0,.4)); }
-  .brand .l2 { margin-left:.5em; color:#35b6c4; }
-  .brand.small span { font-size:clamp(38px,8vw,72px); -webkit-text-stroke:5px #0f1519; }
+  /* Screen titles are a strip of label tape, the same cream strip the logo's
+     tagline is printed on. It is the one decorative idea in the interface, so
+     nothing else gets a texture, a tilt or a notch. */
+  .brand { line-height:1; transform:rotate(-1.6deg); filter:drop-shadow(0 4px 0 rgba(0,0,0,.38)); margin-bottom:22px; }
+  .brand span { display:inline-block; font-size:clamp(28px,4.6vw,46px); font-style:italic; font-weight:900; font-stretch:125%;
+    letter-spacing:-.01em; color:var(--paper-ink); background:var(--paper); padding:.16em .8em .2em;
+    clip-path:polygon(0 0, 100% 0, calc(100% - .22em) 25%, 100% 50%, calc(100% - .22em) 75%, 100% 100%, 0 100%, .22em 75%, 0 50%, .22em 25%); }
   /* Broken by hand into two lines. 32ch wrapped the second sentence onto a third
      line, and the break belongs between the sentences rather than wherever the
      measure happens to land. */
-  .tagline { font-family:Verdana,sans-serif; font-weight:normal; font-size:clamp(13px,1.8vw,17px); color:#e2ebed; margin:20px 0 0; max-width:46ch; line-height:1.35; text-shadow:1px 1px 3px rgba(0,0,0,.7); }
+  .tagline { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:clamp(13px,1.8vw,17px); color:#e2ebed; margin:20px 0 0; max-width:46ch; line-height:1.35; text-shadow:1px 1px 3px rgba(0,0,0,.7); }
   #start.title { align-items:flex-start; justify-content:center; padding-left:7vw; background:linear-gradient(90deg, rgba(9,14,17,.95) 0%, rgba(9,14,17,.86) 26%, rgba(9,14,17,.5) 52%, rgba(9,14,17,.08) 74%, rgba(9,14,17,0) 88%); }
   .titleInner { text-align:left; max-width:min(500px,92vw); }
   @media (max-width:600px){
@@ -76,7 +103,7 @@
     .titleBtns .go { padding:13px 18px; }
     .joinRow { align-items:center; margin-left:auto; margin-right:auto; }
   }
-  button.go { margin-top:28px; font:inherit; font-size:20px; font-style:italic; letter-spacing:2px; text-transform:uppercase; color:#0c1418; background:#35b6c4; border:none; padding:14px 46px; cursor:pointer; transform:skewX(-8deg); }
+  button.go { margin-top:28px; font:inherit; font-size:20px; font-style:italic; letter-spacing:0; color:#0c1418; background:#35b6c4; border:none; padding:14px 46px; cursor:pointer; transform:skewX(-8deg); }
   button.go:hover { background:#5ccbd7; transform:skewX(-8deg) translateY(-2px); box-shadow:0 7px 0 rgba(0,0,0,.28); }
 
   /* Title menu: four buttons in one ragged column read as a list of equals and
@@ -99,28 +126,29 @@
 
   /* ---- 3D selection menu overlay ---- */
   #menuUI { position:fixed; inset:0; z-index:9; pointer-events:none; color:#fff; }
-  #menuTitle { position:absolute; top:4.5vh; left:50%; transform:translateX(-50%) skewX(-14deg); background:#1b7f8c; padding:13px 54px; box-shadow:0 5px 0 rgba(0,0,0,.22); }
-  #menuTitle span { display:inline-block; transform:skewX(14deg); font-size:clamp(20px,3.6vw,38px); letter-spacing:3px; text-shadow:2px 2px 0 rgba(0,0,0,.25); white-space:nowrap; }
-  #menuTitle::before, #menuTitle::after { content:''; position:absolute; top:0; bottom:0; width:12px; background:#1b7f8c; }
-  #menuTitle::before { left:-24px; } #menuTitle::after { right:-24px; }
+  /* Same label tape as every other screen title. */
+  #menuTitle { position:absolute; top:4.5vh; left:50%; transform:translateX(-50%) rotate(-1.6deg); filter:drop-shadow(0 4px 0 rgba(0,0,0,.32)); }
+  #menuTitle span { display:inline-block; font-size:clamp(22px,3.4vw,36px); font-style:italic; font-weight:900; font-stretch:125%;
+    color:var(--paper-ink); background:var(--paper); padding:.16em .8em .2em; white-space:nowrap;
+    clip-path:polygon(0 0, 100% 0, calc(100% - .22em) 25%, 100% 50%, calc(100% - .22em) 75%, 100% 100%, 0 100%, .22em 75%, 0 50%, .22em 25%); }
   .mArrow { position:absolute; top:50%; transform:translateY(-50%) skewX(-8deg); width:clamp(56px,7vw,80px); height:clamp(76px,10vw,104px); background:#1b7f8c; border:none; color:#fff; font-size:clamp(26px,4vw,40px); cursor:pointer; pointer-events:auto; box-shadow:0 5px 0 rgba(0,0,0,.22); }
   .mArrow:hover { background:#2a9dab; }
   #arrowL { left:3vw; } #arrowR { right:3vw; }
-  .mBtn { position:absolute; bottom:4.5vh; background:#1b7f8c; border:none; color:#fff; font:inherit; font-size:clamp(16px,2.4vw,24px); letter-spacing:2px; text-transform:uppercase; padding:12px 30px; cursor:pointer; pointer-events:auto; transform:skewX(-10deg); box-shadow:0 5px 0 rgba(0,0,0,.22); }
-  .mBtn span { display:inline-block; transform:skewX(10deg); }
+  .mBtn { position:absolute; bottom:4.5vh; background:#1b7f8c; border:none; color:#fff; font:inherit; font-size:clamp(16px,2.4vw,24px); letter-spacing:0; padding:12px 30px; cursor:pointer; pointer-events:auto; transform:skewX(-10deg); box-shadow:0 5px 0 rgba(0,0,0,.22); }
+  .mBtn span { display:inline-block; transform:skewX(10deg); font-style:italic; }
   .mBtn:hover { background:#2a9dab; }
   #backBtn { left:4vw; } #nextBtn { right:4vw; }
   #menuInfo { position:absolute; bottom:13vh; left:50%; transform:translateX(-50%); text-align:center; text-shadow:2px 2px 4px rgba(0,0,0,.45); width:90vw; }
   #menuName { font-size:clamp(20px,3vw,30px); letter-spacing:1px; }
-  #menuDesc { font-size:clamp(11px,1.6vw,15px); font-family:Verdana,sans-serif; font-weight:normal; color:#eef8f9; margin-top:4px; }
-  #menuAbility { margin-top:10px; font-family:Verdana,sans-serif; font-weight:bold; font-size:clamp(10px,1.4vw,12px);
-    letter-spacing:1.6px; text-transform:uppercase; display:inline-flex; align-items:center; gap:7px; }
+  #menuDesc { font-size:clamp(11px,1.6vw,15px); font-family:var(--f-body); font-stretch:100%; font-weight:normal; color:#eef8f9; margin-top:4px; }
+  #menuAbility { margin-top:10px; font-family:var(--f-body); font-stretch:100%; font-weight:bold; font-size:clamp(10px,1.4vw,12px);
+    letter-spacing:0; display:inline-flex; align-items:center; gap:7px; }
   #menuAbility.hidden { display:none !important; }
-  #menuAbility .alab { color:#8fb3ba; font-weight:normal; letter-spacing:1.4px; }
+  #menuAbility .alab { color:var(--muted); font-weight:normal; }
 
   /* ---- HUD ---- */
   #hud { position:fixed; inset:0; pointer-events:none; z-index:5; color:#fff; }
-  .banner { background:rgba(120,128,132,.55); transform:skewX(-14deg); border-radius:3px; }
+  .banner { background:rgba(12,24,30,.72); transform:skewX(-14deg); border-radius:3px; }
   /* Two anchored clusters instead of six independently placed elements, so
      everything shares one margin and the bottom row shares one baseline. */
   /* Named for what it holds rather than where it sits, since it has moved once. */
@@ -135,16 +163,16 @@
   #liveOrder { position:absolute; top:clamp(18px,3.2vh,36px); left:clamp(20px,2.8vw,48px);
     display:flex; flex-direction:column; gap:4px; }
   .loRow { display:flex; align-items:center; gap:9px; padding:5px 16px 5px 11px;
-    background:rgba(120,128,132,.5); border-radius:3px; transform:skewX(-14deg);
+    background:rgba(12,24,30,.66); border-radius:3px; transform:skewX(-14deg);
     min-width:clamp(148px,15vw,206px); transition:background .25s; }
   .loRow > * { transform:skewX(14deg); }
   .loRow .lp { font-size:clamp(12px,1.5vw,16px); font-style:italic; color:#dfeaec; width:1.1em; text-align:center;
     text-shadow:1px 1px 2px rgba(0,0,0,.5); }
   .loRow .ld { width:8px; height:8px; border-radius:50%; flex:none; box-shadow:0 0 0 1.5px rgba(10,16,20,.45); }
-  .loRow .ln { flex:1; font-size:clamp(10px,1.25vw,13px); letter-spacing:1.2px; text-transform:uppercase;
+  .loRow .ln { flex:1; font-size:clamp(10px,1.25vw,13px); font-stretch:100%; letter-spacing:.04em; text-transform:uppercase;
     color:#eef6f7; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
     text-shadow:1px 1px 2px rgba(0,0,0,.5); }
-  .loRow .lg { font-size:clamp(9px,1.1vw,12px); font-family:Verdana,sans-serif; color:#b9d2d7;
+  .loRow .lg { font-size:clamp(9px,1.1vw,12px); font-family:var(--f-body); font-stretch:100%; color:#b9d2d7;
     font-variant-numeric:tabular-nums; }
   .loRow.you { background:rgba(27,127,140,.72); }
   .loRow.you .ln { color:#fff; }
@@ -227,9 +255,10 @@
      edge once the scale animation put the element on its own layer. The padding
      gives them room inside the box being animated. */
   #countdown span { display:inline-block; padding:0 .18em .04em 0; will-change:transform; }
-  #results .standings { list-style:none; font-size:20px; margin-top:10px; }
-  #results .standings li { padding:8px 22px; margin:6px 0; background:#182226; border-radius:8px; border:2px solid #29424a; min-width:min(300px,70vw); max-width:min(600px,92vw); }
-  #results .standings li.you { border-color:#35b6c4; }
+  #results .standings { list-style:none; font-size:18px; margin-top:10px; }
+  /* Same row as the leaderboard: one list style for every list of racers. */
+  #results .standings li { padding:8px 18px 8px 14px; margin:6px 0; background:rgba(16,26,30,.72); border-left:4px solid rgba(53,182,196,.4); min-width:min(420px,80vw); max-width:min(600px,92vw); }
+  #results .standings li.you { background:rgba(53,182,196,.2); border-left-color:var(--sticky); }
   /* ---- touch controls: analog stick left, action pad right ---- */
   #touch { position:fixed; inset:0; z-index:6; display:none; pointer-events:none;
     padding:0 calc(18px + var(--sal)) calc(18px + var(--sab)) calc(18px + var(--sal)); }
@@ -309,7 +338,7 @@
   #rotate.show { display:flex; }
   #rotate svg { animation:rotSpin 2.4s ease-in-out infinite; }
   @keyframes rotSpin { 0%,42% { transform:rotate(0deg); } 58%,100% { transform:rotate(90deg); } }
-  #rotate p { font-family:Verdana,sans-serif; font-weight:normal; font-size:15px; line-height:1.5; max-width:26ch; color:#9fc3c9; }
+  #rotate p { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:15px; line-height:1.5; max-width:26ch; color:#9fc3c9; }
   /* Pause and POV share one cluster at the top centre. Neither is a driving
      input, so neither belongs in the thumb pad, and POV used to be stacked so
      high above the pad that it fell off the top of a landscape phone entirely. */
@@ -325,14 +354,14 @@
   #pause { background:rgba(9,14,17,.72); }
   .pauseBtns { display:flex; flex-direction:column; gap:14px; align-items:center; }
   .pauseBtns .go { margin-top:0; min-width:230px; }
-  .go.alt { background:#26333a; color:#dfeef1; }
-  .go.alt:hover { background:#33454e; }
-  #pauseHint { margin-top:22px; font-family:Verdana,sans-serif; font-weight:normal; font-size:clamp(11px,1.5vw,14px); letter-spacing:.5px; color:#9fc3c9; text-align:center; }
+  .go.alt { background:var(--ink-2); color:var(--text); border:2px solid var(--line); }
+  .go.alt:hover { background:var(--ink-3); border-color:rgba(53,182,196,.5); }
+  #pauseHint { margin-top:22px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:clamp(11px,1.5vw,14px); letter-spacing:.5px; color:#9fc3c9; text-align:center; }
 
   /* Studio credit, bottom right of the title screen. position:fixed rather than
      absolute so it stays put if the screen scrolls on a short phone. */
   #studio { position:fixed; right:calc(20px + var(--sar)); bottom:calc(16px + var(--sab));
-    z-index:11; font-family:Verdana,sans-serif; font-weight:normal;
+    z-index:11; font-family:var(--f-body); font-stretch:100%; font-weight:normal;
     font-size:clamp(10px,1.2vw,12px); letter-spacing:1.4px; text-transform:lowercase;
     color:#6f939a; text-decoration:none; padding:7px 3px; transition:color .18s; }
   #studio:hover { color:#5ce8f2; }
@@ -342,8 +371,8 @@
      click is acknowledged instead of the tab freezing through the build. */
   #loadVeil { position:fixed; inset:0; z-index:14; display:none; align-items:flex-end; justify-content:center;
     padding-bottom:11vh; background:rgba(12,18,22,.45); color:#9fe4ec;
-    font-family:'Arial Rounded MT Bold','Trebuchet MS',Verdana,sans-serif;
-    font-size:13px; letter-spacing:3px; text-transform:uppercase;
+    font-family:var(--f-display);
+    font-size:13px; letter-spacing:0;
     text-shadow:1px 1px 3px rgba(0,0,0,.6); }
   #loadVeil.show { display:flex; }
 
@@ -359,8 +388,8 @@
   }
   @media (max-width:900px) and (orientation:landscape) {
     /* Short and wide: shrink the vertical furniture so the buttons stay reachable. */
-    .brand span { font-size:clamp(34px,7.4vh,60px); -webkit-text-stroke:4px #0f1519; }
-    .brand.small span { font-size:clamp(24px,5.4vh,40px); -webkit-text-stroke:3px #0f1519; }
+    .brand span { font-size:clamp(20px,5.6vh,32px); }
+    .brand { margin-bottom:12px; }
     .tagline { margin-top:10px; font-size:12px; }
     button.go { margin-top:14px; }
     .titleBtns { margin-top:12px; row-gap:9px; }
@@ -375,9 +404,8 @@
   }
   @media (max-width:760px) {
     /* Selection menu: arrows out of the thumb's way, panel gets the bottom band. */
-    #menuTitle { top:calc(10px + var(--sat)); padding:9px 26px; }
-    #menuTitle span { font-size:clamp(15px,4.2vw,22px); letter-spacing:2px; }
-    #menuTitle::before, #menuTitle::after { display:none; }
+    #menuTitle { top:calc(10px + var(--sat)); }
+    #menuTitle span { font-size:clamp(16px,4.2vw,22px); }
     .mArrow { width:clamp(46px,12vw,60px); height:clamp(64px,16vw,84px); font-size:clamp(20px,5vw,28px); }
     #arrowL { left:calc(6px + var(--sal)); } #arrowR { right:calc(6px + var(--sar)); }
     .mBtn { bottom:calc(12px + var(--sab)); padding:12px 22px; font-size:15px; min-height:46px; }
@@ -430,7 +458,7 @@
   body.touchui .loRow.far { display:none; }
   body.touchui .loRow .lp { font-size:clamp(10px,2vh,13px); }
   body.touchui .loRow .ld { width:7px; height:7px; }
-  body.touchui .loRow .ln { font-size:clamp(8px,1.6vh,11px); letter-spacing:1px; }
+  body.touchui .loRow .ln { font-size:clamp(8px,1.6vh,11px); letter-spacing:.03em; }
   body.touchui .loRow .lg { font-size:clamp(7px,1.4vh,10px); }
 
   /* POS and LAP share a row, so the top right costs about a third of the height
@@ -438,7 +466,7 @@
   body.touchui #hudStatus { top:calc(var(--tEdge) + var(--sat)); right:calc(var(--tEdge) + var(--sar)); gap:6px; }
   body.touchui #statusRow { flex-direction:row; align-items:stretch; gap:6px; }
   body.touchui #posWrap { display:flex; align-items:baseline; gap:5px; padding:3px 14px 4px 20px;
-    background:rgba(120,128,132,.55); transform:skewX(-14deg); border-radius:3px; }
+    background:rgba(12,24,30,.72); transform:skewX(-14deg); border-radius:3px; }
   body.touchui #posWrap > * { transform:skewX(14deg); }
   body.touchui #posWrap .poslabel { font-size:clamp(8px,1.7vh,11px); letter-spacing:2px; }
   body.touchui #posNum { font-size:clamp(17px,3.9vh,26px); }
@@ -479,14 +507,14 @@
   .lobbyNote { text-shadow:0 1px 4px rgba(0,0,0,.85); }
   .roomCode .lab { text-shadow:0 1px 3px rgba(0,0,0,.8); }
   .roomCode { display:flex; align-items:center; gap:14px; margin-bottom:6px; }
-  .roomCode .lab { font-size:11px; letter-spacing:1.6px; text-transform:uppercase; color:#7fa3ab; }
+  .roomCode .lab { font-size:11px; letter-spacing:0; color:#7fa3ab; }
   .roomCode .code { font-size:clamp(30px,6vw,46px); letter-spacing:10px; font-style:italic;
     color:#ffd34d; text-shadow:3px 3px 0 rgba(0,0,0,.35); padding-left:6px; }
   .copyRow { display:flex; gap:10px; align-items:center; margin:2px 0 22px; }
-  .linkBox { font-family:Verdana,sans-serif; font-size:13px; letter-spacing:0; color:#bfe4ea;
+  .linkBox { font-family:var(--f-body); font-stretch:100%; font-size:13px; letter-spacing:0; color:#bfe4ea;
     background:rgba(9,14,17,.72); border:2px solid rgba(53,182,196,.35); padding:9px 13px;
     width:min(360px,62vw); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .copyBtn { font:inherit; font-size:12px; letter-spacing:1.4px; text-transform:uppercase; color:#0c1418;
+  .copyBtn { font:inherit; font-size:12px; letter-spacing:0; color:#0c1418;
     background:#35b6c4; border:none; padding:11px 18px; cursor:pointer; transform:skewX(-8deg); }
   .copyBtn:hover { background:#5ccbd7; }
   .copyBtn.done { background:#7bc47f; }
@@ -496,9 +524,9 @@
   .lobbyList li.you { background:rgba(53,182,196,.2); border-left-color:#ffd34d; }
   .lobbyList .dot { width:13px; height:13px; border-radius:50%; flex:none; }
   .lobbyList .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .lobbyList .kit { font-family:Verdana,sans-serif; font-size:12px; color:#8fb3ba; }
-  .lobbyList .tag { font-size:10px; letter-spacing:1.4px; text-transform:uppercase; color:#ffd34d; }
-  .lobbyNote { font-family:Verdana,sans-serif; font-size:12.5px; color:#7fa3ab; margin:10px 0 0; text-align:center; max-width:44ch; }
+  .lobbyList .kit { font-family:var(--f-body); font-stretch:100%; font-size:12px; color:#8fb3ba; }
+  .lobbyList .tag { font-size:10px; letter-spacing:0; color:#ffd34d; }
+  .lobbyNote { font-family:var(--f-body); font-stretch:100%; font-size:12.5px; color:#7fa3ab; margin:10px 0 0; text-align:center; max-width:44ch; }
   .lobbyNote.warn { color:#e8a06a; }
   #lobbyMapRow .rowLab { min-width:auto; }
   #lobbyBtns { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
@@ -509,11 +537,11 @@
   #specBar { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:40;
     display:flex; align-items:center; gap:14px; padding:10px 16px; background:rgba(12,20,24,.82);
     border:2px solid rgba(53,182,196,.4); border-left:5px solid #ffd34d; pointer-events:auto; }
-  #specBar .lab { font-size:10px; letter-spacing:2px; text-transform:uppercase; color:#7fa3ab; }
+  #specBar .lab { font-size:10px; letter-spacing:0; color:#7fa3ab; }
   #specBar .nm { font-size:17px; font-style:italic; color:#fff; max-width:34vw; overflow:hidden;
     text-overflow:ellipsis; white-space:nowrap; }
-  #specBar .of { font-family:Verdana,sans-serif; font-size:12px; color:#8fb3ba; letter-spacing:0; }
-  #specBar button { font:inherit; font-size:11px; letter-spacing:1.4px; text-transform:uppercase;
+  #specBar .of { font-family:var(--f-body); font-stretch:100%; font-size:12px; color:#8fb3ba; letter-spacing:0; }
+  #specBar button { font:inherit; font-size:11px; letter-spacing:0;
     color:#0c1418; background:#35b6c4; border:none; padding:8px 13px; cursor:pointer; transform:skewX(-8deg); }
   #specBar button:hover { background:#5ccbd7; }
   #specBar button.ghost { background:#26333a; color:#dfeef1; }
@@ -524,7 +552,7 @@
   #netChip { display:flex; align-items:center; gap:10px; padding:7px 16px; background:rgba(14,22,26,.72);
     border-left:4px solid #35b6c4; font-size:13px; letter-spacing:1.6px; text-transform:uppercase; }
   #netChip .cd { color:#ffd34d; letter-spacing:4px; }
-  #netChip .pc { color:#bfe4ea; font-family:Verdana,sans-serif; letter-spacing:0; font-size:12px; }
+  #netChip .pc { color:#bfe4ea; font-family:var(--f-body); font-stretch:100%; letter-spacing:0; font-size:12px; }
   #netChip.off { border-left-color:#e8a06a; }
 
   /* The break between the top of the board and the part of it you are actually
@@ -532,17 +560,17 @@
      row 20, and it does not. */
   .boardList li.gapRow { background:none; border-left-color:transparent; justify-content:center;
     padding:2px 0 6px; margin-bottom:2px; color:#5d7f86; letter-spacing:6px; font-size:15px; }
-  .boardList li.gapRow .lab { letter-spacing:1.6px; font-size:10px; text-transform:uppercase; margin-left:10px; }
+  .boardList li.gapRow .lab { letter-spacing:0; font-size:10px; margin-left:10px; }
   /* How far ahead the person above you is. The number that makes the rest of it
      worth reading. */
-  .boardList .dl { font-family:Verdana,sans-serif; font-size:11px; color:#e8a06a; letter-spacing:0;
+  .boardList .dl { font-family:var(--f-body); font-stretch:100%; font-size:11px; color:#e8a06a; letter-spacing:0;
     min-width:52px; text-align:right; }
   .boardList li.you .dl { color:#ffd34d; }
-  .boardTarget { font-family:Verdana,sans-serif; font-size:12.5px; color:#8fb3ba; margin:8px 0 0; text-align:center; }
+  .boardTarget { font-family:var(--f-body); font-stretch:100%; font-size:12.5px; color:#8fb3ba; margin:8px 0 0; text-align:center; }
 
   /* ---- name entry + leaderboard ---- */
   .nameRow { margin:14px 0 4px; }
-  .nameInput { font:inherit; font-size:17px; letter-spacing:1px; color:#eaf7f9; background:rgba(9,14,17,.72);
+  .nameInput { font:inherit; font-stretch:100%; font-weight:600; font-size:17px; letter-spacing:0; color:#eaf7f9; background:rgba(9,14,17,.72);
     border:2px solid rgba(53,182,196,.55); padding:11px 15px; width:min(300px,70vw); outline:none; }
   .nameInput::placeholder { color:#7fa3ab; letter-spacing:.5px; }
   .nameInput:focus { border-color:#5ce8f2; background:rgba(9,14,17,.9); }
@@ -558,7 +586,7 @@
      with everything else. */
   .joinRow { margin-top:14px; display:flex; flex-direction:column; align-items:flex-start; gap:9px;
     width:min(490px,100%); }
-  .joinLink { font:inherit; font-family:Verdana,sans-serif; font-weight:bold; font-size:12.5px;
+  .joinLink { font:inherit; font-family:var(--f-body); font-stretch:100%; font-weight:bold; font-size:12.5px;
     letter-spacing:.4px; color:#7fa3ab; background:none; border:none; padding:4px 6px; cursor:pointer;
     text-decoration:underline; text-underline-offset:3px; text-decoration-color:rgba(127,163,171,.45); }
   .joinLink:hover { color:#bfe4ea; text-decoration-color:rgba(191,228,234,.7); }
@@ -570,14 +598,13 @@
   .codeInput::placeholder { color:#5d7f87; letter-spacing:4px; }
   .codeInput:focus { border-color:#5ce8f2; background:rgba(9,14,17,.92); }
   .joinRow .copyBtn { padding:0 18px; }
-  .joinErr { font-family:Verdana,sans-serif; font-weight:normal; font-size:12px; color:#e8a06a;
+  .joinErr { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; color:#e8a06a;
     margin:0; max-width:34ch; }
   .joinErr.hidden { display:none; }
 
-  #results .brand.small { padding-bottom:6px; }
   #board .brand { margin-bottom:26px; }
   .boardTabs { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin:14px 0 18px; }
-  .boardTab { font:inherit; font-size:13px; letter-spacing:1px; text-transform:uppercase; color:#bfe4ea;
+  .boardTab { font:inherit; font-size:13px; letter-spacing:0; color:#bfe4ea;
     background:rgba(16,26,30,.7); border:2px solid rgba(53,182,196,.3); padding:8px 16px; cursor:pointer;
     transform:skewX(-8deg); transition:background .15s, border-color .15s, color .15s; }
   .boardTab:hover { border-color:rgba(53,182,196,.7); }
@@ -586,7 +613,7 @@
      the track is the primary pick and stays a row of chunky skewed tabs;
      the ranking is secondary and reads as one joined segmented control. */
   .boardRow { display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
-  .rowLab { font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:#7fa3ab; min-width:62px; text-align:right; }
+  .rowLab { font-size:11px; letter-spacing:0; color:#7fa3ab; min-width:62px; text-align:right; }
   .boardTabs { margin:0; }
   .segmented { display:inline-flex; border:2px solid rgba(53,182,196,.35); overflow:hidden; }
   .segmented .boardTab { transform:none; border:none; border-right:2px solid rgba(53,182,196,.25);
@@ -596,7 +623,7 @@
 
   .boardHead { display:flex; align-items:center; gap:12px; width:min(560px,92vw);
     padding:0 14px 7px; margin-bottom:4px; border-bottom:1px solid rgba(53,182,196,.22);
-    font-size:11px; letter-spacing:1.2px; text-transform:uppercase; color:#7fa3ab; }
+    font-size:11px; letter-spacing:0; color:#7fa3ab; }
   .boardHead .rk { width:32px; }
   .boardHead .dl { min-width:52px; }
   .boardHead .nm { flex:1; }
@@ -618,9 +645,9 @@
   .aboutScroll { width:min(660px,92vw); max-height:min(56vh,520px); overflow-y:auto;
     -webkit-overflow-scrolling:touch; text-align:left; padding:0 4px; }
   .aboutSec { margin-bottom:22px; }
-  .aboutSec h3 { font-size:13px; letter-spacing:2.4px; text-transform:uppercase; color:#5ccbd7;
+  .aboutSec h3 { font-size:17px; font-style:italic; font-weight:800; letter-spacing:0; color:var(--paper);
     margin-bottom:8px; }
-  .aboutSec p { font-family:Verdana,sans-serif; font-weight:normal; font-size:13.5px;
+  .aboutSec p { max-width:68ch; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px;
     line-height:1.62; color:#cfe0e4; margin-bottom:9px; }
   .aboutSec p b { color:#eef6f7; }
   .aboutFine { font-size:12px !important; color:#8fadb4 !important; }
@@ -630,11 +657,11 @@
   .keyList b { flex:none; min-width:52px; text-align:center; font-size:11.5px; letter-spacing:1px;
     color:#eef6f7; background:rgba(53,182,196,.16); border:1px solid rgba(53,182,196,.4);
     border-radius:4px; padding:3px 6px; }
-  .keyList span { font-family:Verdana,sans-serif; font-weight:normal; font-size:13px; color:#cfe0e4; }
+  .keyList span { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; color:#cfe0e4; }
   .aboutSec.support { border-top:1px solid rgba(120,150,158,.28); padding-top:18px; margin-bottom:6px; }
   .coffeeBtn { display:inline-flex; align-items:center; justify-content:center; gap:11px;
-    margin-top:6px; font:inherit; font-size:17px; font-style:italic; letter-spacing:2px;
-    text-transform:uppercase; color:#1b2327; background:#ffd34d; border:none; cursor:pointer;
+    margin-top:6px; font:inherit; font-size:17px; font-style:italic; letter-spacing:0;
+    color:#1b2327; background:#ffd34d; border:none; cursor:pointer;
     padding:13px 34px; text-decoration:none; transform:skewX(-8deg);
     box-shadow:0 5px 0 rgba(0,0,0,.28);
     transition:transform .1s, background .15s, box-shadow .12s; }
@@ -653,7 +680,7 @@
   .go .ico { font-style:normal; font-size:.9em; }
 
   #stepDots { position:absolute; top:calc(4.5vh + clamp(58px,8.5vw,86px)); left:50%; transform:translateX(-50%); display:flex; gap:8px; pointer-events:none; }
-  #stepDots .sd { font-family:Verdana,sans-serif; font-weight:bold; font-size:clamp(9px,1.3vw,12px); letter-spacing:1px; text-transform:uppercase; color:#8fa9af; padding:5px 13px; border-radius:20px; background:rgba(16,26,30,.5); border:1px solid rgba(53,182,196,.25); }
+  #stepDots .sd { font-family:var(--f-body); font-stretch:100%; font-weight:bold; font-size:clamp(9px,1.3vw,12px); letter-spacing:0; color:var(--muted); padding:5px 13px; border-radius:20px; background:rgba(12,24,30,.78); border:1px solid rgba(53,182,196,.3); }
   #stepDots .sd.on { color:#0c1418; background:#35b6c4; border-color:#35b6c4; }
   #stepDots .sd.done { color:#cfeef2; border-color:rgba(53,182,196,.55); }
 
@@ -665,11 +692,11 @@
   #statPanel { margin-top:13px; width:min(330px,82vw); display:flex; flex-direction:column; gap:7px; }
   #statPanel.hidden { display:none !important; }
   .stat { display:grid; grid-template-columns:104px 1fr; align-items:center; gap:10px; }
-  .stat .lab { font-family:Verdana,sans-serif; font-weight:bold; font-size:10px; letter-spacing:1px; text-transform:uppercase; color:#bcd; text-align:right; white-space:nowrap; }
+  .stat .lab { font-family:var(--f-body); font-stretch:100%; font-weight:bold; font-size:10px; letter-spacing:0; color:#bcd; text-align:right; white-space:nowrap; }
   .stat .track { height:9px; background:rgba(16,24,28,.7); border-radius:6px; overflow:hidden; }
   .stat .fill { height:100%; width:0; background:linear-gradient(90deg,#1b7f8c,#5ce8f2); border-radius:6px; transition:width .28s ease; }
 
-  #menuHint { position:absolute; bottom:calc(4.5vh + 54px); left:50%; transform:translateX(-50%); font-family:Verdana,sans-serif; font-weight:normal; font-size:clamp(10px,1.4vw,13px); color:#9fc3c9; letter-spacing:.4px; pointer-events:none; white-space:nowrap; }
+  #menuHint { position:absolute; bottom:calc(4.5vh + 54px); left:50%; transform:translateX(-50%); font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:clamp(10px,1.4vw,13px); color:#9fc3c9; letter-spacing:.4px; pointer-events:none; white-space:nowrap; }
   #menuHint b { color:#cfeef2; }
   @media (max-width:600px){ #menuHint{ display:none; } }
 
@@ -691,18 +718,18 @@
 
   #controlsHint { position:fixed; left:50%; bottom:15vh; transform:translateX(-50%); z-index:8; display:flex; gap:16px; pointer-events:none; opacity:0; transition:opacity .4s; }
   #controlsHint.show { opacity:1; }
-  #controlsHint .k { display:flex; flex-direction:column; align-items:center; gap:5px; font-family:Verdana,sans-serif; font-weight:normal; font-size:11px; color:#e2eaec; letter-spacing:.4px; text-shadow:1px 1px 3px rgba(0,0,0,.7); }
+  #controlsHint .k { display:flex; flex-direction:column; align-items:center; gap:5px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:11px; color:#e2eaec; letter-spacing:.4px; text-shadow:1px 1px 3px rgba(0,0,0,.7); }
   #controlsHint .keys { display:flex; gap:4px; }
   #controlsHint .key { min-width:26px; height:26px; padding:0 7px; display:flex; align-items:center; justify-content:center; border:2px solid rgba(255,255,255,.5); border-radius:6px; background:rgba(16,26,30,.55); font-weight:bold; font-size:12px; color:#fff; }
   @media (max-width:600px){ #controlsHint{ display:none; } }
 
   #resultMedal { font-size:clamp(46px,9vw,76px); line-height:1; margin-bottom:14px; }
-  #resultSub { font-family:Verdana,sans-serif; font-weight:normal; font-size:clamp(12px,1.7vw,16px); color:#cfe0e3; margin:14px 0 0; }
+  #resultSub { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:clamp(12px,1.7vw,16px); color:#cfe0e3; margin:14px 0 0; }
   #results .standings li { display:flex; align-items:center; gap:12px; text-align:left; }
   #results .standings li .pl { width:38px; font-style:italic; color:#9fc3c9; }
-  #results .standings li.you .pl { color:#35b6c4; }
+  #results .standings li.you .pl { color:var(--sticky); }
   #results .standings li .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #results .standings li .ch { font-family:Verdana,sans-serif; font-weight:normal; font-size:12px; color:#8fa6ac; flex-shrink:0; }
+  #results .standings li .ch { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; color:#8fa6ac; flex-shrink:0; }
   .resultBtns { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
   #muteBtn { position:fixed; top:12px; right:12px; z-index:31; width:40px; height:40px; border-radius:9px; border:2px solid rgba(53,182,196,.55); background:rgba(16,26,30,.6); color:#dfeef1; cursor:pointer; line-height:1; padding:0; display:flex; align-items:center; justify-content:center; }
   #muteBtn:hover { background:rgba(27,127,140,.75); }
@@ -710,8 +737,6 @@
   /* ---- polish pass ---- */
   .screen:not(.hidden) { animation:screenIn .35s ease; }
   @keyframes screenIn { from { opacity:0; } to { opacity:1; } }
-  .titleLogo { animation:logoFloat 4.5s ease-in-out infinite; }
-  @keyframes logoFloat { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-7px); } }
   #countdown.pop span { animation:cdPop .45s cubic-bezier(.2,.9,.3,1.4); }
   @keyframes cdPop { 0% { transform:scale(1.7); opacity:.2; } 100% { transform:scale(1); opacity:1; } }
   .mArrow { transition:transform .12s, background .15s; }
@@ -793,6 +818,23 @@
     .joinLink { font-size:11px; padding:2px 4px; }
     .codeInput { font-size:15px; padding:6px 4px 6px 8px; }
     .tagline { margin-top:7px; font-size:11.5px; line-height:1.28; }
+  }
+  /* ---- quality floor ----
+     Keyboard focus was invisible on every control. Sticky-note yellow, because
+     teal is already the fill colour of half the buttons it would sit on. */
+  :focus { outline:none; }
+  :focus-visible { outline:3px solid var(--sticky); outline-offset:3px; }
+  .nameInput:focus-visible, .codeInput:focus-visible { outline-offset:0; }
+  ::selection { background:var(--teal); color:var(--paper-ink); }
+  /* Numbers that tick (timers, speed, ranks) keep their width as they change. */
+  #speedNum, #lapNum, #posNum, .lapTime, .resultTimes, .boardList .rk, .boardList .tm, .loRow .lg, #countdown { font-variant-numeric:tabular-nums; }
+  /* The result screen used to open on an emoji medal. The tape title already
+     says the place, so the medal said it twice in a different voice. */
+  #resultMedal { display:none; }
+  #resultSub { max-width:44ch; text-align:center; line-height:1.45; }
+  @media (prefers-reduced-motion:reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+    #confetti { display:none; }
   }
 </style>
 </head>
@@ -905,7 +947,7 @@
 
 <div id="menuUI" class="hidden">
   <div id="menuScrim"></div>
-  <div id="menuTitle"><span id="menuTitleTxt">CHOOSE A CHAIR</span></div>
+  <div id="menuTitle"><span id="menuTitleTxt">Choose a chair</span></div>
   <div id="stepDots">
     <div class="sd" data-step="0">Chair</div>
     <div class="sd" data-step="1">Character</div>
@@ -3646,17 +3688,17 @@ function mapDiorama(key) {
 }
 
 const menuSteps = [
-  { title: 'CHOOSE A CHAIR', keys: Object.keys(CHAIRS),
+  { title: 'Choose a chair', keys: Object.keys(CHAIRS),
     info: k => CHAIRS[k],
     build: k => buildChair(k, null),
     scale: 1.25,
     get: () => selChair, set: k => selChair = k },
-  { title: 'CHOOSE A CHARACTER', keys: Object.keys(CHARACTERS),
+  { title: 'Choose a character', keys: Object.keys(CHARACTERS),
     info: k => CHARACTERS[k],
     build: k => buildStanding(CHARACTERS[k]),
     scale: 1.1,
     get: () => selChar, set: k => selChar = k },
-  { title: 'CHOOSE A MAP', keys: Object.keys(MAPS),
+  { title: 'Choose a map', keys: Object.keys(MAPS),
     info: k => MAPS[k],
     build: k => mapDiorama(k),
     scale: 1.0,
