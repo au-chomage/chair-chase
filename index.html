@@ -1828,6 +1828,7 @@ function lightPoolTexture() {
 // Shared clock for ambient animation that lives in shaders (motes, sway, screens),
 // so none of it needs per-object work on the CPU. Advanced in animate().
 const ambientTime = { value: 0 };
+let flickerLight = null;
 // Dust in the lamplight, or pollen outdoors. One Points draw. The vertex shader wraps
 // every mote into a 60-unit box around the camera, so the field follows you round
 // the lap without ever being rebuilt or popping.
@@ -2412,11 +2413,112 @@ function makeCubicleDesk(screenColor) {
   const g = new THREE.Group();
   const top = new THREE.Mesh(BoxG(2.3, 0.14, 1.15), wood(0x9c7248)); top.position.y = 1.5; g.add(top);
   const panel = new THREE.Mesh(BoxG(2.3, 1.4, 0.12), lam(0x8a7f6c)); panel.position.set(0, 0.8, -0.5); g.add(panel);
+  // A honey wood cap along the partition, so it reads as furniture, not a slab.
+  const cap = new THREE.Mesh(BoxG(2.36, 0.07, 0.18), wood(0xb07a44)); cap.position.set(0, 1.53, -0.5); g.add(cap);
   const stand = new THREE.Mesh(BoxG(0.1, 0.3, 0.1), lam(0x24242a)); stand.position.set(0, 1.72, -0.32); g.add(stand);
   const screen = new THREE.Mesh(BoxG(1.05, 0.62, 0.08), lam(0x141418)); screen.position.set(0, 2.05, -0.34); g.add(screen);
-  const glow = new THREE.Mesh(PlaneG(0.92, 0.5), glowMat(screenColor || 0x2f6f9f, 1.9));
+  const glow = new THREE.Mesh(PlaneG(0.92, 0.5), screenMat());
   glow.position.set(0, 2.05, -0.295); g.add(glow);
+  const kb = new THREE.Mesh(BoxG(0.8, 0.03, 0.26), lam(0xe8dcc6)); kb.position.set(0, 1.585, 0.12); g.add(kb);
+  if (Math.random() < 0.6) addMug(g, 0.75, 1.57, 0.05);
   return g;
+}
+// ---------- warm desk screens, swaying leaves, fans ----------
+// One screen material for every office monitor: a cream app window with terracotta
+// and honey blocks, instead of five flat blue tints. The texture is twice as tall as
+// what shows and scrolls slowly, so every monitor in the building is "working" for
+// the cost of one offset update a frame.
+function screenMat() {
+  if (screenMat.m) return screenMat.m;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f3e6cf'; x.fillRect(0, 0, 128, 256);
+  const blocks = ['#c8643c', '#e9b04f', '#8a9a6a', '#b9a68a'];
+  for (let y = 6; y < 256; y += 22) {
+    const k = (y / 22) | 0;
+    x.fillStyle = blocks[k % 4]; x.fillRect(8, y, 26 + (k * 37) % 60, 12);
+    x.fillStyle = '#cdbb9e'; x.fillRect(44 + (k * 13) % 20, y + 3, 70 - (k * 13) % 30, 6);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 0.5);
+  const m = new THREE.MeshBasicMaterial({ map: t });
+  m.color.setRGB(1.2, 1.12, 1.02);
+  return (screenMat.m = m);
+}
+// Leaves that move in a draught. The sway is done in the vertex shader from each
+// instance's own world position, so a batch of a hundred trees still costs one draw
+// and no CPU work. Kept separate from lam() so nothing else that shares a green
+// starts waving.
+const _swayCache = {};
+function swayMat(hex, amp) {
+  const k = hex + '|' + (amp || 1);
+  if (_swayCache[k]) return _swayCache[k];
+  const m = new THREE.MeshLambertMaterial({ color: hex });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uTime = ambientTime;
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+      vec3 transformed = vec3(position);
+      #ifdef USE_INSTANCING
+        vec3 org = instanceMatrix[3].xyz;
+      #else
+        vec3 org = modelMatrix[3].xyz;
+      #endif
+      float sw = sin(uTime * 1.3 + org.x * 0.37 + org.z * 0.23) + 0.4 * sin(uTime * 2.9 + org.z * 0.5);
+      transformed.x += sw * ${(0.05 * (amp || 1)).toFixed(3)} * (position.y + 1.0);
+      transformed.z += sw * ${(0.03 * (amp || 1)).toFixed(3)} * (position.y + 1.0);`);
+  };
+  m.customProgramCacheKey = () => 'sway' + k;
+  return (_swayCache[k] = m);
+}
+// Ceiling fan blades spin in the shader around their own hub, so the whole set is
+// one instanced draw with nothing updated per frame.
+function fanBladeMat() {
+  if (fanBladeMat.m) return fanBladeMat.m;
+  const m = new THREE.MeshLambertMaterial({ color: 0x5a4a3c });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uTime = ambientTime;
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+      float fa = uTime * 2.4;
+      #ifdef USE_INSTANCING
+        fa += instanceMatrix[3].x * 0.7;
+      #endif
+      float fc = cos(fa), fs = sin(fa);
+      vec3 transformed = vec3(fc * position.x - fs * position.z, position.y, fs * position.x + fc * position.z);`)
+      .replace('#include <beginnormal_vertex>', `
+      float na = uTime * 2.4;
+      #ifdef USE_INSTANCING
+        na += instanceMatrix[3].x * 0.7;
+      #endif
+      vec3 objectNormal = vec3(cos(na) * normal.x - sin(na) * normal.z, normal.y, sin(na) * normal.x + cos(na) * normal.z);`);
+  };
+  m.customProgramCacheKey = () => 'fanblade';
+  return (fanBladeMat.m = m);
+}
+function makeCeilingFan() {
+  const g = new THREE.Group();
+  const rod = new THREE.Mesh(CylG(0.05, 0.05, 0.9, 6), lam(0x2a2624)); rod.position.y = 6.75; g.add(rod);
+  const hub = new THREE.Mesh(CylG(0.28, 0.22, 0.24, 10), lam(0x2a2624)); hub.position.y = 6.3; g.add(hub);
+  // Blades are one cross-shaped geometry so the spin is a single rotation.
+  const blades = new THREE.Mesh(fanBladeGeo(), fanBladeMat()); blades.position.y = 6.25; g.add(blades);
+  return g;
+}
+function fanBladeGeo() {
+  if (fanBladeGeo.g) return fanBladeGeo.g;
+  const a = new THREE.BoxGeometry(3.4, 0.04, 0.38), b = new THREE.BoxGeometry(0.38, 0.04, 3.4);
+  const pos = [], nor = [], idx = [];
+  for (const gg of [a, b]) {
+    const o = pos.length / 3;
+    pos.push(...gg.attributes.position.array); nor.push(...gg.attributes.normal.array);
+    for (const i of gg.index.array) idx.push(i + o);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return (fanBladeGeo.g = g);
+}
+function addMug(g, x, y, z) {
+  const m = new THREE.Mesh(CylG(0.09, 0.08, 0.2, 8), lam(0xc0643c)); m.position.set(x, y + 0.1, z); g.add(m);
 }
 const SCREEN_TINTS = [0x2f6f9f, 0x3f8f6a, 0x9f5f2f, 0x5f5f9f, 0x8f8f3f];
 function makeCubicle(cfg) {
@@ -2692,22 +2794,54 @@ function makeDesk() {
   const g = new THREE.Group();
   const top = new THREE.Mesh(BoxG(4.4, 0.25, 2.2), wood(0xa87848));
   top.position.y = 1.4; g.add(top);
-  const legs = new THREE.Mesh(BoxG(4.0, 1.4, 1.8), wood(0x7c5a38));
-  legs.position.y = 0.7; g.add(legs);
-  const monitor = new THREE.Mesh(BoxG(1.3, 0.9, 0.12), lam(0x1c1e26));
-  monitor.position.set(0, 2.1, -0.3); g.add(monitor);
-  const screen = new THREE.Mesh(BoxG(1.16, 0.76, 0.02), lam(0x2f4a52));
-  screen.position.set(0, 2.1, -0.23); g.add(screen);
+  // Two drawer pedestals and a modesty panel instead of one solid block.
+  const ped = wood(0x7c5a38), front = wood(0xb07a44), ink = lam(0x2a2624);
+  for (const s of [-1, 1]) {
+    const p = new THREE.Mesh(BoxG(1.1, 1.28, 1.9), ped); p.position.set(s * 1.55, 0.64, 0); g.add(p);
+    for (let i = 0; i < 3; i++) {
+      const d = new THREE.Mesh(BoxG(0.96, 0.36, 0.04), front); d.position.set(s * 1.55, 1.08 - i * 0.41, 0.96); g.add(d);
+      const h = new THREE.Mesh(BoxG(0.3, 0.04, 0.05), ink); h.position.set(s * 1.55, 1.1 - i * 0.41, 0.99); g.add(h);
+    }
+  }
+  const modesty = new THREE.Mesh(BoxG(2.0, 0.9, 0.06), ped); modesty.position.set(0, 0.9, -0.8); g.add(modesty);
+  const monitor = new THREE.Mesh(BoxG(1.3, 0.8, 0.1), lam(0x1c1e26));
+  monitor.position.set(-0.4, 2.1, -0.3); g.add(monitor);
+  const screen = new THREE.Mesh(PlaneG(1.18, 0.68), screenMat());
+  screen.position.set(-0.4, 2.1, -0.245); g.add(screen);
+  const mon2 = new THREE.Mesh(BoxG(0.9, 0.56, 0.08), lam(0x1c1e26));
+  mon2.position.set(0.95, 2.0, -0.25); mon2.rotation.y = -0.3; g.add(mon2);
+  const scr2 = new THREE.Mesh(PlaneG(0.8, 0.46), screenMat());
+  scr2.position.set(0.94, 2.0, -0.205); scr2.rotation.y = -0.3; g.add(scr2);
+  for (const x of [-0.4, 0.95]) {
+    const neck = new THREE.Mesh(BoxG(0.08, 0.36, 0.06), ink); neck.position.set(x, 1.68, -0.32); g.add(neck);
+  }
+  const kb = new THREE.Mesh(BoxG(0.9, 0.03, 0.28), lam(0xe8dcc6)); kb.position.set(-0.3, 1.54, 0.3); g.add(kb);
+  addMug(g, 1.4, 1.52, 0.45);
+  const papers = new THREE.Mesh(BoxG(0.6, 0.1, 0.8), lam(0xf1e6d2)); papers.position.set(-1.6, 1.58, 0.3); papers.rotation.y = 0.12; g.add(papers);
   g.userData.radius = 2.9;
   g.userData.paper = true;
   return g;
+}
+// Five faceted clumps in two sage greens instead of one or three smooth balls. A
+// low-subdivision icosahedron reads as leaves at a glance for about the same
+// triangle count as the 8x8 spheres it replaces.
+function addLeafClumps(g, s, y0) {
+  const L = [[0, 0.9, 0, 0.75, 0], [0.45, 0.55, 0.2, 0.55, 1], [-0.42, 0.6, -0.1, 0.55, 1],
+             [0.1, 0.45, -0.45, 0.5, 0], [-0.15, 1.45, 0.1, 0.48, 1]];
+  const mats = [swayMat(0x4f7444), swayMat(0x6f8f58)];
+  for (const [x, y, z, r, k] of L) {
+    // One unit clump scaled per leaf, so every plant shares two batches at most.
+    const l = new THREE.Mesh(_geo(THREE.IcosahedronGeometry, 'ico', [1, 1]), mats[k]);
+    l.position.set(x * s, y0 + y * s, z * s); l.scale.set(r * s, r * s * 1.15, r * s);
+    l.rotation.set(x * 3, z * 5, 0); g.add(l);
+  }
 }
 function makePlant() {
   const g = new THREE.Group();
   const pot = new THREE.Mesh(CylG(0.6, 0.45, 0.9, 10), clay(0xb5502a));
   pot.position.y = 0.45; g.add(pot);
-  const leaf = new THREE.Mesh(SphG(1.0, 8, 8), lam(0x3f8f4a));
-  leaf.position.y = 1.7; leaf.scale.y = 1.4; g.add(leaf);
+  const rim = new THREE.Mesh(CylG(0.68, 0.66, 0.14, 10), clay(0xb5502a)); rim.position.y = 0.88; g.add(rim);
+  addLeafClumps(g, 1.0, 1.0);
   g.userData.radius = 1.2;
   return g;
 }
@@ -2740,11 +2874,7 @@ function makeBigPlant() {
   pot.position.y = 0.6; g.add(pot);
   const trunk = new THREE.Mesh(CylG(0.12, 0.16, 1.4, 8), wood(0x6b4a2f));
   trunk.position.y = 1.7; g.add(trunk);
-  for (let i = 0; i < 4; i++) {
-    const blob = new THREE.Mesh(SphG(0.9 + Math.random()*0.3, 8, 8), lam(0x3f8f4a + i*0x030a03));
-    blob.position.set((Math.random()-0.5)*1.1, 2.4 + Math.random()*0.8, (Math.random()-0.5)*1.1);
-    g.add(blob);
-  }
+  addLeafClumps(g, 1.35, 1.7);
   g.userData.radius = 1.2;
   return g;
 }
@@ -4412,7 +4542,7 @@ function makeTree(scale) {
   const greens = [0x4f7f3a, 0x5c8f42, 0x447032];
   for (let i = 0; i < 3; i++) {
     const r = (1.5 - i * 0.28) * s;
-    const b = new THREE.Mesh(SphG(r, 8, 6), lam(greens[i]));
+    const b = new THREE.Mesh(SphG(r, 8, 6), swayMat(greens[i], 0.6));
     b.position.set((Math.random() - 0.5) * 0.7 * s, (3.1 + i * 0.95) * s, (Math.random() - 0.5) * 0.7 * s);
     b.scale.y = 0.82; g.add(b);
   }
@@ -5728,7 +5858,7 @@ function makeBenchRun() {
   }
   // Every monitor is the same cool blue on purpose. A sea of identical screens
   // reads better at distance than five tints do, and costs one material.
-  const screenMat = glowMat(0x2f6f9f, 1.9);
+  const screenMat = window.screenMat();
   const shirts = [0xf0f2f4, 0x5b6c8f, 0xc76b8a];
   for (let k = 0; k < 4; k++) {
     const s = k < 2 ? -1 : 1;                 // two facing each way across the spine
@@ -5806,12 +5936,7 @@ function makeInfieldPlant() {
   const g = new THREE.Group();
   const pot = new THREE.Mesh(CylG(0.7, 0.55, 1.2, 10), clay(0x9c6b4a));
   pot.position.y = 0.6; g.add(pot);
-  const leaf = lam(0x3f8f4a);
-  for (let i = 0; i < 3; i++) {
-    const b = new THREE.Mesh(SphG(1.0, 8, 6), leaf);
-    b.position.set((i - 1) * 0.72, 2.05 + (i === 1 ? 0.65 : 0), (i - 1) * 0.42);
-    g.add(b);
-  }
+  addLeafClumps(g, 1.3, 1.2);
   return g;
 }
 
@@ -6382,6 +6507,16 @@ function buildScene(mapKey) {
     blending: THREE.AdditiveBlending, color: new THREE.Color(L.lamp[0]).multiplyScalar(L.pool)
   }) : null;
   const poolR = mapKey === 'carpark' ? 18 : mapKey === 'startup' ? 13 : 16;
+  flickerLight = null;
+  // Slow ceiling fans between the warehouse high-bays.
+  if (mapKey === 'warehouse') {
+    const fanStep = Math.max(8, Math.floor(lampStep / 3));
+    for (let i = Math.floor(fanStep / 2); i < WP_COUNT; i += fanStep) {
+      const p = waypoints[i], fan = makeCeilingFan();
+      fan.position.set(p.x, 0, p.z);
+      batcher.add(fan, 'lamp' + Math.floor(i / CHUNK));
+    }
+  }
   for (let i = 0; outdoor ? false : i < WP_COUNT; i += lampStep) {
     const p = waypoints[i];
     // Fixture geometry is static, so it goes into the instanced batches rather
@@ -6404,6 +6539,7 @@ function buildScene(mapKey) {
       lightAcc -= 1;
       const pl = new THREE.PointLight(L.lamp[0], L.lamp[1], L.lamp[2], 2);
       pl.position.set(p.x, 5.2, p.z); scene.add(pl);
+      if (mapKey === 'carpark' && !flickerLight && i > WP_COUNT * 0.3) { flickerLight = pl; pl.userData.base = pl.intensity; }
     }
   }
 
@@ -8492,6 +8628,12 @@ function animate() {
   const dt = rdt * tScale;
   elapsed += dt; frame++;
   ambientTime.value = elapsed;
+  if (screenMat.m) screenMat.m.map.offset.y = (elapsed * 0.015) % 1;
+  if (flickerLight) {
+    // A tired tube on Level -2: mostly steady, with a stutter every few seconds.
+    const f = elapsed % 5.3;
+    flickerLight.intensity = flickerLight.userData.base * (f < 0.5 && Math.sin(f * 90) > 0 ? 0.15 : 1);
+  }
 
   if (mode === 'title' || mode === 'menu') {
     if (menuRoomKind === 'break') {
