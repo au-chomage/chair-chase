@@ -2140,8 +2140,12 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
     hair.position.set(0, headY, headZ - 0.01 * sc); g.add(hair);
   }
   if (rider && !cfg.cap) {
-    const fr = new THREE.Mesh(partG(0.5, 0.12, 0.2, 0.06, lod && 2), lam(cfg.hair || 0x3a2a1a));
-    fr.position.set(0.04, headY + 0.22, headZ + 0.17); fr.rotation.set(-0.5, 0, -0.12); g.add(fr);
+    // The fringe is a second, thin shell over the front of the crown rather than
+    // a block, so it follows the head instead of sitting on it like a bar.
+    // Tipped a little to one side for a parting.
+    const fr = new THREE.Mesh(SphG(hr * 1.1, lod ? 10 : 16, lod ? 4 : 6, Math.PI / 2 - 0.95, 1.9, 0, 0.78), lam(cfg.hair || 0x3a2a1a));
+    fr.rotation.set(0.05, 0, -0.14);
+    fr.position.set(0, headY, headZ); g.add(fr);
   }
   if (cfg.cap) {
     // A real dome now. The old cylinder was shorter than the head, so the scalp
@@ -2155,11 +2159,14 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
   }
   if (cfg.headphones) {
     const hp = lam(0xf5b301);
-    const band = new THREE.Mesh(BoxG(0.56, 0.07, 0.14), hp);
-    band.position.set(0, headY + 0.34, headZ); g.add(band);
+    // An arched band that hugs the head (or the cap) between the ear cups. It
+    // used to be a flat bar floating above the crown.
+    const band = new THREE.Mesh(TorusG(0.34, 0.045, 6, 18, Math.PI), hp);
+    band.scale.y = 1.18;
+    band.position.set(0, headY, headZ); g.add(band);
     for (const s of [-1, 1]) {
       const ear = new THREE.Mesh(SphG(0.12, 8, 8), hp);
-      ear.position.set(s * 0.3, headY, headZ); g.add(ear);
+      ear.position.set(s * 0.32, headY, headZ); g.add(ear);
     }
   }
   if (cfg.airpods) {
@@ -2323,7 +2330,10 @@ function buildStanding(cfg, pose, lod) {
     hip.userData.anim = true;
     g.add(hip); legs.push(hip);
   }
-  add(BoxG(0.9, 0.12, 0.42), lam(0x201d18), 0, 1.55, 0);
+  // Hips in the trouser colour, rounded like everything else, closing the gap
+  // between the legs and the shirt. (This used to be a hard dark belt box that
+  // stuck out past the rounded body as a slab.)
+  add(partG(0.86, 0.34, 0.42, 0.14, lod), pants, 0, 1.55, 0);
   add(partG(0.95, 1.05, 0.5, 0.2, lod), shirt, 0, 2.12, 0);
   if (cfg.vest) {
     add(partG(1.03, 0.86, 0.56, 0.2, lod), cloth(cfg.vest), 0, 2.05, 0);
@@ -5413,7 +5423,7 @@ const DRILL_SHIRTS = [0xdfe3e8, 0x5b6c8f];
 const DRILL_PARTS = [
   { key: 'legs',  geo: () => RBoxG(0.31, 1.42, 0.33, 0.12, 3), mat: () => cloth(0x3a3f4d), per: 2 },
   { key: 'shoes', geo: () => BoxG(0.3, 0.17, 0.52),          mat: () => lam(0x2a2420),   per: 2 },
-  { key: 'belt',  geo: () => BoxG(0.9, 0.12, 0.42),          mat: () => lam(0x201d18),   per: 1 },
+  { key: 'belt',  geo: () => RBoxG(0.86, 0.34, 0.42, 0.14, 3), mat: () => cloth(0x3a3f4d), per: 1 },
   { key: 'hands', geo: () => SphG(0.115, 6, 4),              mat: () => lam(DEFAULT_SKIN), per: 2 },
   { key: 'neck',  geo: () => CylG(0.13, 0.15, 0.22, 8),      mat: () => lam(DEFAULT_SKIN), per: 1 },
   { key: 'head',  geo: () => SphG(0.31, 12, 9),              mat: () => faceMat({}),     per: 1 },
