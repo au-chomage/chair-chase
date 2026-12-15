@@ -2475,9 +2475,9 @@ function buildSpectator(cfg, type) {
 // small version of the racing ergo chair. CUBE_SCALE brings both down from
 // racing scale to the size the cubicle furniture was built at.
 const CUBE_SCALE = 0.74;
-function makeSeated(cfg) {
+function makeSeated(cfg, lod) {
   const g = new THREE.Group();
-  const r = buildRider(cfg, 2);
+  const r = buildRider(cfg, lod === undefined ? 2 : lod);
   r.scale.setScalar(CUBE_SCALE);
   // Hands forward on the keyboard rather than resting on the armrests.
   r.userData.arms[0].rotation.set(-0.5, 0, 0.12); r.userData.arms[1].rotation.set(-0.5, 0, -0.12);
@@ -2608,10 +2608,12 @@ function addMug(g, x, y, z) {
   const m = new THREE.Mesh(CylG(0.09, 0.08, 0.2, 8), lam(0xc0643c)); m.position.set(x, y + 0.1, z); g.add(m);
 }
 const SCREEN_TINTS = [0x2f6f9f, 0x3f8f6a, 0x9f5f2f, 0x5f5f9f, 0x8f8f3f];
-function makeCubicle(cfg) {
+// lod defaults to far detail, for the hundred-odd cubicles batched along a map.
+// The map preview on the menu is seen up close, so it asks for full detail.
+function makeCubicle(cfg, lod) {
   const g = new THREE.Group();
-  g.add(makeTaskChair());
-  g.add(makeSeated(cfg));
+  g.add(makeTaskChair(undefined, lod));
+  g.add(makeSeated(cfg, lod));
   const desk = makeCubicleDesk(SCREEN_TINTS[Math.floor(Math.random() * SCREEN_TINTS.length)]);
   desk.position.z = 1.2; g.add(desk);
   g.traverse(o => { if (o.isMesh) o.castShadow = false; });
@@ -4212,7 +4214,7 @@ function mapDiorama(key) {
   const g = new THREE.Group();
   if (key === 'office') {
     // A cubicle, worker and all, exactly as they line the Open Office.
-    const cub = makeCubicle(SPECTATORS[2]); cub.scale.setScalar(1.15); cub.position.set(-0.7, 0, -0.6); g.add(cub);
+    const cub = makeCubicle(SPECTATORS[2], 0); cub.scale.setScalar(1.15); cub.position.set(-0.7, 0, -0.6); g.add(cub);
     const pl = makePlant(); pl.position.set(1.5, 0, 0.5); g.add(pl);
   } else if (key === 'startup') {
     const a = makeArcade(); a.scale.setScalar(0.7); a.position.set(-1.3, 0, -0.3); a.rotation.y = 0.5; g.add(a);
