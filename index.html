@@ -1493,8 +1493,8 @@ function pickRivalNames(n) {
   return Array.from({ length: n }, (_, i) => names[i] + ' from ' + depts[i]);
 }
 const MAPS = {
-  office: { surface:'carpet', name:'Open Office', desc:'Tall sweeping open-plan circuit', floor:0xa9937b, wall:0xd9b98a, road:0x9a8a7c,
-            ceil:'#dac29f', lightTile:'#ffdea8', sky:0xf2d2a8, fog:0xf2d2a8,
+  office: { surface:'carpet', name:'Open Office', desc:'Tall sweeping open-plan circuit', floor:0xb3a089, wall:0xd9b98a, road:0x9a8a7c,
+            ceil:'#e3cfae', lightTile:'#ffe2b0', sky:0xf2d2a8, fog:0xf2d2a8,
             path:[
       [26.8,-112.2], [-4,-111.1], [-32.6,-110.7], [-47.6,-109],
       [-56.9,-105.7], [-62,-100.7], [-65.5,-95.6], [-69,-90.5],
@@ -1564,12 +1564,12 @@ const LIGHTING = {
   // pendants, and `grade` feeds the composite pass (lift, gain, vignette, saturation).
   office: {
     // Late afternoon: low amber sun, peach haze and warm pendant pools, so the
-    // home map reads as the cosiest room in the building.
-    fog:[70, 260], fogCol:0xeecda2, sky:0xeecda2,
-    hemi:[0xffdfb4, 0x5a4333, 0.49], amb:[0xffe4c5, 0.096],
-    sun:[0xffb66c, 0.64], lamp:[0xffbf76, 0.91, 41], lampDiv:5,
-    fill:0xa9b2d0, ceilMul:0.86, pool:0.75,
-    grade:{ lift:[0.008, 0.0052, 0.0068], gain:[1.024, 1, 0.963], vig:0.244, sat:1.04 }
+    // home map reads as the cosiest room in the building. Kept at its PR 5 values
+    // (Ayush found the softer warm pass too warm here), so no fill, ceiling,
+    // pool or grade overrides.
+    fog:[70, 260], fogCol:0xf0cfa4, sky:0xf0cfa4,
+    hemi:[0xffe2b8, 0x5a4636, 0.5], amb:[0xffe6c8, 0.10],
+    sun:[0xffb870, 0.62], lamp:[0xffc27a, 0.85, 42], lampDiv:5
   },
   warehouse: {
     // Still industrial and brighter than the office, but the high-bays run a
@@ -1833,7 +1833,7 @@ let flickerLight = null;
 // every mote into a 60-unit box around the camera, so the field follows you round
 // the lap without ever being rebuilt or popping.
 function makeMotes(L) {
-  const N = MOBILE_GPU ? 450 : 900, H = L.outdoor ? 9 : 6.5, pos = new Float32Array(N * 3);
+  const N = MOBILE_GPU ? 160 : 320, H = L.outdoor ? 9 : 6.5, pos = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) {
     pos[i * 3] = Math.random() * 60; pos[i * 3 + 1] = Math.random() * H; pos[i * 3 + 2] = Math.random() * 60;
   }
@@ -1845,8 +1845,8 @@ function makeMotes(L) {
   g.fillStyle = rg; g.fillRect(0, 0, 32, 32);
   const dark = L.ceilDim || (L.sun[1] < 0.3);
   const mat = new THREE.PointsMaterial({
-    size: L.outdoor ? 0.16 : 0.12, map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: dark ? 0.8 : 0.5, color: new THREE.Color(L.lamp[0])
+    size: L.outdoor ? 0.12 : 0.1, map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, opacity: dark ? 0.35 : 0.22, color: new THREE.Color(L.lamp[0])
   });
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = ambientTime;
