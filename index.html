@@ -2748,48 +2748,142 @@ function applyTints(im, cols) {
   im.instanceColor.needsUpdate = true;
 }
 
-// Hair is built from four shared shapes, so a crowd of mixed haircuts costs one
-// instanced batch per shape, not one per person:
-//   cap    a sphere cap tipped backwards, high over the forehead and down to the
-//          nape. Everyone with hair has it; it is the whole of a short cut.
-//   shell  a band round the back and sides with the face left open, down to
-//          the jaw. On its own that is a bob.
-//   panel  a rounded slab hanging down the back from the shell: long hair.
-//   knot   a small sphere: a bun on top, or stretched into a ponytail.
-// Curly hair is the cap (and for women the shell) scaled up into a fuller shape.
-// Beards are a band of the same lower face in the hair colour.
+// Hair is a handful of shared shapes, one per haircut, so a crowd of mixed
+// haircuts costs one instanced batch per cut, not one per person.
+//
+// Each cut is a shell over the head built from a hairline: for every direction
+// round the head, how far down the hair comes. That is what makes it read as
+// hair rather than a bowl. The old cap was a sphere tipped backwards, so its
+// edge was one straight diagonal line from brow to nape, it sat on the head
+// like a helmet with a hard ledge all round, and the ears poked through it.
+// Now the hairline curves: high at the forehead, a sweep of fringe to one side,
+// up and over the ears, a sideburn in front of them, down to the nape. Short
+// cuts thin out to nothing at the hairline so they blend into the scalp, and
+// the longer cuts hang straight down past the jaw like real hair instead of
+// following the skull inwards.
+//
+//   short   men's cut with a side-swept fringe. Also what a rider keeps under a cap.
+//   pulled  scraped back off the face: under a bun or a ponytail.
+//   curlyM  short and full, with a lumpy curl surface.
+//   curlyF  curls down to the jaw, framing the face.
+//   bob     jaw length, with a fringe, hanging straight with a little flare.
+//   long    the bob's shape down past the jaw, plus a panel down the back.
+// Plus a knot (a bun, or stretched into a ponytail) and a beard band.
 // hairStyle: short (default) | curly | bald | bob | long | pony | bun
-const HAIR_OPEN = 2.1;   // radians of face left uncovered by the shell
+const HAIR_R = 0.31;     // the head sphere these shells are built round
+const HAIR_CUTS = {
+  // keys: [angle round from the face (0) to the back (PI), lowest elevation of the hair]
+  short:  { keys: [[0, 0.44], [0.6, 0.4], [1.05, 0.26], [1.17, 0.02], [1.33, 0.02], [1.45, 0.24], [1.8, 0.24], [2.25, -0.12], [Math.PI, -0.44]],
+            thick: 0.07, crown: 0.06, swoop: -0.2, taper: true },
+  pulled: { keys: [[0, 0.52], [0.7, 0.42], [1.2, 0.26], [1.85, 0.24], [2.3, -0.12], [Math.PI, -0.4]],
+            thick: 0.05, crown: 0.04, swoop: 0, taper: true },
+  curlyM: { keys: [[0, 0.46], [0.7, 0.4], [1.15, 0.24], [1.8, 0.22], [2.3, -0.1], [Math.PI, -0.36]],
+            thick: 0.12, crown: 0.07, swoop: 0, taper: true, curl: 0.045 },
+  curlyF: { keys: [[0, 0.36], [0.72, 0.34], [0.95, 0.05], [1.12, -0.5], [Math.PI, -0.6]],
+            thick: 0.16, crown: 0.06, swoop: -0.06, flare: 0.22, curl: 0.05 },
+  bob:    { keys: [[0, 0.3], [0.72, 0.3], [0.92, 0.05], [1.08, -0.55], [Math.PI, -0.62]],
+            thick: 0.08, crown: 0.05, swoop: -0.1, flare: 0.14 },
+  long:   { keys: [[0, 0.34], [0.72, 0.32], [0.92, 0.05], [1.08, -0.72], [Math.PI, -0.95]],
+            thick: 0.08, crown: 0.05, swoop: -0.08, flare: 0.08 }
+};
+function hairCut(cfg) {
+  const s = cfg.hairStyle || 'short';
+  if (s === 'curly') return cfg.fem ? 'curlyF' : 'curlyM';
+  if (s === 'bun' || s === 'pony') return 'pulled';
+  return HAIR_CUTS[s] ? s : 'short';
+}
+const _hairGeo = {};
+function hairGeo(cut, lod) {
+  lod = lod || 0;
+  const key = cut + lod;
+  if (_hairGeo[key]) return _hairGeo[key];
+  const P = HAIR_CUTS[cut], R = HAIR_R;
+  const W = [P.curl ? 40 : 32, 20, 12][lod], H = [11, 6, 4][lod];
+  const smooth = t => t * t * (3 - 2 * t);
+  const hairline = phi => {
+    const a = Math.abs(phi), K = P.keys;
+    let e = K[K.length - 1][1];
+    for (let k = 1; k < K.length; k++) {
+      if (a <= K[k][0]) { const t = (a - K[k - 1][0]) / (K[k][0] - K[k - 1][0]); e = K[k - 1][1] + (K[k][1] - K[k - 1][1]) * smooth(t); break; }
+    }
+    // The fringe sweeps down over one brow.
+    return e + P.swoop * Math.exp(-Math.pow((phi - 0.35) / 0.42, 2));
+  };
+  // A point of the shell, `inset` of the hair's thickness in from the outside.
+  const point = (phi, e, e0, inset, out) => {
+    let th = P.thick + P.crown * Math.max(0, Math.sin(e)) ** 2;
+    if (P.curl) th += P.curl * (0.6 * Math.sin(6 * phi + 1.3) * Math.sin(7 * e + 0.4) + 0.4 * Math.sin(10 * phi) * Math.cos(9 * e));
+    // Short cuts thin out to the scalp at the hairline.
+    if (P.taper) th *= smooth(Math.min(1, Math.max(0, (e - e0) / 0.3)));
+    const r = R * (1.012 + th * (1 - inset));
+    let h, y;
+    if (P.flare !== undefined && e < 0) {
+      // Below the widest point long hair hangs down rather than curling under.
+      h = R * (1.012 + th * (1 - inset)) * (1 + P.flare * -e * 0.5) - (inset ? R * 0.02 : 0);
+      y = R * Math.sin(e) * 1.05;
+    } else { h = r * Math.cos(e); y = r * Math.sin(e); }
+    out.push(h * Math.sin(phi), y, h * Math.cos(phi));
+  };
+  const pos = [], idx = [];
+  // Outer surface: a pole at the crown, then rings that follow the hairline.
+  // Columns wrap round with no seam, so the shading has no crease down the back.
+  const shell = inset => {
+    const base = pos.length / 3;
+    point(0, Math.PI / 2, 0, inset, pos);
+    for (let i = 1; i <= H; i++) for (let j = 0; j < W; j++) {
+      const phi = -Math.PI + (j / W) * Math.PI * 2, e0 = hairline(phi);
+      point(phi, Math.PI / 2 - (Math.PI / 2 - e0) * (i / H), e0, inset, pos);
+    }
+    const v = (i, j) => base + 1 + (i - 1) * W + (j % W);
+    const tri = (a, b, c) => inset ? idx.push(a, b, c) : idx.push(a, c, b);
+    for (let j = 0; j < W; j++) tri(base, v(1, j + 1), v(1, j));
+    for (let i = 1; i < H; i++) for (let j = 0; j < W; j++) {
+      tri(v(i, j), v(i, j + 1), v(i + 1, j)); tri(v(i, j + 1), v(i + 1, j + 1), v(i + 1, j));
+    }
+    return v;
+  };
+  const vo = shell(0);
+  // Hair that hangs below the head has an underside you can see from the
+  // front, so it gets an inside surface and a closed edge. Short cuts end on
+  // the scalp and need neither.
+  if (P.flare !== undefined && lod < 2) {
+    const vi = shell(1);
+    for (let j = 0; j < W; j++) idx.push(vo(H, j), vi(H, j), vo(H, j + 1), vo(H, j + 1), vi(H, j), vi(H, j + 1));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return (_hairGeo[key] = g);
+}
 function hairMesh(geo, cfg) {
   const m = new THREE.Mesh(geo, lam(cfg.hair || 0x3a2a1a));
   m.userData.hair = cfg.hair || 0x3a2a1a;   // tagSkin turns this into an instance colour
   return m;
 }
+// Styles whose hair comes down over the ears, so the head leaves them off.
+const hairHidesEars = cfg => ['bob', 'long'].includes(cfg.hairStyle) || (cfg.hairStyle === 'curly' && cfg.fem);
 function addHeadgear(g, cfg, headY, headZ, headR, opts) {
-  const hr = headR || 0.3, sc = hr / 0.3, rider = opts && opts.fringe, lod = (opts && opts.lod) || 0;
-  const style = cfg.hairStyle || 'short', curly = style === 'curly';
+  const hr = headR || HAIR_R, sc = hr / HAIR_R, lod = (opts && opts.lod) || 0;
+  const style = cfg.hairStyle || 'short';
   const seg = (a, b, c) => lod === 2 ? a : lod ? b : c;
-  // Under a cap only the riders keep hair: the chase camera is close enough to
-  // see the nape, and for a crowd it would just be one more instanced batch.
-  if (style !== 'bald' && (!cfg.cap || (rider && !lod))) {
-    const hair = hairMesh(SphG(hr * 1.09, seg(8, 10, 14), seg(5, 6, 9), 0, Math.PI * 2, 0, Math.PI * 0.55), cfg);
-    hair.rotation.x = -0.55;
-    hair.position.set(0, headY, headZ - 0.01 * sc);
-    if (curly) { hair.scale.set(1.24, 1.2, 1.22); hair.position.y += 0.05 * sc; hair.position.z -= 0.04 * sc; }
+  // Under a cap only close-up figures keep hair: the chase camera is close
+  // enough to see the nape, and for a crowd it would be one more batch.
+  if (style !== 'bald' && (!cfg.cap || !lod)) {
+    // Crowds get two cuts, short and hanging, so a stand of mixed haircuts is
+    // two instanced batches. Curls there are the same shape scaled up fuller.
+    let cut = cfg.cap ? 'short' : hairCut(cfg), full = 1;
+    if (lod && cut !== 'short' && cut !== 'bob') {
+      if (cut.startsWith('curly')) full = 1.12;
+      cut = cut === 'curlyM' || cut === 'pulled' ? 'short' : 'bob';
+    }
+    const hair = hairMesh(hairGeo(cut, lod), cfg);
+    hair.position.set(0, headY, headZ); hair.scale.setScalar(sc * full);
     g.add(hair);
-  }
-  // Bob, long hair and women's curls frame the face down to the jaw. The shell
-  // stops above the brim of a cap, so it shows under one too.
-  if (style === 'bob' || style === 'long' || (curly && cfg.fem)) {
-    const sh = hairMesh(SphG(hr * 1.1, seg(8, 12, 18), seg(4, 5, 7), Math.PI / 2 + HAIR_OPEN / 2, Math.PI * 2 - HAIR_OPEN,
-                             Math.PI * 0.3, Math.PI * (style === 'bob' ? 0.4 : 0.42)), cfg);
-    sh.position.set(0, headY, headZ);
-    if (curly) { sh.scale.set(1.22, 1.1, 1.2); sh.position.z -= 0.03 * sc; }
-    g.add(sh);
   }
   if (style === 'long') {
     const pn = hairMesh(lod === 2 ? BoxG(0.52, 0.86, 0.16) : RBoxG(0.52, 0.86, 0.16, 0.08, lod ? 3 : 4), cfg);
-    pn.position.set(0, headY - 0.44 * sc, headZ - 0.22 * sc); pn.rotation.x = 0.1;
+    pn.position.set(0, headY - 0.44 * sc, headZ - 0.24 * sc); pn.rotation.x = 0.1;
     pn.scale.setScalar(sc); pn.userData.panel = true;
     g.add(pn);
   }
@@ -2807,7 +2901,7 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
       const tail = hairMesh(kg, cfg);
       tail.scale.set(0.75 * sc, 1.9 * sc, 0.75 * sc); tail.position.y = -0.22 * sc;
       pv.add(tail); g.add(pv);
-      if (rider) { pv.userData.anim = true; g.userData.pony = pv; }
+      pv.userData.anim = true; g.userData.pony = pv;
     }
   }
   if (cfg.beard) {
@@ -2815,14 +2909,6 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
     const bd = hairMesh(SphG(hr * 1.045, seg(8, 10, 16), seg(3, 4, 5), Math.PI / 2 - 1.3, 2.6, Math.PI * 0.6, Math.PI * 0.26), cfg);
     bd.position.set(0, headY, headZ);
     g.add(bd);
-  }
-  if (rider && !cfg.cap && style !== 'bald' && !curly) {
-    // The fringe is a second, thin shell over the front of the crown rather than
-    // a block, so it follows the head instead of sitting on it like a bar.
-    // Tipped a little to one side for a parting.
-    const fr = hairMesh(SphG(hr * 1.1, lod ? 10 : 16, lod ? 4 : 6, Math.PI / 2 - 0.95, 1.9, 0, 0.78), cfg);
-    fr.rotation.set(0.05, 0, -0.14);
-    fr.position.set(0, headY, headZ); g.add(fr);
   }
   if (cfg.cap) {
     // A real dome now. The old cylinder was shorter than the head, so the scalp
@@ -2849,12 +2935,15 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
   if (cfg.airpods) {
     // Deliberately not the over-ear pair: a small stud and stem reads as AirPods
     // at a glance and keeps Warehouse Pro's headphones distinct.
+    // The bud sits in the ear, below the hairline, with the stem hanging out
+    // from it. (They used to sit higher and further in, and the top of each bud
+    // stuck out of the hair over the ear as a white block.)
     const bud = lam(0xf6f5f1);
     for (const sd of [-1, 1]) {
-      const b = new THREE.Mesh(BoxG(0.09, 0.12, 0.09), bud);
-      b.position.set(sd * 0.29, headY + 0.03, headZ + 0.01); g.add(b);
-      const stem = new THREE.Mesh(BoxG(0.05, 0.15, 0.05), bud);
-      stem.position.set(sd * 0.29, headY - 0.08, headZ + 0.03); g.add(stem);
+      const b = new THREE.Mesh(SphG(0.042, 8, 6), bud);
+      b.position.set(sd * 0.335, headY - 0.01, headZ + 0.025); g.add(b);
+      const stem = new THREE.Mesh(CylG(0.018, 0.018, 0.12, 6), bud);
+      stem.position.set(sd * 0.33, headY - 0.075, headZ + 0.045); stem.rotation.z = sd * 0.12; g.add(stem);
     }
   }
   // Glasses are painted on the face texture (see faceMat).
@@ -2915,14 +3004,14 @@ function personHead(parent, cfg, y, z, lod) {
   head.add(face);
   // Kept so the racer's animation can swap expressions (see setFace).
   head.userData.face = face; face.userData.faceCfg = cfg;
-  if (!lod) {
+  if (!lod && !hairHidesEars(cfg)) {
     const skin = lam(cfg.skin || DEFAULT_SKIN);
     for (const s of [-1, 1]) {
       const ear = new THREE.Mesh(SphG(0.07, 8, 6), skin);
       ear.scale.set(0.6, 1, 0.8); ear.position.set(s * 0.3, -0.01, 0); head.add(ear);
     }
   }
-  addHeadgear(head, cfg, 0, 0, 0.31, { fringe: true, lod });
+  addHeadgear(head, cfg, 0, 0, 0.31, { lod });
   // Long hair falls onto the back, so it hangs from the body rather than
   // turning with the head.
   const pn = head.children.find(o => o.userData.panel);
@@ -3362,7 +3451,10 @@ function makeCubicle(cfg, lod) {
   g.add(makeTaskChair(undefined, lod));
   g.add(makeSeated(cfg, lod));
   const desk = makeCubicleDesk(SCREEN_TINTS[Math.floor(Math.random() * SCREEN_TINTS.length)]);
-  desk.position.z = 1.2; g.add(desk);
+  // Turned to face the worker: keyboard and screen towards them, the partition
+  // on the far side. It used to face away, so the partition stood where their
+  // knees go and their shins and shoes came out through the front of it.
+  desk.position.z = 1.2; desk.rotation.y = Math.PI; g.add(desk);
   g.traverse(o => { if (o.isMesh) o.castShadow = false; });
   return g;
 }
@@ -3428,7 +3520,9 @@ function buildErgoChair(g, color, base, lod) {
   const top = new THREE.Mesh(partG(1.5, 0.12, 0.14, 0.05, lod), frame); top.position.set(0, 2.86, -0.74); g.add(top);
   const lum = new THREE.Mesh(partG(1.28, 0.16, 0.16, 0.06, lod), frame); lum.position.set(0, 1.56, -0.6); g.add(lum);
   // the spine that carries the back, visible from behind, and its tilt knob
-  const spine = new THREE.Mesh(partG(0.22, 0.7, 0.1, 0.04, lod), frame); spine.position.set(0, 1.3, -0.74); spine.rotation.x = 0.35; g.add(spine);
+  // It runs from under the back of the seat up behind the backrest. It used
+  // to be tipped the other way, so it hung off the back in mid-air.
+  const spine = new THREE.Mesh(partG(0.22, 0.7, 0.1, 0.04, lod), frame); spine.position.set(0, 1.24, -0.62); spine.rotation.x = -0.57; g.add(spine);
   if (lod !== 2) { const knob = new THREE.Mesh(CylG(0.09, 0.09, 0.1, lod ? 6 : 10), trim); knob.rotation.z = Math.PI / 2; knob.position.set(0.3, 1.0, -0.2); g.add(knob); }
   for (const s of [-1, 1]) {
     const ar = new THREE.Mesh(partG(0.16, 0.1, 0.7, 0.04, lod), trim); ar.position.set(s*0.8, 1.5, 0.02); g.add(ar);
@@ -6392,10 +6486,9 @@ const DRILL_PARTS = [
   { key: 'neck',  geo: () => CylG(0.13, 0.15, 0.22, 8),      mat: () => lam(0xffffff), per: 1, tint: 'skin' },
   { key: 'head',  geo: () => SphG(0.31, 12, 9),              mat: () => faceMat({ skin: 0xffffff }), per: 1, tint: 'skin' },
   { key: 'headF', geo: () => SphG(0.31, 12, 9),              mat: () => faceMat({ skin: 0xffffff, fem: true }), per: 1, tint: 'skin' },
-  { key: 'hair',  geo: () => SphG(0.31 * 1.09, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), mat: () => lam(0xffffff), per: 1, tint: 'hair' },
-  // The women's hair: the shell that frames the face, and a bun.
-  { key: 'shell', geo: () => SphG(0.31 * 1.1, 12, 5, Math.PI / 2 + HAIR_OPEN / 2, Math.PI * 2 - HAIR_OPEN, Math.PI * 0.3, Math.PI * 0.42),
-    mat: () => lam(0xffffff), per: 1, tint: 'hair' },
+  { key: 'hair',  geo: () => hairGeo('short', 1), mat: () => lam(0xffffff), per: 1, tint: 'hair' },
+  // The women's hair: scraped back into a bun.
+  { key: 'shell', geo: () => hairGeo('pulled', 1), mat: () => lam(0xffffff), per: 1, tint: 'hair' },
   { key: 'knot',  geo: () => SphG(0.15, 8, 6),               mat: () => lam(0xffffff), per: 1, tint: 'hair' }
 ];
 
@@ -6474,7 +6567,7 @@ function triggerFireDrill(p) {
   const OFF = {
     belt: fixed([0, 1.55, 0]), torso: fixed([0, 2.12, 0]),
     neck: fixed([0, 2.71, 0]), head: fixed([0, 2.98, 0]),
-    hair: fixed([0, 2.98, -0.01]).multiply(new THREE.Matrix4().makeRotationX(-0.55)),
+    hair: fixed([0, 2.98, 0]),
     shell: fixed([0, 2.98, 0]), knot: fixed([0, 3.18, -0.24])
   };
   const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -6540,7 +6633,7 @@ function triggerFireDrill(p) {
         const fem = crowd.people[k].fem;
         put('head', fem ? GONE : OUT.multiplyMatrices(BASE, OFF.head).clone());
         put('headF', fem ? OUT.multiplyMatrices(BASE, OFF.head).clone() : GONE);
-        put('hair', OUT.multiplyMatrices(BASE, OFF.hair).clone());
+        put('hair', fem ? GONE : OUT.multiplyMatrices(BASE, OFF.hair).clone());
         put('shell', fem ? OUT.multiplyMatrices(BASE, OFF.shell).clone() : GONE);
         put('knot', fem ? OUT.multiplyMatrices(BASE, OFF.knot).clone() : GONE);
 
