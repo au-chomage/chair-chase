@@ -1097,6 +1097,9 @@ const Sound = (() => {
   let roll, rollFilt, rollGain, rollVerb, rollAm, rollLfo, rollLfo2;
   let rollLvl = 0, rollCut = 0, rollRate = 0, surf = null, floorScale = 1;
   let verb, verbSend, chorus, kick, brush;
+  // The room itself: a quiet bed per map, the odd distant sound, and whatever
+  // machine you are driving past. See AMB below.
+  let crowdFilt, amb = null, ambMap = null, ambScale = 1, ambT = 2, ambLvl = 0, ambSwell = 0, ambBusy = 0;
   // ii-V-I-VI in C, a jazzy corporate-muzak turnaround.
   // walk[] is a proper walking bass line: root, chord tones, then a chromatic
   // approach note that leans into the next bar's root. It closes the loop, so
@@ -1145,6 +1148,153 @@ const Sound = (() => {
 
   // Tiny velocity jitter so repeated bars are not bit-identical.
   const hum = (v, amt) => v + (Math.random() - 0.5) * (amt || 0.1);
+  // ---------- ambience ----------
+  // Every map used to sound the same: the band, the castors and the effects, in
+  // a room with no air in it. This is the air. Three layers, all synthesised so
+  // there are no files to load:
+  //   bed    a filtered noise floor for the room (air handling, a big shed, a
+  //          concrete box, wind across a lawn), with a slow drift in level
+  //   shots  the odd distant event: a phone, keyboards, a reversing forklift,
+  //          a drip, a bird. Panned at random and sent to the reverb by an
+  //          amount that says how big the room is
+  //   near   the machine you are passing: copier, coffee, a humming rack, a
+  //          fountain. Loudness and pan follow where it is relative to you.
+  // It all sits well under the music. ?amb=0 turns it off, ?amb=150 is louder.
+  const AMB = {
+    office:    { noise: 'brown', cut: 420, lvl: 0.035, drift: 0.25, verb: 0.35, gap: [1.4, 3.6], shots: ['keys', 'keys', 'phone', 'keys', 'mug', 'stapler'] },
+    warehouse: { noise: 'brown', cut: 260, lvl: 0.045, drift: 0.3,  verb: 0.7,  gap: [2.2, 5.0], shots: ['beep', 'clank', 'beep', 'clank', 'shutter'] },
+    startup:   { noise: 'pink',  cut: 520, lvl: 0.022, drift: 0.2,  verb: 0.3,  gap: [1.4, 3.8], shots: ['keys', 'ping', 'keys', 'pong', 'ping'] },
+    carpark:   { noise: 'brown', cut: 190, lvl: 0.055, drift: 0.35, verb: 1.0,  gap: [1.2, 3.4], shots: ['drip', 'drip', 'door', 'drip', 'car', 'drip'] },
+    hq:        { noise: 'pink',  cut: 900, lvl: 0.02,  drift: 0.6,  verb: 0.12, gap: [0.7, 2.2], shots: ['bird', 'bird', 'birds', 'bird', 'birds'] }
+  };
+  // What each kind of machine sounds like up close.
+  //   band/q  the noise band; chop/depth  how fast and how hard it pulses
+  //   hum     a low tone under it (Hz, 0 for none)
+  const NEAR = {
+    copier: { band: 1100, q: 1.4, chop: 7,   depth: 0.7,  lvl: 0.10, hum: 0 },
+    coffee: { band: 3400, q: 0.8, chop: 0.6, depth: 0.25, lvl: 0.07, hum: 0 },
+    hum:    { band: 240,  q: 2.0, chop: 0.2, depth: 0.1,  lvl: 0.05, hum: 100 },
+    water:  { band: 1900, q: 0.5, chop: 1.3, depth: 0.3,  lvl: 0.09, hum: 0 },
+    arcade: { band: 700,  q: 1.0, chop: 0.4, depth: 0.2,  lvl: 0.03, hum: 120 }
+  };
+  function buildAmb() {
+    const out = new Tone.Gain(1).connect(master);
+    const send = new Tone.Gain(0.35).connect(verbSend);
+    out.connect(send);
+    // bed
+    const bedNoise = new Tone.Noise('brown'), bedFilt = new Tone.Filter(400, 'lowpass'), bedGain = new Tone.Gain(0);
+    bedNoise.connect(bedFilt); bedFilt.connect(bedGain); bedGain.connect(out);
+    // one-shots share one panner; they never overlap enough for that to matter
+    const pan = new Tone.Panner(0).connect(out);
+    const shotFilt = new Tone.Filter(5000, 'lowpass'); shotFilt.connect(pan);
+    const tick = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.014, sustain: 0 } });
+    const tickF = new Tone.Filter(2600, 'bandpass'); tickF.Q.value = 1.1; tick.connect(tickF); tickF.connect(shotFilt);
+    tick.volume.value = -22;
+    const tone = new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.002, decay: 0.08, sustain: 0.3, release: 0.05 } }).connect(shotFilt);
+    tone.volume.value = -30;
+    const sine = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.002, decay: 0.09, sustain: 0, release: 0.04 } }).connect(shotFilt);
+    sine.volume.value = -24;
+    const boom = new Tone.MembraneSynth({ octaves: 2, pitchDecay: 0.06, envelope: { attack: 0.002, decay: 0.35, sustain: 0 } }).connect(shotFilt);
+    boom.volume.value = -24;
+    const metal = new Tone.MetalSynth({ frequency: 160, harmonicity: 3.1, modulationIndex: 12, resonance: 2200, octaves: 1, envelope: { attack: 0.001, decay: 0.4, release: 0.1 } }).connect(shotFilt);
+    metal.volume.value = -36;
+    // near
+    const nearNoise = new Tone.Noise('pink'), nearFilt = new Tone.Filter(1000, 'bandpass'), nearAm = new Tone.Gain(1);
+    const nearLfo = new Tone.LFO({ frequency: 2, min: 0.3, max: 1, type: 'sine' });
+    const nearGain = new Tone.Gain(0), nearPan = new Tone.Panner(0).connect(out);
+    nearNoise.connect(nearFilt); nearFilt.connect(nearAm); nearAm.connect(nearGain); nearGain.connect(nearPan);
+    nearLfo.connect(nearAm.gain);
+    const hum = new Tone.Oscillator(100, 'sine'), humGain = new Tone.Gain(0);
+    hum.connect(humGain); humGain.connect(nearPan);
+    amb = { out, send, bedNoise, bedFilt, bedGain, pan, shotFilt, tick, tone, sine, boom, metal,
+      nearNoise, nearFilt, nearLfo, nearGain, nearPan, hum, humGain, running: false, nearKind: null, nearLvl: 0 };
+  }
+  // Sources only run during a race, so the menu costs nothing.
+  function ambRun(on) {
+    if (!amb || amb.running === on) return;
+    amb.running = on;
+    try {
+      if (on) { for (const n of [amb.bedNoise, amb.nearNoise, amb.nearLfo, amb.hum]) if (n.state !== 'started') try { n.start(); } catch (e) {} }
+      else {
+        amb.bedGain.gain.rampTo(0, 0.3); amb.nearGain.gain.rampTo(0, 0.3); amb.humGain.gain.rampTo(0, 0.3);
+        const a = amb;
+        setTimeout(() => { if (!a.running) for (const n of [a.bedNoise, a.nearNoise, a.nearLfo, a.hum]) if (n.state === 'started') try { n.stop(); } catch (e) {} }, 400);
+      }
+    } catch (e) {}
+  }
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  // Returns when its last note is scheduled. The synths are shared and
+  // monophonic, so the next shot must not start before that or Tone throws.
+  function shot(kind) {
+    const a = amb, t = Tone.now() + 0.02;
+    let end = t + 0.5;
+    a.pan.pan.setValueAtTime(rnd(-0.85, 0.85), t);
+    // Distance: most things are across the floor, so dull them a little.
+    a.shotFilt.frequency.setValueAtTime(rnd(2600, 6000), t);
+    if (kind === 'keys') {
+      // somebody typing, a few desks away
+      const n = 6 + (Math.random() * 12 | 0); let tt = t;
+      for (let k = 0; k < n; k++) { a.tick.triggerAttackRelease('64n', tt, rnd(0.35, 1)); tt += rnd(0.05, 0.14); if (Math.random() < 0.12) tt += 0.25; }
+      end = tt;
+    } else if (kind === 'phone') {
+      // a desk phone trilling twice, nobody picking up
+      a.shotFilt.frequency.setValueAtTime(1800, t);
+      for (let r = 0; r < 2; r++) for (let k = 0; k < 14; k++) a.tone.triggerAttackRelease(k % 2 ? 1180 : 1420, 0.045, t + r * 1.4 + k * 0.05, 0.5);
+      end = t + 2.2;
+    } else if (kind === 'mug') {
+      a.sine.triggerAttackRelease(rnd(1900, 2400), 0.12, t, 0.5);
+      a.sine.triggerAttackRelease(rnd(2500, 3000), 0.08, t + 0.09, 0.25);
+    } else if (kind === 'stapler') {
+      a.boom.triggerAttackRelease('C4', '32n', t, 0.25); a.tick.triggerAttackRelease('32n', t + 0.005, 1);
+    } else if (kind === 'beep') {
+      // a forklift reversing somewhere behind the racking
+      a.shotFilt.frequency.setValueAtTime(2200, t);
+      for (let k = 0; k < 4; k++) a.tone.triggerAttackRelease(1040, 0.3, t + k * 0.62, 0.7);
+      end = t + 2.3;
+    } else if (kind === 'clank') {
+      a.metal.triggerAttackRelease('16n', t, rnd(0.4, 0.9));
+      if (Math.random() < 0.5) a.metal.triggerAttackRelease('32n', t + rnd(0.18, 0.4), 0.4);
+    } else if (kind === 'shutter') {
+      // a roller door going up: a long rattle
+      for (let k = 0; k < 26; k++) a.tick.triggerAttackRelease('64n', t + k * 0.07, 0.5 + 0.5 * Math.sin(k / 4));
+      a.boom.triggerAttackRelease('G1', '8n', t + 1.85, 0.3);
+      end = t + 2.3;
+    } else if (kind === 'ping') {
+      // a chat notification, the two-note knock every startup hears in its sleep
+      a.sine.triggerAttackRelease(880, 0.07, t, 0.6); a.sine.triggerAttackRelease(1320, 0.1, t + 0.09, 0.6);
+    } else if (kind === 'pong') {
+      // table tennis in the breakout area
+      let tt = t; const n = 4 + (Math.random() * 6 | 0);
+      for (let k = 0; k < n; k++) { a.sine.triggerAttackRelease(k % 2 ? 2350 : 2100, 0.03, tt, 0.7); tt += rnd(0.42, 0.55); }
+      end = tt;
+    } else if (kind === 'drip') {
+      const f = rnd(1300, 2100);
+      a.sine.triggerAttackRelease(f, 0.06, t, rnd(0.4, 0.8));
+      a.sine.frequency.exponentialRampToValueAtTime(f * 0.5, t + 0.05);
+    } else if (kind === 'door') {
+      // a car door three levels away
+      a.boom.triggerAttackRelease('A1', '8n', t, 0.55);
+    } else if (kind === 'car') {
+      // something driving past on the ramp: the bed swells and brightens
+      ambSwell = 1;
+    } else if (kind === 'bird' || kind === 'birds') {
+      const call = (t0, base) => {
+        const n = 2 + (Math.random() * 3 | 0);
+        for (let k = 0; k < n; k++) {
+          const st = t0 + k * rnd(0.08, 0.13);
+          a.sine.triggerAttackRelease(base, 0.06, st, 0.35);
+          a.sine.frequency.setValueAtTime(base, st);
+          a.sine.frequency.exponentialRampToValueAtTime(base * rnd(1.15, 1.4), st + 0.05);
+        }
+      };
+      a.shotFilt.frequency.setValueAtTime(8000, t);
+      call(t, rnd(2800, 3800));
+      // and an answer from the other side
+      end = t + 0.65;
+      if (kind === 'birds') { a.pan.pan.setValueAtTime(rnd(-0.85, 0.85), t + 0.6); call(t + 0.7, rnd(2600, 3600)); end = t + 1.4; }
+    }
+    return end;
+  }
   function build() {
     master = new Tone.Gain(0.85).toDestination();
 
@@ -1216,9 +1366,10 @@ const Sound = (() => {
     kick.volume.value = -20;
 
     const cn = new Tone.Noise('pink'), cf = new Tone.Filter(700, 'bandpass');
-    cf.Q.value = 1.2;
+    cf.Q.value = 1.2; crowdFilt = cf;
     crowdGain = new Tone.Gain(0).connect(master);
     cn.connect(cf); cf.connect(crowdGain); cn.start();
+    buildAmb();
     Tone.Transport.bpm.value = 104;
     // Straight eighths are what made this sound programmed. Swing is the single
     // biggest character change available, and it is one line.
@@ -1396,10 +1547,87 @@ const Sound = (() => {
     // Anything that is not driving: menus, pauses, results.
     rollOff() {
       rollLvl = 0;
+      ambLvl = 0; ambRun(false);
       if (!ready || !rollGain) return;
       try { rollGain.gain.rampTo(0, 0.25); rollVerb.gain.rampTo(0, 0.25); } catch (e) {}
     },
 
+    // Called once when a track is built.
+    ambience(mapKey) {
+      ambMap = AMB[mapKey] || AMB.office;
+      ambT = rnd(1.5, 3); ambLvl = 0; ambSwell = 0;
+      if (!ready || !amb) return;
+      try {
+        amb.bedNoise.type = ambMap.noise;
+        amb.bedFilt.frequency.value = ambMap.cut;
+        amb.send.gain.value = ambMap.verb;
+      } catch (e) {}
+    },
+    ambLevel(v) { ambScale = Math.max(0, Math.min(2, v)); },
+    // Every frame of a race. near is the closest noisy machine, or null:
+    // { kind, vol 0..1, pan -1..1 }.
+    ambTick(dt, active, near) {
+      if (!ready || !amb || !ambMap) return;
+      const on = raceMode && active && ambScale > 0;
+      ambRun(on || amb.running && ambLvl > 0.002);
+      if (!amb.running) return;
+      const want = on ? 1 : 0;
+      ambLvl += (want - ambLvl) * Math.min(1, dt * 2);
+      ambSwell = Math.max(0, ambSwell - dt * 0.28);
+      const sw = Math.sin(Math.PI * Math.min(1, ambSwell));   // rises then falls
+      const drift = 1 + Math.sin(Tone.now() * 0.21) * ambMap.drift * 0.5 + Math.sin(Tone.now() * 0.077 + 1) * ambMap.drift * 0.5;
+      try {
+        amb.bedGain.gain.value = ambMap.lvl * ambScale * ambLvl * drift * (1 + sw * 1.8);
+        amb.bedFilt.frequency.value = ambMap.cut * (1 + sw * 1.2);
+        const nk = on && near ? NEAR[near.kind] : null;
+        if (nk && amb.nearKind !== near.kind) {
+          amb.nearKind = near.kind;
+          amb.nearFilt.frequency.value = nk.band; amb.nearFilt.Q.value = nk.q;
+          amb.nearLfo.frequency.value = nk.chop; amb.nearLfo.min = 1 - nk.depth;
+          if (nk.hum) amb.hum.frequency.value = nk.hum;
+        }
+        const nv = nk ? near.vol : 0;
+        amb.nearLvl += (nv - amb.nearLvl) * Math.min(1, dt * 6);
+        const nl = (nk || NEAR[amb.nearKind] || NEAR.copier);
+        amb.nearGain.gain.value = nl.lvl * ambScale * amb.nearLvl;
+        amb.humGain.gain.value = nl.hum ? nl.lvl * 0.5 * ambScale * amb.nearLvl : 0;
+        if (near) amb.nearPan.pan.value = Math.max(-0.9, Math.min(0.9, near.pan));
+      } catch (e) {}
+      if (!on) return;
+      ambT -= dt;
+      if (ambT <= 0) {
+        ambT = rnd(ambMap.gap[0], ambMap.gap[1]);
+        const now = Tone.now();
+        if (now > ambBusy) try { ambBusy = shot(ambMap.shots[Math.random() * ambMap.shots.length | 0]) + 0.05; } catch (e) {}
+        else ambT = ambBusy - now + 0.1;
+      }
+    },
+    // The crowd going "ooh" at a crash: a swell with the band sliding down.
+    ooh() {
+      if (!ready || !crowdGain) return;
+      try {
+        const t = Tone.now();
+        crowdFilt.frequency.cancelScheduledValues(t);
+        crowdFilt.frequency.setValueAtTime(950, t);
+        crowdFilt.frequency.exponentialRampToValueAtTime(430, t + 0.9);
+        crowdFilt.frequency.linearRampToValueAtTime(700, t + 1.4);
+        crowdGain.gain.cancelScheduledValues(t);
+        crowdGain.gain.setValueAtTime(Math.max(crowdGain.gain.value, 0.001), t);
+        crowdGain.gain.linearRampToValueAtTime(0.09, t + 0.12);
+        crowdGain.gain.linearRampToValueAtTime(raceMode ? 0.03 : 0, t + 1.3);
+      } catch (e) {}
+    },
+    // A smaller cheer, for a few people you just went past.
+    swell(amt) {
+      if (!ready || !crowdGain) return;
+      try {
+        const t = Tone.now();
+        crowdGain.gain.cancelScheduledValues(t);
+        crowdGain.gain.setValueAtTime(Math.max(crowdGain.gain.value, 0.001), t);
+        crowdGain.gain.linearRampToValueAtTime(0.03 + amt, t + 0.12);
+        crowdGain.gain.linearRampToValueAtTime(raceMode ? 0.03 : 0, t + 0.8);
+      } catch (e) {}
+    },
     toggleMute() { try { const d = Tone.getDestination(); d.mute = !d.mute; return d.mute; } catch (e) { return false; } }
   };
   return api;
@@ -2999,6 +3227,7 @@ function makeFilingCabinet() {
 }
 function makePrinter() {
   const g = new THREE.Group();
+  g.userData.amb = 'copier';
   const body = new THREE.Mesh(BoxG(1.3, 0.9, 1.1), lam(0xd8dce0));
   body.position.y = 0.85; g.add(body);
   const tray = new THREE.Mesh(BoxG(1.0, 0.12, 0.5), lam(0xf4f2ec));
@@ -3099,6 +3328,17 @@ let startPending = false;   // guards the deferred scene build
 // the ground. Runs on world time, so it slows with the finish-line slow motion
 // instead of carrying on at normal speed underneath it.
 let crowdHypeT = 0, crowdHypeAmp = 1;
+let crowdSwellCd = 0, crowdOohCd = 0;
+// Anyone standing within reach of a crash rocks back from it, and the crowd
+// goes "ooh". Called from the player's crash paths only.
+function crowdFlinch(x, z) {
+  let n = 0;
+  for (const s of crowd) {
+    const dx = s.px - x, dz = s.pz - z;
+    if (dx * dx + dz * dz < 256 && s.flinchT <= 0) { s.flinchT = 1.1; n++; }
+  }
+  if (n && elapsed > crowdOohCd) { crowdOohCd = elapsed + 1.2; Sound.ooh(); }
+}
 let raceT = 0; // seconds since the lights go green; drives every lap/total time
 let selChair = 'gaming', selChar = 'manager', selMap = 'office';
 // Free drive is the multiplayer sandbox: same physics, same track, but no laps,
@@ -3145,11 +3385,36 @@ let batchChunks = [];
 // draw calls) but coarser culling; tuned by measurement, see notes in buildScene.
 let BATCH_CHUNK = 60;
 const _bFrustum = new THREE.Frustum(), _bProj = new THREE.Matrix4(), _bSphere = new THREE.Sphere();
+// Machines that make a noise (see NEAR in the audio section). Collected while a
+// track is built: batched props hand their position over as they are merged,
+// and anything left as a real object is picked up by a scan once it is done.
+let ambSpots = [];
+function noteAmbSpot(obj) {
+  const v = new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld);
+  ambSpots.push({ x: v.x, z: v.z, kind: obj.userData.amb });
+}
+const _ambNear = { kind: null, vol: 0, pan: 0 };
+function nearestAmb() {
+  const p = camera.position;
+  let best = null, bd = 18 * 18;
+  for (let k = 0; k < ambSpots.length; k++) {
+    const a = ambSpots[k], dx = a.x - p.x, dz = a.z - p.z, d2 = dx * dx + dz * dz;
+    if (d2 < bd) { bd = d2; best = a; }
+  }
+  if (!best) return null;
+  const d = Math.sqrt(bd), f = 1 - d / 18;
+  // pan from where it sits against the camera's right-hand side
+  const e = camera.matrixWorld.elements, dx = best.x - p.x, dz = best.z - p.z;
+  _ambNear.kind = best.kind; _ambNear.vol = f * f;
+  _ambNear.pan = d > 0.5 ? (dx * e[0] + dz * e[2]) / d : 0;
+  return _ambNear;
+}
 function makeBatcher() {
   const chunks = new Map();
   return {
     add(obj, chunkId) {
       obj.updateMatrixWorld(true);
+      if (obj.userData.amb) noteAmbSpot(obj);
       let c = chunks.get(chunkId);
       if (!c) { c = new Map(); chunks.set(chunkId, c); }
       obj.traverse(o => {
@@ -3216,7 +3481,10 @@ function updateSunShadow() {
 const _cRoot = new THREE.Matrix4(), _cTmp = new THREE.Matrix4(), _cQuat = new THREE.Quaternion();
 const _cEuler = new THREE.Euler(), _cPos = new THREE.Vector3(), _cScale = new THREE.Vector3(1, 1, 1);
 function writeCrowdMatrices(s) {
-  _cEuler.set(0, s.rotY, s.lean); // default XYZ order, matching Object3D.rotation
+  // YXZ so the flinch (x) and the sway (z) happen in the person's own frame,
+  // after they have turned to follow you (y). With x at 0 this is the same
+  // matrix the old XYZ order gave.
+  _cEuler.set(s.tilt, s.rotY + s.look, s.lean, 'YXZ');
   _cQuat.setFromEuler(_cEuler);
   _cPos.set(s.px, s.bob, s.pz);
   _cRoot.compose(_cPos, _cQuat, _cScale);
@@ -3225,7 +3493,7 @@ function writeCrowdMatrices(s) {
     _cTmp.multiplyMatrices(_cRoot, sl.local);
     sl.batch.im.setMatrixAt(sl.idx, _cTmp);
   }
-  if (s.propGroup) { s.propGroup.position.y = s.bob; s.propGroup.rotation.z = s.lean; }
+  if (s.propGroup) { s.propGroup.position.y = s.bob; s.propGroup.rotation.set(s.tilt, s.rotY + s.look, s.lean, 'YXZ'); }
   if (s.chunk) s.chunk.dirty = true;
 }
 function cullCrowdChunks() {
@@ -4380,6 +4648,7 @@ function buildRoad(roadColor) {
 // scatter cosy dressing along the sidelines (beyond the drivable track, non-colliding)
 function makeCoffeeMachine() {
   const g = new THREE.Group();
+  g.userData.amb = 'coffee';
   const counter = new THREE.Mesh(BoxG(2.0, 1.0, 0.9), wood(0x8a6a44)); counter.position.y = 0.5; g.add(counter);
   const body = new THREE.Mesh(BoxG(0.8, 0.9, 0.6), lam(0x2b2e34)); body.position.set(-0.4, 1.45, 0); g.add(body);
   const top = new THREE.Mesh(BoxG(0.85, 0.15, 0.65), metal(0x9aa0ad)); top.position.set(-0.4, 1.98, 0); g.add(top);
@@ -4390,6 +4659,7 @@ function makeCoffeeMachine() {
 }
 function makeVendingMachine() {
   const g = new THREE.Group();
+  g.userData.amb = 'hum';
   const body = new THREE.Mesh(BoxG(1.4, 3.0, 1.0), lam(0xb0322f)); body.position.y = 1.5; g.add(body);
   const glass = new THREE.Mesh(BoxG(1.0, 2.2, 0.06), new THREE.MeshBasicMaterial({ color: 0x14141a })); glass.position.set(-0.1, 1.7, 0.5); g.add(glass);
   const tints = [0xf5c542, 0x4fa3e0, 0x5fbf5f, 0xe86a6a, 0xd0d0d0];
@@ -4402,6 +4672,7 @@ function makeVendingMachine() {
 }
 function makePhotocopier() {
   const g = new THREE.Group();
+  g.userData.amb = 'copier';
   const body = new THREE.Mesh(BoxG(1.6, 1.3, 1.4), lam(0xd0d4d8)); body.position.y = 0.9; g.add(body);
   const lid = new THREE.Mesh(BoxG(1.5, 0.16, 1.3), lam(0xb7bbc0)); lid.position.set(0, 1.62, 0); g.add(lid);
   const panel = new THREE.Mesh(BoxG(0.5, 0.1, 0.4), new THREE.MeshBasicMaterial({ color: 0x2f6f9f })); panel.position.set(0.5, 1.66, 0.4); g.add(panel);
@@ -4436,6 +4707,7 @@ function makeRecycleBins() {
 }
 function makeServerRack() {
   const g = new THREE.Group();
+  g.userData.amb = 'hum';
   const body = new THREE.Mesh(BoxG(1.0, 2.6, 1.2), metal(0x24262b)); body.position.y = 1.3; g.add(body);
   for (let i = 0; i < 10; i++) {
     const on = Math.random() < 0.6;
@@ -4521,6 +4793,7 @@ function makePingPong() {
 }
 function makeArcade() {
   const g = new THREE.Group();
+  g.userData.amb = 'arcade';
   const body = new THREE.Mesh(BoxG(1.0, 2.4, 0.9), lam(0x2a2c60)); body.position.y = 1.2; g.add(body);
   const screen = new THREE.Mesh(PlaneG(0.7, 0.6), new THREE.MeshBasicMaterial({ color: 0x33ffdd })); screen.position.set(0, 1.75, 0.46); g.add(screen);
   const panel = new THREE.Mesh(BoxG(0.9, 0.1, 0.5), lam(0x1a1c3a)); panel.position.set(0, 1.2, 0.4); panel.rotation.x = -0.5; g.add(panel);
@@ -4771,6 +5044,7 @@ function makeBench() {
 }
 function makeWaterFeature(r) {
   const g = new THREE.Group();
+  g.userData.amb = 'water';
   // The surface used to sit inside the basin cylinder, so the two z-fought and
   // stippled. Basin tops out at 0.50 and the water sits just above it, opaque
   // rather than transparent so it also survives being merged into a batch.
@@ -6544,6 +6818,7 @@ function buildScene(mapKey) {
   const M = MAPS[mapKey];
   setTrack(mapKey);
   resetStartupSystems();
+  ambSpots = [];
   scene = new THREE.Scene();
   const L = LIGHTING[mapKey] || LIGHTING.office;
   const outdoor = !!L.outdoor;   // declared here: the lamp loop below needs it
@@ -6896,7 +7171,7 @@ function buildScene(mapKey) {
         b.locals.push(null);
         b.cols.push(tint ? tint.color : null);
       }
-      crowd.push({ px, pz, rotY, bob: 0, lean: 0, slots, chunk: null, propGroup,
+      crowd.push({ px, pz, rotY, bob: 0, lean: 0, look: 0, tilt: 0, reactT: 0, reactBig: false, flinchT: 0, passed: false, slots, chunk: null, propGroup,
         parts: spec.parts, type, phase: Math.random() * 6.28, spd: 6 + Math.random() * 4,
         t: Math.random() * 3, flashT: 1 + Math.random() * 2 });
       crowd[crowd.length - 1]._chunkId = chunkId;
@@ -7010,6 +7285,8 @@ function buildScene(mapKey) {
   placePickups();
   // Same schedule, same hazards, same order, on every machine in the room.
   Sound.surface(M.surface);
+  scene.traverse(o => { if (o.userData.amb) { o.updateMatrixWorld(true); noteAmbSpot(o); } });
+  Sound.ambience(mapKey);
   eventRnd = netSession() ? mulberry32(worldSeed(mapKey) ^ 0x9e3779b9) : Math.random;
   withSeed(eventRnd, () => startEvents(mapKey));
 }
@@ -7404,6 +7681,19 @@ function updateCrossers(dt) {
       }
       continue;
     }
+    // A near miss: you came past close and fast without hitting them. They stop
+    // dead, turn on you and shake a fist until you are gone. Solo only, because
+    // stopping would put them somewhere else on every other screen in a room.
+    if (!netSession()) {
+      const me = racers[playerIdx];
+      const mx = me.pos.x - c.mesh.position.x, mz = me.pos.z - c.mesh.position.z, m2 = mx * mx + mz * mz;
+      if (c.startleT > 0) { crosserStartle(c, dt, mx, mz); continue; }
+      if (m2 < 4.2 * 4.2 && m2 > 1.2 && Math.abs(me.speed) > 16 && !me.finished && !(c.startleCd > elapsed)) {
+        c.startleT = 1.6; c.startleCd = elapsed + 5;
+        crosserStartle(c, dt, mx, mz);
+        continue;
+      }
+    }
     if (c.jan && c.phase === 'sweep') { updateJanitorSweep(c, dt); continue; }
     c.off -= c.side * c.speed * dt;
     const n = wpNormal(c.i);
@@ -7424,15 +7714,40 @@ function updateCrossers(dt) {
     }
   }
 }
+function crosserStartle(c, dt, mx, mz) {
+  const ud = c.mesh.userData, arms = ud.arms, legs = ud.legs;
+  c.startleT -= dt;
+  c.mesh.rotation.y += normAngle(Math.atan2(mx, mz) - c.mesh.rotation.y) * Math.min(1, dt * 9);
+  c.mesh.position.y = 0;
+  if (legs) legs[0].rotation.x = legs[1].rotation.x = 0;
+  if (ud.head) { ud.head.rotation.y = 0; ud.head.rotation.x = -0.1; }
+  if (arms) {
+    // The free hand goes up and shakes; a janitor keeps the mop in the other.
+    arms[0].rotation.x = -0.35;
+    arms[0].rotation.z = -2.45 + Math.sin(elapsed * 22) * 0.22;
+    if (!ud.mop) { arms[1].rotation.x = 0; arms[1].rotation.z = 0.25; }
+  }
+  if (c.startleT <= 0) {
+    // put the arm back where the walk cycle expects it
+    const P = ARM_POSES[ud.pose] || ARM_POSES.stand;
+    if (arms) { arms[0].rotation.z = P[1]; arms[1].rotation.z = P[3]; }
+    if (ud.head) ud.head.rotation.x = 0;
+  }
+}
 function knockCrosser(c, r) {
   c.knocked = true; c.kt = 0;
+  if (c.startleT > 0) {
+    c.startleT = 0;
+    const ud = c.mesh.userData, P = ARM_POSES[ud.pose] || ARM_POSES.stand;
+    if (ud.arms) { ud.arms[0].rotation.z = P[1]; ud.arms[1].rotation.z = P[3]; }
+  }
   if (r) r.hr++;                       // somebody is filing about this
   const dx = c.mesh.position.x - r.pos.x, dz = c.mesh.position.z - r.pos.z;
   const d = Math.hypot(dx, dz) || 1;
   const push = Math.min(Math.abs(r.speed), 22) * 0.5;
   c.vel = new THREE.Vector3(dx/d*push + Math.sin(r.heading)*3, 4.5, dz/d*push + Math.cos(r.heading)*3);
   spawnPapers(c.mesh.position.x, 1.5, c.mesh.position.z, 9);
-  if (r.isPlayer) { Sound.crash(); Sound.cheer(); camKick = 0.055; }
+  if (r.isPlayer) { Sound.crash(); Sound.cheer(); camKick = 0.055; crowdFlinch(r.pos.x, r.pos.z); }
 }
 
 // ---------- physics ----------
@@ -7875,7 +8190,7 @@ function updateRacer(r, dt, controlsOn) {
         r.crashCd = 1.0; r.speed *= 0.5;
         r.dir += (Math.random() - 0.5) * 0.5;
         r.slip *= 0.3;
-        if (r.isPlayer) { Sound.crash(); camKick = 0.06; }
+        if (r.isPlayer) { Sound.crash(); camKick = 0.06; crowdFlinch(r.pos.x, r.pos.z); }
       } else if (o.userData.paper && wasFast && r.crashCd <= 0) {
         spawnPapers(o.position.x, 1.8, o.position.z, 7);
         r.crashCd = 0.8;
@@ -8336,6 +8651,7 @@ function racerCollisions() {
       camKick = Math.max(camKick, Math.min(0.11, 0.02 + jImp * 0.0035));
       if (jImp > 18) {
         Sound.crash();
+        crowdFlinch(mx, mz);
         const other = a.isPlayer ? b : a;
         flashHit(CHAIRS[other.chairKey] ? '#' + CHAIRS[other.chairKey].color.toString(16).padStart(6,'0') : '#ffffff');
       }
@@ -8848,6 +9164,7 @@ function animate() {
     // hears the chair they are watching rather than silence.
     const ear = racers[playerIdx];
     if (ear) Sound.roll(ear.speed, ear.driftActive, active);
+    Sound.ambTick(dt, active, nearestAmb());
     updateAbilities(dt, active);
     racerCollisions();
     updateParticles(dt);
@@ -8864,13 +9181,31 @@ function animate() {
     }
     if (crowdHypeT > 0) crowdHypeT = Math.max(0, crowdHypeT - dt);
     const camP = racers[playerIdx].pos;
+    // The crowd watches whoever the camera follows: heads turn as you come
+    // past, a pass at speed gets a cheer (a bigger one mid-drift or on boost),
+    // and boo-ers boo harder.
+    const me = racers[playerIdx];
+    const meFast = active && !me.finished && Math.abs(me.speed) > 14, meHot = me.driftActive || me.boostT > 0;
+    let passes = 0;
     cullCrowdChunks();
     for (const s of crowd) {
-      const dxc = s.px - camP.x, dzc = s.pz - camP.z;
-      if (dxc * dxc + dzc * dzc > 6400) continue; // beyond ~80 units: hidden by fog
+      const dxc = s.px - camP.x, dzc = s.pz - camP.z, dc2 = dxc * dxc + dzc * dzc;
+      if (dc2 > 6400) continue; // beyond ~80 units: hidden by fog
       if (s.chunk && !s.chunk.visible) continue;  // and skip whatever is off-camera
       const p = s.parts;
-      const bob0 = s.bob, lean0 = s.lean;
+      const bob0 = s.bob, lean0 = s.lean, look0 = s.look, tilt0 = s.tilt;
+      // Follow you within 30 units, then ease back to facing the track. Turning
+      // the whole figure rather than a head keeps them in the instanced batch.
+      let wantLook = 0;
+      if (dc2 < 900) {
+        wantLook = normAngle(Math.atan2(-dxc, -dzc) - s.rotY);
+        wantLook = Math.max(-1.1, Math.min(1.1, wantLook)) * Math.min(1, (900 - dc2) / 300);
+      }
+      s.look += (wantLook - s.look) * Math.min(1, dt * 4);
+      if (Math.abs(s.look - wantLook) < 0.003) s.look = wantLook;  // settle, so it stops rewriting
+      if (dc2 < 81) {
+        if (!s.passed && meFast) { s.passed = true; s.reactT = meHot ? 1.5 : 1.0; s.reactBig = meHot; passes += meHot ? 2 : 1; }
+      } else if (dc2 > 400) s.passed = false;
       if (crowdHypeT > 0) {
         // Everyone jumps, whatever they were doing. Ramps down over the last
         // couple of seconds rather than stopping dead.
@@ -8921,10 +9256,28 @@ function animate() {
       } else {
         s.bob = Math.abs(Math.sin(elapsed * s.spd + s.phase)) * 0.12;
       }
+      // Reactions sit on top of whatever the behaviour did. Both fade to zero,
+      // because airplane, coffee and boo never write bob or lean themselves.
+      if (s.reactT > 0 && crowdHypeT <= 0) {
+        s.reactT -= dt;
+        const k = Math.max(0, Math.min(1, s.reactT / 0.5));
+        if (s.type === 'boo') s.lean = Math.sin(elapsed * 15 + s.phase) * 0.13 * k;
+        else {
+          s.bob = Math.abs(Math.sin(elapsed * (s.reactBig ? 11 : 9) + s.phase)) * (s.reactBig ? 0.8 : 0.5) * k;
+          s.lean = Math.sin(elapsed * 6.5 + s.phase) * 0.1 * k;
+        }
+      }
+      // Rocked back by a crash nearby, then upright again.
+      if (s.flinchT > 0) {
+        s.flinchT = Math.max(0, s.flinchT - dt);
+        s.tilt = -0.38 * Math.sin(Math.PI * s.flinchT / 1.1);
+      }
       // only touch the instance buffer when the root pose actually moved
-      if (s.bob !== bob0 || s.lean !== lean0) writeCrowdMatrices(s);
+      if (s.bob !== bob0 || s.lean !== lean0 || s.look !== look0 || s.tilt !== tilt0) writeCrowdMatrices(s);
     }
     flushCrowdMatrices();
+    crowdSwellCd -= dt;
+    if (passes >= 2 && crowdSwellCd <= 0) { crowdSwellCd = 0.7; Sound.swell(Math.min(0.06, 0.015 * passes)); }
     for (const c of chevrons) c.material.opacity = 0.65 + Math.sin(elapsed * 6) * 0.3;
     const { order } = updateHUD();
     updateLiveOrder(order, dt);
@@ -9427,6 +9780,8 @@ async function renderBoard() {
 (function () {
   const v = parseInt(new URLSearchParams(location.search).get('floor'), 10);
   if (Number.isFinite(v)) Sound.floorLevel(Math.max(0, Math.min(200, v)) / 100);
+  const av = parseInt(new URLSearchParams(location.search).get('amb'), 10);
+  if (Number.isFinite(av)) Sound.ambLevel(Math.max(0, Math.min(200, av)) / 100);
 })();
 
 function boardCut() {
