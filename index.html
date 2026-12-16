@@ -758,6 +758,33 @@
   #results .standings li .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #results .standings li .ch { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; color:#b0a497; flex-shrink:0; }
   .resultBtns { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
+  /* Share sheet: one panel on every device. Copy the link, or pick an app. Phones
+     also get "More apps", which opens the system share sheet with the card. */
+  #shareSheet { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center;
+    background:rgba(20,20,22,.72); padding:calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) calc(14px + var(--sal)); }
+  #shareSheet .panel { position:relative; width:min(460px,100%); max-height:100%; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    background:var(--ink-2); border:2px solid var(--line); border-radius:12px; padding:18px 18px 20px; color:var(--text);
+    box-shadow:0 18px 50px rgba(0,0,0,.45); animation:sheetIn .22s cubic-bezier(.2,.9,.3,1.15); }
+  @keyframes sheetIn { from { transform:translateY(18px); opacity:0; } to { transform:none; opacity:1; } }
+  #shareSheet h3 { margin:0 0 12px; font-size:20px; font-weight:800; }
+  #shareClose { position:absolute; top:10px; right:10px; width:38px; height:38px; border-radius:8px; border:none;
+    background:transparent; color:var(--muted); font-size:22px; line-height:1; cursor:pointer; }
+  #shareClose:hover { background:var(--ink-3); color:var(--text); }
+  #sharePreview { display:block; width:100%; aspect-ratio:1200/630; border-radius:8px; background:var(--ink); margin-bottom:14px; object-fit:cover; }
+  #shareSheet .copyRow { margin:0 0 16px; }
+  #shareSheet .linkBox { flex:1; width:auto; min-width:0; }
+  #shareSheet .copyBtn { white-space:nowrap; min-height:42px; font-size:14px; font-weight:700; }
+  .shareApps { display:grid; grid-template-columns:repeat(4,1fr); gap:12px 6px; }
+  .shareApps button { font:inherit; font-family:var(--f-body); font-size:12px; color:var(--text); background:none; border:none;
+    cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; padding:4px 0; border-radius:8px; min-width:0; }
+  .shareApps button:hover { background:var(--ink-3); }
+  .shareApps .ic { width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff;
+    font-family:Arial,sans-serif; font-weight:900; font-size:21px; }
+  .shareApps .ic svg { width:24px; height:24px; }
+  .shareApps .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  .shareNote { font-family:var(--f-body); font-size:12px; color:var(--muted); text-align:center; margin:14px 0 0; }
+  .shareNote:empty { display:none; }
+  @media (max-height:560px) { #sharePreview { display:none; } }
   #muteBtn { position:fixed; top:12px; right:12px; z-index:31; width:40px; height:40px; border-radius:9px; border:2px solid rgba(224,122,79,.55); background:rgba(46,46,50,.6); color:#f4e9da; cursor:pointer; line-height:1; padding:0; display:flex; align-items:center; justify-content:center; }
   #muteBtn:hover { background:rgba(184,95,60,.75); }
 
@@ -1116,6 +1143,20 @@
     <button class="go alt" id="lobbyDriveBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg></span>Drive</button>
     <button class="go alt" id="lobbyKitBtn">Change chair</button>
     <button class="go alt" id="lobbyLeaveBtn">Leave</button>
+  </div>
+</div>
+
+<div id="shareSheet" class="hidden" role="dialog" aria-modal="true" aria-labelledby="shareHead">
+  <div class="panel">
+    <button id="shareClose" aria-label="Close">&times;</button>
+    <h3 id="shareHead">Share your race</h3>
+    <img id="sharePreview" alt="Your race card">
+    <div class="copyRow">
+      <div class="linkBox" id="shareLink"></div>
+      <button class="copyBtn" id="shareCopy">Copy link</button>
+    </div>
+    <div class="shareApps" id="shareApps"></div>
+    <p class="shareNote" id="shareNote"></p>
   </div>
 </div>
 
@@ -9902,7 +9943,7 @@ function showResults(order) {
     bestLap: p.bestLap || 0, total: p.totalTime || raceT, hr: p.hr || 0, finished: !!p.finished
   };
   document.getElementById('shareBtn').classList.toggle('hidden', !lastShare);
-  setShareLabel('Share');
+  prepareShareCard(lastShare);
   document.getElementById('resultTitle').textContent =
     watching ? ((order[0] && order[0].name) ? order[0].name + ' wins' : 'Race over')
              : (place === 1 ? 'You win!' : ORD_TXT(place) + ' place');
@@ -10936,6 +10977,7 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'KeyF' && mode === 'race') { setPov(!povMode); e.preventDefault(); return; }
   if (e.code === 'KeyC' && mode === 'race' && !paused) { Webcam.toggle(); refreshCamBtn(); Sound.click(); e.preventDefault(); return; }
+  if (e.code === 'Escape' && shareSheetOpen()) { closeShareSheet(); e.preventDefault(); return; }
   if (e.code === 'Escape') {
     // Both of these live over the title screen and previously trapped you until
     // you found the Back button.
@@ -11517,12 +11559,11 @@ document.getElementById('resultMenuBtn').onclick = () => { Sound.click(); showTi
 
 // ---------- share card ----------
 // The results screen turns into a 1200x630 image (the same shape as the link
-// preview) plus a line of text and a link back. Phones get the native share
-// sheet with the image attached; anything that cannot share files falls back
-// to text-only sharing, and a desktop with no share sheet copies the text.
+// preview) plus a line of text and a link back. Share opens one sheet on every
+// device: copy the link, send to an app by its web share link, save the card,
+// or (where the browser has one) hand off to the system share sheet.
 let lastShare = null;
 const SHARE_URL = 'https://chairchase.com/';
-function setShareLabel(t) { document.querySelector('#shareBtn .lbl').textContent = t; }
 function shareText(d) {
   const lap = d.bestLap ? ' Best lap ' + fmtTime(d.bestLap) + '.' : '';
   const hr = d.hr ? ' ' + d.hr + ' HR complaint' + (d.hr === 1 ? '' : 's') + '.' : '';
@@ -11581,26 +11622,121 @@ async function drawShareCard(d) {
   g.fillText('chairchase.com', W - 56, 574);
   return new Promise(res => c.toBlob(res, 'image/png'));
 }
-let sharing = false;
-document.getElementById('shareBtn').onclick = async () => {
-  if (!lastShare || sharing) return;
-  sharing = true; Sound.click();
-  const d = lastShare, text = shareText(d);
+// The card is drawn as soon as the results show, not on tap. iOS only lets a page
+// open the system share sheet straight from a tap, and waiting for the canvas
+// first used to spend that permission, which is why sharing could fail there.
+let shareFile = null, shareImgUrl = null;
+function prepareShareCard(d) {
+  shareFile = null;
+  if (shareImgUrl) { URL.revokeObjectURL(shareImgUrl); shareImgUrl = null; }
+  document.getElementById('sharePreview').removeAttribute('src');
+  if (!d) return;
+  drawShareCard(d).then(blob => {
+    if (!blob || d !== lastShare) return;
+    shareFile = new File([blob], 'chair-chase.png', { type: 'image/png' });
+    shareImgUrl = URL.createObjectURL(blob);
+    document.getElementById('sharePreview').src = shareImgUrl;
+  }).catch(() => {});
+}
+const isPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const SHARE_ICONS = {
+  wa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20 l1.3-4 A8 8 0 1 1 8.4 19 Z"/><path d="M9 8.5 c0 3.5 3 6.5 6.5 6.5 l.8-1.6 -2-1 -1 .9 c-1.1-.5-2-1.4-2.5-2.5 l.9-1 -1-2 Z" fill="currentColor" stroke-width="1"/></svg>',
+  sms: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4 C6.5 4 3 7.3 3 11 c0 2 1 3.8 2.7 5 L5 20 l4.2-2.3 c.9.2 1.8.3 2.8.3 5.5 0 9-3.3 9-7 S17.5 4 12 4 Z"/></svg>',
+  tg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 4 L2.8 11 c-.9.4-.9 1.2 0 1.5 l4.6 1.4 1.8 5.4 c.2.6.9.7 1.3.3 l2.6-2.4 4.7 3.5 c.6.4 1.3.2 1.5-.6 L22 5.2 C22.3 4.1 21.8 3.6 21 4 Z M9.6 13.7 l8-5.4 -6.4 6.5 -.3 3 Z" fill-rule="evenodd"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.8 3 h3.1 l-6.8 7.7 L22 21 h-6.2 l-4.9-6.3 L5.3 21 H2.2 l7.3-8.3 L2 3 h6.4 l4.4 5.8 Z M16.7 19.2 h1.7 L7.4 4.7 H5.6 Z"/></svg>',
+  fb: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 21 v-7.5 h2.6 l.4-3 h-3 V8.6 c0-.9.3-1.5 1.5-1.5 h1.6 V4.4 c-.3 0-1.2-.1-2.3-.1 -2.3 0-3.9 1.4-3.9 4 v2.2 H7.8 v3 h2.6 V21 Z"/></svg>',
+  rd: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8.2 c-4.4 0-8 2.4-8 5.6 S7.6 19.5 12 19.5 s8-2.5 8-5.7 -3.6-5.6-8-5.6 Z M8.8 13.2 a1.3 1.3 0 1 1 0 .1 Z M15.2 13.2 a1.3 1.3 0 1 1 0 .1 Z M9 16.3 c1.7 1.1 4.3 1.1 6 0" /><circle cx="18.6" cy="9.4" r="1.7"/><circle cx="5.4" cy="9.4" r="1.7"/><circle cx="16.6" cy="4.6" r="1.4"/><path d="M12 8.2 l1.2-4.3 3.4.7" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 L12 13 l8.5-6.5"/></svg>',
+  save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 v12"/><path d="M7 10 l5 5 5-5"/><path d="M5 20 h14"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>'
+};
+function shareNote(t) {
+  const n = document.getElementById('shareNote'); n.textContent = t || '';
+}
+// Copy that still works where the clipboard API is refused (older Safari, http,
+// some in-app browsers): a hidden textarea and execCommand, then, failing even
+// that, the link is left selected so the player can copy it by hand.
+async function copyText(t, selectEl) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
   try {
-    let file = null;
-    try { const blob = await drawShareCard(d); if (blob) file = new File([blob], 'chair-chase.png', { type: 'image/png' }); } catch (e) {}
-    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], text: text + ' ' + SHARE_URL });
-    } else if (navigator.share) {
-      await navigator.share({ title: 'Chair Chase', text, url: SHARE_URL });
-    } else {
-      await navigator.clipboard.writeText(text + ' ' + SHARE_URL);
-      setShareLabel('Copied!'); setTimeout(() => setShareLabel('Share'), 2200);
-    }
-  } catch (e) {
-    // AbortError is the player closing the share sheet, which is not a failure.
-    if (e && e.name !== 'AbortError') { setShareLabel('Could not share'); setTimeout(() => setShareLabel('Share'), 2200); }
-  } finally { sharing = false; }
+    const ta = document.createElement('textarea');
+    ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+    const ok = document.execCommand('copy'); ta.remove();
+    if (ok) return true;
+  } catch (e) {}
+  if (selectEl) {
+    const r = document.createRange(); r.selectNodeContents(selectEl);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  }
+  return false;
+}
+function openShareSheet() {
+  const d = lastShare; if (!d) return;
+  const text = shareText(d), url = SHARE_URL, both = text + ' ' + url;
+  const E = encodeURIComponent;
+  const apps = [
+    ['wa', 'WhatsApp', '#25d366', 'https://wa.me/?text=' + E(both)],
+    isPhone && ['sms', 'Messages', '#34c759', 'sms:?&body=' + E(both)],
+    ['tg', 'Telegram', '#2aa3df', 'https://t.me/share/url?url=' + E(url) + '&text=' + E(text)],
+    ['x', 'X', '#111', 'https://twitter.com/intent/tweet?text=' + E(text) + '&url=' + E(url)],
+    ['fb', 'Facebook', '#1877f2', 'https://www.facebook.com/sharer/sharer.php?u=' + E(url)],
+    !isPhone && ['rd', 'Reddit', '#ff4500', 'https://www.reddit.com/submit?url=' + E(url) + '&title=' + E(text)],
+    ['mail', 'Email', '#7a6f66', 'mailto:?subject=' + E('Chair Chase') + '&body=' + E(text + '\n\n' + url)],
+    ['save', 'Save card', 'var(--clay-deep)', null],
+    navigator.share && ['more', 'More apps', 'var(--ink-3)', null]
+  ].filter(Boolean);
+  const box = document.getElementById('shareApps'); box.innerHTML = '';
+  apps.forEach(([k, name, col, href]) => {
+    const b = document.createElement('button');
+    b.innerHTML = '<span class="ic" style="background:' + col + '">' + SHARE_ICONS[k] + '</span><span class="nm">' + name + '</span>';
+    b.onclick = () => shareVia(k, href, text, url);
+    box.appendChild(b);
+  });
+  document.getElementById('shareLink').textContent = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const cp = document.getElementById('shareCopy'); cp.textContent = 'Copy link'; cp.classList.remove('done');
+  shareNote('');
+  document.getElementById('shareSheet').classList.remove('hidden');
+}
+function closeShareSheet() { document.getElementById('shareSheet').classList.add('hidden'); }
+function shareSheetOpen() { return !document.getElementById('shareSheet').classList.contains('hidden'); }
+function shareVia(k, href, text, url) {
+  Sound.click();
+  if (k === 'save') {
+    if (!shareImgUrl) { shareNote('Still drawing your card, try again in a moment.'); return; }
+    const a = document.createElement('a'); a.href = shareImgUrl; a.download = 'chair-chase.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    shareNote('Saved chair-chase.png');
+    return;
+  }
+  if (k === 'more') {
+    // Called straight from the tap, with no await before it, so iOS allows it.
+    const withFile = shareFile && navigator.canShare && navigator.canShare({ files: [shareFile] });
+    const p = withFile ? navigator.share({ files: [shareFile], text: text + ' ' + url })
+                       : navigator.share({ title: 'Chair Chase', text, url });
+    p.then(closeShareSheet).catch(e => {
+      // AbortError is the player closing the system sheet, which is not a failure.
+      if (e && e.name !== 'AbortError') shareNote('That did not open here. Copy the link instead.');
+    });
+    return;
+  }
+  // Web links open in a new tab (or the app, on phones); mailto and sms hand off
+  // to the system and must not leave a blank tab behind.
+  const a = document.createElement('a'); a.href = href;
+  if (/^https?:/.test(href)) { a.target = '_blank'; a.rel = 'noopener'; }
+  document.body.appendChild(a); a.click(); a.remove();
+}
+document.getElementById('shareBtn').onclick = () => { if (!lastShare) return; Sound.click(); openShareSheet(); };
+document.getElementById('shareClose').onclick = () => { Sound.back(); closeShareSheet(); };
+document.getElementById('shareSheet').addEventListener('click', e => { if (e.target.id === 'shareSheet') closeShareSheet(); });
+document.getElementById('shareCopy').onclick = async () => {
+  const btn = document.getElementById('shareCopy');
+  const ok = await copyText(SHARE_URL, document.getElementById('shareLink'));
+  Sound.click();
+  if (ok) { btn.textContent = 'Copied'; btn.classList.add('done'); shareNote('Link copied. Paste it anywhere.'); }
+  else shareNote('Your browser blocked copying. The link is selected, so copy it by hand.');
+  setTimeout(() => { btn.textContent = 'Copy link'; btn.classList.remove('done'); }, 1800);
 };
 
 // audio: unlock on first interaction, mute toggle
