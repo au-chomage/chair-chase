@@ -149,6 +149,15 @@
     letter-spacing:0; display:inline-flex; align-items:center; gap:7px; }
   #menuAbility.hidden { display:none !important; }
   #menuAbility .alab { color:var(--muted); font-weight:normal; }
+  /* What the ability does and when to fire it, in one short line under its name. */
+  #menuAbilityTip { margin-top:5px; max-width:52ch; font-family:var(--f-body); font-stretch:100%; font-weight:normal;
+    font-size:clamp(11px,1.4vw,13px); line-height:1.4; color:#fcf5eb; }
+  #menuAbilityTip .when { color:#cbbdad; }
+  #menuAbilityTip.hidden { display:none !important; }
+  /* Short landscape phones: same swap as a portrait phone, so the panel does
+     not climb over the character. The keyboard hint is no use on a touch screen. */
+  @media (max-height:520px) { #menuInfo.hasTip #menuDesc { display:none; } }
+  @media (pointer:coarse) { #menuHint { display:none; } }
 
   /* ---- HUD ---- */
   #hud { position:fixed; inset:0; pointer-events:none; z-index:5; color:#fff; }
@@ -388,6 +397,35 @@
   .pauseBtns .go { margin-top:0; min-width:230px; }
   .go.alt { background:var(--ink-2); color:var(--text); border:2px solid var(--line); }
   .go.alt:hover { background:var(--ink-3); border-color:rgba(224,122,79,.5); }
+  /* ---- ability card (pause menu) ---- */
+  /* Near-solid, so the pause buttons underneath do not ghost through it. */
+  #abilityCard { background:#1f1f22; }
+  #abilNote { margin:-4px 0 14px; max-width:60ch; text-align:center; font-family:var(--f-body); font-stretch:100%;
+    font-weight:normal; font-size:13px; line-height:1.45; color:#cbbdad; }
+  .abilScroll { width:min(820px,94vw); max-height:min(60vh,560px); overflow-y:auto; overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch; padding:0 4px; }
+  #abilList { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:8px 12px; }
+  #abilList li { text-align:left; padding:10px 14px 11px; background:rgba(46,46,50,.72); border-left:4px solid var(--c);
+    border-radius:0 6px 6px 0; }
+  #abilList li.you { background:rgba(224,122,79,.16); }
+  #abilList .ah { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
+  #abilList .an { color:var(--c); font-weight:800; font-size:15px; }
+  #abilList .ac { color:#b3a79a; font-family:var(--f-body); font-stretch:100%; font-size:12px; }
+  #abilList .yt { font-size:10.5px; letter-spacing:.5px; color:#232326; background:#ffd34d; border-radius:4px; padding:1px 6px; }
+  #abilList p { margin:0; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; line-height:1.45; color:#f1e7da; }
+  #abilList p.w { color:#c3b6a7; }
+  @media (max-width:760px) {
+    .abilScroll { max-height:none; overflow:visible; }
+    #abilList { grid-template-columns:1fr; }
+  }
+  @media (max-height:520px) {
+    /* Five buttons now: two columns, so Team call still fits on a landscape phone. */
+    .pauseBtns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; width:min(620px,90vw); }
+    .pauseBtns .go { min-width:0 !important; }
+    #resumeBtn { grid-column:1 / -1; }
+    #abilityCard .brand { display:none; }
+    #abilNote { margin-top:0; }
+  }
   #pauseHint { margin-top:22px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:clamp(11px,1.5vw,14px); letter-spacing:.5px; color:#cbbdad; text-align:center; }
 
   /* Studio credit, bottom right of the title screen. position:fixed rather than
@@ -445,6 +483,10 @@
     #menuInfo { bottom:calc(74px + var(--sab)); width:calc(100vw - 24px); }
     #menuName { font-size:clamp(16px,4.4vw,22px); }
     #menuDesc { font-size:clamp(11px,3vw,13px); }
+    /* No room for the flavour line and the ability line on a phone: the one
+       that tells you how to play wins. */
+    #menuInfo.hasTip #menuDesc { display:none; }
+    #menuAbilityTip { font-size:12px; max-width:40ch; }
     #menuHint { display:none; }
     #countdown { font-size:clamp(64px,20vw,110px); }
     /* Leaderboard: the row becomes a stack so long names stop truncating. */
@@ -1056,11 +1098,21 @@
   <div class="pauseBtns">
     <button class="go" id="resumeBtn">Resume</button>
     <button class="go" id="restartBtn">Restart race</button>
+    <button class="go alt" id="abilBtn">Abilities</button>
     <button class="go alt" id="menuBtn">Main menu</button>
     <button class="go alt" id="camBtn">Team call: on</button>
     <button class="go alt hidden" id="vibeBtn">Vibration: on</button>
   </div>
   <p id="pauseHint">Arrows / WASD to steer · Space to boost · V to drift · X Ability · F for first person · C for team call · Esc to pause</p>
+  <!-- Inside #pause, so anything that closes the pause menu closes this too. -->
+  <div id="abilityCard" class="screen hidden">
+    <div class="brand small"><span class="l1">Abilities</span></div>
+    <p id="abilNote"></p>
+    <div class="abilScroll"><ul id="abilList"></ul></div>
+    <div class="resultBtns">
+      <button class="go alt" id="abilBackBtn">Back</button>
+    </div>
+  </div>
 </div>
 
 <div id="touch">
@@ -1106,6 +1158,7 @@
       <div id="menuName"></div>
       <div id="menuDesc"></div>
       <div id="menuAbility" class="hidden"></div>
+      <div id="menuAbilityTip" class="hidden"></div>
       <div id="statPanel" class="hidden"></div>
       <div id="menuHint"><b>◀ ▶</b> browse &nbsp;·&nbsp; <b>Enter</b> continue &nbsp;·&nbsp; <b>Esc</b> back</div>
     </div>
@@ -1854,29 +1907,47 @@ const CHAIRS = {
 };
 // ---------- character abilities ----------
 // One entry per character. Physics reads these flags rather than special-casing
-// names, so a new character only needs a row here plus a sound.
+// names, so a new character only needs a row here plus a sound. `what` and
+// `when` are the player-facing explanation on the character screen and in the
+// pause menu's ability card: keep each to one short sentence.
 const ABILITY_CD = 23;   // seconds
 const ABILITIES = {
   intern:  { name:'Coffee Run',         dur:3.0, tint:0xe0913f, css:'#e0913f',
+             what:"A big burst of speed and acceleration.",
+             when:"Use it on a straight, or to recover after a crash.",
              speed:1.20, accel:1.7, sfx:'coffeeRun' },
   itguy:   { name:'System Reboot',      dur:3.0, tint:0x5ce8f2, css:'#5ce8f2',
+             what:"Makes nearby racers' steering glitch and wobble.",
+             when:"Use it right next to rivals, ideally on a bend.",
              aura:'wobble', radius:26, sfx:'reboot' },
   founder: { name:'Series A Energy',    dur:4.0, tint:0xffd34d, css:'#ffd34d',
+             what:"Hard to knock about, and other abilities can't touch you.",
+             when:"Use it in a scrum, or when a rival fires theirs.",
              mass:3.0, knock:0.2, steady:true, sfx:'presence' },
   manager: { name:'Mandatory Meeting',  dur:2.5, tint:0xe0703a, css:'#e0703a',
+             what:"Slows every racer close to you.",
+             when:"Use it in a pack, or when someone is about to pass.",
              aura:'slow', radius:30, sfx:'meeting' },
   mover:   { name:'Heavy Lifting',      dur:4.0, tint:0xf5b301, css:'#f5b301',
+             what:"Turns you heavy: barge chairs aside, bumps hurt less.",
+             when:"Use it when chairs are packed in around you.",
              mass:3.5, knock:0.3, impact:0.55, sfx:'lifting' },
   // Siphons speed off the nearest racer just ahead: they lose it, she gains it.
   ceo:        { name:'Hostile Takeover', dur:3.0, tint:0xd9b44a, css:'#d9b44a',
+                what:"Steals speed from the nearest racer just ahead.",
+                when:"Use it when someone is right in front of you.",
                 drain:0.15, radius:34, sfx:'takeover' },
   // Half there: other chairs, props and people pass straight through her, and
   // auras and takeovers find nobody in.
   freelancer: { name:'Out of Office',    dur:3.0, tint:0x7fd1a8, css:'#7fd1a8',
+                what:"Pass straight through chairs, props and people.",
+                when:"Use it when you're boxed in or the road is busy.",
                 speed:1.10, ghost:true, steady:true, sfx:'ooo' },
   // Perfect cornering: sharper steering, a tighter slide, and walls and props
   // cost her nothing while it lasts.
   consultant: { name:'Best Practice',    dur:4.0, tint:0xc58ad6, css:'#c58ad6',
+                what:"Sharper steering, full grip, and walls don't slow you.",
+                when:"Use it just before a tight bend.",
                 steer:1.6, grip:true, impact:1, sfx:'deck' }
 };
 // Every speed ceiling goes through here, so the takeover and the meeting stack
@@ -5472,12 +5543,15 @@ function refreshMenu() {
   document.getElementById('menuName').textContent = info.name;
   document.getElementById('menuDesc').textContent = info.desc;
   // Ability keys never collide with chair or map keys, so this needs no step index.
-  const ma = document.getElementById('menuAbility'), abl = ABILITIES[key];
+  const ma = document.getElementById('menuAbility'), mt = document.getElementById('menuAbilityTip'), abl = ABILITIES[key];
   if (abl) {
     ma.innerHTML = '<span class="alab">X Ability</span>' + abl.name;
     ma.style.color = abl.css;
     ma.classList.remove('hidden');
-  } else ma.classList.add('hidden');
+    mt.innerHTML = abl.what + ' <span class="when">' + abl.when + '</span>';
+    mt.classList.remove('hidden');
+  } else { ma.classList.add('hidden'); mt.classList.add('hidden'); }
+  document.getElementById('menuInfo').classList.toggle('hasTip', !!abl);
   document.querySelectorAll('#stepDots .sd').forEach((el, i) => {
     el.classList.toggle('on', i === stepIdx);
     el.classList.toggle('done', i < stepIdx);
@@ -12102,7 +12176,7 @@ const Pad = (() => {
         if (down(B.START)) { if (paused) key('Escape'); else press(); }
         if (ry) {
           // Scroll whatever long panel is open (About, the leaderboard).
-          for (const el of document.querySelectorAll('.aboutScroll, .boardList')) {
+          for (const el of document.querySelectorAll('.aboutScroll, .boardList, .abilScroll')) {
             if (el.offsetParent && el.scrollHeight > el.clientHeight) { el.scrollTop += ry * 900 * dt; break; }
           }
         }
@@ -12404,6 +12478,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyC' && mode === 'race' && !paused) { Webcam.toggle(); refreshCamBtn(); Sound.click(); e.preventDefault(); return; }
   if (e.code === 'Escape' && shareSheetOpen()) { closeShareSheet(); e.preventDefault(); return; }
   if (e.code === 'Escape' && trackSheetOpen()) { closeTrackSheet(); e.preventDefault(); return; }
+  if (e.code === 'Escape' && abilityCardOpen()) { closeAbilityCard(); e.preventDefault(); return; }
   if (boardOpen() && !trackSheetOpen() && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
     boardStep(e.code === 'ArrowLeft' ? -1 : 1); e.preventDefault(); return;
   }
@@ -12558,6 +12633,7 @@ function pauseGame() {
   // hold its last level and hiss quietly underneath the pause menu.
   Sound.rollOff();
   refreshVibeBtn(); refreshCamBtn();
+  closeAbilityCard();
   document.getElementById('pause').classList.remove('hidden');
 }
 function resumeGame() {
@@ -12582,6 +12658,26 @@ document.getElementById('restartBtn').onclick = () => {
   } else startRace();
 };
 document.getElementById('camBtn').onclick = () => { Sound.click(); Webcam.toggle(); refreshCamBtn(); };
+// The ability card: every character's ability, what it does and when it pays
+// to use it, with your own on top.
+function showAbilityCard() {
+  const me = racers.find(r => r.isPlayer), mine = me ? me.charKey : selChar;
+  const keys = [mine, ...CHARACTER_MENU.filter(k => k !== mine)].filter(k => ABILITIES[k]);
+  document.getElementById('abilNote').textContent = (isTouch ? 'Tap Ability to use yours.' : 'Press X to use yours.')
+    + ' It recharges ' + ABILITY_CD + ' seconds after each use, and rivals use theirs too: their name pops up above their chair.';
+  document.getElementById('abilList').innerHTML = keys.map(k => {
+    const a = ABILITIES[k], you = k === mine;
+    return '<li' + (you ? ' class="you"' : '') + ' style="--c:' + a.css + '"><div class="ah"><span class="an">' + a.name
+      + '</span><span class="ac">' + CHARACTERS[k].name + ' · ' + a.dur + 's</span>' + (you ? '<span class="yt">You</span>' : '')
+      + '</div><p>' + a.what + '</p><p class="w">' + a.when + '</p></li>';
+  }).join('');
+  document.getElementById('abilityCard').classList.remove('hidden');
+  document.querySelector('#abilityCard .abilScroll').scrollTop = 0;
+}
+const abilityCardOpen = () => !document.getElementById('abilityCard').classList.contains('hidden');
+function closeAbilityCard() { document.getElementById('abilityCard').classList.add('hidden'); }
+document.getElementById('abilBtn').onclick = () => { Sound.click(); showAbilityCard(); };
+document.getElementById('abilBackBtn').onclick = () => { Sound.back(); closeAbilityCard(); };
 document.getElementById('vibeBtn').onclick = () => { Sound.click(); Haptics.toggle(); refreshVibeBtn(); };
 document.getElementById('menuBtn').onclick = () => { Sound.click(); bankRun(); running = false; showTitle(); };
 
