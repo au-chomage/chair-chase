@@ -1551,6 +1551,19 @@ const Sound = (() => {
           thud.triggerAttackRelease('E1', '8n');
           noise.triggerAttackRelease('8n', '+0.05');
           thud.triggerAttackRelease('A1', '8n', '+0.17');
+        } else if (kind === 'takeover') {     // a gavel, then the till
+          thud.triggerAttackRelease('D2', '16n');
+          blip.triggerAttackRelease('B5', '32n', '+0.12');
+          blip.triggerAttackRelease('E6', '16n', '+0.18');
+          lead.triggerAttackRelease('B6', '8n', '+0.24');
+        } else if (kind === 'ooo') {          // an auto-reply going out, softly
+          lead.triggerAttackRelease('G5', '16n');
+          lead.triggerAttackRelease('E5', '16n', '+0.1');
+          lead.triggerAttackRelease('C5', '8n', '+0.2');
+        } else if (kind === 'deck') {         // slides clicking through
+          const seq = ['C5', 'E5', 'G5', 'C6'];
+          for (let i = 0; i < seq.length; i++) click.triggerAttackRelease(seq[i], '64n', '+' + (i * 0.06));
+          lead.triggerAttackRelease('G6', '16n', '+0.26');
         }
       } catch (e) {}
     },
@@ -1750,8 +1763,23 @@ const ABILITIES = {
   manager: { name:'Mandatory Meeting',  dur:2.5, tint:0xe0703a, css:'#e0703a',
              aura:'slow', radius:30, sfx:'meeting' },
   mover:   { name:'Heavy Lifting',      dur:4.0, tint:0xf5b301, css:'#f5b301',
-             mass:3.5, knock:0.3, impact:0.55, sfx:'lifting' }
+             mass:3.5, knock:0.3, impact:0.55, sfx:'lifting' },
+  // Siphons speed off the nearest racer just ahead: they lose it, she gains it.
+  ceo:        { name:'Hostile Takeover', dur:3.0, tint:0xd9b44a, css:'#d9b44a',
+                drain:0.15, radius:34, sfx:'takeover' },
+  // Half there: other chairs, props and people pass straight through her, and
+  // auras and takeovers find nobody in.
+  freelancer: { name:'Out of Office',    dur:3.0, tint:0x7fd1a8, css:'#7fd1a8',
+                speed:1.10, ghost:true, steady:true, sfx:'ooo' },
+  // Perfect cornering: sharper steering, a tighter slide, and walls and props
+  // cost her nothing while it lasts.
+  consultant: { name:'Best Practice',    dur:4.0, tint:0xc58ad6, css:'#c58ad6',
+                steer:1.6, grip:true, impact:1, sfx:'deck' }
 };
+// Every speed ceiling goes through here, so the takeover and the meeting stack
+// the same way wherever the limit is worked out.
+const speedMod = r => ((abilityOf(r) || {}).speed || 1) * (r.slowT > 0 ? 0.86 : 1)
+  * (r.takeT > 0 ? 1 + ABILITIES.ceo.drain : 1) * (r.drainT > 0 ? 1 - ABILITIES.ceo.drain : 1);
 const abilityOf = r => (r && r.abilityT > 0) ? ABILITIES[r.charKey] : null;
 const abilityMass = r => { const a = abilityOf(r); return (a && a.mass) || 1; };
 
@@ -1768,7 +1796,8 @@ const WARDROBE = {
   brown: 0x4a2f20, sneaker: 0xf2efe8
 };
 const W_ = WARDROBE;
-// The five racers are five office tribes. Each keeps the one thing that marks
+const TIGHTS = 0x2b2a33;   // dark tights under a skirt
+// The racers are office tribes. Each keeps the one thing that marks
 // out who has which ability at a glance (the manager's tie, the intern's cap,
 // IT's glasses, the warehouse headphones, the founder's gilet and AirPods).
 const CHARACTERS = {
@@ -1776,8 +1805,18 @@ const CHARACTERS = {
   intern:  { name:'The Intern',    desc:'Varsity jacket, runs on free coffee', shirt:W_.white, cardigan:W_.forest, outerSleeves:W_.ecru, pants:W_.lightDenim, cap:W_.brick, shoes:W_.sneaker, hair:0x2a2a2a },
   itguy:   { name:'IT Support',    desc:'Flannel on, chair off and on again',  shirt:W_.charcoal, cardigan:W_.brick, outerPat:'plaid', pants:W_.denim, hair:0x1d1d1d, glasses:true },
   mover:   { name:'Warehouse Pro', desc:'Workwear and forklift energy',        shirt:W_.white, shirtPat:'breton', cardigan:W_.camel, outerPat:'tweed', pants:W_.olive, cap:0xf5b301, headphones:true, shoes:W_.brown, hair:0x3a2a1a },
-  founder: { name:'The Co-Founder', desc:'Hoodie, gilet, disrupting chairs',   shirt:W_.heather, shirtPat:'knit', turtle:true, vest:W_.navy, outerPat:'quilt', pants:W_.ink, shoes:W_.sneaker, airpods:true, hair:0x3a2a1a }
+  founder: { name:'The Co-Founder', desc:'Hoodie, gilet, disrupting chairs',   shirt:W_.heather, shirtPat:'knit', turtle:true, vest:W_.navy, outerPat:'quilt', pants:W_.ink, shoes:W_.sneaker, airpods:true, hair:0x3a2a1a },
+  // Three women, each with her own marker: the CEO's long coat and shades, the
+  // freelancer's beanie and tote, the consultant's lanyard and tablet. Added at
+  // the end so the online kit indexes of the first five never move.
+  ceo:        { name:'The CEO',        desc:'Long coat, dark shades, owns the room',  fem:true, skin:0xc68d62, shirt:W_.ink, shirtPat:'knit', turtle:true, cardigan:W_.camel, coat:true, pants:W_.charcoal, shoes:W_.ink, shades:true, hairStyle:'bun', hair:0x1d1d1d },
+  freelancer: { name:'The Freelancer', desc:'Beanie, tote, works from anywhere',      fem:true, skin:0x9c6644, shirt:W_.mustard, shirtPat:'knit', cardigan:W_.denim, pants:W_.olive, shoes:W_.sneaker, beanie:W_.rust, tote:W_.oat, hairStyle:'curly', hair:0x2a2a2a },
+  consultant: { name:'The Consultant', desc:'Plum blazer, lanyard, a slide for it',   fem:true, skin:0xf1c9a5, shirt:W_.white, cardigan:W_.plum, skirt:W_.grey, pantsPat:'plaid', legs:TIGHTS, shoes:W_.ink, lanyard:0x2f8f8a, tablet:true, hairStyle:'bob', hair:0x6b4a2f }
 };
+// The order on the character screen: the women mixed in among the men rather
+// than all at the end. Only the menu uses this. Online kits send the index in
+// Object.keys(CHARACTERS), which must never be reordered.
+const CHARACTER_MENU = ['manager', 'ceo', 'intern', 'freelancer', 'itguy', 'consultant', 'mover', 'founder'];
 // Rivals are named fresh every race, drawn from French, German, Dutch, Italian,
 // British, Indian, Chinese and Japanese names, paired with a department at
 // random so no name is ever tied to one role.
@@ -2001,7 +2040,6 @@ const HAIR_COLOURS = [0x1d1d1d, 0x2a2a2a, 0x3a2a1a, 0x5a3a2a, 0x6b4a2f, 0x8a5a32
 // Weighted by repeating: short is still the most common cut on men.
 const HAIR_MEN = ['short', 'short', 'short', 'short', 'curly', 'curly', 'bald'];
 const HAIR_WOMEN = ['bob', 'bob', 'long', 'long', 'long', 'pony', 'pony', 'bun', 'bun', 'curly', 'curly', 'short'];
-const TIGHTS = 0x2b2a33;
 
 // One person for the crowd, the walkers or a desk: a woman or a man, an outfit,
 // a skin tone, a haircut and colour, and a beard or bare legs. Always exactly
@@ -2076,8 +2114,7 @@ function normAngle(a) { while (a > Math.PI) a -= Math.PI*2; while (a < -Math.PI)
 const ORD_TXT = n => ['','1st','2nd','3rd','4th'][n] || n+'th';
 
 // Rivals in a solo race. The player makes the field up to RIVALS + 1.
-// There are five characters, so four rivals means every one of them turns up in
-// every race, each on a different person.
+// Four of the seven characters you did not pick, on different people.
 const RIVALS = 4;
 const _lamCache = {};
 const lam = c => _lamCache[c] || (_lamCache[c] = new THREE.MeshLambertMaterial({ color: c }));
@@ -2624,7 +2661,7 @@ const _faceCache = {};
 //   boo    crowd: scowl
 function faceMat(cfg, expr, blink) {
   expr = expr || cfg.expr || 'smile';
-  const skin = cfg.skin || DEFAULT_SKIN, key = skin + '|' + (cfg.glasses ? 1 : 0) + (cfg.fem ? 'f' : '') + '|' + expr + (blink ? '|b' : '');
+  const skin = cfg.skin || DEFAULT_SKIN, key = skin + '|' + (cfg.shades ? 2 : cfg.glasses ? 1 : 0) + (cfg.fem ? 'f' : '') + '|' + expr + (blink ? '|b' : '');
   if (_faceCache[key]) return _faceCache[key];
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const x = c.getContext('2d'), cx = 64;
@@ -2715,6 +2752,18 @@ function faceMat(cfg, expr, blink) {
     }
     x.beginPath(); x.moveTo(cx - 2, 59); x.lineTo(cx + 2, 59); x.stroke();
   }
+  if (cfg.shades) {
+    // Dark lenses over the eyes (the brows stay above them, so expressions
+    // still read), a thin bridge, arms back to the ears and a glint.
+    x.fillStyle = '#141418'; x.strokeStyle = '#141418'; x.lineWidth = 2.2;
+    for (const s of [-1, 1]) {
+      x.beginPath(); x.ellipse(cx + s * 11.5, 61, 10.5, 7.5, 0, 0, 7); x.fill();
+      x.beginPath(); x.moveTo(cx + s * 21, 59); x.lineTo(cx + s * 34, 58); x.stroke();
+    }
+    x.beginPath(); x.moveTo(cx - 2, 59); x.lineTo(cx + 2, 59); x.stroke();
+    x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 1.6;
+    for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 11.5 - 6, 59); x.lineTo(cx + s * 11.5 - 2, 56); x.stroke(); }
+  }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
   return (_faceCache[key] = new THREE.MeshLambertMaterial({ map: t }));
 }
@@ -2730,7 +2779,7 @@ function tagSkin(g, cfg) {
     if (!o.isMesh) return;
     const hex = o.material.userData.clothHex;
     if (o.material === sm) o.userData.tint = { mat: lam(0xffffff), color: skin };
-    else if (o.material === fm) o.userData.tint = { mat: faceMat({ skin: 0xffffff, glasses: cfg.glasses, fem: cfg.fem, expr: cfg.expr }), color: skin };
+    else if (o.material === fm) o.userData.tint = { mat: faceMat({ skin: 0xffffff, glasses: cfg.glasses, shades: cfg.shades, fem: cfg.fem, expr: cfg.expr }), color: skin };
     else if (o.userData.hair) o.userData.tint = { mat: lam(0xffffff), color: o.userData.hair };
     else if (o.userData.shoe !== undefined) o.userData.tint = { mat: lam(0xffffff), color: o.userData.shoe };
     else if (hex !== undefined) o.userData.tint = { mat: clothAtlasMat(), color: { hex, tile: Math.max(0, CLOTH_TILES.indexOf(o.material.userData.clothPat || 'plain')) } };
@@ -2920,6 +2969,17 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
     const brim = new THREE.Mesh(BoxG(0.5 * sc, 0.05, 0.34 * sc), capM);
     brim.position.set(0, headY + 0.11 * sc, headZ + 0.3 * sc); g.add(brim);
   }
+  if (cfg.beanie) {
+    // A slouchy knit: a dome that sits over the hair with a turned-up cuff, and
+    // the hair still showing underneath at the sides and back.
+    const bm = clothP(cfg.beanie, 'knit');
+    const dome = new THREE.Mesh(SphG(hr * 1.32, seg(8, 12, 18), seg(5, 7, 10), 0, Math.PI * 2, 0, Math.PI * 0.52), bm);
+    dome.scale.set(1, 1.02, 1.04); dome.rotation.x = -0.32;
+    dome.position.set(0, headY + 0.06 * sc, headZ - 0.03 * sc); g.add(dome);
+    const cuff = new THREE.Mesh(TorusG(hr * 1.3, 0.055 * sc, 6, seg(12, 16, 24)), bm);
+    cuff.rotation.x = Math.PI / 2 - 0.32; cuff.scale.set(1, 1.04, 1);
+    cuff.position.set(0, headY + 0.03 * sc, headZ - 0.04 * sc); g.add(cuff);
+  }
   if (cfg.headphones) {
     const hp = lam(0xf5b301);
     // An arched band that hugs the head (or the cap) between the ear cups. It
@@ -3091,6 +3151,35 @@ function buildRider(cfg, lod) {
   // Over an open jacket the tie sits on the strip of shirt, not behind it.
   if (cfg.tie) addU(BoxG(0.14, 0.62, 0.05), lam(cfg.tie), 0, 2.08, cfg.cardigan ? 0.2 : 0.15, -0.14);
   addU(neckG(cfg, lod), M.neck, 0, 2.64, -0.05);
+  if (cfg.coat) {
+    // A long coat sitting down: it falls over the seat either side of the
+    // thighs, so the coat reaches below the jacket line.
+    for (const s of [-1, 1]) {
+      const tail = new THREE.Mesh(partG(0.12, 0.3, 0.95, 0.05, lod), M.outer);
+      tail.position.set(s * 0.43, 1.5, 0.42); g.add(tail);
+    }
+  }
+  if (cfg.lanyard) {
+    // Strap round the neck down to a badge on the chest.
+    const lm = lam(cfg.lanyard);
+    for (const s of [-1, 1]) addU(BoxG(0.045, 0.5, 0.02), lm, s * 0.1, 2.33, 0.17, -0.14).rotation.z = s * 0.28;
+    addU(BoxG(0.2, 0.26, 0.03), lam(0xf6f4ef), 0, 1.98, 0.21, -0.14);
+    addU(BoxG(0.16, 0.06, 0.035), lm, 0, 2.06, 0.215, -0.14);
+  }
+  if (cfg.tote) {
+    // Strap across the body, bag at the hip beside the seat.
+    const tm = clothP(cfg.tote);
+    const strap = addU(BoxG(0.07, 1.2, 0.03), tm, -0.08, 2.05, 0.17, -0.14); strap.rotation.z = 0.62;
+    const bag = new THREE.Mesh(partG(0.14, 0.62, 0.56, 0.05, lod), tm);
+    bag.position.set(0.56, 1.45, 0.3); bag.rotation.z = -0.12; g.add(bag);
+  }
+  if (cfg.tablet) {
+    // On the lap, screen up.
+    const tb = new THREE.Mesh(partG(0.62, 0.05, 0.46, 0.02, lod), lam(0x2b2d33));
+    tb.position.set(0, 1.62, 0.72); tb.rotation.x = 0.06; g.add(tb);
+    const sc = new THREE.Mesh(BoxG(0.54, 0.012, 0.38), new THREE.MeshBasicMaterial({ color: 0x8fd3cf }));
+    sc.position.set(0, 1.65, 0.72); sc.rotation.x = 0.06; g.add(sc);
+  }
   const arms = [];
   for (const s of [-1, 1]) {
     arms.push(limb(upper, new THREE.Vector3(s * shX, 2.42 - 1.45, -0.08),
@@ -3157,6 +3246,27 @@ function buildStanding(cfg, pose, lod) {
   }
   if (cfg.tie) add(BoxG(0.14, 0.7, 0.05), lam(cfg.tie), 0, 2.2, cfg.cardigan ? 0.31 : 0.26);
   add(neckG(cfg, lod), M.neck, 0, 2.71, 0);
+  if (cfg.coat) {
+    // A long open coat: a gently flared skirt from under the jacket to below
+    // the knee, open down the front so the trousers show between its edges.
+    const open = 0.55;
+    const cs = add(CylG(0.5, 0.58, 1.12, lod ? 12 : 20, 1, true, open / 2, Math.PI * 2 - open), M.outer, 0, 1.12, 0);
+    cs.scale.set(shW, 1, 0.66); cs.material = cs.material.clone(); cs.material.side = THREE.DoubleSide;
+  }
+  if (cfg.lanyard) {
+    const lm = lam(cfg.lanyard);
+    for (const s of [-1, 1]) add(BoxG(0.045, 0.52, 0.02), lm, s * 0.1, 2.42, 0.27).rotation.z = s * 0.28;
+    add(BoxG(0.2, 0.26, 0.03), lam(0xf6f4ef), 0, 2.04, 0.3);
+    add(BoxG(0.16, 0.06, 0.035), lm, 0, 2.12, 0.31);
+  }
+  if (cfg.tote) {
+    // Over the shoulder, bag hanging behind the hip.
+    const tm = clothP(cfg.tote);
+    add(BoxG(0.07, 1.3, 0.03), tm, -0.06, 2.12, 0.27).rotation.z = 0.62;
+    add(BoxG(0.07, 1.3, 0.03), tm, -0.06, 2.12, -0.27).rotation.z = 0.62;
+    const bag = add(partG(0.6, 0.62, 0.16, 0.05, lod), tm, 0.42, 1.52, -0.3);
+    bag.rotation.y = 0.5;
+  }
   const arms = [];
   for (const s of [-1, 1]) {
     arms.push(limb(g, new THREE.Vector3(s * shX, 2.5, 0),
@@ -3164,6 +3274,12 @@ function buildStanding(cfg, pose, lod) {
   }
   const P = ARM_POSES[pose] || ARM_POSES.stand;
   arms[0].rotation.set(P[0], 0, P[1]); arms[1].rotation.set(P[2], 0, P[3]);
+  if (cfg.tablet) {
+    // In the left hand, held flat against the hip.
+    const inner = arms[0].children[0], L = arms[0].userData.len;
+    const tb = new THREE.Mesh(partG(0.05, 0.62, 0.46, 0.02, lod), lam(0x2b2d33));
+    tb.position.set(-0.08, -L + 0.08, 0.12); inner.add(tb);
+  }
   const head = personHead(g, cfg, 2.98, 0, lod);
   g.userData.legs = legs; g.userData.arms = arms; g.userData.head = head;
   g.userData.pose = pose || 'stand';
@@ -4570,7 +4686,7 @@ function drawEotm(entry) {
   }
 
   const cx = 150, top = 78;
-  const skin = '#e8bd94';
+  const skin = cfg.skin ? hexOf(cfg.skin) : '#e8bd94';
   // shoulders
   x.fillStyle = hexOf(cfg.shirt);
   x.fillRect(cx - 62, top + 108, 124, 62);
@@ -4600,6 +4716,9 @@ function drawEotm(entry) {
     x.fillRect(cx - 50, top - 24, 100, 12);
   }
   if (cfg.airpods) { x.fillStyle = '#f2f2f2'; x.fillRect(cx - 48, top + 40, 10, 24); x.fillRect(cx + 38, top + 40, 10, 24); }
+  if (cfg.shades) { x.fillStyle = '#141418'; x.fillRect(cx - 34, top + 34, 28, 20); x.fillRect(cx + 6, top + 34, 28, 20); x.fillRect(cx - 6, top + 40, 12, 4); }
+  if (cfg.beanie) { x.fillStyle = hexOf(cfg.beanie); x.fillRect(cx - 50, top - 30, 100, 40); }
+  if (cfg.lanyard) { x.fillStyle = hexOf(cfg.lanyard); x.fillRect(cx - 4, top + 112, 8, 30); x.fillStyle = '#f6f4ef'; x.fillRect(cx - 14, top + 140, 28, 22); }
 
   // name plate
   x.textAlign = 'left';
@@ -5188,7 +5307,7 @@ const menuSteps = [
     build: k => buildChair(k, null),
     scale: 1.25,
     get: () => selChair, set: k => selChair = k },
-  { title: 'Choose a character', keys: Object.keys(CHARACTERS),
+  { title: 'Choose a character', keys: CHARACTER_MENU,
     info: k => CHARACTERS[k],
     build: k => buildStanding(CHARACTERS[k]),
     scale: 1.1,
@@ -8568,13 +8687,16 @@ function buildRaceNow() {
   clearPapers();
   const aiNames = pickRivalNames(RIVALS);
   const chairKeys = Object.keys(CHAIRS);
-  // Four rivals drawn from the four characters you did not pick, so the whole
-  // cast is on the grid every time. Still shuffled, so which rival wears which
-  // character changes from race to race.
-  const charKeys = Object.keys(CHARACTERS).filter(k => k !== selChar);
-  for (let i = charKeys.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [charKeys[i], charKeys[j]] = [charKeys[j], charKeys[i]];
+  // Four rivals drawn from the characters you did not pick, shuffled, so which
+  // rival wears which character changes from race to race. The CEO, the
+  // Freelancer and the Consultant are women, so they only go to rivals with a
+  // woman's name; a man on the grid always gets one of the other five.
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pool = shuffle(Object.keys(CHARACTERS).filter(k => k !== selChar));
+  const charKeys = [];
+  for (let i = 0; i < RIVALS; i++) {
+    const k = pool.findIndex(c => aiNames[i].fem || !CHARACTERS[c].fem);
+    charKeys.push(pool.splice(k, 1)[0]);
   }
   racers.push(makeRacer(selChair, CHARACTERS[selChar], true, 0, selChar));
   racers[0].name = cleanName(Leaderboard.getName()) || 'You';
@@ -9193,7 +9315,8 @@ function updateRacer(r, dt, controlsOn) {
   const boosting = r.boostT > 0 || r.driftBoostT > 0;
   const abil = abilityOf(r);
   const accelM = (abil && abil.accel) || 1;
-  const maxS = S.maxSpeed * (boosting ? 1.45 : 1) * ((abil && abil.speed) || 1) * (r.slowT > 0 ? 0.86 : 1);
+  const maxS = S.maxSpeed * (boosting ? 1.45 : 1) * speedMod(r);
+  const steerM = (abil && abil.steer) || 1, gripAb = !!(abil && abil.grip);
   const slick = onSlick(r.pos);
   if (r.air && r.air.t > 0) r.air.t -= dt;
   const airborne = r.air && r.air.t > 0;
@@ -9221,14 +9344,15 @@ function updateRacer(r, dt, controlsOn) {
       const drifting = input.drift && Math.abs(r.speed) > 10 && !airborne;
       // Steering turns the direction of travel. Drifting tightens it slightly,
       // which is the reward for taking the risk.
-      const turn = S.steer * speedGrip * (drifting ? 1.15 : 1) * (slick ? 0.35 : 1);
+      const turn = S.steer * steerM * speedGrip * (drifting ? 1.15 : 1) * (slick && !gripAb ? 0.35 : 1);
       r.dir += steerIn * turn * dt * Math.sign(r.speed || 1);
       // Slip is the angle between where the chair points and where it is going.
       const slipTarget = drifting ? steerIn * slipMax * speedGrip : 0;
       const slipRate = drifting ? 5.0 : 4.5 + chairGrip * 5;
       r.slip += (slipTarget - r.slip) * Math.min(dt * slipRate, 1);
       // Sliding sideways scrubs speed, so a drift you never cash in costs you.
-      if (Math.abs(r.slip) > 0.05) r.speed -= Math.abs(r.slip) * 5.5 * dt * Math.sign(r.speed || 1);
+      // Best Practice slides without paying for it.
+      if (Math.abs(r.slip) > 0.05) r.speed -= Math.abs(r.slip) * (gripAb ? 1.5 : 5.5) * dt * Math.sign(r.speed || 1);
       // The meter charges on how hard you are actually sideways, not on holding a key.
       // Charge on how close the slide is to THIS chair's own limit, not on the
       // raw angle. Previously a Folding Chair could hold a perfect drift all the
@@ -9292,7 +9416,7 @@ function updateRacer(r, dt, controlsOn) {
     const target = aiTrapTarget(r) || waypoints[(r.nextWp + ai.look) % WP_COUNT];
     const desired = Math.atan2(target.x - r.pos.x, target.z - r.pos.z);
     const diff = normAngle(desired - r.dir);
-    const maxTurn = S.steer * 1.15 * (slick ? 0.45 : 1) * dt;
+    const maxTurn = S.steer * steerM * 1.15 * (slick && !gripAb ? 0.45 : 1) * dt;
     r.dir += Math.max(-maxTurn, Math.min(maxTurn, diff));
     // Rivals commit to a slide when a corner is tight enough and they are quick
     // enough to hold it. Same physics as the player, so they look the same too.
@@ -9312,7 +9436,7 @@ function updateRacer(r, dt, controlsOn) {
       if (r.driftGrace <= 0) cashDrift(r, maxS);
     }
     let tSpeed = maxS * ai.skill * (controlsOn && !r.finished ? 1 : 0);
-    if (Math.abs(diff) > 0.45) tSpeed *= 0.62;
+    if (Math.abs(diff) > 0.45) tSpeed *= gripAb ? 0.9 : 0.62;
     if (ai.braking > 0) tSpeed *= 0.62;
     // Rubber band, in two parts.
     //
@@ -9368,7 +9492,7 @@ function updateRacer(r, dt, controlsOn) {
   // have opened a boost window since then, and the old value would have clamped
   // the payout straight back off again.
   const ceilNow = S.maxSpeed * ((r.boostT > 0 || r.driftBoostT > 0) ? 1.45 : 1)
-                  * ((abil && abil.speed) || 1) * (r.slowT > 0 ? 0.86 : 1);
+                  * speedMod(r);
   r.speed = Math.max(-8, Math.min(ceilNow, r.speed));
 
   // rooftop launch ramp
@@ -9390,11 +9514,11 @@ function updateRacer(r, dt, controlsOn) {
   // The building stops you. Clamped rather than treated as an obstacle, because a
   // long flat wall is a poor fit for the circle-based obstacle test.
   if (bounds) {
-    const lim = 1.4;
-    if (r.pos.x >  bounds.x - lim) { r.pos.x =  bounds.x - lim; r.speed *= 0.45; }
-    else if (r.pos.x < -bounds.x + lim) { r.pos.x = -bounds.x + lim; r.speed *= 0.45; }
-    if (r.pos.z >  bounds.z - lim) { r.pos.z =  bounds.z - lim; r.speed *= 0.45; }
-    else if (r.pos.z < -bounds.z + lim) { r.pos.z = -bounds.z + lim; r.speed *= 0.45; }
+    const lim = 1.4, wk = (abil && abil.impact === 1) ? 1 : 0.45;
+    if (r.pos.x >  bounds.x - lim) { r.pos.x =  bounds.x - lim; r.speed *= wk; }
+    else if (r.pos.x < -bounds.x + lim) { r.pos.x = -bounds.x + lim; r.speed *= wk; }
+    if (r.pos.z >  bounds.z - lim) { r.pos.z =  bounds.z - lim; r.speed *= wk; }
+    else if (r.pos.z < -bounds.z + lim) { r.pos.z = -bounds.z + lim; r.speed *= wk; }
   }
 
   // rooftop wind gusts push racers sideways
@@ -9404,7 +9528,8 @@ function updateRacer(r, dt, controlsOn) {
   // several hundred more entries in the obstacle scan below. Circles round each
   // cell are plenty: nothing out here is on the racing line, and anyone this far
   // in has already given up the lap.
-  if (!airborne && infieldGrid) {
+  const ghost = !!(abil && abil.ghost);
+  if (!airborne && !ghost && infieldGrid) {
     const c0 = Math.round(r.pos.x / infieldCell), r0 = Math.round(r.pos.z / infieldCell);
     for (let c = c0 - 1; c <= c0 + 1; c++) {
       for (let rr = r0 - 1; rr <= r0 + 1; rr++) {
@@ -9417,13 +9542,13 @@ function updateRacer(r, dt, controlsOn) {
           const d = Math.sqrt(d2);
           r.pos.x = ox + dx / d * hit;
           r.pos.z = oz + dz / d * hit;
-          r.speed *= 0.45;
+          r.speed *= (abil && abil.impact === 1) ? 1 : 0.45;
         }
       }
     }
   }
 
-  if (!airborne) for (const o of obstacles) {
+  if (!airborne && !ghost) for (const o of obstacles) {
     const dx = r.pos.x - o.position.x, dz = r.pos.z - o.position.z;
     const rad = o.userData.radius + 1.1;
     const d2 = dx*dx + dz*dz;
@@ -9435,7 +9560,7 @@ function updateRacer(r, dt, controlsOn) {
       if (o.userData.hr && r.hrCd <= 0) { r.hr++; r.hrCd = 0.7; }
       const keep = o.userData.soft ? 0.8 : 0.45;
       r.speed *= (abil && abil.impact) ? keep + (1 - keep) * abil.impact : keep;
-      if (o.userData.crash && wasFast && r.crashCd <= 0) {
+      if (o.userData.crash && wasFast && r.crashCd <= 0 && !(abil && abil.impact === 1)) {
         spawnPapers(o.position.x, 1.8, o.position.z, 9);
         r.crashCd = 1.0; r.speed *= 0.5;
         r.dir += (Math.random() - 0.5) * 0.5;
@@ -9450,7 +9575,7 @@ function updateRacer(r, dt, controlsOn) {
   }
 
   // crossing pedestrians: knock them flying and scatter their paperwork
-  for (const c of crossers) {
+  if (!ghost) for (const c of crossers) {
     if (!c.active || c.knocked) continue;
     const dx = r.pos.x - c.mesh.position.x, dz = r.pos.z - c.mesh.position.z;
     if (dx*dx + dz*dz < 2.9) {
@@ -9618,8 +9743,42 @@ function abilityRig(r) {
     const card = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9),
       new THREE.MeshBasicMaterial({ map: calTex(), transparent: true, depthWrite: false }));
     card.position.set(0, 3.35, 0); card.visible = false; r.mesh.add(card); rig.card = card;
+  } else if (r.charKey === 'ceo') {
+    // A gold line from her to whoever she is taking over.
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 1), new THREE.MeshBasicMaterial({
+      color: 0xffcf3f, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
+    beam.renderOrder = 7;
+    beam.visible = false; scene.add(beam); rig.beam = beam;
+  } else if (r.charKey === 'consultant') {
+    // The racing line, dotted on the floor ahead of her.
+    const dg = new THREE.CircleGeometry(0.62, 16), dm = new THREE.MeshBasicMaterial({
+      color: 0xa63fcf, transparent: true, opacity: 0.9, depthWrite: false, fog: false });
+    rig.dots = [];
+    for (let k = 0; k < 14; k++) {
+      const d = new THREE.Mesh(dg, dm); d.rotation.x = -Math.PI / 2; d.visible = false;
+      d.renderOrder = 2; scene.add(d); rig.dots.push(d);
+    }
   }
   r.rig = rig; return rig;
+}
+
+// Out of Office: her chair and her go see-through. The shared materials are
+// swapped for see-through copies on her mesh alone (made once each and kept),
+// and swapped back afterwards.
+function setGhost(r, on) {
+  if (!r.mesh || !!r.ghosted === on) return;
+  r.ghosted = on;
+  r.mesh.traverse(o => {
+    if (!o.isMesh) return;
+    if (on) {
+      const m = o.material;
+      if (!m.userData._ghost) {
+        const g = m.clone(); g.transparent = true; g.opacity = 0.35; g.depthWrite = false;
+        g.userData = {}; m.userData._ghost = g;
+      }
+      o.userData._solid = m; o.material = m.userData._ghost;
+    } else if (o.userData._solid) { o.material = o.userData._solid; o.userData._solid = null; }
+  });
 }
 
 // Each character throws something different, not the same puff recoloured.
@@ -9647,6 +9806,25 @@ function abilityBurst(r, a) {
   } else if (r.charKey === 'mover') {                // pallets and bad backs
     for (let k = 0; k < 14; k++) spawnDust(p.x + (Math.random() - 0.5) * 2.6, p.z + (Math.random() - 0.5) * 2.6, false, 0xd8cfc0);
     spawnShock(p.x, p.z, 0xf5b301);
+  } else if (r.charKey === 'ceo') {                  // gold coins rising, a shock
+    for (let k = 0; k < 14; k++) {
+      const ang = Math.random() * 6.283, sp = 1.5 + Math.random() * 2;
+      spawnBit(sparkGeo(), 0xd9b44a, p.x, 1.2, p.z,
+        new THREE.Vector3(Math.cos(ang) * sp, 3 + Math.random() * 2, Math.sin(ang) * sp), 0.9, 6, 6);
+    }
+    spawnShock(p.x, p.z, 0xd9b44a);
+  } else if (r.charKey === 'freelancer') {           // signing off: a soft puff
+    for (let k = 0; k < 12; k++) {
+      const ang = Math.random() * 6.283;
+      spawnBit(pixGeo(), 0x7fd1a8, p.x + Math.cos(ang) * 1.2, 0.8 + Math.random() * 1.6, p.z + Math.sin(ang) * 1.2,
+        new THREE.Vector3(Math.cos(ang) * 0.8, 1.2, Math.sin(ang) * 0.8), 0.8, 0, 2);
+    }
+  } else if (r.charKey === 'consultant') {           // slides flying off the deck
+    for (let k = 0; k < 10; k++) {
+      const ang = Math.random() * 6.283, sp = 2 + Math.random() * 3;
+      spawnBit(pixGeo(), k & 1 ? 0xc58ad6 : 0xf4f2ea, p.x, 1.7, p.z,
+        new THREE.Vector3(Math.cos(ang) * sp, 1.6 + Math.random() * 1.4, Math.sin(ang) * sp), 0.9, 3, 4);
+    }
   } else if (r.charKey === 'manager') {              // invites fanning out
     for (let k = 0; k < 10; k++) {
       const ang = Math.random() * 6.283, sp = 2.5 + Math.random() * 3;
@@ -9687,6 +9865,26 @@ function hudNotify() {
   flashAbility(null, 'Meeting invite', '#e0703a');
 }
 
+// Hostile Takeover landing on the player.
+function hudTakeover() {
+  if (notifyCd > 0) return;
+  notifyCd = 1.6;
+  flashAbility(null, 'Taken over', '#d9b44a');
+}
+// The CEO's mark: the nearest racer ahead of her on the track and in range.
+// Out of Office and Series A Energy are out of reach.
+function takeoverTarget(r, a) {
+  let best = null, bd = a.radius * a.radius;
+  for (const o of racers) {
+    if (o === r || o.finished || o.progress <= r.progress) continue;
+    const oa = abilityOf(o);
+    if (oa && oa.steady) continue;
+    const dx = o.pos.x - r.pos.x, dz = o.pos.z - r.pos.z, d2 = dx * dx + dz * dz;
+    if (d2 < bd) { bd = d2; best = o; }
+  }
+  return best;
+}
+
 // ---------- ability engine ----------
 function useAbility(r) {
   if (!r || r.finished || r.abilityT > 0 || r.abilityCd > 0) return;
@@ -9700,6 +9898,7 @@ function useAbility(r) {
   if (rig.cup) rig.cup.visible = true;
   if (rig.wheelRing) rig.wheelRing.visible = true;
   if (rig.card) rig.card.visible = true;
+  if (a.ghost) setGhost(r, true);
   abilityBurst(r, a);
   if (r.isPlayer) {
     Sound.ability(a.sfx); flashAbility(a); camKick = Math.max(camKick, 0.05); Haptics.ability();
@@ -9713,6 +9912,7 @@ function useAbility(r) {
   }
 }
 
+const _beamA = new THREE.Vector3(), _beamB = new THREE.Vector3();
 function updateRig(r, rig, dt) {
   if (r.abilityT > 0) {
     rig.ring.position.set(r.pos.x, 0.06, r.pos.z);
@@ -9721,11 +9921,38 @@ function updateRig(r, rig, dt) {
     rig.ring.scale.set(sc, sc, sc);
     if (rig.card) rig.card.rotation.y = -r.mesh.rotation.y;   // keep the invite facing out
     if (rig.wheelRing) rig.wheelRing.material.opacity = 0.5 + Math.sin(elapsed * 11) * 0.35;
+    if (rig.beam) {
+      const t = r.takeTarget;
+      rig.beam.visible = !!t;
+      if (t) {
+        // From above her head down to theirs, so it shows over her own chair
+        // from the chase camera.
+        _beamA.set(r.pos.x, 4.4, r.pos.z); _beamB.set(t.pos.x, 3.1, t.pos.z);
+        rig.beam.position.addVectors(_beamA, _beamB).multiplyScalar(0.5);
+        rig.beam.lookAt(_beamB);
+        rig.beam.scale.set(1 + Math.sin(elapsed * 14) * 0.3, 1, _beamA.distanceTo(_beamB));
+      }
+    }
+    if (rig.dots) {
+      // Spaced along the track ahead, drifting towards her so the line flows.
+      // Every other waypoint from just under her chair, flowing towards her.
+      const step = 2, off = (step - (elapsed * 6) % step);
+      for (let k = 0; k < rig.dots.length; k++) {
+        const f = r.nextWp - 1 + k * step + off, i0 = Math.floor(f), t = f - i0;
+        const a = waypoints[(i0 + WP_COUNT) % WP_COUNT], b = waypoints[(i0 + 1) % WP_COUNT];
+        rig.dots[k].position.set(a.x + (b.x - a.x) * t, 0.1, a.z + (b.z - a.z) * t);
+        rig.dots[k].visible = true;
+      }
+      rig.dots[0].material.opacity = 0.8 + Math.sin(elapsed * 8) * 0.15;
+    }
   } else if (rig.ring.visible) {
     rig.ring.visible = false;
     if (rig.cup) rig.cup.visible = false;
     if (rig.wheelRing) rig.wheelRing.visible = false;
     if (rig.card) rig.card.visible = false;
+    if (rig.beam) rig.beam.visible = false;
+    if (rig.dots) for (const d of rig.dots) d.visible = false;
+    setGhost(r, false);
   }
   if (rig.plateT > 0) {
     rig.plateT -= dt;
@@ -9750,6 +9977,8 @@ function updateAbilities(dt, active) {
     if (r.abilityCd > 0) r.abilityCd -= dt;
     if (r.wobbleT > 0) r.wobbleT -= dt;
     if (r.slowT > 0) r.slowT -= dt;
+    if (r.takeT > 0) r.takeT -= dt;
+    if (r.drainT > 0) r.drainT -= dt;
 
     // Rivals now wait for a reason rather than firing the instant the cooldown
     // clears. Aura abilities want a victim in range; speed abilities want road
@@ -9763,6 +9992,22 @@ function updateAbilities(dt, active) {
           const dx = o.pos.x - r.pos.x, dz = o.pos.z - r.pos.z;
           if (dx * dx + dz * dz < (ab.radius || 26) * (ab.radius || 26) * 0.62) { worth = true; break; }
         }
+      } else if (ab && ab.drain) {
+        worth = !!takeoverTarget(r, ab);
+      } else if (ab && ab.ghost) {
+        // Boxed in: two or more chairs close around her.
+        let near = 0;
+        for (const o of racers) {
+          if (o === r || o.finished) continue;
+          const dx = o.pos.x - r.pos.x, dz = o.pos.z - r.pos.z;
+          if (dx * dx + dz * dz < 36) near++;
+        }
+        worth = near >= 2 || (near >= 1 && Math.abs(r.speed) < r.stats.maxSpeed * 0.5);
+      } else if (ab && ab.grip) {
+        // A bend coming: the track turns well over the next stretch.
+        const w0 = waypoints[r.nextWp % WP_COUNT], w1 = waypoints[(r.nextWp + 6) % WP_COUNT], w2 = waypoints[(r.nextWp + 14) % WP_COUNT];
+        const t = Math.abs(normAngle(Math.atan2(w2.x - w1.x, w2.z - w1.z) - Math.atan2(w1.x - w0.x, w1.z - w0.z)));
+        worth = t > 0.5;
       } else if (ab && ab.mass) {
         // Bulk is worth having when someone is close enough to lean on.
         for (const o of racers) {
@@ -9784,6 +10029,20 @@ function updateAbilities(dt, active) {
 
     // Aura abilities lean on everyone nearby. They never stop anyone, they just
     // make life awkward for a couple of seconds.
+    if (a.drain) {
+      // Hostile Takeover: whoever is nearest just ahead. Each machine only
+      // changes its own racer: a CEO's client speeds her up, and the victim's
+      // client (the same check, run there) slows the victim.
+      const t = takeoverTarget(r, a);
+      r.takeTarget = t;
+      if (t) {
+        if (!r.isRemote) r.takeT = 0.25;
+        if (!t.isRemote) t.drainT = 0.25;
+        if (t.isPlayer) { hudTakeover(); flashHit(a.css); Haptics.hit(); }
+        if ((frame & 3) === 0) spawnBit(sparkGeo(), 0xd9b44a, t.pos.x, 1.5, t.pos.z,
+          new THREE.Vector3((r.pos.x - t.pos.x) * 1.5, 0.6, (r.pos.z - t.pos.z) * 1.5), 0.6, 0, 3);
+      }
+    }
     if (a.aura) {
       for (const o of racers) {
         if (o === r || o.finished) continue;
@@ -9830,6 +10089,8 @@ function racerCollisions() {
     // Two relayed chairs are both somebody else's business: neither position is
     // ours to change, and whichever of them is real will sort it out at home.
     if (a.isRemote && b.isRemote) continue;
+    // Out of Office: nobody is in to bump into.
+    if ((abilityOf(a) || {}).ghost || (abilityOf(b) || {}).ghost) continue;
     const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
     const d2 = dx*dx + dz*dz, min = 2.1;
     if (d2 >= min*min || d2 <= 0.0001) continue;
@@ -12192,6 +12453,7 @@ function dropRemote(id) {
   if (i < 0) return;
   const r = racers[i];
   if (r.tag) { r.mesh.remove(r.tag); r.tag.material.dispose(); }
+  if (r.rig) for (const o of [r.rig.ring, r.rig.plate, r.rig.beam].concat(r.rig.dots || [])) if (o) scene.remove(o);
   scene.remove(r.mesh);
   racers.splice(i, 1);
   if (netSpectate) {
