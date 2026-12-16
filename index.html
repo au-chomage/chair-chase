@@ -2020,6 +2020,22 @@ function RBoxG(w, h, d, r, seg) {
   return (_rboxCache[key] = g);
 }
 
+// The cheap bevel for props: the crowd's 108-triangle rounded box. Enough to
+// catch a highlight along every edge, which is most of what separates a
+// modelled object from a block, at a fraction of the hero RBoxG's cost.
+const BevG = (w, h, d, r) => RBoxG(w, h, d, r, 3);
+// One shared instance of a material that is not just a colour (glass, a
+// back-faced wall). Built per call, each prop got its own copy, and the batcher
+// can only merge meshes that share one.
+// A plain box as a scaled unit cube. Every prop part made this way shares one
+// geometry, so the batcher can draw all of a material's boxes on a map in one
+// instanced call instead of one call per distinct size.
+function boxM(w, h, d, mat) {
+  const m = new THREE.Mesh(BoxG(1, 1, 1), mat); m.scale.set(w, h, d); return m;
+}
+const _sharedMats = {};
+function _sharedMat(key, make) { return _sharedMats[key] || (_sharedMats[key] = make()); }
+
 function checkerTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d');
@@ -2309,22 +2325,85 @@ const DEFAULT_SKIN = 0xe8b48c;
 // material. SphereGeometry puts u=0.25 on +z, which is the way every figure
 // faces, so the features sit a quarter of the way across the canvas.
 const _faceCache = {};
-function faceMat(cfg) {
-  const skin = cfg.skin || DEFAULT_SKIN, key = skin + '|' + (cfg.glasses ? 1 : 0);
+// Expressions are just different paintings of the same face, so a racer can
+// grit their teeth on a boost or wince in a crash by swapping one material, and
+// a crowd keeps batching (one material per expression per stand, not per
+// person). cfg.expr picks one when none is passed; blink closes the eyes.
+//   smile  the default: menus, walkers, waiting on the grid
+//   focus  racing: brows down, eyes narrowed, mouth set
+//   grit   boosting: teeth bared
+//   ouch   hit or dazed: wide eyes, brows up, mouth an O
+//   win    first over the line: eyes squeezed shut, open grin
+//   lose   last: sad brows, frown
+//   cheer  crowd: open-mouthed shout
+//   boo    crowd: scowl
+function faceMat(cfg, expr, blink) {
+  expr = expr || cfg.expr || 'smile';
+  const skin = cfg.skin || DEFAULT_SKIN, key = skin + '|' + (cfg.glasses ? 1 : 0) + '|' + expr + (blink ? '|b' : '');
   if (_faceCache[key]) return _faceCache[key];
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const x = c.getContext('2d'), cx = 64;
+  const INK = '#2a211c', LIP = '#7a3a2e', BROW = '#3a2a22';
   x.fillStyle = hexCss(skin); x.fillRect(0, 0, 256, 128);
-  x.fillStyle = 'rgba(214,110,96,.26)';    // cheeks
+  x.fillStyle = expr === 'ouch' || expr === 'grit' ? 'rgba(214,96,84,.36)' : 'rgba(214,110,96,.26)';    // cheeks
   for (const s of [-1, 1]) { x.beginPath(); x.ellipse(cx + s * 17, 70, 7, 4.5, 0, 0, 7); x.fill(); }
-  x.fillStyle = '#2a211c';                 // eyes
-  for (const s of [-1, 1]) { x.beginPath(); x.ellipse(cx + s * 11, 60, 4.2, 6.2, 0, 0, 7); x.fill(); }
-  x.fillStyle = 'rgba(255,255,255,.85)';   // catchlights
-  for (const s of [-1, 1]) x.fillRect(cx + s * 11, 56, 2, 2.4);
-  x.strokeStyle = '#3a2a22'; x.lineWidth = 2.6; x.lineCap = 'round';   // brows
-  for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 16, 49); x.lineTo(cx + s * 6, 48); x.stroke(); }
-  x.strokeStyle = '#7a3a2e'; x.lineWidth = 1.8;                        // small smile
-  x.beginPath(); x.arc(cx, 71, 6, 0.25 * Math.PI, 0.75 * Math.PI); x.stroke();
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  // ---- eyes ----
+  const closed = blink || expr === 'win';
+  if (closed) {
+    x.strokeStyle = INK; x.lineWidth = 2.6;
+    for (const s of [-1, 1]) {
+      x.beginPath();
+      // happy squint arcs for a win, flat lids for a blink
+      if (expr === 'win') x.arc(cx + s * 11, 63, 5, 1.15 * Math.PI, 1.85 * Math.PI);
+      else { x.moveTo(cx + s * 11 - 5, 61); x.quadraticCurveTo(cx + s * 11, 64, cx + s * 11 + 5, 61); }
+      x.stroke();
+    }
+  } else if (expr === 'ouch') {
+    for (const s of [-1, 1]) {
+      x.fillStyle = '#fbf8f2'; x.beginPath(); x.ellipse(cx + s * 11, 59, 5.6, 7, 0, 0, 7); x.fill();
+      x.strokeStyle = INK; x.lineWidth = 1.2; x.stroke();
+      x.fillStyle = INK; x.beginPath(); x.arc(cx + s * 11, 60, 2.2, 0, 7); x.fill();
+    }
+  } else {
+    const narrow = expr === 'focus' || expr === 'grit' || expr === 'boo';
+    x.fillStyle = INK;
+    for (const s of [-1, 1]) { x.beginPath(); x.ellipse(cx + s * 11, narrow ? 61 : 60, 4.2, narrow ? 4.4 : 6.2, 0, 0, 7); x.fill(); }
+    x.fillStyle = 'rgba(255,255,255,.85)';   // catchlights
+    for (const s of [-1, 1]) x.fillRect(cx + s * 11, narrow ? 58 : 56, 2, 2.4);
+    if (narrow) {
+      // a lid line across the top of the eye, so it reads as a squint, not a dot
+      x.strokeStyle = BROW; x.lineWidth = 2;
+      for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 6, 57.5); x.lineTo(cx + s * 16, 57.5); x.stroke(); }
+    }
+  }
+  // ---- brows: [outer y, inner y] ----
+  const BR = { smile: [49, 48], focus: [46, 51], grit: [45, 52], boo: [45, 52.5], ouch: [43, 41],
+               win: [47, 46], lose: [50, 44.5], cheer: [46, 45] }[expr] || [49, 48];
+  x.strokeStyle = BROW; x.lineWidth = 2.6;
+  for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 16, BR[0]); x.lineTo(cx + s * 6, BR[1]); x.stroke(); }
+  // ---- mouth ----
+  x.strokeStyle = LIP; x.lineWidth = 1.8;
+  if (expr === 'focus') {
+    x.lineWidth = 2.2; x.beginPath(); x.moveTo(cx - 6, 73); x.lineTo(cx + 6, 72.5); x.stroke();
+  } else if (expr === 'grit') {
+    x.fillStyle = '#fbf8f2'; x.beginPath(); x.roundRect ? x.roundRect(cx - 11, 68, 22, 10, 3.5) : x.rect(cx - 11, 68, 22, 10); x.fill();
+    x.strokeStyle = LIP; x.lineWidth = 1.6; x.stroke();
+    x.lineWidth = 1.1; x.beginPath(); x.moveTo(cx - 10, 73); x.lineTo(cx + 10, 73);
+    for (const k of [-5, 0, 5]) { x.moveTo(cx + k, 68.5); x.lineTo(cx + k, 77.5); }
+    x.stroke();
+  } else if (expr === 'ouch') {
+    x.fillStyle = '#4a1e18'; x.beginPath(); x.ellipse(cx, 75, 4.6, 6, 0, 0, 7); x.fill();
+  } else if (expr === 'win' || expr === 'cheer') {
+    // open grin: a D on its back, with a tongue
+    x.fillStyle = '#4a1e18'; x.beginPath(); x.moveTo(cx - 10, 68); x.quadraticCurveTo(cx, 85, cx + 10, 68); x.closePath(); x.fill();
+    x.fillStyle = '#d0665a'; x.beginPath(); x.ellipse(cx, 76, 4.4, 2.4, 0, 0, 7); x.fill();
+    x.fillStyle = '#fbf8f2'; x.fillRect(cx - 7.5, 68, 15, 2.4);
+  } else if (expr === 'lose' || expr === 'boo') {
+    x.lineWidth = 2.2; x.beginPath(); x.arc(cx, 80, 8, 1.25 * Math.PI, 1.75 * Math.PI); x.stroke();
+  } else {
+    x.beginPath(); x.arc(cx, 71, 6, 0.25 * Math.PI, 0.75 * Math.PI); x.stroke();   // small smile
+  }
   if (cfg.glasses) {
     x.strokeStyle = '#1c1c22'; x.lineWidth = 2.4;
     for (const s of [-1, 1]) {
@@ -2345,7 +2424,7 @@ function tagSkin(g, cfg) {
   g.traverse(o => {
     if (!o.isMesh) return;
     if (o.material === sm) o.userData.tint = { mat: lam(0xffffff), color: skin };
-    else if (o.material === fm) o.userData.tint = { mat: faceMat({ skin: 0xffffff, glasses: cfg.glasses }), color: skin };
+    else if (o.material === fm) o.userData.tint = { mat: faceMat({ skin: 0xffffff, glasses: cfg.glasses, expr: cfg.expr }), color: skin };
   });
 }
 const _white = new THREE.Color(0xffffff), _tintC = new THREE.Color();
@@ -2463,7 +2542,10 @@ function personHead(parent, cfg, y, z, lod) {
   head.position.set(0, y, z);
   head.userData.anim = true;
   parent.add(head);
-  head.add(new THREE.Mesh(lod === 2 ? SphG(0.31, 10, 7) : lod ? SphG(0.31, 12, 9) : SphG(0.31, 16, 12), faceMat(cfg)));
+  const face = new THREE.Mesh(lod === 2 ? SphG(0.31, 10, 7) : lod ? SphG(0.31, 12, 9) : SphG(0.31, 16, 12), faceMat(cfg));
+  head.add(face);
+  // Kept so the racer's animation can swap expressions (see setFace).
+  head.userData.face = face; face.userData.faceCfg = cfg;
   if (!lod) {
     const skin = lam(cfg.skin || DEFAULT_SKIN);
     for (const s of [-1, 1]) {
@@ -2669,10 +2751,14 @@ function makePhone() {
   const screen = new THREE.Mesh(PlaneG(0.12, 0.22), new THREE.MeshBasicMaterial({ color: 0x9fd0ff })); screen.position.z = 0.02; g.add(screen);
   return g;
 }
-// build a spectator with a behavior: cheer | airplane | selfie | coffee | sign | boo | stand
 // The body is buildStanding's, at crowd detail, with the arms posed for the
 // behaviour and the prop put in the hand.
+// build a spectator with a behavior: cheer | airplane | selfie | coffee | sign | boo | stand
+// Shouting, scowling or just smiling, by what they are doing. One face per
+// behaviour, so a stand costs at most three face batches, not one per person.
+const CROWD_FACE = { cheer: 'cheer', airplane: 'cheer', sign: 'cheer', selfie: 'cheer', boo: 'boo' };
 function buildSpectator(cfg, type) {
+  if (CROWD_FACE[type]) cfg = Object.assign({}, cfg, { expr: CROWD_FACE[type] });
   const g = buildStanding(cfg, type, 1);
   const arms = g.userData.arms;
   const parts = {};
@@ -2730,11 +2816,11 @@ function makeCubicleDesk(screenColor) {
   const top = new THREE.Mesh(BoxG(2.3, 0.14, 1.15), wood(0x9c7248)); top.position.y = 1.5; g.add(top);
   const panel = new THREE.Mesh(BoxG(2.3, 1.4, 0.12), lam(0x8a7f6c)); panel.position.set(0, 0.8, -0.5); g.add(panel);
   // A honey wood cap along the partition, so it reads as furniture, not a slab.
-  const cap = new THREE.Mesh(BoxG(2.36, 0.07, 0.18), wood(0xb07a44)); cap.position.set(0, 1.53, -0.5); g.add(cap);
+  const cap = new THREE.Mesh(BoxG(2.36, 0.07, 0.18), wood(0xb07a44)); cap.position.set(0, 1.56, -0.5); g.add(cap);
   const stand = new THREE.Mesh(BoxG(0.1, 0.3, 0.1), lam(0x24242a)); stand.position.set(0, 1.72, -0.32); g.add(stand);
   const screen = new THREE.Mesh(BoxG(1.05, 0.62, 0.08), lam(0x141418)); screen.position.set(0, 2.05, -0.34); g.add(screen);
   const glow = new THREE.Mesh(PlaneG(0.92, 0.5), screenMat());
-  glow.position.set(0, 2.05, -0.295); g.add(glow);
+  glow.position.set(0, 2.05, -0.28); g.add(glow);
   const kb = new THREE.Mesh(BoxG(0.8, 0.03, 0.26), lam(0xe8dcc6)); kb.position.set(0, 1.585, 0.12); g.add(kb);
   if (Math.random() < 0.6) addMug(g, 0.75, 1.57, 0.05);
   return g;
@@ -3134,11 +3220,11 @@ function makeDesk() {
   const monitor = new THREE.Mesh(BoxG(1.3, 0.8, 0.1), lam(0x1c1e26));
   monitor.position.set(-0.4, 2.1, -0.3); g.add(monitor);
   const screen = new THREE.Mesh(PlaneG(1.18, 0.68), screenMat());
-  screen.position.set(-0.4, 2.1, -0.245); g.add(screen);
+  screen.position.set(-0.4, 2.1, -0.23); g.add(screen);
   const mon2 = new THREE.Mesh(BoxG(0.9, 0.56, 0.08), lam(0x1c1e26));
   mon2.position.set(0.95, 2.0, -0.25); mon2.rotation.y = -0.3; g.add(mon2);
   const scr2 = new THREE.Mesh(PlaneG(0.8, 0.46), screenMat());
-  scr2.position.set(0.94, 2.0, -0.205); scr2.rotation.y = -0.3; g.add(scr2);
+  scr2.position.set(0.935, 2.0, -0.19); scr2.rotation.y = -0.3; g.add(scr2);
   for (const x of [-0.4, 0.95]) {
     const neck = new THREE.Mesh(BoxG(0.08, 0.36, 0.06), ink); neck.position.set(x, 1.68, -0.32); g.add(neck);
   }
@@ -3180,16 +3266,38 @@ function makeCrate(fixedSize) {
   g.userData.radius = s * 0.72;
   return g;
 }
+// Wheels, an overhead guard, a seat and a real mast. It is the one hazard you
+// meet head-on in the warehouse, and it was five boxes.
 function makeForklift() {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(BoxG(2.2, 1.6, 3.4), metal(0xf5b301));
-  body.position.y = 1.1; g.add(body);
-  const mast = new THREE.Mesh(BoxG(1.8, 3.2, 0.3), metal(0x3a3d45));
-  mast.position.set(0, 1.6, 1.9); g.add(mast);
-  const fork = new THREE.Mesh(BoxG(1.8, 0.12, 1.4), metal(0x9aa0ad));
-  fork.position.set(0, 0.25, 2.6); g.add(fork);
-  const cab = new THREE.Mesh(BoxG(1.6, 1.2, 1.4), lam(0x2b2e36));
-  cab.position.set(0, 2.3, -0.6); g.add(cab);
+  const paint = metal(0xf5b301), dark = lam(0x2b2e36), steel = metal(0x3a3d45), tyre = lam(0x15151a);
+  const chassis = new THREE.Mesh(BevG(2.0, 0.7, 3.0, 0.12), paint); chassis.position.set(0, 0.8, -0.1); g.add(chassis);
+  const weight = new THREE.Mesh(BevG(2.1, 1.1, 0.8, 0.15), steel); weight.position.set(0, 1.05, -1.55); g.add(weight);
+  for (const [z, r] of [[0.9, 0.52], [-1.15, 0.42]]) for (const s of [-1, 1]) {
+    const w = new THREE.Mesh(CylG(r, r, 0.42, 14), tyre); w.rotation.z = Math.PI / 2; w.position.set(s * 0.98, r, z); g.add(w);
+    const hub = new THREE.Mesh(CylG(r * 0.45, r * 0.45, 0.44, 10), paint); hub.rotation.z = Math.PI / 2; hub.position.copy(w.position); g.add(hub);
+  }
+  const seat = new THREE.Mesh(BevG(0.8, 0.2, 0.7, 0.06), dark); seat.position.set(0, 1.25, -0.6); g.add(seat);
+  const back = new THREE.Mesh(BevG(0.8, 0.7, 0.16, 0.06), dark); back.position.set(0, 1.62, -0.95); back.rotation.x = -0.12; g.add(back);
+  const column = new THREE.Mesh(CylG(0.05, 0.05, 0.7, 6), steel); column.position.set(0, 1.45, 0.4); column.rotation.x = -0.5; g.add(column);
+  const wheel = new THREE.Mesh(TorusG(0.22, 0.04, 6, 14), dark); wheel.position.set(0, 1.78, 0.25); wheel.rotation.x = -1.1; g.add(wheel);
+  // Overhead guard: four posts and a slatted roof.
+  for (const s of [-1, 1]) for (const z of [0.55, -1.15]) {
+    const p = boxM(0.1, 2.0, 0.1, dark); p.position.set(s * 0.9, 2.15, z); g.add(p);
+  }
+  for (let i = 0; i < 5; i++) {
+    const slat = boxM(1.9, 0.07, 0.2, dark); slat.position.set(0, 3.18, 0.5 - i * 0.41); g.add(slat);
+  }
+  for (const s of [-1, 1]) { const rail = boxM(0.1, 0.1, 1.8, dark); rail.position.set(s * 0.9, 3.15, -0.3); g.add(rail); }
+  // Mast, carriage and two tines.
+  for (const s of [-1, 1]) { const m = boxM(0.14, 3.4, 0.16, steel); m.position.set(s * 0.7, 1.8, 1.5); g.add(m); }
+  for (const y of [0.35, 3.4]) { const c = boxM(1.54, 0.12, 0.12, steel); c.position.set(0, y, 1.5); g.add(c); }
+  const carriage = boxM(1.6, 0.6, 0.1, steel); carriage.position.set(0, 0.62, 1.64); g.add(carriage);
+  for (const s of [-1, 1]) {
+    const up = boxM(0.18, 0.62, 0.08, metal(0x9aa0ad)); up.position.set(s * 0.5, 0.5, 1.73); g.add(up);
+    const tine = boxM(0.18, 0.08, 1.4, metal(0x9aa0ad)); tine.position.set(s * 0.5, 0.22, 2.4); g.add(tine);
+  }
+  const beacon = new THREE.Mesh(CylG(0.1, 0.12, 0.18, 8), glowMat(0xffa030, 1.6)); beacon.position.set(0.7, 3.31, -1.0); g.add(beacon);
   g.userData.radius = 2.4;
   return g;
 }
@@ -3207,34 +3315,49 @@ function makeBigPlant() {
 }
 function makeWaterCooler() {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(BoxG(0.9, 1.3, 0.9), lam(0xeef1f4));
-  base.position.y = 0.65; g.add(base);
-  const jug = new THREE.Mesh(CylG(0.42, 0.5, 0.9, 12),
-    new THREE.MeshPhongMaterial({ color: 0x9fd8f0, transparent: true, opacity: 0.72, specular: 0xffffff, shininess: 90 }));
-  jug.position.y = 1.65; g.add(jug);
+  const base = new THREE.Mesh(BevG(0.9, 1.3, 0.9, 0.06), lam(0xeef1f4)); base.position.y = 0.65; g.add(base);
+  const recess = boxM(0.6, 0.42, 0.04, lam(0xc9ced4)); recess.position.set(0, 0.98, 0.46); g.add(recess);
+  for (const [x, c] of [[-0.14, 0x3f7fbf], [0.14, 0xc04a3a]]) {
+    const tap = boxM(0.09, 0.12, 0.12, lam(c)); tap.position.set(x, 1.1, 0.52); g.add(tap);
+  }
+  const tray = boxM(0.5, 0.05, 0.2, lam(0x3a3d45)); tray.position.set(0, 0.8, 0.52); g.add(tray);
+  const collar = new THREE.Mesh(CylG(0.22, 0.3, 0.1, 12), lam(0xd9dee3)); collar.position.y = 1.35; g.add(collar);
+  const jugMat = _sharedMat('coolerJug', () => new THREE.MeshPhongMaterial({ color: 0x9fd8f0, transparent: true, opacity: 0.72, specular: 0xffffff, shininess: 90 }));
+  const neck = new THREE.Mesh(CylG(0.42, 0.18, 0.18, 14), jugMat); neck.position.y = 1.49; g.add(neck);
+  const jug = new THREE.Mesh(CylG(0.42, 0.42, 0.66, 14), jugMat); jug.position.y = 1.91; g.add(jug);
+  const top = new THREE.Mesh(CylG(0.3, 0.42, 0.1, 14), jugMat); top.position.y = 2.29; g.add(top);
   g.userData.radius = 0.9;
   return g;
 }
 function makeFilingCabinet() {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(BoxG(1.1, 2.0, 1.3), metal(0x8a9199));
-  body.position.y = 1.0; g.add(body);
+  const body = new THREE.Mesh(BevG(1.1, 2.0, 1.3, 0.04), metal(0x8a9199)); body.position.y = 1.0; g.add(body);
+  const front = metal(0x9aa1a9), ink = metal(0x2f3338), label = lam(0xf1e6d2);
   for (let i = 0; i < 3; i++) {
-    const h = new THREE.Mesh(BoxG(0.5, 0.06, 0.06), metal(0x2f3338));
-    h.position.set(0, 0.5 + i*0.6, 0.68); g.add(h);
+    const y = 0.38 + i * 0.62;
+    const d = boxM(0.98, 0.56, 0.04, front); d.position.set(0, y, 0.665); g.add(d);
+    const h = boxM(0.45, 0.06, 0.07, ink); h.position.set(0, y, 0.705); g.add(h);
+    const l = boxM(0.24, 0.11, 0.02, label); l.position.set(0, y + 0.16, 0.695); g.add(l);
   }
   g.userData.radius = 1.1;
   return g;
 }
 function makePrinter() {
   const g = new THREE.Group();
-  g.userData.amb = 'copier';
-  const body = new THREE.Mesh(BoxG(1.3, 0.9, 1.1), lam(0xd8dce0));
-  body.position.y = 0.85; g.add(body);
-  const tray = new THREE.Mesh(BoxG(1.0, 0.12, 0.5), lam(0xf4f2ec));
-  tray.position.set(0, 1.34, 0.2); g.add(tray);
-  const stand = new THREE.Mesh(BoxG(1.2, 0.8, 1.0), wood(0x7c5a38));
-  stand.position.y = 0.4; g.add(stand);
+  const shell = lam(0xd8dce0), trim = lam(0x3a3d45), paper = lam(0xf4f2ec);
+  // A cabinet with a door, not a plank.
+  const stand = new THREE.Mesh(BevG(1.2, 0.8, 1.0, 0.04), wood(0x7c5a38)); stand.position.y = 0.4; g.add(stand);
+  const seam = boxM(0.03, 0.62, 0.03, trim); seam.position.set(0, 0.42, 0.505); g.add(seam);
+  for (const s of [-1, 1]) { const k = boxM(0.05, 0.16, 0.05, trim); k.position.set(s * 0.1, 0.5, 0.52); g.add(k); }
+  const body = new THREE.Mesh(BevG(1.2, 0.52, 0.95, 0.08), shell); body.position.y = 1.06; g.add(body);
+  // Paper in at the back, paper out at the front.
+  const inTray = boxM(0.9, 0.04, 0.42, lam(0xc4c8cd)); inTray.position.set(0, 1.42, -0.42); inTray.rotation.x = 0.55; g.add(inTray);
+  const inPaper = boxM(0.78, 0.03, 0.36, paper); inPaper.position.set(0, 1.45, -0.4); inPaper.rotation.x = 0.55; g.add(inPaper);
+  const slot = boxM(0.9, 0.06, 0.04, trim); slot.position.set(0, 1.16, 0.47); g.add(slot);
+  const outTray = boxM(0.84, 0.03, 0.36, lam(0xc4c8cd)); outTray.position.set(0, 1.0, 0.62); g.add(outTray);
+  const sheet = boxM(0.7, 0.02, 0.3, paper); sheet.position.set(0, 1.025, 0.62); g.add(sheet);
+  const pad = boxM(0.32, 0.04, 0.2, trim); pad.position.set(0.36, 1.34, 0.26); g.add(pad);
+  const led = boxM(0.06, 0.03, 0.06, glowMat(0x7fe08f, 1.4)); led.position.set(0.44, 1.37, 0.26); g.add(led);
   g.userData.radius = 1.1;
   return g;
 }
@@ -3258,55 +3381,76 @@ function makeFloorLamp(withLight) {
 }
 function makeWhiteboard() {
   const g = new THREE.Group();
-  const board = new THREE.Mesh(BoxG(3.2, 1.9, 0.1), lam(0xf3f4f2));
+  const board = boxM(3.2, 1.9, 0.1, lam(0xf3f4f2));
   board.position.y = 2.1; g.add(board);
-  const frame = new THREE.Mesh(BoxG(3.4, 2.1, 0.06), metal(0xb8bcc2));
-  frame.position.set(0, 2.1, -0.03); g.add(frame);
+  const frame = boxM(3.4, 2.1, 0.06, metal(0xb8bcc2));
+  frame.position.set(0, 2.1, -0.04); g.add(frame);
   for (let i = 0; i < 4; i++) {
     const scrib = new THREE.Mesh(BoxG(0.6 + Math.random()*1.4, 0.05, 0.02),
       lam([0x2f6fb0, 0xb03030, 0x2f8f4a, 0x333][i % 4]));
     scrib.position.set(-1 + Math.random()*2, 1.4 + Math.random()*1.3, 0.06); g.add(scrib);
   }
-  for (const s of [-1, 1]) { const leg = new THREE.Mesh(BoxG(0.08, 1.2, 0.08), metal(0x8a9199)); leg.position.set(s*1.4, 0.6, 0); g.add(leg); }
+  const tray = boxM(2.4, 0.05, 0.16, metal(0xb8bcc2)); tray.position.set(0, 1.12, 0.1); g.add(tray);
+  for (const [x, c] of [[-0.5, 0x2f6fb0], [-0.3, 0xb03030], [0.6, 0x2a2624]]) {
+    const pen = boxM(0.22, 0.05, 0.05, lam(c)); pen.position.set(x, 1.17, 0.12); g.add(pen);
+  }
+  for (const s of [-1, 1]) {
+    const leg = boxM(0.08, 1.2, 0.08, metal(0x8a9199)); leg.position.set(s*1.4, 0.6, 0); g.add(leg);
+    const foot = boxM(0.1, 0.06, 0.8, metal(0x8a9199)); foot.position.set(s*1.4, 0.03, 0); g.add(foot);
+  }
   g.userData.radius = 1.7;
   return g;
 }
+// Boxes sit in their own bays now instead of being dropped at random x and
+// sinking into each other.
 function makeShelf() {
   const g = new THREE.Group();
   const upright = metal(0x6f4a2a);
-  for (const s of [-1, 1]) { const u = new THREE.Mesh(BoxG(0.2, 5.0, 1.6), upright); u.position.set(s*1.9, 2.5, 0); g.add(u); }
+  for (const s of [-1, 1]) { const u = boxM(0.2, 5.0, 1.6, upright); u.position.set(s*1.9, 2.5, 0); g.add(u); }
+  const back = boxM(3.6, 4.6, 0.06, wood(0x5a3c22)); back.position.set(0, 2.5, -0.77); g.add(back);
   for (let lvl = 0; lvl < 3; lvl++) {
-    const shelf = new THREE.Mesh(BoxG(4.0, 0.15, 1.6), upright);
-    shelf.position.set(0, 0.8 + lvl*1.7, 0); g.add(shelf);
-    const n = 1 + Math.floor(Math.random()*3);
-    for (let b = 0; b < n; b++) {
-      const s = 0.7 + Math.random()*0.6;
-      const box = new THREE.Mesh(BoxG(s, s, s), cardboard());
-      box.position.set(-1.4 + b*1.3 + Math.random()*0.3, 0.8 + lvl*1.7 + s/2 + 0.08, (Math.random()-0.5)*0.5); g.add(box);
+    const y0 = 0.8 + lvl * 1.7;
+    const shelf = boxM(3.6, 0.15, 1.6, upright);
+    shelf.position.set(0, y0, 0); g.add(shelf);
+    for (const x of [-1.2, 0, 1.2]) {
+      if (Math.random() < 0.3) continue;
+      const s = 0.65 + Math.random() * 0.4;
+      const box = boxM(s, s, s, cardboard());
+      box.position.set(x + (Math.random() - 0.5) * 0.1, y0 + 0.075 + s / 2, (Math.random() - 0.5) * 0.3);
+      box.rotation.y = (Math.random() - 0.5) * 0.25; g.add(box);
     }
   }
+  const top = boxM(4.0, 0.15, 1.6, upright); top.position.y = 5.0; g.add(top);
   g.userData.radius = 2.2;
   return g;
 }
+// A slatted pallet with its load stacked on it. The boxes used to hover at
+// random heights inside each other.
 function makePallet() {
   const g = new THREE.Group();
-  const wd = wood(0x9a6b3a);
-  const base = new THREE.Mesh(BoxG(2.0, 0.2, 2.0), wd);
-  base.position.y = 0.1; g.add(base);
-  const n = 2 + Math.floor(Math.random()*3);
+  const wd = wood(0x9a6b3a), dark = wood(0x7c5a38);
+  for (const x of [-0.85, 0, 0.85]) { const r = boxM(0.22, 0.14, 2.0, dark); r.position.set(x, 0.07, 0); g.add(r); }
+  for (let i = 0; i < 5; i++) { const s = boxM(2.0, 0.06, 0.3, wd); s.position.set(0, 0.17, -0.8 + i * 0.4); g.add(s); }
+  const S = 0.9, cb = cardboard();
+  const spots = [[-0.46, -0.46], [0.46, -0.46], [-0.46, 0.46], [0.46, 0.46]];
+  const n = 2 + Math.floor(Math.random() * 3);
   for (let i = 0; i < n; i++) {
-    const s = 0.8 + Math.random()*0.5;
-    const box = new THREE.Mesh(BoxG(s, s, s), cardboard());
-    box.position.set((Math.random()-0.5)*0.9, 0.2 + s/2 + Math.random()*0.6, (Math.random()-0.5)*0.9); g.add(box);
+    const b = boxM(S, S, S, cb); b.position.set(spots[i][0], 0.2 + S / 2, spots[i][1]);
+    b.rotation.y = (Math.random() - 0.5) * 0.08; g.add(b);
+  }
+  if (n === 4 && Math.random() < 0.7) {
+    const b = boxM(S, S, S, cb); b.position.set(-0.2, 0.2 + S * 1.5, 0); b.rotation.y = 0.3; g.add(b);
   }
   g.userData.radius = 1.4;
   return g;
 }
 function makeCone() {
   const g = new THREE.Group();
-  const cone = new THREE.Mesh(ConeG(0.35, 0.9, 12), new THREE.MeshLambertMaterial({ color: 0xf5731a }));
+  const cone = new THREE.Mesh(ConeG(0.35, 0.9, 12), lam(0xf5731a));
   cone.position.y = 0.45; g.add(cone);
-  const base = new THREE.Mesh(BoxG(0.7, 0.08, 0.7), lam(0x24262b));
+  // The reflective collar every real one has.
+  const band = new THREE.Mesh(CylG(0.137, 0.19, 0.16, 12), lam(0xf2f0ea)); band.position.y = 0.5; g.add(band);
+  const base = new THREE.Mesh(BevG(0.72, 0.08, 0.72, 0.03), lam(0x24262b));
   base.position.y = 0.04; g.add(base);
   g.userData.radius = 0.5;
   return g;
@@ -4661,33 +4805,68 @@ function makeCoffeeMachine() {
 function makeVendingMachine() {
   const g = new THREE.Group();
   g.userData.amb = 'hum';
-  const body = new THREE.Mesh(BoxG(1.4, 3.0, 1.0), lam(0xb0322f)); body.position.y = 1.5; g.add(body);
-  const glass = new THREE.Mesh(BoxG(1.0, 2.2, 0.06), new THREE.MeshBasicMaterial({ color: 0x14141a })); glass.position.set(-0.1, 1.7, 0.5); g.add(glass);
+  const plinth = boxM(1.36, 0.2, 0.96, lam(0x24242a)); plinth.position.y = 0.1; g.add(plinth);
+  const body = new THREE.Mesh(BevG(1.4, 2.8, 1.0, 0.06), lam(0xb0322f)); body.position.y = 1.6; g.add(body);
+  const glass = boxM(0.96, 1.86, 0.06, glowMat(0x1c1c24, 1)); glass.position.set(-0.12, 1.82, 0.49); g.add(glass);
   const tints = [0xf5c542, 0x4fa3e0, 0x5fbf5f, 0xe86a6a, 0xd0d0d0];
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) {
-    const item = new THREE.Mesh(BoxG(0.22, 0.3, 0.04), new THREE.MeshBasicMaterial({ color: tints[(r * 3 + c) % tints.length] }));
-    item.position.set(-0.45 + c * 0.28, 1.0 + r * 0.5, 0.53); g.add(item);
+  for (let r = 0; r < 4; r++) {
+    const lip = boxM(0.92, 0.04, 0.05, metal(0x9aa0ad)); lip.position.set(-0.12, 1.06 + r * 0.46, 0.535); g.add(lip);
+    for (let c = 0; c < 3; c++) {
+      const item = boxM(0.2, 0.28, 0.03, glowMat(tints[(r * 3 + c) % tints.length], 1));
+      item.position.set(-0.42 + c * 0.3, 1.24 + r * 0.46, 0.535); g.add(item);
+    }
   }
-  const pad = new THREE.Mesh(BoxG(0.24, 0.9, 0.05), lam(0x24242a)); pad.position.set(0.52, 1.7, 0.52); g.add(pad);
-  g.userData.radius = 1.0; return g;
+  const pad = boxM(0.24, 0.9, 0.05, lam(0x24242a)); pad.position.set(0.52, 1.95, 0.51); g.add(pad);
+  for (let i = 0; i < 3; i++) { const b = boxM(0.14, 0.08, 0.03, lam(0xd0d0d0)); b.position.set(0.52, 2.2 - i * 0.14, 0.545); g.add(b); }
+  const coin = boxM(0.04, 0.12, 0.03, glowMat(0xffb03a, 1.2)); coin.position.set(0.52, 1.7, 0.545); g.add(coin);
+  const flap = boxM(0.9, 0.28, 0.05, lam(0x24242a)); flap.position.set(-0.12, 0.55, 0.51); g.add(flap);
+  const sign = boxM(1.22, 0.26, 0.04, glowMat(0xffe2b0, 1.3)); sign.position.set(0, 2.84, 0.51); g.add(sign);
+  g.userData.radius = 1.0;
+  return g;
 }
+// It used to float a quarter of a unit off the floor, which is the first thing
+// you see on the grid: one of these holds up each side of the start banner.
 function makePhotocopier() {
   const g = new THREE.Group();
   g.userData.amb = 'copier';
-  const body = new THREE.Mesh(BoxG(1.6, 1.3, 1.4), lam(0xd0d4d8)); body.position.y = 0.9; g.add(body);
-  const lid = new THREE.Mesh(BoxG(1.5, 0.16, 1.3), lam(0xb7bbc0)); lid.position.set(0, 1.62, 0); g.add(lid);
-  const panel = new THREE.Mesh(BoxG(0.5, 0.1, 0.4), new THREE.MeshBasicMaterial({ color: 0x2f6f9f })); panel.position.set(0.5, 1.66, 0.4); g.add(panel);
-  const tray = new THREE.Mesh(BoxG(1.2, 0.1, 0.5), lam(0xf2efe8)); tray.position.set(0, 1.02, 0.82); g.add(tray);
-  g.userData.radius = 1.2; return g;
+  const shell = lam(0xd0d4d8), light = lam(0xe2e5e8), trim = lam(0x3a3d45), paper = lam(0xf4f2ec);
+  const plinth = boxM(1.5, 0.12, 1.3, trim); plinth.position.y = 0.06; g.add(plinth);
+  const base = new THREE.Mesh(BevG(1.6, 0.8, 1.4, 0.05), shell); base.position.y = 0.52; g.add(base);
+  // Two paper drawers with pulls.
+  for (let i = 0; i < 2; i++) {
+    const d = boxM(1.42, 0.32, 0.04, lam(0xc4c8cd)); d.position.set(0, 0.34 + i * 0.37, 0.71); g.add(d);
+    const h = boxM(0.42, 0.05, 0.05, trim); h.position.set(0, 0.42 + i * 0.37, 0.745); g.add(h);
+  }
+  const body = new THREE.Mesh(BevG(1.6, 0.55, 1.4, 0.05), light); body.position.y = 1.2; g.add(body);
+  // Finished copies come out of the side.
+  const outTray = boxM(0.5, 0.04, 0.9, lam(0xc4c8cd)); outTray.position.set(1.02, 1.14, 0); outTray.rotation.z = 0.12; g.add(outTray);
+  const copies = boxM(0.4, 0.06, 0.62, paper); copies.position.set(1.02, 1.18, 0); copies.rotation.z = 0.12; g.add(copies);
+  const lid = new THREE.Mesh(BevG(1.5, 0.12, 1.3, 0.04), lam(0xb7bbc0)); lid.position.y = 1.535; g.add(lid);
+  const feeder = new THREE.Mesh(BevG(1.0, 0.14, 0.8, 0.04), shell); feeder.position.set(-0.15, 1.66, -0.12); g.add(feeder);
+  const original = boxM(0.7, 0.03, 0.56, paper); original.position.set(-0.15, 1.745, -0.12); g.add(original);
+  // Control panel on the front corner, tipped towards whoever is standing there.
+  const panel = new THREE.Group(); panel.position.set(0.45, 1.56, 0.62); panel.rotation.x = 0.35; g.add(panel);
+  const pb = boxM(0.6, 0.08, 0.34, trim); panel.add(pb);
+  const scr = boxM(0.28, 0.02, 0.18, glowMat(0x9fd8c8, 1.2)); scr.position.set(-0.1, 0.05, 0); panel.add(scr);
+  const go = boxM(0.09, 0.03, 0.09, glowMat(0x7fe08f, 1.4)); go.position.set(0.19, 0.055, 0.04); panel.add(go);
+  g.userData.radius = 1.2;
+  return g;
 }
 function makeBreakSofa() {
   const g = new THREE.Group();
   const col = [0x3f6f8f, 0x7f5f8f, 0x6f7f4f][Math.floor(Math.random() * 3)];
-  const seat = new THREE.Mesh(BoxG(2.6, 0.5, 1.1), cloth(col)); seat.position.y = 0.55; g.add(seat);
-  const back = new THREE.Mesh(BoxG(2.6, 0.9, 0.3), cloth(col)); back.position.set(0, 1.05, -0.4); g.add(back);
-  for (const s of [-1, 1]) { const arm = new THREE.Mesh(BoxG(0.3, 0.7, 1.1), cloth(col)); arm.position.set(s * 1.45, 0.75, 0); g.add(arm); }
-  for (const x of [-0.65, 0.65]) { const c = new THREE.Mesh(BoxG(1.1, 0.2, 1.0), cloth(0xffffff)); c.material = cloth(col); c.position.set(x, 0.85, 0.05); g.add(c); }
-  g.userData.radius = 1.5; return g;
+  const c = cloth(col), legM = wood(0x5a3c22);
+  // It used to hover 0.3 off the floor with nothing under it.
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const leg = new THREE.Mesh(CylG(0.06, 0.045, 0.26, 6), legM); leg.position.set(sx * 1.3, 0.13, sz * 0.42); g.add(leg);
+  }
+  const base = new THREE.Mesh(BevG(2.9, 0.34, 1.1, 0.08), c); base.position.y = 0.43; g.add(base);
+  for (const x of [-0.62, 0.62]) { const s = new THREE.Mesh(BevG(1.2, 0.22, 0.86, 0.09), c); s.position.set(x, 0.7, 0.1); g.add(s); }
+  const back = new THREE.Mesh(BevG(2.9, 0.88, 0.3, 0.1), c); back.position.set(0, 0.96, -0.42); g.add(back);
+  for (const x of [-0.62, 0.62]) { const s = new THREE.Mesh(BevG(1.16, 0.56, 0.2, 0.09), c); s.position.set(x, 1.03, -0.2); s.rotation.x = -0.12; g.add(s); }
+  for (const s of [-1, 1]) { const arm = new THREE.Mesh(BevG(0.3, 0.62, 1.1, 0.1), c); arm.position.set(s * 1.32, 0.85, 0); g.add(arm); }
+  g.userData.radius = 1.5;
+  return g;
 }
 function makeCoatRack() {
   const g = new THREE.Group();
@@ -4701,21 +4880,29 @@ function makeRecycleBins() {
   const g = new THREE.Group();
   const cols = [0x2f7fbf, 0x2f8f4a, 0x8a8f96];
   cols.forEach((c, i) => {
-    const bin = new THREE.Mesh(BoxG(0.5, 0.8, 0.5), lam(c)); bin.position.set((i - 1) * 0.6, 0.4, 0); g.add(bin);
-    const lid = new THREE.Mesh(BoxG(0.54, 0.08, 0.54), lam(0x2a2c30)); lid.position.set((i - 1) * 0.6, 0.84, 0); g.add(lid);
+    // Four-sided cylinders turned 45 degrees: square bins that taper to the floor.
+    const bin = new THREE.Mesh(CylG(0.37, 0.32, 0.8, 4), lam(c)); bin.rotation.y = Math.PI / 4; bin.position.set((i - 1) * 0.6, 0.4, 0); g.add(bin);
+    const lid = new THREE.Mesh(BevG(0.56, 0.08, 0.56, 0.03), lam(0x2a2c30)); lid.position.set((i - 1) * 0.6, 0.84, 0); g.add(lid);
+    const slot = boxM(0.3, 0.02, 0.08, lam(0x111114)); slot.position.set((i - 1) * 0.6, 0.885, 0.1); g.add(slot);
   });
-  g.userData.radius = 1.0; return g;
+  g.userData.radius = 1.0;
+  return g;
 }
 function makeServerRack() {
   const g = new THREE.Group();
   g.userData.amb = 'hum';
-  const body = new THREE.Mesh(BoxG(1.0, 2.6, 1.2), metal(0x24262b)); body.position.y = 1.3; g.add(body);
-  for (let i = 0; i < 10; i++) {
-    const on = Math.random() < 0.6;
-    const led = new THREE.Mesh(BoxG(0.06, 0.06, 0.02), new THREE.MeshBasicMaterial({ color: on ? 0x4fe06a : 0x1a3a22 }));
-    led.position.set(-0.3 + Math.random() * 0.6, 0.4 + i * 0.22, 0.61); g.add(led);
+  const body = new THREE.Mesh(BevG(1.0, 2.6, 1.2, 0.04), metal(0x24262b)); body.position.y = 1.3; g.add(body);
+  const door = boxM(0.88, 2.4, 0.04, lam(0x16171b)); door.position.set(0, 1.3, 0.61); g.add(door);
+  const vent = lam(0x34373e);
+  for (let i = 0; i < 9; i++) { const v = boxM(0.7, 0.05, 0.02, vent); v.position.set(-0.04, 0.4 + i * 0.25, 0.635); g.add(v); }
+  const on = glowMat(0x4fe06a, 1.3), off = lam(0x1a3a22), amber = glowMat(0xffb03a, 1.3);
+  for (let i = 0; i < 9; i++) {
+    const m = Math.random() < 0.12 ? amber : Math.random() < 0.7 ? on : off;
+    const led = boxM(0.05, 0.05, 0.02, m); led.position.set(0.3, 0.42 + i * 0.25, 0.645); g.add(led);
   }
-  g.userData.radius = 0.9; return g;
+  const handle = boxM(0.04, 0.4, 0.06, metal(0x9aa0ad)); handle.position.set(0.39, 1.4, 0.65); g.add(handle);
+  g.userData.radius = 0.9;
+  return g;
 }
 function makeStandingFan() {
   const g = new THREE.Group();
@@ -4786,7 +4973,7 @@ function makePoster(lines) {
 function makePingPong() {
   const g = new THREE.Group();
   const top = new THREE.Mesh(BoxG(2.8, 0.12, 1.5), lam(0x1f6f4a)); top.position.y = 0.9; g.add(top);
-  const mid = new THREE.Mesh(BoxG(2.8, 0.13, 0.04), lam(0xffffff)); mid.position.y = 0.905; g.add(mid);
+  const mid = new THREE.Mesh(BoxG(2.8, 0.02, 0.04), lam(0xffffff)); mid.position.y = 0.97; g.add(mid);
   const net = new THREE.Mesh(BoxG(0.04, 0.24, 1.5), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 })); net.position.y = 1.05; g.add(net);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const leg = new THREE.Mesh(BoxG(0.1, 0.9, 0.1), metal(0x2b2e34)); leg.position.set(sx * 1.3, 0.45, sz * 0.65); g.add(leg); }
   for (const sx of [-1, 1]) { const pad = new THREE.Mesh(CylG(0.22, 0.22, 0.04, 12), lam(0xb03030)); pad.rotation.x = Math.PI / 2; pad.position.set(sx * 1.1, 0.98, 0.5 * sx); g.add(pad); }
@@ -4795,11 +4982,24 @@ function makePingPong() {
 function makeArcade() {
   const g = new THREE.Group();
   g.userData.amb = 'arcade';
-  const body = new THREE.Mesh(BoxG(1.0, 2.4, 0.9), lam(0x2a2c60)); body.position.y = 1.2; g.add(body);
-  const screen = new THREE.Mesh(PlaneG(0.7, 0.6), new THREE.MeshBasicMaterial({ color: 0x33ffdd })); screen.position.set(0, 1.75, 0.46); g.add(screen);
-  const panel = new THREE.Mesh(BoxG(0.9, 0.1, 0.5), lam(0x1a1c3a)); panel.position.set(0, 1.2, 0.4); panel.rotation.x = -0.5; g.add(panel);
-  const marquee = new THREE.Mesh(BoxG(1.0, 0.4, 0.2), new THREE.MeshBasicMaterial({ color: 0xff4fa3 })); marquee.position.set(0, 2.3, 0.15); g.add(marquee);
-  g.userData.radius = 0.8; return g;
+  const shell = lam(0x2a2c60);
+  const body = new THREE.Mesh(BevG(1.0, 2.4, 0.9, 0.05), shell); body.position.y = 1.2; g.add(body);
+  for (const s of [-1, 1]) { const art = boxM(0.02, 1.6, 0.6, glowMat(0xff4fa3, 0.9)); art.position.set(s * 0.505, 1.4, 0); g.add(art); }
+  // Screen set into a tilted bezel, then a control deck with a stick and buttons.
+  const bez = new THREE.Group(); bez.position.set(0, 1.78, 0.44); bez.rotation.x = -0.18; g.add(bez);
+  const frame = boxM(0.86, 0.72, 0.06, lam(0x111114)); bez.add(frame);
+  const scr = boxM(0.7, 0.56, 0.02, glowMat(0x33ffdd, 1)); scr.position.z = 0.035; bez.add(scr);
+  const deck = new THREE.Group(); deck.position.set(0, 1.2, 0.52); deck.rotation.x = 0.35; g.add(deck);
+  const pnl = boxM(0.96, 0.1, 0.42, lam(0x1a1c3a)); deck.add(pnl);
+  const stick = new THREE.Mesh(CylG(0.025, 0.025, 0.18, 6), lam(0x111114)); stick.position.set(-0.22, 0.13, 0); deck.add(stick);
+  const ball = new THREE.Mesh(SphG(0.06, 8, 6), lam(0xe03a3a)); ball.position.set(-0.22, 0.23, 0); deck.add(ball);
+  [[0.08, 0xffcf4f], [0.2, 0x5ce8f2], [0.32, 0x7fff9f]].forEach(([x, c]) => {
+    const b = new THREE.Mesh(CylG(0.045, 0.045, 0.04, 8), lam(c)); b.position.set(x, 0.065, 0); deck.add(b);
+  });
+  const marquee = boxM(1.04, 0.36, 0.24, glowMat(0xff4fa3, 1)); marquee.position.set(0, 2.28, 0.25); g.add(marquee);
+  const coin = boxM(0.3, 0.2, 0.03, lam(0x111114)); coin.position.set(0, 0.6, 0.46); g.add(coin);
+  g.userData.radius = 0.8;
+  return g;
 }
 function makeBeanBag(hex) {
   const g = new THREE.Group();
@@ -4812,7 +5012,7 @@ function makeStandingDesk() {
   const top = new THREE.Mesh(BoxG(1.8, 0.12, 0.9), wood(0xcaa06a)); top.position.y = 1.5; g.add(top);
   for (const sx of [-1, 1]) { const leg = new THREE.Mesh(BoxG(0.12, 1.5, 0.12), metal(0x2b2e34)); leg.position.set(sx * 0.8, 0.75, 0); g.add(leg); }
   const mon = new THREE.Mesh(BoxG(0.9, 0.55, 0.06), lam(0x141418)); mon.position.set(0, 2.0, -0.2); g.add(mon);
-  const glow = new THREE.Mesh(PlaneG(0.82, 0.48), new THREE.MeshBasicMaterial({ color: 0x2f9f7f })); glow.position.set(0, 2.0, -0.16); g.add(glow);
+  const glow = new THREE.Mesh(PlaneG(0.82, 0.48), new THREE.MeshBasicMaterial({ color: 0x2f9f7f })); glow.position.set(0, 2.0, -0.15); g.add(glow);
   g.userData.radius = 1.0; return g;
 }
 function makeRGBDesk() {
@@ -4822,7 +5022,7 @@ function makeRGBDesk() {
   const cols = [0xff2f6a, 0x2f6fff, 0x2fff8f];
   for (let m = 0; m < 3; m++) {
     const mon = new THREE.Mesh(BoxG(0.75, 0.5, 0.05), lam(0x0e0e12)); mon.position.set((m - 1) * 0.82, 1.9, -0.3); mon.rotation.y = (m - 1) * -0.3; g.add(mon);
-    const scr = new THREE.Mesh(PlaneG(0.68, 0.42), new THREE.MeshBasicMaterial({ color: cols[m] })); scr.position.set((m - 1) * 0.82, 1.9, -0.27); scr.rotation.y = (m - 1) * -0.3; g.add(scr);
+    const scr = new THREE.Mesh(PlaneG(0.68, 0.42), new THREE.MeshBasicMaterial({ color: cols[m] })); scr.position.set((m - 1) * 0.82, 1.9, -0.255); scr.rotation.y = (m - 1) * -0.3; g.add(scr);
   }
   const strip = new THREE.Mesh(PlaneG(2.3, 0.3), new THREE.MeshBasicMaterial({ color: 0x9f2fff, transparent: true, opacity: 0.7 })); strip.rotation.x = -Math.PI / 2; strip.position.set(0, 1.35, 0.45); g.add(strip);
   const kb = new THREE.Mesh(BoxG(0.9, 0.05, 0.3), new THREE.MeshBasicMaterial({ color: 0x2fffcf })); kb.position.set(0, 1.47, 0.2); g.add(kb);
@@ -4844,16 +5044,27 @@ function makeGlassRoom(w, d) {
 }
 function makePhoneBooth() {
   const g = new THREE.Group();
-  const box = new THREE.Mesh(BoxG(1.2, 2.4, 1.2), lam(0x2f3a4a)); box.position.y = 1.2; g.add(box);
-  const glass = new THREE.Mesh(BoxG(0.7, 1.4, 0.05), new THREE.MeshPhongMaterial({ color: 0xbfe0e8, transparent: true, opacity: 0.35, specular: 0xffffff, shininess: 110 })); glass.position.set(0, 1.4, 0.61); g.add(glass);
-  const glow = new THREE.Mesh(BoxG(1.0, 0.1, 1.0), new THREE.MeshBasicMaterial({ color: 0x5ce8f2 })); glow.position.set(0, 2.42, 0); g.add(glow);
-  g.userData.radius = 0.9; return g;
+  const shell = lam(0x2f3a4a);
+  const box = new THREE.Mesh(BevG(1.2, 2.4, 1.2, 0.08), shell); box.position.y = 1.2; g.add(box);
+  const glass = boxM(0.78, 1.6, 0.05, _sharedMat('boothGlass', () => new THREE.MeshPhongMaterial({ color: 0x3f5f6a, specular: 0xffffff, shininess: 110 })));
+  glass.position.set(0, 1.35, 0.61); g.add(glass);
+  const handle = boxM(0.05, 0.5, 0.06, metal(0x9aa0ad)); handle.position.set(0.32, 1.25, 0.66); g.add(handle);
+  const felt = boxM(0.6, 0.5, 0.02, lam(0xd98a3a)); felt.position.set(0, 1.5, 0.645); g.add(felt);
+  const glow = boxM(1.0, 0.1, 1.0, glowMat(0x5ce8f2, 1)); glow.position.set(0, 2.45, 0); g.add(glow);
+  g.userData.radius = 0.9;
+  return g;
 }
 function makeReceptionDesk() {
   const g = new THREE.Group();
-  const desk = new THREE.Mesh(BoxG(4.0, 1.1, 1.2), wood(0x9c7248)); desk.position.y = 0.55; g.add(desk);
-  const top = new THREE.Mesh(BoxG(4.3, 0.1, 1.4), lam(0xe8e5dc)); top.position.y = 1.15; g.add(top);
-  g.userData.radius = 2.2; return g;
+  const desk = new THREE.Mesh(BevG(4.0, 1.1, 1.2, 0.06), wood(0x9c7248)); desk.position.y = 0.55; g.add(desk);
+  const kick = boxM(3.9, 0.12, 1.1, lam(0x24262e)); kick.position.y = 0.06; g.add(kick);
+  const top = new THREE.Mesh(BevG(4.3, 0.1, 1.4, 0.03), lam(0xe8e5dc)); top.position.y = 1.15; g.add(top);
+  const strip = boxM(3.8, 0.06, 0.03, glowMat(0x5ce8f2, 1.4)); strip.position.set(0, 0.9, 0.62); g.add(strip);
+  const mon = boxM(0.9, 0.55, 0.06, lam(0x141418)); mon.position.set(0.9, 1.6, -0.3); mon.rotation.y = Math.PI; g.add(mon);
+  const neck = boxM(0.08, 0.3, 0.06, lam(0x141418)); neck.position.set(0.9, 1.33, -0.3); g.add(neck);
+  const bell = new THREE.Mesh(SphG(0.1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), metal(0xd8b25a)); bell.position.set(-1.2, 1.2, 0.3); g.add(bell);
+  g.userData.radius = 2.2;
+  return g;
 }
 function makeLogoWall() {
   const g = new THREE.Group();
@@ -4885,15 +5096,24 @@ function makeRobotVacuum() {
   const top = new THREE.Mesh(CylG(0.5, 0.5, 0.04, 20), new THREE.MeshBasicMaterial({ color: 0x5ce8f2 })); top.position.y = 0.24; g.add(top);
   g.userData.radius = 0.6; return g;
 }
+// Rounded body parts, a nose, floppy ears and eyes. It was a stack of cubes.
 function makeDog() {
-  const g = new THREE.Group(); const fur = lam(0xd9a441);
-  const body = new THREE.Mesh(BoxG(1.1, 0.5, 0.5), fur); body.position.y = 0.6; g.add(body);
-  const head = new THREE.Mesh(BoxG(0.4, 0.4, 0.4), fur); head.position.set(0.7, 0.75, 0); g.add(head);
-  const snout = new THREE.Mesh(BoxG(0.25, 0.2, 0.2), lam(0x8a5a2a)); snout.position.set(0.95, 0.68, 0); g.add(snout);
-  for (const ex of [-1, 1]) { const ear = new THREE.Mesh(BoxG(0.1, 0.25, 0.2), lam(0xb07a2a)); ear.position.set(0.62, 0.95, ex * 0.18); g.add(ear); }
-  for (const lx of [-1, 1]) for (const lz of [-1, 1]) { const leg = new THREE.Mesh(BoxG(0.14, 0.5, 0.14), fur); leg.position.set(0.35 * lx, 0.25, 0.18 * lz); g.add(leg); }
-  const tail = new THREE.Mesh(BoxG(0.4, 0.12, 0.12), fur); tail.position.set(-0.7, 0.75, 0); tail.rotation.z = 0.6; g.add(tail);
-  g.userData.radius = 0.7; return g;
+  const g = new THREE.Group(); const fur = lam(0xd9a441), dark = lam(0xb07a2a), ink = lam(0x1c1816);
+  const body = new THREE.Mesh(BevG(1.1, 0.5, 0.52, 0.2), fur); body.position.y = 0.62; g.add(body);
+  const chest = new THREE.Mesh(BevG(0.4, 0.5, 0.46, 0.18), lam(0xead2a0)); chest.position.set(0.4, 0.6, 0); g.add(chest);
+  const head = new THREE.Mesh(BevG(0.46, 0.42, 0.42, 0.16), fur); head.position.set(0.72, 0.92, 0); g.add(head);
+  const snout = new THREE.Mesh(BevG(0.28, 0.2, 0.24, 0.08), lam(0xead2a0)); snout.position.set(0.98, 0.85, 0); g.add(snout);
+  const nose = new THREE.Mesh(SphG(0.055, 8, 6), ink); nose.position.set(1.12, 0.9, 0); g.add(nose);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(SphG(0.04, 6, 5), ink); eye.position.set(0.94, 1.0, s * 0.12); g.add(eye);
+    const ear = new THREE.Mesh(BevG(0.12, 0.3, 0.16, 0.05), dark); ear.position.set(0.66, 0.96, s * 0.25); ear.rotation.x = s * 0.25; g.add(ear);
+  }
+  for (const lx of [-1, 1]) for (const lz of [-1, 1]) {
+    const leg = new THREE.Mesh(BevG(0.15, 0.48, 0.15, 0.06), fur); leg.position.set(0.36 * lx, 0.24, 0.17 * lz); g.add(leg);
+  }
+  const tail = new THREE.Mesh(CylG(0.04, 0.07, 0.45, 6), fur); tail.position.set(-0.66, 0.86, 0); tail.rotation.z = 0.9; g.add(tail);
+  g.userData.radius = 0.7;
+  return g;
 }
 function makeCoffeeBoost() {
   const g = new THREE.Group();
@@ -4937,9 +5157,10 @@ function makeTree(scale) {
 }
 function makeHedge(len, h) {
   const g = new THREE.Group();
-  const box = new THREE.Mesh(BoxG(len, h, 1.5), lam(0x46703a)); box.position.y = h / 2; g.add(box);
-  const top = new THREE.Mesh(BoxG(len - 0.2, 0.2, 1.3), lam(0x568748)); top.position.y = h; g.add(top);
-  g.userData.radius = 1.0; return g;
+  const box = new THREE.Mesh(BevG(len, h, 1.5, 0.22), lam(0x46703a)); box.position.y = h / 2; g.add(box);
+  const top = new THREE.Mesh(BevG(len - 0.2, 0.24, 1.3, 0.1), lam(0x568748)); top.position.y = h + 0.02; g.add(top);
+  g.userData.radius = 1.0;
+  return g;
 }
 // Glass volume, white floor bands, timber fins, stone plinth. Four elements only.
 // FLOOR_H is set from the world scale: the road reads as about 0.49m per unit,
@@ -5046,16 +5267,19 @@ function makeBench() {
 function makeWaterFeature(r) {
   const g = new THREE.Group();
   g.userData.amb = 'water';
-  // The surface used to sit inside the basin cylinder, so the two z-fought and
-  // stippled. Basin tops out at 0.50 and the water sits just above it, opaque
-  // rather than transparent so it also survives being merged into a batch.
-  const rim = new THREE.Mesh(CylG(r + 0.7, r + 0.7, 0.62, 26), lam(0xd8d2c4)); rim.position.y = 0.31; g.add(rim);
-  const basin = new THREE.Mesh(CylG(r, r, 0.50, 26), lam(0x3a5a66)); basin.position.y = 0.25; g.add(basin);
-  const water = new THREE.Mesh(CircleG(r - 0.06, 28), lam(0x74b6cc));
-  water.rotation.x = -Math.PI / 2; water.position.y = 0.53; g.add(water);
+  // The kerb used to be a solid drum taller than the water, so the pool was
+  // buried inside it and the whole thing read as a stone disc. Now it is a wall:
+  // an open tube plus a ring on top, with the water standing just under the lip.
+  const stone = lam(0xd8d2c4);
+  const wall = new THREE.Mesh(CylG(r + 0.7, r + 0.7, 0.62, 26, 1, true), stone); wall.position.y = 0.31; g.add(wall);
+  const lip = new THREE.Mesh(RingG(r, r + 0.7, 26), stone); lip.rotation.x = -Math.PI / 2; lip.position.y = 0.62; g.add(lip);
+  const inner = new THREE.Mesh(CylG(r, r, 0.2, 26, 1, true), _sharedMat('poolWall', () => new THREE.MeshLambertMaterial({ color: 0xb9b2a2, side: THREE.BackSide }))); inner.position.y = 0.52; g.add(inner);
+  const water = new THREE.Mesh(CircleG(r, 28), lam(0x74b6cc));
+  water.rotation.x = -Math.PI / 2; water.position.y = 0.44; g.add(water);
   const sheen = new THREE.Mesh(CircleG(r * 0.55, 24), lam(0x9fd4e4));
-  sheen.rotation.x = -Math.PI / 2; sheen.position.set(r * 0.18, 0.55, -r * 0.14); g.add(sheen);
-  g.userData.radius = r + 0.8; return g;
+  sheen.rotation.x = -Math.PI / 2; sheen.position.set(r * 0.18, 0.47, -r * 0.14); g.add(sheen);
+  g.userData.radius = r + 0.8;
+  return g;
 }
 function makeBikeRack() {
   const g = new THREE.Group();
@@ -5117,18 +5341,39 @@ function makeDeliveryBot() {
 }
 
 // ---------- Level -2: car park props ----------
+// A hatchback rather than two stacked boxes: bevelled body, glasshouse that
+// steps in from the shoulders, wheels sunk into the sills with hubcaps,
+// bumpers, lights, mirrors and a plate.
 function makeParkedCar(hex) {
-  const g = new THREE.Group(), paint = lam(hex);
-  const body = new THREE.Mesh(BoxG(3.6, 1.3, 9.0), paint); body.position.y = 1.35; g.add(body);
-  const cabin = new THREE.Mesh(BoxG(3.3, 1.15, 4.0), paint); cabin.position.set(0, 2.55, -0.5); g.add(cabin);
-  const glass = new THREE.Mesh(BoxG(3.36, 0.78, 3.5), lam(0x1b2830)); glass.position.set(0, 2.62, -0.5); g.add(glass);
+  const g = new THREE.Group(), paint = lam(hex), trim = lam(0x1d1f24), glass = lam(0x1b2830);
+  const body = new THREE.Mesh(BevG(3.6, 1.05, 8.6, 0.32), paint); body.position.y = 1.05; g.add(body);
+  const sill = boxM(3.5, 0.22, 6.6, trim); sill.position.y = 0.58; g.add(sill);
+  const hood = boxM(3.4, 0.4, 2.6, paint); hood.position.set(0, 1.6, 2.75); hood.rotation.x = 0.06; g.add(hood);
+  const cabin = new THREE.Mesh(BevG(3.2, 1.2, 4.6, 0.38), paint); cabin.position.set(0, 2.1, -0.75); g.add(cabin);
+  const sideGlass = new THREE.Mesh(BevG(3.26, 0.72, 4.0, 0.3), glass); sideGlass.position.set(0, 2.2, -0.75); g.add(sideGlass);
+  const tyre = lam(0x15151a), hub = metal(0xb8bcc2);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const w = new THREE.Mesh(CylG(0.72, 0.72, 0.5, 10), lam(0x15151a));
-    w.rotation.z = Math.PI / 2; w.position.set(sx * 1.82, 0.72, sz * 3.0); g.add(w);
+    const w = new THREE.Mesh(CylG(0.72, 0.72, 0.5, 12), tyre);
+    w.rotation.z = Math.PI / 2; w.position.set(sx * 1.6, 0.72, sz * 2.95); g.add(w);
+    const h = new THREE.Mesh(CylG(0.38, 0.38, 0.06, 8), hub);
+    h.rotation.z = Math.PI / 2; h.position.set(sx * 1.86, 0.72, sz * 2.95); g.add(h);
   }
-  const hl = new THREE.Mesh(BoxG(2.8, 0.3, 0.1), lam(0xd8d2be)); hl.position.set(0, 1.55, 4.51); g.add(hl);
-  const tl = new THREE.Mesh(BoxG(2.8, 0.3, 0.1), lam(0x8a2b2b)); tl.position.set(0, 1.55, -4.51); g.add(tl);
-  g.userData.radius = 3.4; return g;
+  for (const sz of [-1, 1]) {
+    const bumper = boxM(3.66, 0.34, 0.36, trim); bumper.position.set(0, 0.72, sz * 4.3); g.add(bumper);
+  }
+  const lampM = lam(0xe8e4d6), tailM = lam(0xa83232);
+  for (const sx of [-1, 1]) {
+    const hl = boxM(0.75, 0.24, 0.06, lampM); hl.position.set(sx * 1.15, 1.25, 4.31); g.add(hl);
+    const tl = boxM(0.7, 0.26, 0.06, tailM); tl.position.set(sx * 1.2, 1.3, -4.31); g.add(tl);
+    const mirror = boxM(0.3, 0.2, 0.34, trim); mirror.position.set(sx * 1.82, 1.95, 1.0); g.add(mirror);
+  }
+  const grille = boxM(1.3, 0.24, 0.06, trim); grille.position.set(0, 1.2, 4.31); g.add(grille);
+  const plate = boxM(0.9, 0.24, 0.04, lam(0xe8e4d6)); plate.position.set(0, 0.95, -4.31); g.add(plate);
+  // Paint goes on as a per-instance colour, the way skin does on the crowd, so
+  // every car in a bay shares the same few draws whatever colour it is.
+  g.traverse(o => { if (o.isMesh && o.material === paint) o.userData.tint = { mat: lam(0xffffff), color: hex }; });
+  g.userData.radius = 3.4;
+  return g;
 }
 function makePillar() {
   const g = new THREE.Group();
@@ -5144,10 +5389,15 @@ function makeWheelStop() {
 }
 function makeTicketMachine() {
   const g = new THREE.Group();
-  const post = new THREE.Mesh(BoxG(0.72, 1.7, 0.5), lam(0x39474f)); post.position.y = 0.85; g.add(post);
-  const head = new THREE.Mesh(BoxG(0.84, 0.72, 0.62), lam(0x28343b)); head.position.y = 2.0; g.add(head);
-  const scr = new THREE.Mesh(PlaneG(0.5, 0.34), lam(0x3f8f6a)); scr.position.set(0, 2.05, 0.32); g.add(scr);
-  g.userData.radius = 0.6; return g;
+  const post = new THREE.Mesh(BevG(0.72, 1.7, 0.5, 0.04), lam(0x39474f)); post.position.y = 0.85; g.add(post);
+  const head = new THREE.Mesh(BevG(0.84, 0.72, 0.62, 0.05), lam(0x28343b)); head.position.y = 2.0; g.add(head);
+  const hood = boxM(0.94, 0.07, 0.74, lam(0x39474f)); hood.position.set(0, 2.39, 0.04); g.add(hood);
+  const scr = boxM(0.48, 0.3, 0.03, glowMat(0x3f8f6a, 1.1)); scr.position.set(0, 2.12, 0.315); g.add(scr);
+  const slot = boxM(0.32, 0.05, 0.03, lam(0x111114)); slot.position.set(-0.1, 1.82, 0.315); g.add(slot);
+  const btn = new THREE.Mesh(CylG(0.07, 0.07, 0.05, 10), glowMat(0xe04a3a, 1.2)); btn.rotation.x = Math.PI / 2; btn.position.set(0.24, 1.82, 0.32); g.add(btn);
+  const ticket = boxM(0.16, 0.12, 0.02, lam(0xf4f2ec)); ticket.position.set(-0.1, 1.74, 0.325); g.add(ticket);
+  g.userData.radius = 0.6;
+  return g;
 }
 function makeBoomGate() {
   const g = new THREE.Group();
@@ -6249,7 +6499,7 @@ function makeBenchRun() {
   top.position.y = 1.44; g.add(top);
   // Rises 0.4 above the desk slab, so the run reads as a bench with a screen
   // rather than a floating plank. Nothing else out here is taller than this.
-  const spine = new THREE.Mesh(BoxG(L, 1.9, 0.1), lam(0x8a7f6c));
+  const spine = new THREE.Mesh(BoxG(L - 0.1, 1.9, 0.1), lam(0x8a7f6c));
   spine.position.y = 0.95; g.add(spine);
   for (const s of [-1, 1]) {
     const leg = new THREE.Mesh(BoxG(0.14, 1.38, 2.4), dark);
@@ -6462,8 +6712,10 @@ function makeGlazingBay(w) {
   const far = new THREE.Mesh(PlaneG(w - 0.7, 0.9), glowMat(0x9fb7c4, 1.0));
   far.position.set(0, 1.95, 0.07); g.add(far);
   // One mullion per bay, on one edge. The next bay along supplies the other.
-  const mull = new THREE.Mesh(BoxG(0.35, gh + 0.5, 0.3), trim);
-  mull.position.set(-w / 2, gy, 0.15); g.add(mull);
+  // A touch proud of the wall, so where a bay meets a different module its face
+  // doesn't sit in the same plane as the neighbour's and shimmer.
+  const mull = new THREE.Mesh(BoxG(0.35, gh + 0.5, 0.34), trim);
+  mull.position.set(-w / 2, gy, 0.17); g.add(mull);
   const head = new THREE.Mesh(BoxG(w, 0.45, 0.32), trim);
   head.position.set(0, 5.6, 0.16); g.add(head);
   const sill = new THREE.Mesh(BoxG(w, 0.16, 0.45), trim);
@@ -7809,6 +8061,15 @@ function cashDrift(r, maxS) {
 // updateRacer because remote chairs need exactly this and none of the physics
 // above it: whether a rider is pumping or reclining has to look the same
 // whether the speed came from the keyboard or off the wire.
+// Swap a head's painted face. Cached materials, so this is a pointer change
+// and only when the expression actually changes.
+function setFace(head, expr, blink) {
+  const f = head.userData.face; if (!f) return;
+  const k = expr + (blink ? 'b' : '');
+  if (f.userData.expr === k) return;
+  f.userData.expr = k;
+  f.material = faceMat(f.userData.faceCfg, expr, blink);
+}
 function animateRider(r, dt) {
   if (!r.legs) return;
   const ud = r.mesh.userData, arms = ud.arms, head = ud.head, upper = r.upper;
@@ -7898,6 +8159,17 @@ function animateRider(r, dt) {
     head.rotation.y = lerp(head.rotation.y, Math.max(-1.3, Math.min(1.3, hy)));
     head.rotation.x = lerp(head.rotation.x, hx);
     head.rotation.z = lerp(head.rotation.z, hz);
+    // ---- face ----
+    let expr = 'smile';
+    if (r.finished) expr = r.place === 1 ? 'win' : lastPlace ? 'lose' : 'smile';
+    else if (dazed || r.crashCd > 0.3) expr = 'ouch';
+    else if (r.boostT > 0 || r.driftBoostT > 0) expr = 'grit';
+    else if (spd > 8) expr = 'focus';
+    // A blink every few seconds, skipped while the eyes are doing something else.
+    r._blinkCd = (r._blinkCd === undefined ? Math.random() * 4 : r._blinkCd) - dt;
+    if (r._blinkCd < 0) r._blinkCd = 2.5 + Math.random() * 3.5;
+    const blink = r._blinkCd < 0.12 && (expr === 'smile' || expr === 'focus' || expr === 'lose');
+    setFace(head, expr, blink);
   }
 
   // ---- chair ----
@@ -9021,6 +9293,12 @@ function updateCamera(dt) {
 
   // wider lens that stretches with speed and boost for a tunnel feel
   camera.fov += (targetFov - camera.fov) * Math.min(dt * 5, 1);
+  // Depth precision goes as near / distance^2, so a 0.1 near plane spent most
+  // of it on the first metre in front of the lens. Far-off screens, decals and
+  // trim then shimmered against what they sit on. The chase camera never comes
+  // within 0.3 of anything, so it gets 3x the precision; the seated view still
+  // needs 0.1 to see its own knees.
+  camera.near = povMode ? 0.1 : 0.3;
   camera.updateProjectionMatrix();
 }
 
