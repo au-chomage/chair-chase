@@ -2734,13 +2734,29 @@ function animatePerson(g, T, walk) {
   const ud = g.userData, arms = ud.arms, legs = ud.legs, head = ud.head;
   if (!arms || !legs) return;
   const P = ARM_POSES[ud.pose] || ARM_POSES.stand;
+  if (g.rotation.order !== 'YXZ') g.rotation.order = 'YXZ';   // lean and sway about the body's own axes
   if (walk) {
-    const sw = Math.sin(T * 7);
-    legs[0].rotation.x = sw * 0.5; legs[1].rotation.x = -sw * 0.5;
-    arms[0].rotation.x = P[0] - sw * 0.4;
-    if (!ud.mop) arms[1].rotation.x = P[2] + sw * 0.4;     // the mop hand stays on the mop
-    if (head) { head.rotation.y = Math.sin(T * 0.9) * 0.25; head.rotation.x = 0; }
+    // A stride, not a pendulum: the leg swinging through lifts a touch further
+    // forward than it reaches back, the hips sway over the planted foot, the
+    // body leans into the walk and the head steadies against the sway. The
+    // callers bob the body lowest at foot plant, which is when the legs are
+    // furthest apart.
+    const ph = T * 7, sw = Math.sin(ph);
+    const fwd = 0.1 * Math.cos(ph);                       // asymmetry: more reach on the forward swing
+    legs[0].rotation.x = sw * 0.52 - Math.max(0, fwd);
+    legs[1].rotation.x = -sw * 0.52 - Math.max(0, -fwd);
+    arms[0].rotation.x = P[0] - sw * 0.42;
+    arms[0].rotation.z = P[1] - 0.05 - Math.abs(sw) * 0.04;
+    if (!ud.mop) { arms[1].rotation.x = P[2] + sw * 0.42; arms[1].rotation.z = P[3] + 0.05 + Math.abs(sw) * 0.04; }
+    g.rotation.z = Math.cos(ph) * 0.035;                  // weight over the planted foot
+    g.rotation.x = 0.05 + Math.abs(Math.sin(ph)) * 0.02;  // lean into the walk
+    if (head) {
+      head.rotation.y = Math.sin(T * 0.9) * 0.25;
+      head.rotation.x = -0.04 - Math.abs(Math.sin(ph)) * 0.03;
+      head.rotation.z = -g.rotation.z * 0.8;              // eyes stay level
+    }
   } else {
+    g.rotation.x = g.rotation.z = 0;
     legs[0].rotation.x = legs[1].rotation.x = 0;
     arms[0].rotation.x = P[0] + Math.sin(T * 1.3) * 0.05;
     arms[1].rotation.x = P[2] + Math.sin(T * 1.3 + 1.7) * 0.05;
@@ -6253,7 +6269,7 @@ function triggerEvent(type) {
         const sp = 4.6;
         for (const g of group) {
           g.m.position.addScaledVector(dir, sp * dt);
-          g.m.position.y = Math.abs(Math.sin(elapsed * 7 + g.ph)) * 0.08;
+          g.m.position.y = Math.abs(Math.cos(elapsed * 7 + g.ph)) * 0.08;
           animatePerson(g.m, elapsed + g.ph, true);
         }
         travelled += sp * dt;
@@ -8329,7 +8345,7 @@ function updateCrossers(dt) {
     c.off -= c.side * c.speed * dt;
     const n = wpNormal(c.i);
     const p = waypoints[c.i].clone().addScaledVector(n, c.off);
-    const bob = Math.abs(Math.sin((elapsed + c.i) * (c.jan ? 4.5 : 7))) * 0.12;
+    const bob = Math.abs(Math.cos((elapsed + c.i) * (c.jan ? 4.5 : 7))) * 0.12;
     c.mesh.position.set(p.x, bob, p.z);
     animatePerson(c.mesh, (elapsed + c.i) * (c.jan ? 4.5 / 7 : 1), true);
     const wd = n.clone().multiplyScalar(-c.side);
@@ -8449,6 +8465,80 @@ function setFace(head, expr, blink) {
   f.userData.expr = k;
   f.material = faceMat(f.userData.faceCfg, expr, blink);
 }
+// ---------- secondary motion ----------
+// Damped springs, so bodies, heads and chairs overshoot and settle instead of
+// easing flat onto their target. freq is in Hz, damp is the damping ratio (1 is
+// critical, lower wobbles). Sub-stepped so a long frame can't make one explode.
+function springTo(o, key, target, freq, damp, dt) {
+  const vk = key + 'V';
+  let x = o[key] || 0, v = o[vk] || 0;
+  const w = 6.2832 * freq, T = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(T / 0.012)), h = T / n;
+  for (let i = 0; i < n; i++) { v += (w * w * (target - x) - 2 * damp * w * v) * h; x += v * h; }
+  o[key] = x; o[vk] = v;
+  return x;
+}
+const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Camera bump from the player's own landings and knocks, eased out in updateCamera.
+const camSpr = { y: 0, yV: 0, p: 0, pV: 0 };
+
+// Things that happen to a racer (take-off, landing, a crash, a knock) turn into
+// kicks on the springs: the chair squashes, the body is thrown and the head
+// follows a beat later. Read from state edges, so local, AI and remote racers
+// all react without each call site having to remember to.
+function feelEvents(r) {
+  const S = r._sp || (r._sp = {});
+  const air = !!(r.air && r.air.t > 0);
+  if (air && !r._wasAir) {
+    r._airH = r.air.H || 3;
+    S.sqV = (S.sqV || 0) + 3.0;                       // stretch on take-off
+    S.tpV = (S.tpV || 0) - 1.2;                       // pushed back into the seat
+  } else if (!air && r._wasAir) {
+    const k = Math.min(1.3, (r._airH || 3) / 3.4);
+    S.sqV = (S.sqV || 0) - 5.0 * k;                   // squash on landing
+    S.cpV = (S.cpV || 0) + 1.6 * k;                   // nose dips
+    S.tpV = (S.tpV || 0) + 3.0 * k;                   // body slumps forward
+    S.hxV = (S.hxV || 0) + 5.0 * k;                   // head nods after it
+    if (r.isPlayer) { camSpr.yV -= 2.2 * k; camSpr.pV += 0.25 * k; }
+  }
+  r._wasAir = air;
+  const cc = r.crashCd || 0;
+  if (cc > (r._lCrash || 0) + 0.2) {
+    const side = Math.random() < 0.5 ? -1 : 1;
+    S.sqV = (S.sqV || 0) - 2.6;
+    S.cpV = (S.cpV || 0) + 2.2;
+    S.crV = (S.crV || 0) + side * 2.4;
+    S.tpV = (S.tpV || 0) + 5.0;                       // thrown forward
+    S.trV = (S.trV || 0) + side * 3.0;
+    S.hxV = (S.hxV || 0) + 8.0;
+    S.hzV = (S.hzV || 0) - side * 6.0;
+    if (r.isPlayer) { camSpr.yV -= 1.4; camSpr.pV += 0.35; }
+  }
+  r._lCrash = cc;
+  if ((r.wobbleT || 0) > (r._lWob || 0) + 0.05) {
+    const side = Math.random() < 0.5 ? -1 : 1;
+    S.crV = (S.crV || 0) + side * 1.8;
+    S.trV = (S.trV || 0) + side * 3.5;
+    S.hzV = (S.hzV || 0) - side * 5.0;
+  }
+  r._lWob = r.wobbleT || 0;
+  return S;
+}
+
+// Chair body: tips back under acceleration and forward under braking, rolls into
+// turns with a little overshoot, and squashes and stretches through jumps and
+// knocks. Runs after the caller has written the chair's heading and roll.
+function chairFeel(r, dt) {
+  const S = r._sp || (r._sp = {}), m = r.mesh;
+  if (m.rotation.order !== 'YXZ') m.rotation.order = 'YXZ';   // so x is pitch about the chair's own axis
+  const acc = r._acc || 0;
+  const pitchT = Math.max(-0.07, Math.min(0.07, -acc * 0.0022));
+  m.rotation.x = springTo(S, 'cp', pitchT, 2.6, 0.42, dt);
+  m.rotation.z = springTo(S, 'cr', m.rotation.z, 3.0, 0.45, dt);
+  const sq = Math.max(-0.24, Math.min(0.24, springTo(S, 'sq', 0, 3.4, 0.32, dt)));
+  const sxz = 1 - sq * 0.5;
+  m.scale.set(sxz, 1 + sq, sxz);
+}
+
 function animateRider(r, dt) {
   if (!r.legs) return;
   const ud = r.mesh.userData, arms = ud.arms, head = ud.head, upper = r.upper;
@@ -8462,6 +8552,12 @@ function animateRider(r, dt) {
   const yawRate = normAngle(r.dir - (r._aDir === undefined ? r.dir : r._aDir)) / Math.max(dt, 1e-3);
   r._aDir = r.dir;
   r._turn = (r._turn || 0) + (Math.max(-1, Math.min(1, yawRate * 0.45)) - (r._turn || 0)) * Math.min(dt * 6, 1);
+  // Forward acceleration, smoothed: what throws the body back on a launch and
+  // forward under braking.
+  const accRaw = (r.speed - (r._aSpd === undefined ? r.speed : r._aSpd)) / Math.max(dt, 1e-3);
+  r._aSpd = r.speed;
+  r._acc = (r._acc || 0) + (Math.max(-60, Math.min(60, accRaw)) - (r._acc || 0)) * Math.min(dt * 10, 1);
+  const S = feelEvents(r);
 
   // Every so often, glance over a shoulder at whoever is closest behind.
   r._glanceCd = (r._glanceCd === undefined ? 2 + Math.random() * 3 : r._glanceCd) - dt;
@@ -8504,8 +8600,11 @@ function animateRider(r, dt) {
   if (spd > 0.4 && r.boostT <= 0 && !r.finished) { r.legs[0].rotation.x = legA; r.legs[1].rotation.x = legB; }
   else { r.legs[0].rotation.x = lerp(r.legs[0].rotation.x, legA); r.legs[1].rotation.x = lerp(r.legs[1].rotation.x, legB); }
   if (upper) {
-    upper.rotation.x = lerp(upper.rotation.x, upX);
-    upper.rotation.z = lerp(upper.rotation.z, -r._turn * 0.14 + (dazed ? Math.sin(T * 7) * 0.1 : 0));
+    // Springs rather than eases: the torso overshoots and settles, and launches
+    // and braking push it back and forward on top of the pose.
+    const accLean = Math.max(-0.16, Math.min(0.16, -r._acc * 0.004));
+    upper.rotation.x = springTo(S, 'tp', upX + accLean, 2.3, 0.5, dt);
+    upper.rotation.z = springTo(S, 'tr', -r._turn * 0.14 + (dazed ? Math.sin(T * 7) * 0.1 : 0), 2.6, 0.5, dt);
     upper.rotation.y = lerp(upper.rotation.y, glance * 0.35);
   }
 
@@ -8536,8 +8635,11 @@ function animateRider(r, dt) {
     if (r.finished) { hx = r.place === 1 ? -0.3 : lastPlace ? 0.4 : 0; hy = r.place === 1 ? 0 : Math.sin(T * 0.8) * 0.3; }
     if (dazed) { hz = Math.sin(T * 9) * 0.3; hx += Math.cos(T * 9) * 0.15; }
     head.rotation.y = lerp(head.rotation.y, Math.max(-1.3, Math.min(1.3, hy)));
-    head.rotation.x = lerp(head.rotation.x, hx);
-    head.rotation.z = lerp(head.rotation.z, hz);
+    // The head is the loosest spring of all, so it lags the body and bobbles a
+    // little after every bump; that delay is most of what makes it read as a body.
+    const accNod = Math.max(-0.14, Math.min(0.14, -r._acc * 0.003));
+    head.rotation.x = springTo(S, 'hx', hx + accNod, 1.9, 0.34, dt);
+    head.rotation.z = springTo(S, 'hz', hz + r._turn * 0.09, 1.9, 0.38, dt);
     // ---- face ----
     let expr = 'smile';
     if (r.finished) expr = r.place === 1 ? 'win' : lastPlace ? 'lose' : 'smile';
@@ -8952,6 +9054,7 @@ function updateRacer(r, dt, controlsOn) {
   r.mesh.rotation.z += (lean - r.mesh.rotation.z) * Math.min(dt * 8, 1);
   // heel over into the slide, so a big drift reads from behind even at a glance
   r.mesh.rotation.z += -r.slip * 0.22;
+  chairFeel(r, dt);
 }
 
 // ---------- ability visual effects ----------
@@ -9913,6 +10016,61 @@ function refreshCamBtn() {
 // ---------- camera ----------
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let camBank = 0, camInit = false, camKick = 0;
+
+// ---------- speed lines ----------
+// Streaks rushing out from where the camera is looking, at top speed and on
+// boost. Drawn on a half-resolution 2D canvas over the 3D view, and only while
+// there is something to show, so the cost when cruising is zero.
+const SpeedLines = (() => {
+  const cv = document.createElement('canvas');
+  cv.id = 'speedLines';
+  cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
+  document.getElementById('game').appendChild(cv);
+  const ctx = cv.getContext('2d');
+  const N = 44, st = [];
+  const spawn = (o, fresh) => {
+    o.a = Math.random() * 6.2832;
+    o.r = fresh ? 0.3 + Math.random() * 0.9 : 0.3 + Math.random() * 0.15;
+    o.len = 0.08 + Math.random() * 0.16;
+    o.v = 1.1 + Math.random() * 1.3;
+    o.w = 0.6 + Math.random() * 1.4;
+    return o;
+  };
+  for (let i = 0; i < N; i++) st.push(spawn({}, true));
+  let level = 0, drawn = false;
+  const v = new THREE.Vector3();
+  return {
+    update(dt, target, look) {
+      if (REDUCED_MOTION) target = 0;
+      level += (target - level) * Math.min(dt * (target > level ? 6 : 3), 1);
+      if (level < 0.02) {
+        if (drawn) { ctx.clearRect(0, 0, cv.width, cv.height); drawn = false; }
+        return;
+      }
+      const W = Math.round(innerWidth * 0.5), H = Math.round(innerHeight * 0.5);
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      ctx.clearRect(0, 0, W, H);
+      v.copy(look).project(camera);
+      const cx = (v.x * 0.5 + 0.5) * W, cy = (-v.y * 0.5 + 0.5) * H;
+      const R = Math.hypot(W, H) * 0.5;
+      ctx.lineCap = 'round';
+      for (const o of st) {
+        o.r += o.v * dt * (0.7 + level);
+        if (o.r > 1.25) spawn(o, false);
+        const r0 = o.r * R, r1 = (o.r + o.len * (0.6 + level)) * R;
+        const fade = Math.min(1, (o.r - 0.3) / 0.25);
+        const ca = Math.cos(o.a), sa = Math.sin(o.a);
+        ctx.strokeStyle = `rgba(255,250,240,${(0.34 * level * fade).toFixed(3)})`;
+        ctx.lineWidth = o.w;
+        ctx.beginPath();
+        ctx.moveTo(cx + ca * r0, cy + sa * r0);
+        ctx.lineTo(cx + ca * r1, cy + sa * r1);
+        ctx.stroke();
+      }
+      drawn = true;
+    }
+  };
+})();
 let povMode = false;   // F toggles the seated view
 function updateCamera(dt) {
   const p = racers[playerIdx];
@@ -9972,8 +10130,13 @@ function updateCamera(dt) {
   if (!camInit) { camPos.copy(target); camLook.copy(lookTarget); camInit = true; }
   else { camPos.lerp(target, Math.min(dt * lerpPos, 1)); camLook.lerp(lookTarget, Math.min(dt * lerpLook, 1)); }
   camera.position.copy(camPos);
+  // Landings and knocks drop the camera and nod it down, then it springs back.
+  const dipY = springTo(camSpr, 'y', 0, 2.4, 0.42, dt);
+  const dipP = springTo(camSpr, 'p', 0, 2.4, 0.42, dt);
+  camera.position.y += dipY * (povMode ? 0.06 : 0.12);
   camera.up.set(0, 1, 0);
   camera.lookAt(camLook);
+  camera.rotateX(-dipP * (povMode ? 0.05 : 0.08));
 
   // bank into turns + a little speed shake for liveliness
   const bank = povMode
@@ -9981,8 +10144,17 @@ function updateCamera(dt) {
     : steerInput() * 0.07 * speedK + p.slip * 0.09;
   camBank += (bank - camBank) * Math.min(dt * 6, 1);
   camKick = Math.max(0, camKick - dt * 0.14);
-  const shake = Math.sin(elapsed * 42) * (speedK * 0.006 + (boosting ? 0.012 : 0) + camKick);
-  camera.rotateZ(camBank + shake);
+  // Shake from layered sines at unrelated rates, so it wanders like a handheld
+  // camera instead of buzzing at one pitch. Knocks (camKick) shake on all three
+  // axes; plain speed is only a faint rumble.
+  const nz = (t, s) => Math.sin(t * 1.7 + s) * 0.5 + Math.sin(t * 3.13 + s * 2.3) * 0.32 + Math.sin(t * 5.37 + s * 0.7) * 0.18;
+  const rumble = (speedK * speedK * 0.004 + (boosting ? 0.007 : 0)) * (REDUCED_MOTION ? 0.3 : 1);
+  const kick = camKick * (REDUCED_MOTION ? 0.3 : 1);
+  const tS = elapsed * 15;
+  camera.rotateX(nz(tS, 3.1) * (kick * 0.7 + rumble * 0.6));
+  camera.rotateY(nz(tS, 7.4) * kick * 0.5);
+  camera.rotateZ(camBank + nz(tS, 0) * (kick + rumble));
+  SpeedLines.update(dt, finishFxT > 0 ? 0 : (boosting ? 1 : Math.max(0, (speedK - 0.8) / 0.2) * 0.4), camLook);
 
   // wider lens that stretches with speed and boost for a tunnel feel
   camera.fov += (targetFov - camera.fov) * Math.min(dt * 5, 1);
@@ -10517,6 +10689,7 @@ function animate() {
     updateCamera(dt);
    }
   }
+  if (mode !== 'race') SpeedLines.update(1, 0, camLook);   // never leave streaks over a menu
   updateSunShadow();
   cullBatches();
   if (skyDome) skyDome.position.copy(camera.position);   // sky travels with you
@@ -11495,6 +11668,7 @@ function updateRemote(r, dt) {
   r.roll = (r.roll || 0) + (rollT - (r.roll || 0)) * Math.min(dt * 7, 1);
   r.mesh.rotation.z = r.roll;
   animateRider(r, dt);
+  chairFeel(r, dt);
 
   // Same dust budget as a local chair, so speed reads the same from outside.
   if (Math.abs(sp) > 16 || sliding) {
