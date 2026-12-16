@@ -1252,7 +1252,9 @@ const Sound = (() => {
     warehouse: { noise: 'brown', cut: 260, lvl: 0.045, drift: 0.3,  verb: 0.7,  gap: [2.2, 5.0], shots: ['beep', 'clank', 'beep', 'clank', 'shutter'] },
     startup:   { noise: 'pink',  cut: 520, lvl: 0.022, drift: 0.2,  verb: 0.3,  gap: [1.4, 3.8], shots: ['keys', 'ping', 'keys', 'pong', 'ping'] },
     carpark:   { noise: 'brown', cut: 190, lvl: 0.055, drift: 0.35, verb: 1.0,  gap: [1.2, 3.4], shots: ['drip', 'drip', 'door', 'drip', 'car', 'drip'] },
-    hq:        { noise: 'pink',  cut: 900, lvl: 0.02,  drift: 0.6,  verb: 0.12, gap: [0.7, 2.2], shots: ['bird', 'bird', 'birds', 'bird', 'birds'] }
+    hq:        { noise: 'pink',  cut: 900, lvl: 0.02,  drift: 0.6,  verb: 0.12, gap: [0.7, 2.2], shots: ['bird', 'bird', 'birds', 'bird', 'birds'] },
+    rooftop:   { noise: 'pink',  cut: 650, lvl: 0.03,  drift: 0.8,  verb: 0.1,  gap: [1.2, 3.2], shots: ['car', 'bird', 'car', 'birds', 'car'] },
+    servers:   { noise: 'brown', cut: 340, lvl: 0.055, drift: 0.15, verb: 0.45, gap: [1.6, 4.0], shots: ['beep', 'beep', 'clank', 'beep', 'door'] }
   };
   // What each kind of machine sounds like up close.
   //   band/q  the noise band; chop/depth  how fast and how hard it pulses
@@ -1946,7 +1948,15 @@ const MAPS = {
   hq: { surface:'lino', name:'Headquarters', desc:'Glass, greenery and unlimited cold brew', theme:'hq',
             floor:0x728e52, wall:0xc6cdc8, road:0xa19a91,
             ceil:'#dfeef7', lightTile:'#ffffff', sky:0x9ed2ef, fog:0xdcdcd4,
-            path:[[144.4,9],[139.6,15.3],[135.7,22.1],[132.5,29.3],[130.3,36.9],[129.1,44.7],[128.7,52.6],[129.4,60.4],[137.4,99.8],[138,107.7],[136.7,115.6],[133.6,122.9],[128.7,129.2],[122.5,134.2],[115.3,137.5],[107.5,139],[99.6,138.5],[61.7,131.8],[53.7,131.4],[45.7,131.9],[37.8,133.3],[30.2,135.6],[22.9,138.9],[16,143],[9.7,147.9],[-20.6,174],[-27.6,177.5],[-35.3,179.2],[-43.2,178.9],[-50.7,176.7],[-57.5,172.7],[-63.1,167.1],[-67.1,160.3],[-79.3,119.2],[-82,111.8],[-85.6,104.8],[-90.1,98.3],[-95.4,92.5],[-101.4,87.4],[-108.1,83.1],[-115.2,79.7],[-152.9,67.5],[-160,64.2],[-166.1,59.3],[-170.8,53.1],[-173.9,45.9],[-175.2,38.3],[-174.6,30.5],[-172.1,23.1],[-168,16.5],[-144.2,-12.7],[-140,-19.3],[-136.6,-26.4],[-134,-33.8],[-132.4,-41.4],[-131.6,-49.2],[-131.7,-57.1],[-132.8,-64.8],[-140.4,-104.8],[-139.9,-112.7],[-137.5,-120.2],[-133.3,-126.9],[-127.6,-132.3],[-120.8,-136.1],[-113.2,-138.2],[-105.3,-138.2],[-64.3,-128.4],[-56.4,-127],[-48.3,-126.7],[-40.3,-127.4],[-32.5,-129.2],[-24.9,-132],[-17.8,-135.7],[-11.2,-140.4],[18.1,-167.6],[24.4,-172.2],[31.7,-175],[39.5,-176],[47.2,-175],[54.5,-172.2],[60.9,-167.6],[65.9,-161.6],[69.2,-154.5],[81.8,-117],[85.2,-109.9],[89.4,-103.2],[94.4,-97.1],[100.1,-91.7],[106.4,-87],[113.3,-83.1],[120.6,-80],[156.4,-67.2],[163,-62.9],[168.4,-57.1],[172.2,-50.2],[174.2,-42.6],[174.4,-34.7],[172.6,-27],[169.1,-20]] }
+            path:[[144.4,9],[139.6,15.3],[135.7,22.1],[132.5,29.3],[130.3,36.9],[129.1,44.7],[128.7,52.6],[129.4,60.4],[137.4,99.8],[138,107.7],[136.7,115.6],[133.6,122.9],[128.7,129.2],[122.5,134.2],[115.3,137.5],[107.5,139],[99.6,138.5],[61.7,131.8],[53.7,131.4],[45.7,131.9],[37.8,133.3],[30.2,135.6],[22.9,138.9],[16,143],[9.7,147.9],[-20.6,174],[-27.6,177.5],[-35.3,179.2],[-43.2,178.9],[-50.7,176.7],[-57.5,172.7],[-63.1,167.1],[-67.1,160.3],[-79.3,119.2],[-82,111.8],[-85.6,104.8],[-90.1,98.3],[-95.4,92.5],[-101.4,87.4],[-108.1,83.1],[-115.2,79.7],[-152.9,67.5],[-160,64.2],[-166.1,59.3],[-170.8,53.1],[-173.9,45.9],[-175.2,38.3],[-174.6,30.5],[-172.1,23.1],[-168,16.5],[-144.2,-12.7],[-140,-19.3],[-136.6,-26.4],[-134,-33.8],[-132.4,-41.4],[-131.6,-49.2],[-131.7,-57.1],[-132.8,-64.8],[-140.4,-104.8],[-139.9,-112.7],[-137.5,-120.2],[-133.3,-126.9],[-127.6,-132.3],[-120.8,-136.1],[-113.2,-138.2],[-105.3,-138.2],[-64.3,-128.4],[-56.4,-127],[-48.3,-126.7],[-40.3,-127.4],[-32.5,-129.2],[-24.9,-132],[-17.8,-135.7],[-11.2,-140.4],[18.1,-167.6],[24.4,-172.2],[31.7,-175],[39.5,-176],[47.2,-175],[54.5,-172.2],[60.9,-167.6],[65.9,-161.6],[69.2,-154.5],[81.8,-117],[85.2,-109.9],[89.4,-103.2],[94.4,-97.1],[100.1,-91.7],[106.4,-87],[113.3,-83.1],[120.6,-80],[156.4,-67.2],[163,-62.9],[168.4,-57.1],[172.2,-50.2],[174.2,-42.6],[174.4,-34.7],[172.6,-27],[169.1,-20]] },
+  rooftop: { surface:'deck', name:'Rooftop Terrace', desc:'Sunset laps of the roof garden. Mind the helipad.', theme:'rooftop',
+            floor:0xb9a690, wall:0xc9bfb2, road:0x6c5f66, floorKind:'pavers',
+            ceil:'#dfeef7', lightTile:'#ffffff', sky:0xf0b48c, fog:0xf0b48c,
+            path:[[100,-102],[60,-105],[20,-106],[-20,-105],[-60,-101],[-100,-92],[-135,-72],[-152,-40],[-148,-8],[-126,14],[-100,28],[-84,52],[-92,82],[-116,104],[-108,128],[-72,140],[-30,132],[0,108],[22,78],[52,60],[90,66],[118,92],[150,104],[176,84],[184,46],[176,6],[168,-36],[154,-72],[130,-94]] },
+  servers: { surface:'lino', name:'The Server Room', desc:'Cold aisles, hot racks, zero margin.', theme:'servers',
+            floor:0x4a5059, wall:0x2c3138, road:0x30353d, floorKind:'raised',
+            ceil:'#20252d', lightTile:'#343c48', sky:0x0d1620, fog:0x0d1620,
+            path:[[47,-80],[35.2,-80],[23.3,-80],[11.5,-80],[-0.4,-80],[-12.2,-80],[-24.1,-80],[-35.9,-80],[-47.8,-80],[-59.6,-80],[-71.5,-80],[-83.3,-80],[-95.2,-80],[-107,-80],[-114.2,-78.6],[-118.6,-74.2],[-120,-67],[-120,-53],[-118.6,-45.8],[-114.2,-41.4],[-107,-40],[-95.3,-40],[-83.6,-40],[-71.9,-40],[-60.1,-40],[-48.4,-40],[-36.7,-40],[-25,-40],[-13.3,-40],[-1.6,-40],[10.1,-40],[21.9,-40],[33.6,-40],[45.3,-40],[57,-40],[64.2,-38.6],[68.6,-34.2],[70,-27],[70,-13],[68.6,-5.8],[64.2,-1.4],[57,0],[45.3,0],[33.6,0],[21.9,0],[10.1,0],[-1.6,0],[-13.3,0],[-25,0],[-36.7,0],[-48.4,0],[-60.1,0],[-71.9,0],[-83.6,0],[-95.3,0],[-107,0],[-114.2,1.4],[-118.6,5.8],[-120,13],[-120,27],[-118.6,34.2],[-114.2,38.6],[-107,40],[-95.1,40],[-83.2,40],[-71.3,40],[-59.4,40],[-47.6,40],[-35.7,40],[-23.8,40],[-11.9,40],[0,40],[11.9,40],[23.8,40],[35.7,40],[47.6,40],[59.4,40],[71.3,40],[83.2,40],[95.1,40],[107,40],[114.2,38.6],[118.6,34.2],[120,27],[120,15.3],[120,3.5],[120,-8.2],[120,-20],[120,-31.7],[120,-43.5],[120,-55.2],[120,-67],[118.6,-74.2],[114.2,-78.6],[107,-80],[95.7,-80],[84.3,-80],[73,-80],[64.3,-80],[55.7,-80]] }
 };
 // Per-map lighting. Each map gets its own hour of the day and its own fixture
 // colour, rather than one "dark or not" switch. fogCol/sky/ceilDim are optional
@@ -2001,6 +2011,26 @@ const LIGHTING = {
     sun:[0xc5bdba, 0.156], lamp:[0xffa74e, 1.49, 30], lampDiv:11,
     fill:0xa9b2d0, ceilMul:0.93, pool:0.9,
     grade:{ lift:[0.0096, 0.0064, 0.0076], gain:[1.032, 0.996, 0.951], vig:0.304, sat:1.04 }
+  },
+  rooftop: {
+    // Sunset on the roof: a low amber sun, a peach haze over the city and a
+    // lilac sky going gold at the horizon. Open air, so no ceiling and no lamps;
+    // the festoon bulbs over the bar are the only fixtures.
+    fog:[160, 440], fogCol:0xf6c08e, sky:0xf2a07a,
+    hemi:[0xffc898, 0x5a4660, 0.62], amb:[0xffd8c0, 0.1],
+    sun:[0xff9a50, 1.05], lamp:[0xffd08a, 0, 1], lampDiv:5,
+    fill:0x8a7ac8, sunset:true,
+    grade:{ lift:[0.012, 0.005, 0.01], gain:[1.05, 0.98, 0.94], vig:0.28, sat:1.12 },
+    outdoor: true
+  },
+  servers: {
+    // The coldest room in the building. Low blue-white strip lights over the
+    // aisles, everything else lit by the racks themselves.
+    fog:[26, 120], fogCol:0x0d1620, sky:0x0d1620, ceilDim:0.45,
+    hemi:[0x8fb4d8, 0x0a0d12, 0.28], amb:[0x9fc4e8, 0.06],
+    sun:[0xbcd4ff, 0.16], lamp:[0xa8d8ff, 1.25, 28], lampDiv:14, lightMax:10,
+    fill:0x5f86c0, pool:0.7, strip:true,
+    grade:{ lift:[0.006, 0.008, 0.012], gain:[0.97, 1.0, 1.05], vig:0.3, sat:1.04 }
   }
 };
 const LAPS = 5;
@@ -2341,24 +2371,27 @@ function makeMotes(L) {
   pts.frustumCulled = false;
   return pts;
 }
-function skyTexture(warm) {
+function skyTexture(warm, sunset) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256;
   const g = c.getContext('2d');
   // The top third is deliberately flat colour: sphere UVs converge at the pole,
   // so any gradient up there smears into a visible cap.
-  g.fillStyle = '#5d9ed4'; g.fillRect(0, 0, 256, 90);
+  // `sunset` swaps the daytime blues for dusk: indigo overhead, rose, then gold
+  // down to a horizon that matches the rooftop's haze.
+  const S = sunset ? ['#5a5f9e', '#b07aa8', '#f2a07a', '#f6c08e'] : ['#5d9ed4', '#9dcbea', '#cfe4f2', '#d2e8f4'];
+  g.fillStyle = S[0]; g.fillRect(0, 0, 256, 90);
   const grad = g.createLinearGradient(0, 88, 0, 256);
-  grad.addColorStop(0.00, '#5d9ed4');
-  grad.addColorStop(0.45, '#9dcbea');
-  grad.addColorStop(0.80, '#cfe4f2');
-  grad.addColorStop(1.00, '#d2e8f4');   // meets the fog colour exactly at the horizon
+  grad.addColorStop(0.00, S[0]);
+  grad.addColorStop(0.45, S[1]);
+  grad.addColorStop(0.80, S[2]);
+  grad.addColorStop(1.00, S[3]);   // meets the fog colour exactly at the horizon
   g.fillStyle = grad; g.fillRect(0, 88, 256, 168);
   // Drawn three times, offset by a full canvas width each way. A cloud that runs
   // off one edge therefore continues onto the other, so the point where the
   // sphere's texture wraps back on itself has matching pixels either side and
   // no seam shows.
   const puff = (x, y, w, h, a) => {
-    g.fillStyle = 'rgba(255,255,255,' + a + ')';
+    g.fillStyle = sunset ? 'rgba(255,214,190,' + a + ')' : 'rgba(255,255,255,' + a + ')';
     for (const ox of [x - 256, x, x + 256]) {
       g.beginPath(); g.ellipse(ox, y, w, h, 0, 0, Math.PI * 2); g.fill();
     }
@@ -5287,6 +5320,15 @@ function mapDiorama(key) {
     const t = makeTree(0.62); t.position.set(1.35, 0, 0.1); g.add(t);
     const c = makeCafeSet(true); c.scale.setScalar(0.52); c.position.set(0.15, 0, 1.15); g.add(c);
     const p = makePlanter(1.6, 0.9); p.scale.setScalar(0.6); p.position.set(-0.9, 0, 1.4); g.add(p);
+  } else if (key === 'rooftop') {
+    const h = makeHVACUnit(); h.scale.setScalar(0.42); h.position.set(-1.2, 0, -0.6); h.rotation.y = 0.4; g.add(h);
+    const t = makeTreePlanter(); t.scale.setScalar(0.6); t.position.set(1.3, 0, -0.3); g.add(t);
+    const c = makeCafeSet(true); c.scale.setScalar(0.5); c.position.set(0.1, 0, 1.2); g.add(c);
+    const u = makeParasol(0xe07a4f); u.scale.setScalar(0.55); u.position.set(0.1, 0, 1.2); g.add(u);
+  } else if (key === 'servers') {
+    for (let k = 0; k < 3; k++) { const r = makeTallRack(); r.scale.setScalar(0.42); r.position.set(-1.3 + k * 1.06, 0, -0.5); g.add(r); }
+    const cr = makeCRAC(); cr.scale.setScalar(0.38); cr.position.set(1.6, 0, 0.2); cr.rotation.y = -0.6; g.add(cr);
+    const b = makeBankerBoxes(); b.scale.setScalar(0.6); b.position.set(-0.3, 0, 1.3); g.add(b);
   } else if (key === 'carpark') {
     const car = makeParkedCar(0x2f4a6a); car.scale.setScalar(0.6); car.position.set(1.0, 0, -0.3); car.rotation.y = 0.55; g.add(car);
     const pil = makePillar(); pil.scale.set(0.5, 0.4, 0.5); pil.position.set(-1.5, 0, 0.1); g.add(pil);
@@ -6089,8 +6131,11 @@ function decorate(mapKey, batcher, CHUNK) {
   const carparkProps = [makeCone, makeWheelStop, makeBankerBoxes, makeRecycleBins, makeTicketMachine,
     makeCrate, makeVendingMachine, makeStandingFan];
   const hqProps = [makeTree, makeTree, makePlanter, makeBench, makeBigPlant];
+  const rooftopProps = [makeTreePlanter, makeBench, makeBigPlant, makeSolarPanel, makeLoungers, makeBench];
+  const serverProps = [makeServerRack, makeBankerBoxes, makeStandingFan, makeFilingCabinet, makeCrate, makeServerRack];
   const makers = mapKey === 'office' ? officeProps : mapKey === 'warehouse' ? wareProps
-    : mapKey === 'carpark' ? carparkProps : mapKey === 'hq' ? hqProps : startupProps;
+    : mapKey === 'carpark' ? carparkProps : mapKey === 'hq' ? hqProps
+    : mapKey === 'rooftop' ? rooftopProps : mapKey === 'servers' ? serverProps : startupProps;
   let lampBudget = 2;
   // Deliberately the lightest scatter of any map: the campus is composed by hand,
   // so loose props would only make it look cluttered.
@@ -6098,7 +6143,8 @@ function decorate(mapKey, batcher, CHUNK) {
   // track sits inside its fog as on the old open loop. Per-waypoint density is
   // pulled back to compensate: the frame looks about as full as before, because
   // you are now seeing neighbouring sections too, but far less is drawn.
-  const count = mapKey === 'office' ? 76 : mapKey === 'startup' ? 44 : mapKey === 'carpark' ? 34 : mapKey === 'hq' ? 26 : 58;
+  const count = mapKey === 'office' ? 76 : mapKey === 'startup' ? 44 : mapKey === 'carpark' ? 34 : mapKey === 'hq' ? 26
+    : mapKey === 'rooftop' ? 30 : mapKey === 'servers' ? 24 : 58;
   for (let k = 0; k < count; k++) {
     const i = Math.floor(Math.random() * WP_COUNT);
     const side = Math.random() < 0.5 ? 1 : -1;
@@ -6123,7 +6169,7 @@ function decorate(mapKey, batcher, CHUNK) {
 // ---------- The Startup: handcrafted departments ----------
 let pickups = [], eventQueue = [], eventActors = [], printerJamT = 0;
 let slicks = [], windZone = null, jumpPads = [], slickSheens = [], neonMats = [];
-function resetStartupSystems() { pickups = []; eventQueue = []; eventActors = []; printerJamT = 0; slicks = []; windZone = null; jumpPads = []; slickSheens = []; neonMats = []; }
+function resetStartupSystems() { pickups = []; eventQueue = []; eventActors = []; printerJamT = 0; slicks = []; windZone = null; jumpPads = []; slickSheens = []; neonMats = []; mistPuffs = []; }
 function onSlick(pos) { for (const s of slicks) { const dx = pos.x - s.x, dz = pos.z - s.z; if (dx * dx + dz * dz < s.r * s.r) return true; } return false; }
 
 function themeStartup() {
@@ -6570,6 +6616,429 @@ function themeHQ(batcher, CHUNK) {
   //      lap, set well back behind the planting ----
 }
 
+// ---------- Rooftop Terrace: the roof garden at sunset ----------
+// The second open-air map, and the opposite of the campus: no lawn and no trees
+// in the ground, just a deck on top of the building with everything in planters,
+// the plant that keeps the floors below cool, and the city all the way round.
+function paverTexture(hex) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = hex; g.fillRect(0, 0, 128, 128);
+  // Big square slabs, each a shade off its neighbour, on a thin dark joint.
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const v = Math.random() * 0.08 - 0.04;
+    g.fillStyle = v > 0 ? 'rgba(255,255,255,' + v + ')' : 'rgba(0,0,0,' + (-v) + ')';
+    g.fillRect(i * 32 + 1, j * 32 + 1, 30, 30);
+  }
+  g.fillStyle = 'rgba(40,30,30,0.22)';
+  for (let i = 0; i <= 4; i++) { g.fillRect(i * 32 - 1, 0, 2, 128); g.fillRect(0, i * 32 - 1, 128, 2); }
+  for (let i = 0; i < 500; i++) {
+    g.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '255,255,255' : '0,0,0') + ',' + (Math.random() * 0.05) + ')';
+    g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+// Office windows across the street, some of them still lit at the end of the day.
+function cityWindowTexture() {
+  if (cityWindowTexture.t) return cityWindowTexture.t;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#4a4458'; g.fillRect(0, 0, 64, 128);
+  for (let y = 4; y < 128; y += 8) for (let x = 3; x < 64; x += 8) {
+    const r = Math.random();
+    g.fillStyle = r < 0.22 ? '#ffd08a' : r < 0.3 ? '#f2a86a' : '#5d6478';
+    g.fillRect(x, y, 5, 5);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return (cityWindowTexture.t = t);
+}
+// One tower for the skyline. Unlit, so the windows hold their colour against the
+// fog and the faces read as a silhouette against the sunset.
+function makeCityTower(w, h, d) {
+  const g = new THREE.Group();
+  const mat = _sharedMat('cityTower', () => new THREE.MeshBasicMaterial({ map: cityWindowTexture() }));
+  const body = new THREE.Mesh(BoxG(w, h, d), mat); body.position.y = h / 2; g.add(body);
+  const cap = new THREE.Mesh(BoxG(w * 0.6, 3, d * 0.6), lam(0x3a3442)); cap.position.y = h + 1.5; g.add(cap);
+  return g;
+}
+// A condenser unit: a steel box with two fans in the lid. The fans use the same
+// spinning blade material as the warehouse ceiling fans, so they turn for free.
+function makeHVACUnit() {
+  const g = new THREE.Group();
+  g.userData.amb = 'hum';
+  const body = new THREE.Mesh(BevG(5.2, 2.2, 2.6, 0.08), metal(0xb9bcc0)); body.position.y = 1.25; g.add(body);
+  const plinth = boxM(5.6, 0.18, 3.0, lam(0x6d6a66)); plinth.position.y = 0.09; g.add(plinth);
+  for (let k = 0; k < 6; k++) {
+    const louvre = boxM(4.6, 0.08, 0.04, lam(0x7d8186)); louvre.position.set(0, 0.6 + k * 0.26, 1.32); g.add(louvre);
+  }
+  for (const sx of [-1.3, 1.3]) {
+    const ring = new THREE.Mesh(CylG(1.05, 1.05, 0.2, 18, 1, true), metal(0x8d9298)); ring.position.set(sx, 2.45, 0); g.add(ring);
+    const blades = new THREE.Mesh(fanBladeGeo(), fanBladeMat()); blades.scale.setScalar(0.55); blades.position.set(sx, 2.42, 0); g.add(blades);
+    const hub = new THREE.Mesh(CylG(0.2, 0.2, 0.14, 10), lam(0x2a2c30)); hub.position.set(sx, 2.47, 0); g.add(hub);
+  }
+  g.userData.radius = 2.8; return g;
+}
+// A big planter with a small tree in it: the only way to grow one up here.
+function makeTreePlanter() {
+  const g = new THREE.Group();
+  const box = new THREE.Mesh(BoxG(2.6, 1.0, 2.6), wood(0x8a6a44)); box.position.y = 0.5; g.add(box);
+  const soil = boxM(2.3, 0.1, 2.3, lam(0x4a3b2c)); soil.position.y = 1.0; g.add(soil);
+  const t = makeTree(0.7); t.position.y = 0.95; g.add(t);
+  g.userData.radius = 1.6; return g;
+}
+// Timber sun loungers in a pair, for the people who came up here to not work.
+function makeLoungers() {
+  const g = new THREE.Group();
+  for (const sx of [-1, 1]) {
+    const seat = new THREE.Mesh(BoxG(1.1, 0.16, 3.2), wood(0xb2854e)); seat.position.set(sx * 0.9, 0.55, 0); g.add(seat);
+    const back = new THREE.Mesh(BoxG(1.1, 0.14, 1.3), wood(0xb2854e)); back.position.set(sx * 0.9, 0.95, -1.45); back.rotation.x = 0.7; g.add(back);
+    const pad = new THREE.Mesh(BoxG(1.0, 0.12, 2.0), lam(0xe8dcc4)); pad.position.set(sx * 0.9, 0.69, 0.45); g.add(pad);
+    for (const z of [-1.3, 1.3]) { const leg = boxM(1.0, 0.48, 0.12, wood(0x8a6a44)); leg.position.set(sx * 0.9, 0.24, z); g.add(leg); }
+  }
+  const umb = makeParasol(0xe07a4f); umb.position.set(0, 0, -0.2); g.add(umb);
+  g.userData.radius = 2.0; return g;
+}
+// The landmark: a timber water tank on a steel stand, the thing every old city
+// roof has and that you can see from anywhere on the lap.
+function makeWaterTower() {
+  const g = new THREE.Group();
+  const steel = metal(0x5a5560);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const leg = new THREE.Mesh(BoxG(0.5, 9, 0.5), steel); leg.position.set(sx * 3.2, 4.5, sz * 3.2); g.add(leg);
+  }
+  for (const y of [3, 6.5]) for (const r of [0, Math.PI / 2]) {
+    const brace = new THREE.Mesh(BoxG(7.0, 0.25, 0.25), steel); brace.position.y = y; brace.rotation.y = r; g.add(brace);
+  }
+  const deck = new THREE.Mesh(CylG(5.2, 5.2, 0.4, 20), steel); deck.position.y = 9.2; g.add(deck);
+  const tank = new THREE.Mesh(CylG(4.4, 4.6, 7.5, 20), wood(0x9a6b3a)); tank.position.y = 13.1; g.add(tank);
+  for (const y of [10.4, 13.1, 15.8]) {
+    const hoop = new THREE.Mesh(CylG(4.62, 4.62, 0.22, 20, 1, true), lam(0x2a2a2e)); hoop.position.y = y; g.add(hoop);
+  }
+  const roof = new THREE.Mesh(ConeG(5.0, 3.2, 20), lam(0x3f3a3a)); roof.position.y = 18.5; g.add(roof);
+  g.userData.radius = 5.4; return g;
+}
+// A string of festoon bulbs slung over the road between two posts.
+function makeFestoon(span) {
+  const g = new THREE.Group();
+  const post = metal(0x2f2c30), bulb = glowMat(0xffd08a, 2.4), wire = lam(0x1d1b1e);
+  for (const s of [-1, 1]) {
+    const p = new THREE.Mesh(BoxG(0.22, 6.2, 0.22), post); p.position.set(s * span / 2, 3.1, 0); p.userData.solid = true; g.add(p);
+  }
+  const N = 14;
+  for (let k = 0; k <= N; k++) {
+    const t = k / N, x = (t - 0.5) * span, y = 6.0 - Math.sin(t * Math.PI) * 1.1;
+    const b = new THREE.Mesh(SphG(0.16, 6, 5), bulb); b.position.set(x, y - 0.2, 0); g.add(b);
+    if (k < N) {
+      const x2 = (t + 1 / N - 0.5) * span, y2 = 6.0 - Math.sin((t + 1 / N) * Math.PI) * 1.1;
+      const seg = new THREE.Mesh(BoxG(span / N, 0.04, 0.04), wire);
+      seg.position.set((x + x2) / 2, (y + y2) / 2, 0); seg.rotation.z = Math.atan2(y2 - y, x2 - x); g.add(seg);
+    }
+  }
+  return g;
+}
+
+// A timber pergola over a patch of artificial turf: the shade structure every
+// roof garden has, and something with height between the planters and the city.
+function makePergola() {
+  const g = new THREE.Group();
+  const turf = new THREE.Mesh(BoxG(12, 0.08, 8), lam(0x6f9a4a)); turf.position.y = 0.04; g.add(turf);
+  const timber = wood(0x8a6a44);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const p = new THREE.Mesh(BoxG(0.4, 4.6, 0.4), timber); p.position.set(sx * 5.4, 2.3, sz * 3.4); p.userData.solid = true; g.add(p);
+  }
+  for (const sz of [-1, 1]) { const beam = new THREE.Mesh(BoxG(11.6, 0.4, 0.3), timber); beam.position.set(0, 4.7, sz * 3.4); g.add(beam); }
+  for (let k = 0; k < 9; k++) { const slat = new THREE.Mesh(BoxG(0.22, 0.28, 8.2), wood(0xa9793f)); slat.position.set(-4.8 + k * 1.2, 5.0, 0); g.add(slat); }
+  for (let k = 0; k < 4; k++) {
+    const vine = new THREE.Mesh(SphG(0.9, 7, 5), swayMat(0x5c8f42, 0.4)); vine.position.set(-4 + k * 2.6 + Math.random(), 5.2, (Math.random() - 0.5) * 5); vine.scale.y = 0.45; g.add(vine);
+  }
+  const sofa = new THREE.Mesh(BevG(4.2, 0.9, 1.4, 0.2), lam(0xe8dcc4)); sofa.position.set(0, 0.45, -2.2); g.add(sofa);
+  const table = new THREE.Mesh(BoxG(2.2, 0.5, 1.2), wood(0xb08750)); table.position.set(0, 0.25, 0); g.add(table);
+  g.userData.radius = 6; return g;
+}
+
+function themeRooftop(batcher, CHUNK) {
+  const WP = WP_COUNT, at = f => Math.round(f * WP) % WP;
+  const put = (obj, i, side, off, faceTrack, collide) => {
+    const n = wpNormal(i);
+    obj.position.copy(waypoints[i]).addScaledVector(n, side * off);
+    obj.rotation.y = faceTrack ? Math.atan2(-n.x * side, -n.z * side) : Math.atan2(n.x * side, n.z * side);
+    batcher.add(obj, 'rt' + Math.floor(i / CHUNK));
+    if (collide) obstacles.push({ position: obj.position.clone(), userData: collide });
+    contactSpots.push({ x: obj.position.x, z: obj.position.z, r: Math.max(1.3, (obj.userData.radius || 1) * 1.4) });
+    return obj;
+  };
+
+  // The trackside edge is planters, not walls: a low line you can see over, so
+  // the city stays in view the whole way round. Gaps on the corners keep them
+  // out of the apexes.
+  for (let i = 2; i < WP; i += 5) {
+    if (turnAt(i, 3) > 0.26) continue;
+    for (const side of [-1, 1]) {
+      if (Math.random() < 0.2) continue;
+      put(makePlanter(3.6, 1.4), i, side, TRACK_HALF + 2.6, false, { radius: 1.4, soft: true });
+    }
+  }
+
+  // The helipad on the main straight. The H is painted across the road and a
+  // ramp on its far edge throws you off it.
+  {
+    const hi = at(0.035), hp = waypoints[hi], hd = wpDir(hi);
+    const pad = new THREE.Group();
+    pad.position.set(hp.x, 0, hp.z); pad.rotation.y = Math.atan2(hd.x, hd.z);
+    const disc = new THREE.Mesh(CircleG(11, 32), lam(0x3c3a40)); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.065; pad.add(disc);
+    const ring = new THREE.Mesh(RingG(9.6, 10.4, 40), lam(0xf2c230)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.07; pad.add(ring);
+    const white = lam(0xf2f0ea);
+    for (const sx of [-1, 1]) { const bar = boxM(1.3, 0.02, 8.0, white); bar.position.set(sx * 2.6, 0.075, 0); pad.add(bar); }
+    const mid = boxM(5.2, 0.02, 1.3, white); mid.position.set(0, 0.075, 0); pad.add(mid);
+    for (let k = 0; k < 12; k++) {
+      const a = k / 12 * Math.PI * 2;
+      const l = new THREE.Mesh(SphG(0.2, 6, 5), glowMat(0x9fffb0, 2.2)); l.position.set(Math.cos(a) * 11.3, 0.15, Math.sin(a) * 11.3); pad.add(l);
+    }
+    batcher.add(pad, 'rt' + Math.floor(hi / CHUNK));
+    const ji = (hi + 5) % WP, jp = waypoints[ji], jd = wpDir(ji);
+    jumpPads.push({ x: jp.x, z: jp.z, r: 4.5 });
+    const ramp = new THREE.Group();
+    ramp.position.set(jp.x, 0, jp.z); ramp.rotation.y = Math.atan2(jd.x, jd.z);
+    const slab = new THREE.Mesh(BoxG(TRACK_HALF * 2, 0.7, 4.5), lam(0xf2c230)); slab.position.y = 0.32; slab.rotation.x = -0.2; ramp.add(slab);
+    for (const s of [-1, 1]) { const st = new THREE.Mesh(BoxG(0.5, 0.72, 4.6), lam(0x222226)); st.position.set(s * 2, 0.34, 0); st.rotation.x = -0.2; ramp.add(st); }
+    batcher.add(ramp, 'rt' + Math.floor(ji / CHUNK));
+  }
+
+  // The plant deck: condenser units in a row, fans turning, on the far side of
+  // the lap. They are what you are cooling down the floors below with.
+  for (const f of [0.40, 0.43, 0.46, 0.70, 0.73]) put(makeHVACUnit(), at(f), f < 0.6 ? 1 : -1, TRACK_HALF + 7.5, false, { radius: 2.8 });
+  put(makeSolarPanel(), at(0.52), 1, TRACK_HALF + 6, true);
+  put(makeSolarPanel(), at(0.535), 1, TRACK_HALF + 6, true);
+  put(makeSolarPanel(), at(0.55), 1, TRACK_HALF + 6, true);
+
+  // The terrace bar: cafe tables, loungers and a few trees in tubs.
+  for (const [f, s] of [[0.15, 1], [0.17, 1], [0.19, -1], [0.62, -1], [0.64, 1], [0.88, -1], [0.9, 1]])
+    put(makeCafeSet(Math.random() < 0.3), at(f), s, TRACK_HALF + 6.5, true, { radius: 1.8 });
+  for (const [f, s] of [[0.16, -1], [0.63, -1], [0.89, -1]]) {
+    const p = put(makeParasol([0xe07a4f, 0xf2c230, 0x5fa8a0][Math.floor(Math.random() * 3)]), at(f), s, TRACK_HALF + 6.5, true);
+    p.userData.radius = 0.5;
+  }
+  for (const [f, s] of [[0.25, 1], [0.3, -1], [0.78, 1], [0.95, -1]]) put(makeLoungers(), at(f), s, TRACK_HALF + 7.2, true, { radius: 2.0 });
+  for (const [f, s] of [[0.08, 1], [0.22, -1], [0.33, 1], [0.58, -1], [0.67, 1], [0.83, 1], [0.97, 1]])
+    put(makeTreePlanter(), at(f), s, TRACK_HALF + 4.4, false, { radius: 1.5 });
+
+  for (const [f, s] of [[0.11, -1], [0.27, -1], [0.36, 1], [0.6, 1], [0.76, -1], [0.93, 1]]) {
+    const i = at(f);
+    const p = makePergola(), n = wpNormal(i);
+    p.position.copy(waypoints[i]).addScaledVector(n, s * (TRACK_HALF + 13));
+    const d = wpDir(i); p.rotation.y = Math.atan2(d.x, d.z) + Math.PI / 2;
+    p.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    p.traverse(o => { if (o.isMesh && o.userData.solid) { o.getWorldPosition(v); obstacles.push({ position: v.clone(), userData: { radius: 0.5 } }); } });
+    batcher.add(p, 'rt' + Math.floor(i / CHUNK));
+    contactSpots.push({ x: p.position.x, z: p.position.z, r: 5 });
+  }
+
+  // Festoon lights strung over the road through the bar, lit as the sun goes.
+  for (const f of [0.13, 0.155, 0.18, 0.205, 0.60, 0.625, 0.65, 0.86, 0.885, 0.91]) {
+    const i = at(f);
+    if (turnAt(i, 3) > 0.3) continue;
+    const d = wpDir(i);
+    const fs = makeFestoon(TRACK_HALF * 2 + 4);
+    fs.position.copy(waypoints[i]); fs.rotation.y = Math.atan2(d.x, d.z) + Math.PI / 2;
+    batcher.add(fs, 'rt' + Math.floor(i / CHUNK));
+  }
+
+  // The windiest corner on the roof. A gust out here pushes you sideways.
+  const wi = at(0.81), wp = waypoints[wi], wn = wpNormal(wi);
+  windZone = { x: wp.x, z: wp.z, r: 18, nx: wn.x, nz: wn.z, strength: 9 };
+  for (let k = 0; k < 3; k++) {
+    const sock = new THREE.Group();
+    const pole = new THREE.Mesh(CylG(0.08, 0.08, 4.2, 6), metal(0x9aa0ad)); pole.position.y = 2.1; sock.add(pole);
+    const cloth = new THREE.Mesh(ConeG(0.45, 2.0, 10, 1, true), lam(0xf06a2a)); cloth.rotation.z = Math.PI / 2; cloth.position.set(1.0, 4.0, 0); sock.add(cloth);
+    put(sock, (wi + k * 6 - 6 + WP) % WP, k % 2 ? 1 : -1, TRACK_HALF + 3.2, false);
+  }
+}
+
+// ---------- The Server Room: cold aisles and blinking racks ----------
+// Shared LED materials that blink on their own clocks. Three of them, so a rack
+// row twinkles rather than pulsing in step, and three is all the batches cost.
+const blinkMats = [];
+function blinkMat(k) {
+  if (blinkMats[k]) return blinkMats[k].m;
+  const hex = [0x4fe06a, 0x4fb8ff, 0xffb03a][k];
+  const m = new THREE.MeshBasicMaterial({ color: hex });
+  blinkMats[k] = { m, base: new THREE.Color(hex).multiplyScalar(1.6), f: [1.7, 0.9, 0.45][k], ph: k * 0.37, duty: [0.55, 0.7, 0.4][k] };
+  m.color.copy(blinkMats[k].base);
+  return m;
+}
+function updateBlinkMats(t) {
+  for (const b of blinkMats) if (b) b.m.color.copy(b.base).multiplyScalar(((t * b.f + b.ph) % 1) < b.duty ? 1 : 0.18);
+}
+// Raised floor: 60cm tiles, every fourth one perforated for the cold air.
+function raisedFloorTexture(hex) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = hex; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    if ((i + j * 3) % 5 === 0) {
+      g.fillStyle = 'rgba(0,0,0,0.28)';
+      for (let x = 0; x < 6; x++) for (let y = 0; y < 6; y++) g.fillRect(i * 32 + 5 + x * 4, j * 32 + 5 + y * 4, 2, 2);
+    }
+  }
+  g.fillStyle = 'rgba(0,0,0,0.35)';
+  for (let i = 0; i <= 4; i++) { g.fillRect(i * 32 - 1, 0, 2, 128); g.fillRect(0, i * 32 - 1, 128, 2); }
+  g.fillStyle = 'rgba(255,255,255,0.06)';
+  for (let i = 0; i < 4; i++) { g.fillRect(i * 32 + 1, 0, 1, 128); g.fillRect(0, i * 32 + 1, 128, 1); }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+// A full-height rack, scaled up from the office one to a real 42U cabinet. The
+// door is a dark mesh, the LEDs blink, and a yellow cable tray runs over the top
+// so a row of them reads as one continuous run.
+function makeTallRack() {
+  const g = new THREE.Group();
+  g.userData.amb = 'hum';
+  const body = new THREE.Mesh(BoxG(2.5, 4.4, 2.0), metal(0x1d1f24)); body.position.y = 2.2; g.add(body);
+  const door = boxM(2.3, 4.0, 0.05, lam(0x0f1013)); door.position.set(0, 2.2, 1.01); g.add(door);
+  const grille = lam(0x26292f);
+  for (let k = 0; k < 7; k++) { const v = boxM(2.0, 0.05, 0.02, grille); v.position.set(0, 0.7 + k * 0.5, 1.04); g.add(v); }
+  for (const x of [-0.75, 0.55]) for (let k = 0; k < 8; k++) {
+    const led = boxM(0.08, 0.06, 0.02, blinkMat(Math.floor(Math.random() * 3)));
+    led.position.set(x + (Math.random() < 0.5 ? 0 : 0.14), 0.6 + k * 0.45, 1.05); g.add(led);
+  }
+  const tray = boxM(2.5, 0.16, 0.9, lam(0xd6a92a)); tray.position.set(0, 5.2, 0.3); g.add(tray);
+  const cables = boxM(2.5, 0.18, 0.6, lam(0x2f5a9c)); cables.position.set(0, 5.32, 0.3); g.add(cables);
+  for (const x of [-1.1, 1.1]) { const hanger = boxM(0.06, 0.8, 0.06, metal(0x8d9298)); hanger.position.set(x, 5.6, 0.3); g.add(hanger); }
+  g.userData.radius = 1.4; return g;
+}
+// The air conditioner that keeps all of this alive. A tall cream cabinet with a
+// status panel; stood at the end of a row it is also where the cold blast comes from.
+function makeCRAC() {
+  const g = new THREE.Group();
+  g.userData.amb = 'hum';
+  const body = new THREE.Mesh(BevG(4.2, 4.8, 2.2, 0.06), lam(0xd8d6cf)); body.position.y = 2.4; g.add(body);
+  for (let k = 0; k < 10; k++) { const l = boxM(3.6, 0.07, 0.04, lam(0x9a9890)); l.position.set(0, 0.5 + k * 0.22, 1.12); g.add(l); }
+  const panel = boxM(1.0, 0.6, 0.04, glowMat(0x4fb8ff, 1.5)); panel.position.set(1.2, 3.8, 1.12); g.add(panel);
+  const logo = boxM(1.4, 0.18, 0.04, lam(0x2f5a9c)); logo.position.set(-1.0, 4.3, 1.12); g.add(logo);
+  g.userData.radius = 2.4; return g;
+}
+// A cable trench lid across the road: a low yellow and black ramp, which is the
+// server room's speed bump and throws you a short hop.
+function makeCableRamp() {
+  const g = new THREE.Group();
+  const deck = new THREE.Mesh(BoxG(TRACK_HALF * 2, 0.36, 1.8), lam(0xe2b52a)); deck.position.y = 0.18; g.add(deck);
+  for (let k = -5; k <= 5; k += 2) { const st = boxM(1.0, 0.38, 1.84, lam(0x1d1d20)); st.position.set(k * 1.1, 0.18, 0); g.add(st); }
+  for (const s of [-1, 1]) {
+    const lip = new THREE.Mesh(BoxG(TRACK_HALF * 2, 0.12, 0.6), lam(0x3a3d45)); lip.position.set(0, 0.06, s * 1.15); lip.rotation.x = s * 0.3; g.add(lip);
+  }
+  return g;
+}
+// The network operations centre: a glass box with a wall of screens, glowing.
+// The one warm thing in the room, and the landmark you steer by.
+function makeNOC() {
+  const g = new THREE.Group();
+  const W = 16, D = 10, H = 4.6;
+  const glass = new THREE.Mesh(BoxG(W, H, D), glassMat(0x6f9fc4, 0.35)); glass.position.y = H / 2; g.add(glass);
+  const frame = metal(0x3a3d45);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = new THREE.Mesh(BoxG(0.3, H, 0.3), frame); p.position.set(sx * W / 2, H / 2, sz * D / 2); g.add(p); }
+  const roof = new THREE.Mesh(BoxG(W + 0.4, 0.3, D + 0.4), lam(0x2a2d33)); roof.position.y = H + 0.15; g.add(roof);
+  const wall = boxM(W - 1.2, 3.4, 0.3, lam(0x101216)); wall.position.set(0, 2.1, -D / 2 + 0.6); g.add(wall);
+  const cols = [0x4fb8ff, 0x4fe06a, 0xffb03a, 0x4fb8ff, 0x9f7fff, 0x4fb8ff];
+  for (let c = 0; c < 3; c++) for (let r = 0; r < 2; r++) {
+    const s = boxM(4.2, 1.4, 0.05, glowMat(cols[c * 2 + r], 1.3)); s.position.set((c - 1) * 4.6, 1.4 + r * 1.6, -D / 2 + 0.8); g.add(s);
+  }
+  const desk = boxM(W - 3, 1.0, 1.6, lam(0x3a3d45)); desk.position.set(0, 0.5, 0.4); g.add(desk);
+  const sign = makeNeonSign('ALL SYSTEMS GO', '#4fe06a'); sign.position.set(0, H + 1.4, 0); g.add(sign);
+  g.userData.radius = 8.5; return g;
+}
+
+// Cold air from the floor vents, drawn as a handful of soft puffs that drift up
+// and fade. A list of its own rather than an event actor, because the event
+// queue is cleared every time a race starts.
+let mistPuffs = [];
+function mistTexture() {
+  if (mistTexture.t) return mistTexture.t;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(220,240,255,0.9)'); r.addColorStop(1, 'rgba(220,240,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  return (mistTexture.t = new THREE.CanvasTexture(c));
+}
+function addMist(x, z, n) {
+  for (let k = 0; k < n; k++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTexture(), transparent: true, depthWrite: false, opacity: 0 }));
+    sp.position.set(x, 0.5, z); scene.add(sp);
+    mistPuffs.push({ sp, x: x + (Math.random() - 0.5) * 8, z: z + (Math.random() - 0.5) * 8, t: Math.random() * 4, life: 3.5 + Math.random() * 2 });
+  }
+}
+function updateMist(dt) {
+  for (const p of mistPuffs) {
+    p.t = (p.t + dt) % p.life;
+    const u = p.t / p.life;
+    p.sp.position.set(p.x + Math.sin(u * 3 + p.life) * 1.2, 0.4 + u * 4.5, p.z);
+    p.sp.scale.setScalar(2.5 + u * 5);
+    p.sp.material.opacity = Math.sin(u * Math.PI) * 0.32;
+  }
+}
+
+function themeServers(batcher, CHUNK) {
+  const WP = WP_COUNT, at = f => Math.round(f * WP) % WP;
+  const put = (obj, i, side, off, faceTrack, collide) => {
+    const n = wpNormal(i);
+    obj.position.copy(waypoints[i]).addScaledVector(n, side * off);
+    obj.rotation.y = faceTrack ? Math.atan2(-n.x * side, -n.z * side) : Math.atan2(n.x * side, n.z * side);
+    batcher.add(obj, 'sr' + Math.floor(i / CHUNK));
+    if (collide) obstacles.push({ position: obj.position.clone(), userData: collide });
+    return obj;
+  };
+
+  // Rack rows down both sides of every aisle, fronts to the road. One cabinet
+  // per waypoint is very nearly one cabinet width, so the row closes up into a
+  // wall of blinking doors. The corners are left open, which is where the room
+  // turns and where you can see the next aisle coming.
+  for (let i = 0; i < WP; i++) {
+    if (turnAt(i, 4) > 0.2) continue;
+    for (const side of [-1, 1]) {
+      if (Math.random() < 0.05) continue;                // a cabinet out for maintenance
+      put(makeTallRack(), i, side, TRACK_HALF + 4.0, true, (i % 2) ? null : { radius: 1.6, soft: true });
+    }
+  }
+
+  // Air conditioners at the ends of rows, on the outside of each corner.
+  const cracAt = [0.165, 0.33, 0.5, 0.665, 0.84];
+  for (const f of cracAt) put(makeCRAC(), at(f), (cracAt.indexOf(f) % 2) ? 1 : -1, TRACK_HALF + 5.0, true, { radius: 2.4 });
+
+  // Cable trench lids across the road, on the two long aisles.
+  for (const f of [0.09, 0.62]) {
+    const i = at(f), p = waypoints[i], d = wpDir(i);
+    jumpPads.push({ x: p.x, z: p.z, r: 3.0 });
+    const rp = makeCableRamp(); rp.position.set(p.x, 0, p.z); rp.rotation.y = Math.atan2(d.x, d.z);
+    batcher.add(rp, 'sr' + Math.floor(i / CHUNK));
+  }
+
+  // The cold aisle. Floor vents blow hard enough to shove a chair sideways, the
+  // air comes up as mist, and the condensation under them is slippery.
+  const wi = at(0.405), wp = waypoints[wi], wn = wpNormal(wi);
+  windZone = { x: wp.x, z: wp.z, r: 15, nx: wn.x, nz: wn.z, strength: 11 };
+  const ventMat = glowMat(0x7fc8ff, 0.9);
+  for (let k = -3; k <= 3; k++) {
+    const i = (wi + k * 2 + WP) % WP, p = waypoints[i], d = wpDir(i);
+    const v = new THREE.Mesh(PlaneG(3.0, 1.8), ventMat); v.rotation.x = -Math.PI / 2; v.rotation.z = Math.atan2(d.x, d.z);
+    v.position.set(p.x, 0.06, p.z); batcher.add(v, 'sr' + Math.floor(i / CHUNK));
+  }
+  addMist(wp.x, wp.z, MOBILE_GPU ? 6 : 10);
+  for (const f of [0.385, 0.425]) {
+    const i = at(f), pos = waypoints[i];
+    slicks.push({ x: pos.x, z: pos.z, r: 3.0 });
+    const puddle = new THREE.Mesh(CircleG(3.0, 20), new THREE.MeshBasicMaterial({ color: 0x7fb8e0, transparent: true, opacity: 0.35 }));
+    puddle.rotation.x = -Math.PI / 2; puddle.position.set(pos.x, 0.05, pos.z); scene.add(puddle);
+    const sheen = new THREE.Mesh(CircleG(3.0, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08 }));
+    sheen.rotation.x = -Math.PI / 2; sheen.position.set(pos.x, 0.06, pos.z); scene.add(sheen); slickSheens.push(sheen);
+  }
+  // A second, gentler patch of mist on the far aisle, for the look.
+  { const p = waypoints[at(0.78)]; addMist(p.x, p.z, MOBILE_GPU ? 3 : 6); }
+}
+
 // ---------- the fire drill ----------
 // A whole floor evacuating across the racing line. It differs from the walking
 // meeting in two ways that matter: it lasts long enough that you cannot simply
@@ -6948,7 +7417,9 @@ const TRAP_KINDS = {
   warehouse: ['crates', 'bucket', 'cooler', 'crates', 'chair'],
   startup:   ['pingpong', 'cooler', 'printer', 'chair', 'pingpong'],
   carpark:   ['alarm', 'cooler', 'bucket', 'alarm', 'chair'],
-  hq:        ['sprinkler', 'cooler', 'chair', 'sprinkler', 'printer']
+  hq:        ['sprinkler', 'cooler', 'chair', 'sprinkler', 'printer'],
+  rooftop:   ['sprinkler', 'cooler', 'chair', 'sprinkler', 'bucket'],
+  servers:   ['printer', 'cooler', 'bucket', 'chair', 'printer']
 };
 const TRAP_LABEL = {
   cooler: 'Cooler away!', chair: 'Chair launched!', bucket: 'Floor is wet!', printer: 'Paper jam!',
@@ -7471,8 +7942,35 @@ const INFIELD = {
       if (roll < 0.94) return { obj: makePhoneBooths(), rad: 2.9 };
       return { obj: makeInfieldPlant(), rad: 1.6 };
     }
+  },
+  rooftop: {
+    // The middle of the roof is the working part of it: solar arrays in rows,
+    // the plant, and a garden walk through them, with the water tower over it all.
+    clear: 30,
+    cell: 12,
+    landmark: () => ({ obj: makeWaterTower(), rad: 5.6 }),
+    thin: (c, r) => !!((c + r) % 2),
+    pick(c, r, dist) {
+      if (mod(c, 4) === 0) return null;                 // garden walk
+      const roll = Math.random();
+      if (dist < 48) {
+        if (roll < 0.45) return { obj: makeTreePlanter(), rad: 1.6 };
+        if (roll < 0.75) return { obj: makeLoungers(), rad: 2.0 };
+        return null;
+      }
+      if (roll < 0.6) return { obj: makeSolarArray(), rad: 4.5 };
+      if (roll < 0.85) return { obj: makeHVACUnit(), rad: 2.8 };
+      return { obj: makeTreePlanter(), rad: 1.6 };
+    }
   }
 };
+// Four panels on one frame, so a row of cells reads as a solar farm.
+function makeSolarArray() {
+  const g = new THREE.Group();
+  for (let k = 0; k < 4; k++) { const p = makeSolarPanel(); p.position.x = -3.75 + k * 2.5; g.add(p); }
+  const rail = boxM(10.2, 0.12, 0.14, metal(0x555a60)); rail.position.set(0, 0.6, 0.3); g.add(rail);
+  g.userData.radius = 4.5; return g;
+}
 // Floor-mod, so the pattern does not flip sign either side of the origin.
 function mod(a, n) { return ((a % n) + n) % n; }
 
@@ -7927,6 +8425,25 @@ const PERIMETER = {
   }
 };
 
+PERIMETER.servers = {
+  // The room's own walls: an air conditioner every few bays and the glass of the
+  // NOC's corridor, otherwise bare block with a cable tray along it.
+  pick(i, w, faceIdx) {
+    if (mod(i, 3) === 1) {
+      const g = new THREE.Group();
+      for (const x of [-5, 0, 5]) { const c = makeCRAC(); c.position.set(x, 0, 1.4); g.add(c); }
+      return g;
+    }
+    const g = new THREE.Group();
+    const tray = new THREE.Mesh(BoxG(w, 0.2, 1.0), lam(0xd6a92a)); tray.position.set(0, 6.0, 0.8); g.add(tray);
+    const cab = new THREE.Mesh(BoxG(w, 0.2, 0.7), lam(0x2f5a9c)); cab.position.set(0, 6.18, 0.8); g.add(cab);
+    if (faceIdx === 0 && mod(i, 4) === 2) {
+      const win = new THREE.Mesh(PlaneG(w - 3, 2.4), glowMat(0x4fb8ff, 0.7)); win.position.set(0, 2.6, 0.1); g.add(win);
+    }
+    return g;
+  }
+};
+
 function buildPerimeter(mapKey, batcher) {
   const CFG = PERIMETER[mapKey];
   if (!CFG || !bounds) return;
@@ -8081,7 +8598,7 @@ function buildScene(mapKey) {
     // plane at 500 sliced it and the flat background showed through as an arc.
     // Following the camera keeps it at a constant 400, comfortably inside.
     skyDome = new THREE.Mesh(SphG(400, 40, 26),
-      new THREE.MeshBasicMaterial({ map: skyTexture(L.skyWarm), side: THREE.BackSide, fog: false, depthWrite: false }));
+      new THREE.MeshBasicMaterial({ map: skyTexture(L.skyWarm, L.sunset), side: THREE.BackSide, fog: false, depthWrite: false }));
     skyDome.rotation.y = Math.random() * Math.PI;   // rotation stays fixed so clouds do not slide
     skyDome.renderOrder = -1;
     scene.add(skyDome);
@@ -8156,7 +8673,7 @@ function buildScene(mapKey) {
     map: lightPoolTexture(), transparent: true, depthWrite: false, fog: false,
     blending: THREE.AdditiveBlending, color: new THREE.Color(L.lamp[0]).multiplyScalar(L.pool)
   }) : null;
-  const poolR = mapKey === 'carpark' ? 18 : mapKey === 'startup' ? 13 : 16;
+  const poolR = mapKey === 'carpark' ? 18 : mapKey === 'startup' ? 13 : mapKey === 'servers' ? 12 : 16;
   flickerLight = null;
   // Slow ceiling fans between the warehouse high-bays.
   if (mapKey === 'warehouse') {
@@ -8172,12 +8689,22 @@ function buildScene(mapKey) {
     // Fixture geometry is static, so it goes into the instanced batches rather
     // than costing three draw calls per lamp.
     const fixture = new THREE.Group();
-    const cord = new THREE.Mesh(CylG(0.04, 0.04, 1.5, 6), cordMat);
-    cord.position.set(p.x, 6.35, p.z); fixture.add(cord);
-    const shade = new THREE.Mesh(ConeG(0.85, 0.7, 16, 1, true), shadeMat);
-    shade.position.set(p.x, 5.5, p.z); fixture.add(shade);
-    const bulb = new THREE.Mesh(SphG(0.17, 8, 8), bulbMat);
-    bulb.position.set(p.x, 5.35, p.z); fixture.add(bulb);
+    if (L.strip) {
+      // A linear batten run along the aisle instead of a pendant: the server
+      // room is lit like a plant room, not a lounge.
+      const d = wpDir(i);
+      const tube = new THREE.Mesh(BoxG(0.35, 0.14, 7.5), glowMat(0xcfe8ff, 2.2));
+      tube.position.set(p.x, 6.7, p.z); tube.rotation.y = Math.atan2(d.x, d.z); fixture.add(tube);
+      const body = new THREE.Mesh(BoxG(0.6, 0.2, 7.7), lam(0x3a3d45));
+      body.position.set(p.x, 6.86, p.z); body.rotation.y = tube.rotation.y; fixture.add(body);
+    } else {
+      const cord = new THREE.Mesh(CylG(0.04, 0.04, 1.5, 6), cordMat);
+      cord.position.set(p.x, 6.35, p.z); fixture.add(cord);
+      const shade = new THREE.Mesh(ConeG(0.85, 0.7, 16, 1, true), shadeMat);
+      shade.position.set(p.x, 5.5, p.z); fixture.add(shade);
+      const bulb = new THREE.Mesh(SphG(0.17, 8, 8), bulbMat);
+      bulb.position.set(p.x, 5.35, p.z); fixture.add(bulb);
+    }
     if (poolMat) {
       const pool = new THREE.Mesh(PlaneG(1, 1), poolMat);
       pool.rotation.x = -Math.PI / 2; pool.scale.set(poolR, poolR, 1);
@@ -8194,7 +8721,8 @@ function buildScene(mapKey) {
   }
 
   const groundHex = '#' + M.floor.toString(16).padStart(6, '0');
-  const carpetTex = outdoor ? grassTexture(groundHex) : carpetTexture(groundHex);
+  const carpetTex = M.floorKind === 'pavers' ? paverTexture(groundHex) : M.floorKind === 'raised' ? raisedFloorTexture(groundHex)
+    : outdoor ? grassTexture(groundHex) : carpetTexture(groundHex);
   carpetTex.repeat.set(60, 60);
   const floor = new THREE.Mesh(PlaneG(600, 600), new THREE.MeshLambertMaterial({ map: carpetTex }));
   floor.rotation.x = -Math.PI/2; floor.receiveShadow = true;
@@ -8248,14 +8776,24 @@ function buildScene(mapKey) {
     bounds = { x: bx + MARGIN, z: bz + MARGIN };
     // Indoors this is a wall to the ceiling. Outdoors it is a low hedge on a stone
     // kerb, so the campus stays open and you can see past it to the tree line.
-    const h = outdoor ? 2.6 : 7.2, t = outdoor ? 1.6 : 2;
-    const perimMat = outdoor ? lam(0x46703a) : wallMat;
+    // The roof ends in a parapet with a glass balustrade, low enough to see the
+    // city over.
+    const roof = mapKey === 'rooftop';
+    const h = roof ? 1.5 : outdoor ? 2.6 : 7.2, t = outdoor ? 1.6 : 2;
+    const perimMat = roof ? lam(0xc9bfb2) : outdoor ? lam(0x46703a) : wallMat;
     const face = (w, d, px, pz) => {
       const m = new THREE.Mesh(BoxG(w, h, d), perimMat);
       m.position.set(px, h / 2, pz);
       m.receiveShadow = true;
       batcher.add(m, 'perimeter');
-      if (outdoor) {
+      if (roof) {
+        const rail = new THREE.Mesh(BoxG(w, 1.4, d * 0.2), glassMat(0xb8d4e0, 0.35));
+        rail.position.set(px, h + 0.7, pz);
+        batcher.add(rail, 'perimeter');
+        const cap = new THREE.Mesh(BoxG(w + 0.2, 0.12, d * 0.4), metal(0x8d9298));
+        cap.position.set(px, h + 1.42, pz);
+        batcher.add(cap, 'perimeter');
+      } else if (outdoor) {
         const kerb = new THREE.Mesh(BoxG(w + 0.5, 0.45, d + 0.5), lam(0xc9c3b6));
         kerb.position.set(px, 0.22, pz);
         batcher.add(kerb, 'perimeter');
@@ -8265,7 +8803,21 @@ function buildScene(mapKey) {
     face(bounds.x * 2 + t * 2, t,  0, -bounds.z - t / 2);
     face(t, bounds.z * 2,  bounds.x + t / 2, 0);
     face(t, bounds.z * 2, -bounds.x - t / 2, 0);
-    if (outdoor) {
+    if (roof) {
+      // The city, all the way round. Towers on a few fixed footprints and
+      // heights so they batch, in sectors so the far side culls, and set further
+      // back the taller they are so the skyline steps up into the haze.
+      const W = [10, 16, 22], H = [24, 40, 62, 90];
+      for (let a = 0; a < Math.PI * 2; a += 0.075) {
+        const hi = Math.floor(Math.random() * H.length);
+        const back = 18 + hi * 16 + Math.random() * 30;
+        const rx = bounds.x + back, rz = bounds.z + back;
+        const tw = makeCityTower(W[Math.floor(Math.random() * 3)], H[hi], W[Math.floor(Math.random() * 3)]);
+        tw.position.set(Math.cos(a) * rx, -8, Math.sin(a) * rz);
+        tw.rotation.y = -a;
+        batcher.add(tw, 'city' + Math.floor(a / 0.8));
+      }
+    } else if (outdoor) {
       // A ring of trees just outside the hedge. Cheap, batched, and it stops the
       // campus ending in a hard line against the sky.
       for (let a = 0; a < Math.PI * 2; a += 0.115) {
@@ -8281,7 +8833,7 @@ function buildScene(mapKey) {
   for (let i = 0; i < WP_COUNT; i += 2) {
     // Level -2 uses pillars and parked cars as its edge; the campus uses hedges,
     // planters and buildings. Neither wants office partitions down both sides.
-    if (mapKey === 'carpark' || mapKey === 'hq') break;
+    if (mapKey === 'carpark' || mapKey === 'hq' || mapKey === 'rooftop' || mapKey === 'servers') break;
     if (turnAt(i, 3) > 0.26) continue; // skip walls through tight corners so they don't overlap
     const d = wpDir(i), n = wpNormal(i);
     const ang = Math.atan2(d.x, d.z);
@@ -8302,7 +8854,7 @@ function buildScene(mapKey) {
   }
 
   const clusterMat = felt(M.wall);
-  for (let k = 0; outdoor ? false : k < 30; k++) {
+  for (let k = 0; (outdoor || mapKey === 'servers') ? false : k < 30; k++) {
     const i = Math.floor(Math.random() * WP_COUNT);
     const side = Math.random() < 0.5 ? 1 : -1;
     const w = 4 + Math.random() * 5, dpt = 4 + Math.random() * 5, h = wallH * (0.9 + Math.random() * 0.4);
@@ -8333,7 +8885,8 @@ function buildScene(mapKey) {
   // dense cubicle rows: workers seated at desks lining both sides of the track
   const cubDensity = mapKey === 'warehouse' ? 82 : mapKey === 'startup' ? 58 : 90;
   const cubStep = Math.max(4, Math.round(WP_COUNT / (cubDensity * (lowDetailWorld() ? 0.5 : 1))));
-  const fillChance = mapKey === 'office' ? 0.88 : mapKey === 'startup' ? 0.58 : (mapKey === 'carpark' || mapKey === 'hq') ? 0 : 0.68;
+  const fillChance = mapKey === 'office' ? 0.88 : mapKey === 'startup' ? 0.58
+    : (mapKey === 'carpark' || mapKey === 'hq' || mapKey === 'rooftop' || mapKey === 'servers') ? 0 : 0.68;
   for (let i = 3; i < WP_COUNT; i += cubStep) {
     if (turnAt(i, 3) > 0.3) continue; // skip the tightest corners
     const n = wpNormal(i), ang = Math.atan2(n.x, n.z);
@@ -8362,6 +8915,8 @@ function buildScene(mapKey) {
   if (mapKey === 'startup') themeStartup();
   else if (mapKey === 'carpark') themeCarpark(batcher, CHUNK);
   else if (mapKey === 'hq') themeHQ(batcher, CHUNK);
+  else if (mapKey === 'rooftop') themeRooftop(batcher, CHUNK);
+  else if (mapKey === 'servers') themeServers(batcher, CHUNK);
   batcher.flush(scene);
   scene.add(makeMotes(L));
 
@@ -8371,7 +8926,8 @@ function buildScene(mapKey) {
   const crowdChunkMap = new Map();
   const BEHAVIORS = ['cheer', 'cheer', 'cheer', 'airplane', 'selfie', 'coffee', 'sign', 'boo'];
   const crowdDensity = mapKey === 'startup' ? 74 : 115;
-  const crowdStep = (mapKey === 'carpark' || mapKey === 'hq') ? (lowDetailWorld() ? 52 : 26) : Math.max(3, Math.round(WP_COUNT / (lowDetailWorld() ? 55 : crowdDensity)));
+  const crowdStep = (mapKey === 'carpark' || mapKey === 'hq' || mapKey === 'servers') ? (lowDetailWorld() ? 52 : 26)
+    : mapKey === 'rooftop' ? (lowDetailWorld() ? 30 : 15) : Math.max(3, Math.round(WP_COUNT / (lowDetailWorld() ? 55 : crowdDensity)));
   const ANIM_PART_KEYS = ['plane', 'cup', 'splash', 'flash', 'sign'];
   for (let i = 2; i < WP_COUNT; i += crowdStep) {
     for (const side of [-1, 1]) {
@@ -8381,7 +8937,8 @@ function buildScene(mapKey) {
       const spec = buildSpectator(cfg, type);
       const person = spec.group;
       const n = wpNormal(i);
-      const wp = waypoints[i], off = side * (TRACK_HALF + 1.9 + Math.random() * 1.2);
+      // In the server room the racks stand close, so people squeeze in in front of them.
+      const wp = waypoints[i], off = side * (TRACK_HALF + (mapKey === 'servers' ? 1.3 + Math.random() * 0.5 : 1.9 + Math.random() * 1.2));
       const px = wp.x + n.x * off, pz = wp.z + n.z * off;
       const rotY = Math.atan2(-n.x * side, -n.z * side);
 
@@ -8452,7 +9009,9 @@ function buildScene(mapKey) {
   buildContactShadows(scene);
 
   const hazardMakers = mapKey === 'office' ? [makePlant, makeDesk] : mapKey === 'startup' ? [makePlant, makeStrayChair, makeScooter]
-    : mapKey === 'carpark' ? [makeCone, makeWheelStop, makeBankerBoxes] : [makeCrate, makeForklift];
+    : mapKey === 'carpark' ? [makeCone, makeWheelStop, makeBankerBoxes]
+    : mapKey === 'rooftop' ? [makeCone, makeStrayChair, makePlant]
+    : mapKey === 'servers' ? [makeBankerBoxes, makeCone, makeStrayChair] : [makeCrate, makeForklift];
   // Headquarters keeps the racing line clear on purpose: it is the map you glide round.
   const hazardCount = mapKey === 'hq' ? 0 : 5;
   for (let k = 0; k < hazardCount; k++) {
@@ -11219,6 +11778,8 @@ function animate() {
   elapsed += dt; frame++;
   ambientTime.value = elapsed;
   if (screenMat.m) screenMat.m.map.offset.y = (elapsed * 0.015) % 1;
+  if (blinkMats.length) updateBlinkMats(elapsed);
+  if (mistPuffs.length) updateMist(dt);
   if (flickerLight) {
     // A tired tube on Level -2: mostly steady, with a stutter every few seconds.
     const f = elapsed % 5.3;
