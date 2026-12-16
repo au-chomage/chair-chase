@@ -1755,12 +1755,28 @@ const ABILITIES = {
 const abilityOf = r => (r && r.abilityT > 0) ? ABILITIES[r.charKey] : null;
 const abilityMass = r => { const a = abilityOf(r); return (a && a.mass) || 1; };
 
+// The wardrobe. Every outfit is drawn from this one palette, so any crowd,
+// grid or desk row reads as one well-dressed office rather than random colours:
+// warm neutrals (ecru, oat, camel, charcoal) with navy and denim, and a few
+// autumn accents (rust, mustard, sage, forest, burgundy, plum, blush).
+const WARDROBE = {
+  ecru: 0xf2ede2, white: 0xf6f4ef, oat: 0xd9cdb6, camel: 0xb08450, tan: 0xb59466,
+  charcoal: 0x34363c, ink: 0x23252b, grey: 0x6e6c6a, heather: 0xb4b1aa,
+  navy: 0x26304a, denim: 0x46648a, lightDenim: 0x7f9bbb, sky: 0xdbe5ee,
+  rust: 0xa8552f, mustard: 0xd29a3a, sage: 0x84987c, olive: 0x535a3a, forest: 0x2f5a3e,
+  burgundy: 0x6e2a36, plum: 0x634566, blush: 0xd8a3a0, brick: 0x9c3b32,
+  brown: 0x4a2f20, sneaker: 0xf2efe8
+};
+const W_ = WARDROBE;
+// The five racers are five office tribes. Each keeps the one thing that marks
+// out who has which ability at a glance (the manager's tie, the intern's cap,
+// IT's glasses, the warehouse headphones, the founder's gilet and AirPods).
 const CHARACTERS = {
-  manager: { name:'The Manager',   desc:'White shirt, big deadlines',          shirt:0xf0f2f4, pants:0x2e3138, tie:0x2e3138, hair:0x6b4a2f },
-  intern:  { name:'The Intern',    desc:'Runs entirely on free coffee',        shirt:0x4e8c5a, pants:0x4a5568, cap:0xd32f2f, hair:0x2a2a2a },
-  itguy:   { name:'IT Support',    desc:'Tried turning the chair off and on',  shirt:0x24262e, pants:0x3a3f4d, hair:0x1d1d1d, glasses:true },
-  mover:   { name:'Warehouse Pro', desc:'Certified forklift energy',           shirt:0x5b6c8f, pants:0x3a3f4d, cap:0xf5b301, headphones:true, hair:0x3a2a1a },
-  founder: { name:'The Co-Founder', desc:'Disrupting the chair space',          shirt:0xcfcdc6, pants:0x3a4557, vest:0x24405a, airpods:true, hair:0x3a2a1a }
+  manager: { name:'The Manager',   desc:'Pinstripes and big deadlines',        shirt:W_.sky, cardigan:W_.navy, outerPat:'pin', pants:W_.navy, pantsPat:'pin', tie:W_.burgundy, shoes:W_.brown, hair:0x6b4a2f },
+  intern:  { name:'The Intern',    desc:'Varsity jacket, runs on free coffee', shirt:W_.white, cardigan:W_.forest, outerSleeves:W_.ecru, pants:W_.lightDenim, cap:W_.brick, shoes:W_.sneaker, hair:0x2a2a2a },
+  itguy:   { name:'IT Support',    desc:'Flannel on, chair off and on again',  shirt:W_.charcoal, cardigan:W_.brick, outerPat:'plaid', pants:W_.denim, hair:0x1d1d1d, glasses:true },
+  mover:   { name:'Warehouse Pro', desc:'Workwear and forklift energy',        shirt:W_.white, shirtPat:'breton', cardigan:W_.camel, outerPat:'tweed', pants:W_.olive, cap:0xf5b301, headphones:true, shoes:W_.brown, hair:0x3a2a1a },
+  founder: { name:'The Co-Founder', desc:'Hoodie, gilet, disrupting chairs',   shirt:W_.heather, shirtPat:'knit', turtle:true, vest:W_.navy, outerPat:'quilt', pants:W_.ink, shoes:W_.sneaker, airpods:true, hair:0x3a2a1a }
 };
 // Rivals are named fresh every race, drawn from French, German, Dutch, Italian,
 // British, Indian, Chinese and Japanese names, paired with a department at
@@ -1955,12 +1971,14 @@ const LAPS = 5;
 // drawn per person in pickSpectator, so the colours here only matter for the
 // janitors, who are built straight from JANITOR_CFGS.
 const SPECTATORS = [
-  { shirt:0xf0f2f4, pants:0x2e3138, tie:0x2e3138, hair:0x6b4a2f },
-  { shirt:0x4e8c5a, pants:0x4a5568, cap:0xd32f2f, hair:0x2a2a2a },
-  { shirt:0x24262e, pants:0x3a3f4d, hair:0x1d1d1d, glasses:true },
-  { shirt:0x5b6c8f, pants:0x3a3f4d, cap:0xf5b301, headphones:true, hair:0x3a2a1a },
-  { shirt:0xc76b8a, pants:0x3a3f4d, hair:0x5a3a2a },
-  { shirt:0x6f8f4e, pants:0x2e3138, hair:0x1d1d1d },
+  { shirt:W_.white, cardigan:W_.navy, pants:W_.tan, shoes:W_.brown },                         // navy blazer and chinos
+  { shirt:W_.sage, shirtPat:'gingham', pants:W_.charcoal },                                   // gingham shirt
+  { shirt:W_.rust, shirtPat:'knit', turtle:true, pants:W_.grey, pantsPat:'tweed', glasses:true },  // roll neck and tweed
+  { shirt:W_.white, shirtPat:'breton', pants:W_.denim, shoes:W_.sneaker },                    // breton and jeans
+  { shirt:W_.mustard, sleeves:W_.navy, pants:W_.olive, headphones:true, shoes:W_.sneaker },   // colour-blocked raglan
+  { shirt:W_.sky, shirtPat:'stripe', cardigan:W_.burgundy, outerPat:'knit', pants:W_.charcoal, glasses:true },
+  { shirt:W_.white, cardigan:W_.grey, outerPat:'pin', pants:W_.grey, pantsPat:'pin', tie:W_.forest, shoes:W_.brown },  // grey suit
+  { shirt:W_.forest, shirtPat:'plaid', pants:W_.tan, cap:W_.rust },                           // flannel and a cap
   { shirt:0x3a6f9c, pants:0x33628c, cap:0x214a6b, hair:0x2a2a2a, janitor:true },
   { shirt:0x3a6f9c, pants:0x33628c, cap:0x214a6b, hair:0x3a2a1a, janitor:true }
 ];
@@ -1968,15 +1986,15 @@ const SPECTATORS = [
 // shirt's colour), and trousers too. Same palette as the men's, so a crowd
 // still reads as one office.
 const WOMEN_OUTFITS = [
-  { shirt:0xf0f2f4, skirt:0x2e3138, cardigan:0x2e3138 },                 // blazer and pencil skirt
-  { shirt:0xc76b8a, pants:0x3a3f4d },                                    // blouse and trousers
-  { shirt:0x6f8f4e, skirt:0x6f8f4e },                                    // green dress
-  { shirt:0xe9dcc4, cardigan:0x9c4f5e, pants:0x33628c },                 // cardigan and jeans
-  { shirt:0x3a6f9c, skirt:0x2e3138, glasses:true },
-  { shirt:0x4e8c5a, pants:0x4a5568, cap:0xd32f2f },
-  { shirt:0xd9963f, skirt:0xd9963f },                                    // mustard dress
-  { shirt:0x24262e, cardigan:0x5b6c8f, skirt:0x3a3f4d, glasses:true },
-  { shirt:0x5b6c8f, pants:0x3a3f4d, headphones:true },
+  { shirt:W_.ecru, shirtPat:'knit', cardigan:W_.camel, pants:W_.charcoal, shoes:W_.brown },   // camel blazer, cream knit
+  { shirt:W_.brick, shirtPat:'gingham', skirt:W_.brick, pantsPat:'gingham' },                 // gingham dress
+  { shirt:W_.white, shirtPat:'breton', skirt:W_.mustard, shoes:W_.sneaker },                  // breton and a mustard skirt
+  { shirt:W_.sage, shirtPat:'knit', turtle:true, skirt:W_.burgundy, pantsPat:'plaid' },       // roll neck and tartan skirt
+  { shirt:W_.white, cardigan:W_.navy, outerPat:'pin', pants:W_.navy, pantsPat:'pin', glasses:true },  // pinstripe trouser suit
+  { shirt:W_.oat, cardigan:W_.rust, outerPat:'knit', pants:W_.denim },                        // rust cardigan and jeans
+  { shirt:W_.plum, sleeves:W_.blush, pants:W_.oat, headphones:true, shoes:W_.sneaker },       // colour-blocked top
+  { shirt:W_.forest, skirt:W_.forest, cardigan:W_.ecru, outerPat:'knit', glasses:true },      // forest dress, cream cardigan
+  { shirt:W_.charcoal, shirtPat:'knit', turtle:true, vest:W_.mustard, outerPat:'quilt', pants:W_.denim, cap:W_.forest },  // puffer gilet
   { shirt:0x3a6f9c, pants:0x33628c, cap:0x214a6b, janitor:true, fem:true, hairStyle:'pony', hair:0x5a3a2a }
 ];
 const HAIR_COLOURS = [0x1d1d1d, 0x2a2a2a, 0x3a2a1a, 0x5a3a2a, 0x6b4a2f, 0x8a5a32, 0xb08a52, 0x8e8a84];
@@ -2011,7 +2029,7 @@ function pickSpectator() {
 // warehouse headphones, the founder's vest and AirPods) stay, so you can still
 // tell who has which ability at a glance.
 const RIVAL_WOMEN = {
-  manager: { cardigan:0x2e3138, skirt:0x2e3138, legs:TIGHTS, tie:null, hairStyle:'bob' },
+  manager: { shirt:W_.ecru, skirt:W_.navy, legs:TIGHTS, tie:null, hairStyle:'bob' },   // skirt suit, same pinstripe
   intern:  { hairStyle:'pony' },
   itguy:   { hairStyle:'bun' },
   mover:   { hairStyle:'pony' },
@@ -2407,6 +2425,96 @@ function clothTexture(hex) {
   for (let i = 0; i < 48; i += 3) { g.beginPath(); g.moveTo(0, i); g.lineTo(48, i); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); return t;
 }
+// Patterned cloth. Each pattern is one white texture shared by every colour:
+// the garment colour goes on the material (or, in a crowd, on the instance), so
+// a navy pinstripe and a grey pinstripe are the same texture. Colour multiplies
+// the texture, so the marks are darker shades of the garment's own colour:
+// tonal patterns, which is how most real ones read anyway. Breton stripes are
+// the exception: the ink is a fixed navy, so tint it white or cream.
+// BoxGeometry gives every face its own 0..1 UVs with v running up the body (and
+// along an arm), so stripes go round the torso and ring the sleeves.
+const CLOTH_PATTERNS = {
+  // Classic sailor stripe: navy bands on a plain ground.
+  breton:  g => { g.fillStyle = 'rgb(28,34,62)'; for (let y = 3; y < 64; y += 10.67) g.fillRect(0, y, 64, 4); },
+  // Shirt stripe.
+  stripe:  g => { g.fillStyle = 'rgba(0,0,0,.24)'; for (let y = 0; y < 64; y += 8) g.fillRect(0, y, 64, 3); },
+  // Suit pinstripe: fine lines running down.
+  pin:     g => { g.fillStyle = 'rgba(0,0,0,.42)'; for (let x = 4; x < 64; x += 10.67) g.fillRect(x, 0, 1.3, 64); },
+  // Gingham: bands both ways, darkest where they cross.
+  gingham: g => { g.fillStyle = 'rgba(0,0,0,.2)'; for (let i = 0; i < 64; i += 10.67) { g.fillRect(i, 0, 5.33, 64); g.fillRect(0, i, 64, 5.33); } },
+  // Flannel / tartan: wide bands and a thin line each way.
+  plaid:   g => {
+    g.fillStyle = 'rgba(0,0,0,.3)';
+    for (let i = 0; i < 64; i += 21.33) { g.fillRect(i, 0, 8, 64); g.fillRect(0, i, 64, 8); }
+    g.fillStyle = 'rgba(0,0,0,.4)';
+    for (let i = 14; i < 64; i += 21.33) { g.fillRect(i, 0, 1.5, 64); g.fillRect(0, i, 64, 1.5); }
+  },
+  // Knitwear: vertical ribs with a little stitch texture.
+  knit:    g => {
+    for (let x = 0; x < 64; x += 4) { g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(x, 0, 1.5, 64); }
+    g.fillStyle = 'rgba(0,0,0,.06)';
+    for (let y = 0; y < 64; y += 3) for (let x = 0; x < 64; x += 4) g.fillRect(x + (y % 2), y, 2, 1);
+  },
+  // Puffer quilting: soft channels with a shadow at each seam.
+  quilt:   g => {
+    for (let y = 0; y < 64; y += 12.8) {
+      const gr = g.createLinearGradient(0, y, 0, y + 12.8);
+      gr.addColorStop(0, 'rgba(0,0,0,.3)'); gr.addColorStop(0.25, 'rgba(0,0,0,0)'); gr.addColorStop(0.8, 'rgba(0,0,0,.05)'); gr.addColorStop(1, 'rgba(0,0,0,.32)');
+      g.fillStyle = gr; g.fillRect(0, y, 64, 12.8);
+    }
+  },
+  // Tweed / canvas: a dense fleck in both directions.
+  tweed:   g => {
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = 'rgba(0,0,0,' + (0.04 + Math.random() * 0.1) + ')';
+      if (Math.random() < 0.5) g.fillRect(Math.random() * 64, Math.random() * 64, 3, 1); else g.fillRect(Math.random() * 64, Math.random() * 64, 1, 3);
+    }
+  }
+};
+// Plain cloth too, so it can share the crowd's atlas (below).
+const plainCloth = g => { g.fillStyle = 'rgba(0,0,0,.05)'; for (let y = 0; y < 64; y += 2) g.fillRect(0, y, 64, 1); };
+function drawClothTile(g, draw) {
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64);
+  _noise(g, 64, 64, 500, 0.045);
+  draw(g);
+}
+function patternTexture(pat) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  drawClothTile(g, CLOTH_PATTERNS[pat]);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+// In a crowd, every piece of cloth (plain or any pattern) uses one material: a
+// 4x4 atlas of the tiles above. The tile rides along in the instance colour's
+// red channel as a whole number (red = tile + the real red), and the shader
+// splits it back out, so a stand of gingham, breton and pinstripe people still
+// draws each body part once, exactly as plain shirts did.
+const CLOTH_TILES = ['plain'].concat(Object.keys(CLOTH_PATTERNS));
+let _clothAtlas = null;
+function clothAtlasMat() {
+  if (_clothAtlas) return _clothAtlas;
+  const tex = seededTex('clothAtlas', () => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    CLOTH_TILES.forEach((k, i) => {
+      // Tile i sits at column i%4, row i/4 counted up from the bottom (flipY).
+      g.save(); g.translate((i % 4) * 64, (3 - Math.floor(i / 4)) * 64);
+      g.beginPath(); g.rect(0, 0, 64, 64); g.clip();
+      drawClothTile(g, k === 'plain' ? plainCloth : CLOTH_PATTERNS[k]);
+      g.restore();
+    });
+    return new THREE.CanvasTexture(c);
+  });
+  const m = new THREE.MeshLambertMaterial({ map: tex });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = 'varying float vTile;\n' + sh.vertexShader.replace('#include <color_vertex>',
+      '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n\tvTile = floor(vColor.r);\n\tvColor.r -= vTile;\n#else\n\tvTile = 0.0;\n#endif');
+    sh.fragmentShader = 'varying float vTile;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      'vec2 tCell = vec2(mod(vTile, 4.0), floor(vTile / 4.0));\n' +
+      'vec4 texelColor = texture2D(map, (tCell + 0.03 + clamp(vUv, 0.0, 1.0) * 0.94) / 4.0);\n' +
+      'texelColor = mapTexelToLinear(texelColor);\ndiffuseColor *= texelColor;');
+  };
+  m.customProgramCacheKey = () => 'clothAtlas';
+  return (_clothAtlas = m);
+}
 function metalTexture(hex) {
   const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
   g.fillStyle = hexCss(hex); g.fillRect(0, 0, 32, 32);
@@ -2475,6 +2583,17 @@ function matPhong(key, makeTex, opts) {
 const leather   = h => matPhong('lea' + h, () => leatherTexture(h), { specular: 0x2a2a30, shininess: 22 });
 const meshMat   = h => matWith('msh' + h, () => meshTexture(h));
 const cloth     = h => { const m = matWith('clo' + h, () => clothTexture(h)); m.userData.clothHex = h; return m; };
+// cloth with a pattern (see CLOTH_PATTERNS). No pattern is plain cloth.
+const _patTex = {};
+function clothP(h, pat) {
+  if (!pat || !CLOTH_PATTERNS[pat]) return cloth(h);
+  const key = 'clp' + pat + '|' + h;
+  if (_mat[key]) return _mat[key];
+  const tex = _patTex[pat] || (_patTex[pat] = seededTex('pat' + pat, () => patternTexture(pat)));
+  const m = new THREE.MeshLambertMaterial({ map: tex, color: h });
+  m.userData.clothHex = h; m.userData.clothPat = pat;
+  return (_mat[key] = m);
+}
 const metal     = h => matPhong('met' + h, () => metalTexture(h), { specular: 0x9aa2ad, shininess: 62 });
 const wood      = h => matPhong('wd' + h, () => woodTexture(h), { specular: 0x4a4038, shininess: 16 });
 const cardboard = () => matWith('cbd', () => cardboardTexture());
@@ -2613,13 +2732,19 @@ function tagSkin(g, cfg) {
     if (o.material === sm) o.userData.tint = { mat: lam(0xffffff), color: skin };
     else if (o.material === fm) o.userData.tint = { mat: faceMat({ skin: 0xffffff, glasses: cfg.glasses, fem: cfg.fem, expr: cfg.expr }), color: skin };
     else if (o.userData.hair) o.userData.tint = { mat: lam(0xffffff), color: o.userData.hair };
-    else if (hex !== undefined) o.userData.tint = { mat: cloth(0xffffff), color: hex };
+    else if (o.userData.shoe !== undefined) o.userData.tint = { mat: lam(0xffffff), color: o.userData.shoe };
+    else if (hex !== undefined) o.userData.tint = { mat: clothAtlasMat(), color: { hex, tile: Math.max(0, CLOTH_TILES.indexOf(o.material.userData.clothPat || 'plain')) } };
   });
 }
 const _white = new THREE.Color(0xffffff), _tintC = new THREE.Color();
 function applyTints(im, cols) {
   if (!cols.some(c => c !== null)) return;
-  for (let i = 0; i < cols.length; i++) im.setColorAt(i, cols[i] === null ? _white : _tintC.setHex(cols[i]));
+  for (let i = 0; i < cols.length; i++) {
+    const c = cols[i];
+    if (c === null) im.setColorAt(i, _white);
+    else if (typeof c === 'number') im.setColorAt(i, _tintC.setHex(c));
+    else { _tintC.setHex(c.hex); _tintC.r = c.tile + Math.min(_tintC.r, 0.999); im.setColorAt(i, _tintC); }   // cloth atlas, see clothAtlasMat
+  }
   im.instanceColor.needsUpdate = true;
 }
 
@@ -2805,19 +2930,40 @@ function personHead(parent, cfg, y, z, lod) {
   return head;
 }
 
+// The materials of one outfit, shared by the seated and standing builders.
+//   shirt, shirtPat        the top (and its sleeves, unless sleeves says otherwise)
+//   sleeves                colour-blocked sleeves on the top, e.g. a raglan tee
+//   cardigan, outerPat     an open layer over the top: cardigan, blazer, jacket
+//   outerSleeves           the layer's sleeves in another colour (a varsity jacket)
+//   vest, outerPat         a sleeveless layer: gilet, puffer
+//   pants / skirt, pantsPat the bottom half
+//   turtle                 a roll neck in the top's colour covers the neck
+//   shoes                  shoe colour (default dark brown)
+// Patterns are keys of CLOTH_PATTERNS.
+function outfitMats(cfg) {
+  const skin = lam(cfg.skin || DEFAULT_SKIN);
+  const shirt = clothP(cfg.shirt, cfg.shirtPat);
+  const pants = clothP(cfg.pants || 0x3a3f4d, cfg.pantsPat);
+  const skirt = cfg.skirt ? clothP(cfg.skirt, cfg.pantsPat) : null;
+  const outer = cfg.cardigan ? clothP(cfg.cardigan, cfg.outerPat) : cfg.vest ? clothP(cfg.vest, cfg.outerPat) : null;
+  const sleeve = cfg.cardigan ? (cfg.outerSleeves ? cloth(cfg.outerSleeves) : outer)
+               : cfg.sleeves ? cloth(cfg.sleeves) : shirt;
+  const shoe = lam(cfg.shoes || 0x2a2420);
+  return { skin, shirt, pants, skirt, outer, sleeve, shoe, neck: cfg.turtle ? shirt : skin };
+}
+// The neck: skin, or a roll neck a little wider and taller in the top's colour.
+const neckG = (cfg, lod) => cfg.turtle ? CylG(0.16, 0.18, 0.26, lod ? 8 : 12) : CylG(0.13, 0.15, 0.22, lod ? 8 : 10);
+const shoeMesh = (geo, M, cfg) => { const m = new THREE.Mesh(geo, M.shoe); m.userData.shoe = cfg.shoes || 0x2a2420; return m; };
+
 // Seated: the racer, and (at lod 2) the people at their desks.
 function buildRider(cfg, lod) {
   lod = lod || 0;
   const g = new THREE.Group();
-  const skin = lam(cfg.skin || DEFAULT_SKIN);
-  const shirt = cloth(cfg.shirt);
-  const pants = cloth(cfg.pants || 0x3a3f4d);
-  const shoe = lam(0x2a2420);
+  const M = outfitMats(cfg), { skin, shirt, pants, sleeve } = M;
   // A skirt or dress, sitting down, is the thighs in the skirt's colour with
   // tights or bare legs below the knee.
-  const thighM = cfg.skirt ? cloth(cfg.skirt) : pants;
+  const thighM = M.skirt || pants;
   const shinM = cfg.skirt ? (cfg.legs ? cloth(cfg.legs) : skin) : pants;
-  const sleeve = cfg.cardigan ? cloth(cfg.cardigan) : shirt;
   // Women are a touch narrower across the shoulders. A scale on the same
   // geometry, so it batches with everyone else's torso.
   const shW = cfg.fem ? 0.91 : 1, shX = cfg.fem ? 0.52 : 0.56;
@@ -2831,7 +2977,7 @@ function buildRider(cfg, lod) {
     knee.position.set(side * 0.3, 1.32, 0.86);
     const shin = new THREE.Mesh(partG(0.27, 0.86, 0.27, 0.11, lod), shinM);
     shin.position.set(0, -0.42, 0.08); shin.rotation.x = 0.2; knee.add(shin);
-    const foot = new THREE.Mesh(partG(0.3, 0.17, 0.52, 0.08, lod && 2), shoe);
+    const foot = shoeMesh(partG(0.3, 0.17, 0.52, 0.08, lod && 2), M, cfg);
     foot.position.set(0, -0.86, 0.26); knee.add(foot);
     knee.userData.anim = true;
     g.add(knee); legs.push(knee);
@@ -2845,16 +2991,17 @@ function buildRider(cfg, lod) {
   if (cfg.vest) {
     // Sits just proud of the torso and stops short of the collar, so the tee
     // shows at the neck and the sleeves stay shirt-coloured.
-    addU(partG(1.03, 0.86, 0.58, 0.2, lod), cloth(cfg.vest), 0, 1.99, -0.13, -0.14).scale.x = shW;
+    addU(partG(1.03, 0.86, 0.58, 0.2, lod), M.outer, 0, 1.99, -0.13, -0.14).scale.x = shW;
     addU(BoxG(0.05, 0.8, 0.03), lam(0xb8bec4), 0, 1.99, 0.17, -0.14);
   } else if (cfg.cardigan) {
     // The vest's shape with sleeves to match, worn open: a strip of the top
     // underneath shows down the front.
-    addU(partG(1.01, 1.06, 0.58, 0.2, lod), sleeve, 0, 2.05, -0.13, -0.14).scale.x = shW;
+    addU(partG(1.01, 1.06, 0.58, 0.2, lod), M.outer, 0, 2.05, -0.13, -0.14).scale.x = shW;
     addU(BoxG(0.2, 0.92, 0.03), shirt, 0, 2.05, 0.17, -0.14);
   }
-  if (cfg.tie) addU(BoxG(0.14, 0.62, 0.05), lam(cfg.tie), 0, 2.08, 0.15, -0.14);
-  addU(CylG(0.13, 0.15, 0.22, lod ? 8 : 10), skin, 0, 2.64, -0.05);
+  // Over an open jacket the tie sits on the strip of shirt, not behind it.
+  if (cfg.tie) addU(BoxG(0.14, 0.62, 0.05), lam(cfg.tie), 0, 2.08, cfg.cardigan ? 0.2 : 0.15, -0.14);
+  addU(neckG(cfg, lod), M.neck, 0, 2.64, -0.05);
   const arms = [];
   for (const s of [-1, 1]) {
     arms.push(limb(upper, new THREE.Vector3(s * shX, 2.42 - 1.45, -0.08),
@@ -2889,13 +3036,8 @@ const ARM_POSES = {
 function buildStanding(cfg, pose, lod) {
   lod = lod || 0;
   const g = new THREE.Group();
-  const skin = lam(cfg.skin || DEFAULT_SKIN);
-  const shirt = cloth(cfg.shirt);
-  const pants = cloth(cfg.pants || 0x3a3f4d);
-  const shoe = lam(0x2a2420);
-  const skirt = cfg.skirt ? cloth(cfg.skirt) : null;
+  const M = outfitMats(cfg), { skin, shirt, pants, skirt, sleeve } = M;
   const legM = skirt ? (cfg.legs ? cloth(cfg.legs) : skin) : pants;
-  const sleeve = cfg.cardigan ? cloth(cfg.cardigan) : shirt;
   const shW = cfg.fem ? 0.91 : 1, shX = cfg.fem ? 0.52 : 0.56;
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
   // Legs hang from the hip so a walk is a rotation, the way the racer's knees are.
@@ -2903,7 +3045,7 @@ function buildStanding(cfg, pose, lod) {
   for (const s of [-1, 1]) {
     const hip = new THREE.Group(); hip.position.set(s * 0.22, 1.5, 0);
     const leg = new THREE.Mesh(partG(0.31, 1.42, 0.33, 0.12, lod), legM); leg.position.y = -0.72; hip.add(leg);
-    const foot = new THREE.Mesh(partG(0.3, 0.17, 0.52, 0.08, lod && 2), shoe); foot.position.set(0, -1.415, 0.1); hip.add(foot);
+    const foot = shoeMesh(partG(0.3, 0.17, 0.52, 0.08, lod && 2), M, cfg); foot.position.set(0, -1.415, 0.1); hip.add(foot);
     hip.userData.anim = true;
     g.add(hip); legs.push(hip);
   }
@@ -2918,14 +3060,14 @@ function buildStanding(cfg, pose, lod) {
   }
   add(partG(0.95, 1.05, 0.5, 0.2, lod), shirt, 0, 2.12, 0).scale.x = shW;
   if (cfg.vest) {
-    add(partG(1.03, 0.86, 0.56, 0.2, lod), cloth(cfg.vest), 0, 2.05, 0).scale.x = shW;
+    add(partG(1.03, 0.86, 0.56, 0.2, lod), M.outer, 0, 2.05, 0).scale.x = shW;
     add(BoxG(0.05, 0.8, 0.03), lam(0xb8bec4), 0, 2.05, 0.28);
   } else if (cfg.cardigan) {
-    add(partG(1.01, 1.06, 0.56, 0.2, lod), sleeve, 0, 2.12, 0).scale.x = shW;
+    add(partG(1.01, 1.06, 0.56, 0.2, lod), M.outer, 0, 2.12, 0).scale.x = shW;
     add(BoxG(0.2, 0.92, 0.03), shirt, 0, 2.12, 0.28);
   }
-  if (cfg.tie) add(BoxG(0.14, 0.7, 0.05), lam(cfg.tie), 0, 2.2, 0.26);
-  add(CylG(0.13, 0.15, 0.22, lod ? 8 : 10), skin, 0, 2.71, 0);
+  if (cfg.tie) add(BoxG(0.14, 0.7, 0.05), lam(cfg.tie), 0, 2.2, cfg.cardigan ? 0.31 : 0.26);
+  add(neckG(cfg, lod), M.neck, 0, 2.71, 0);
   const arms = [];
   for (const s of [-1, 1]) {
     arms.push(limb(g, new THREE.Vector3(s * shX, 2.5, 0),
@@ -4338,7 +4480,7 @@ function drawEotm(entry) {
   // shoulders
   x.fillStyle = hexOf(cfg.shirt);
   x.fillRect(cx - 62, top + 108, 124, 62);
-  if (cfg.vest) { x.fillStyle = hexOf(cfg.vest); x.fillRect(cx - 62, top + 108, 34, 62); x.fillRect(cx + 28, top + 108, 34, 62); }
+  if (cfg.vest || cfg.cardigan) { x.fillStyle = hexOf(cfg.vest || cfg.cardigan); x.fillRect(cx - 62, top + 108, 34, 62); x.fillRect(cx + 28, top + 108, 34, 62); }
   if (cfg.tie) { x.fillStyle = hexOf(cfg.tie); x.fillRect(cx - 8, top + 108, 16, 52); }
   // neck and head
   x.fillStyle = skin; x.fillRect(cx - 14, top + 92, 28, 20);
