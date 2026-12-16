@@ -2054,7 +2054,7 @@ const MAPS = {
             floor:0xb9a690, wall:0xc9bfb2, road:0x6c5f66, floorKind:'pavers',
             ceil:'#dfeef7', lightTile:'#ffffff', sky:0xf0b48c, fog:0xf0b48c,
             path:[[100,-112],[20,-114],[-60,-114],[-130,-110],[-165,-98],[-176,-74],[-160,-56],[-128,-22],[-100,-6],[-114,22],[-86,44],[-62,78],[-40,104],[-36,132],[-12,156],[20,156],[38,132],[32,106],[52,76],[76,52],[104,48],[98,24],[126,10],[148,-34],[166,-66],[164,-96],[140,-110]] },
-  servers: { surface:'lino', name:'The Server Room', desc:'Hairpins between the racks. Zero margin.', theme:'servers',
+  servers: { surface:'lino', name:'The AI Data Centre', desc:'Hairpins between the GPU racks. Mind the coolant.', theme:'servers',
             floor:0x4a5059, wall:0x2c3138, road:0x30353d, floorKind:'raised',
             ceil:'#20252d', lightTile:'#343c48', sky:0x0d1620, fog:0x0d1620,
             path:[[-10,-100],[-21.7,-100],[-33.3,-100],[-45,-100],[-56.7,-100],[-68.3,-100],[-80,-100],[-87.5,-97.5],[-90,-90],[-90,-79],[-90,-68],[-88,-62],[-82,-60],[-70,-60],[-58,-60],[-52,-58],[-50,-52],[-50,-40.5],[-50,-29],[-52.2,-22.2],[-59,-20],[-71.2,-20],[-83.5,-20],[-95.7,-20],[-108,-20],[-114.7,-18.7],[-118.7,-14.7],[-120,-8],[-120,3.3],[-120,14.7],[-120,26],[-118.9,34.9],[-115.6,42.8],[-110.1,49.9],[-102.9,57.1],[-95.7,64.3],[-88.5,71.5],[-82.4,76.2],[-75.6,79.1],[-68,80],[-58,80],[-48,80],[-38,80],[-32.3,79.1],[-27.2,76.4],[-20.8,71.6],[-16,69.8],[-11.2,71.6],[-4.8,76.4],[0.3,79.1],[6,80],[17,80],[28,80],[34.7,78.7],[38.7,74.7],[40,68],[40,59],[40,50],[37.5,42.5],[30,40],[20,40],[10,40],[2.5,37.5],[0,30],[0,20],[0,10],[2.5,2.5],[10,0],[22,0],[34,0],[46,0],[58,0],[65.6,0.9],[72.4,3.8],[78.5,8.5],[86.2,16.2],[93.8,23.8],[101.5,31.5],[106.2,37.6],[109.1,44.4],[110,52],[110,66.5],[110,81],[111.6,88.8],[116.2,93.4],[124,95],[136,95],[143.8,93.4],[148.4,88.8],[150,81],[150,69.3],[150,57.5],[150,45.8],[150,34.1],[150,22.4],[150,10.6],[150,-1.1],[150,-12.8],[150,-24.5],[150,-36.3],[150,-48],[149.2,-55.7],[146.8,-62.9],[142.8,-69.6],[135,-80],[127.2,-90.4],[121.9,-95.7],[115.5,-98.9],[108,-100],[95.8,-100],[83.5,-100],[71.3,-100],[59,-100],[46.8,-100],[34.5,-100],[22.3,-100],[10,-100],[0,-100]] }
@@ -2130,7 +2130,7 @@ const LIGHTING = {
     fog:[26, 120], fogCol:0x0d1620, sky:0x0d1620, ceilDim:0.45,
     hemi:[0x8fb4d8, 0x0a0d12, 0.28], amb:[0x9fc4e8, 0.06],
     sun:[0xbcd4ff, 0.16], lamp:[0xa8d8ff, 1.25, 28], lampDiv:14, lightMax:10,
-    fill:0x5f86c0, pool:0.7, strip:true,
+    fill:0x7a6ad0, pool:0.7, strip:true,
     grade:{ lift:[0.006, 0.008, 0.012], gain:[0.97, 1.0, 1.05], vig:0.3, sat:1.04 }
   }
 };
@@ -6233,7 +6233,7 @@ function decorate(mapKey, batcher, CHUNK) {
     makeCrate, makeVendingMachine, makeStandingFan];
   const hqProps = [makeTree, makeTree, makePlanter, makeBench, makeBigPlant];
   const rooftopProps = [makeTreePlanter, makeBench, makeBigPlant, makeSolarPanel, makeLoungers, makeBench];
-  const serverProps = [makeServerRack, makeBankerBoxes, makeStandingFan, makeFilingCabinet, makeCrate, makeServerRack];
+  const serverProps = [makeServerRack, makeBankerBoxes, makeCrate, makeStandingFan, makeCrate, makeServerRack];
   const makers = mapKey === 'office' ? officeProps : mapKey === 'warehouse' ? wareProps
     : mapKey === 'carpark' ? carparkProps : mapKey === 'hq' ? hqProps
     : mapKey === 'rooftop' ? rooftopProps : mapKey === 'servers' ? serverProps : startupProps;
@@ -6270,7 +6270,7 @@ function decorate(mapKey, batcher, CHUNK) {
 // ---------- The Startup: handcrafted departments ----------
 let pickups = [], eventQueue = [], eventActors = [], printerJamT = 0;
 let slicks = [], windZone = null, jumpPads = [], slickSheens = [], neonMats = [];
-function resetStartupSystems() { pickups = []; eventQueue = []; eventActors = []; printerJamT = 0; slicks = []; windZone = null; jumpPads = []; slickSheens = []; neonMats = []; mistPuffs = []; }
+function resetStartupSystems() { pickups = []; eventQueue = []; eventActors = []; printerJamT = 0; slicks = []; windZone = null; jumpPads = []; slickSheens = []; neonMats = []; mistPuffs = []; dcBoards = []; dcArms = []; dcDrips = []; extraWinds = []; }
 function onSlick(pos) { for (const s of slicks) { const dx = pos.x - s.x, dz = pos.z - s.z; if (dx * dx + dz * dz < s.r * s.r) return true; } return false; }
 
 function themeStartup() {
@@ -6977,13 +6977,15 @@ function themeRooftop(batcher, CHUNK) {
   }
 }
 
-// ---------- The Server Room: cold aisles and blinking racks ----------
+// ---------- The AI Data Centre: GPU rows, liquid cooling, a training run ----------
+// (Map key stays 'servers' so the leaderboard keeps its scores and online rooms
+// keep their map index.)
 // Shared LED materials that blink on their own clocks. Three of them, so a rack
 // row twinkles rather than pulsing in step, and three is all the batches cost.
 const blinkMats = [];
 function blinkMat(k) {
   if (blinkMats[k]) return blinkMats[k].m;
-  const hex = [0x4fe06a, 0x4fb8ff, 0xffb03a][k];
+  const hex = [0x4fe06a, 0xa06bff, 0x4fb8ff][k];
   const m = new THREE.MeshBasicMaterial({ color: hex });
   blinkMats[k] = { m, base: new THREE.Color(hex).multiplyScalar(1.6), f: [1.7, 0.9, 0.45][k], ph: k * 0.37, duty: [0.55, 0.7, 0.4][k] };
   m.color.copy(blinkMats[k].base);
@@ -6991,6 +6993,66 @@ function blinkMat(k) {
 }
 function updateBlinkMats(t) {
   for (const b of blinkMats) if (b) b.m.color.copy(b.base).multiplyScalar(((t * b.f + b.ph) % 1) < b.duty ? 1 : 0.18);
+}
+// GPU status bars: long green and violet strips across each sled that breathe
+// rather than blink, three phases so a row ripples like it is under load.
+const gpuBarMats = [];
+function gpuBarMat(k) {
+  if (gpuBarMats[k]) return gpuBarMats[k].m;
+  const hex = [0x46f08a, 0xa46bff, 0x46f08a][k];
+  const m = new THREE.MeshBasicMaterial({ color: hex });
+  gpuBarMats[k] = { m, base: new THREE.Color(hex).multiplyScalar(2.1), ph: k * 2.1, f: [1.3, 0.8, 2.1][k] };
+  m.color.copy(gpuBarMats[k].base);
+  return m;
+}
+// Coolant in the pipes: a dashed glowing texture that scrolls along the pipe,
+// one material for the cold supply and one for the warm return. Each has its
+// own texture so the two can flow at their own speeds.
+const coolantMats = {};
+function coolantMat(kind) {
+  if (coolantMats[kind]) return coolantMats[kind].m;
+  const cold = kind === 'cold';
+  const c = document.createElement('canvas'); c.width = 16; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = cold ? '#0c3d52' : '#52240f'; g.fillRect(0, 0, 16, 64);
+  const grd = g.createLinearGradient(0, 0, 0, 64);
+  const hi = cold ? 'rgba(120,235,255,' : 'rgba(255,170,90,';
+  grd.addColorStop(0, hi + '0)'); grd.addColorStop(0.35, hi + '0.95)'); grd.addColorStop(0.5, hi + '0.2)'); grd.addColorStop(1, hi + '0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 16, 64);
+  g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(0, 0, 16, 2);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3);
+  const m = new THREE.MeshBasicMaterial({ map: t });
+  m.color.setScalar(1.5);
+  coolantMats[kind] = { m, t, v: cold ? 0.9 : -0.6 };
+  return m;
+}
+// Per-race animated things: the training board, the robot arms, leak drips and
+// the extra hot aisle. Reset with the rest of the map systems.
+let dcBoards = [], dcArms = [], dcDrips = [], extraWinds = [];
+function updateDataCentre(dt, t) {
+  for (const b of gpuBarMats) if (b) b.m.color.copy(b.base).multiplyScalar(0.55 + 0.45 * Math.sin(t * b.f + b.ph) ** 2);
+  for (const k in coolantMats) { const c = coolantMats[k]; c.t.offset.y = (c.t.offset.y + dt * c.v) % 1; }
+  for (const b of dcBoards) { b.acc += dt; if (b.acc > 0.6) { b.acc = 0; drawTrainingBoard(b, t); } }
+  for (const a of dcArms) {
+    // Pull a drive from the rack on the left, lift it, swing across and slot
+    // it into the rack on the right. Then go back for another.
+    const u = (t + a.ph) % 6 / 6, s = Math.sin(u * Math.PI * 2), r = Math.abs(s) ** 2;
+    a.turret.rotation.y = s * 0.95;
+    a.shoulder.rotation.x = -0.15 - 0.55 * r;
+    a.elbow.rotation.x = -0.5 - 1.0 * r;
+    a.drive.visible = u > 0.75 || u < 0.25;
+  }
+  for (const d of dcDrips) {
+    d.t = (d.t + dt) % 1.1;
+    const y = d.y0 - 0.5 * 9.8 * d.t * d.t;
+    d.m.visible = y > 0.05; d.m.position.y = Math.max(0.05, y);
+  }
+}
+function pushWind(r, w, dt) {
+  const dx = r.pos.x - w.x, dz = r.pos.z - w.z;
+  if (dx * dx + dz * dz >= w.r * w.r) return;
+  const gust = (w.steady ? 0.75 + 0.25 * Math.sin(elapsed * 2.3) : Math.sin(elapsed * 1.7)) * w.strength * dt;
+  r.pos.x += w.nx * gust; r.pos.z += w.nz * gust;
 }
 // Raised floor: 60cm tiles, every fourth one perforated for the cold air.
 function raisedFloorTexture(hex) {
@@ -7011,38 +7073,77 @@ function raisedFloorTexture(hex) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
-// A full-height rack, scaled up from the office one to a real 42U cabinet. The
-// door is a dark mesh, the LEDs blink, and a yellow cable tray runs over the top
-// so a row of them reads as one continuous run.
-function makeTallRack() {
+// Hazard placards for the rack doors. One material per message, so the batches
+// stay at three extra draws however many racks carry one.
+const _dcSign = {};
+function dcSignMat(text) {
+  if (_dcSign[text]) return _dcSign[text];
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f2c230'; g.fillRect(0, 0, 256, 128);
+  g.fillStyle = '#16171b';
+  for (let x = -128; x < 256; x += 28) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 14, 0); g.lineTo(x + 14 + 18, 18); g.lineTo(x + 18, 18); g.fill(); g.beginPath(); g.moveTo(x, 110); g.lineTo(x + 14, 110); g.lineTo(x + 32, 128); g.lineTo(x + 18, 128); g.fill(); }
+  g.font = 'bold 30px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const lines = text.split('\n');
+  lines.forEach((ln, k) => g.fillText(ln, 128, 64 + (k - (lines.length - 1) / 2) * 32));
+  return (_dcSign[text] = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+}
+const DC_SIGNS = ['DO NOT\nUNPLUG', 'DO NOT\nFEED THE AI', 'CAUTION:\nTHINKING'];
+// A GPU cabinet: taller than an office rack, a stack of sleds each with a
+// breathing status bar, liquid-cooling risers up the front corner into a
+// manifold overhead, and a cable tray on top. One per waypoint closes up into
+// a continuous wall of light, with the pipes running the length of the row.
+function makeGPURack(sign) {
   const g = new THREE.Group();
   g.userData.amb = 'hum';
-  const body = new THREE.Mesh(BoxG(2.5, 4.4, 2.0), metal(0x1d1f24)); body.position.y = 2.2; g.add(body);
-  const door = boxM(2.3, 4.0, 0.05, lam(0x0f1013)); door.position.set(0, 2.2, 1.01); g.add(door);
-  const grille = lam(0x26292f);
-  for (let k = 0; k < 7; k++) { const v = boxM(2.0, 0.05, 0.02, grille); v.position.set(0, 0.7 + k * 0.5, 1.04); g.add(v); }
-  for (const x of [-0.75, 0.55]) for (let k = 0; k < 8; k++) {
-    const led = boxM(0.08, 0.06, 0.02, blinkMat(Math.floor(Math.random() * 3)));
-    led.position.set(x + (Math.random() < 0.5 ? 0 : 0.14), 0.6 + k * 0.45, 1.05); g.add(led);
+  const body = new THREE.Mesh(BoxG(2.5, 5.6, 2.0), metal(0x17181c)); body.position.y = 2.8; g.add(body);
+  const door = boxM(2.3, 5.2, 0.05, lam(0x0c0d10)); door.position.set(0, 2.8, 1.01); g.add(door);
+  const sled = lam(0x24262c), bar0 = Math.floor(Math.random() * 3);
+  for (let k = 0; k < 10; k++) {
+    const y = 0.55 + k * 0.47;
+    const s = boxM(2.05, 0.36, 0.04, sled); s.position.set(0.05, y, 1.04); g.add(s);
+    const bar = boxM(1.45, 0.07, 0.02, gpuBarMat((k + bar0) % 3)); bar.position.set(0.15, y + 0.06, 1.07); g.add(bar);
+    const led = boxM(0.08, 0.06, 0.02, blinkMat(Math.floor(Math.random() * 3))); led.position.set(0.98, y - 0.08, 1.07); g.add(led);
   }
-  const tray = boxM(2.5, 0.16, 0.9, lam(0xd6a92a)); tray.position.set(0, 5.2, 0.3); g.add(tray);
-  const cables = boxM(2.5, 0.18, 0.6, lam(0x2f5a9c)); cables.position.set(0, 5.32, 0.3); g.add(cables);
-  for (const x of [-1.1, 1.1]) { const hanger = boxM(0.06, 0.8, 0.06, metal(0x8d9298)); hanger.position.set(x, 5.6, 0.3); g.add(hanger); }
+  if (sign) { const p = new THREE.Mesh(PlaneG(1.3, 0.65), dcSignMat(sign)); p.position.set(0.15, 5.0, 1.075); g.add(p); }
+  // Liquid cooling: blue supply and orange return risers up the left edge...
+  const cold = coolantMat('cold'), warm = coolantMat('warm');
+  const rise = CylG(0.07, 0.07, 5.6, 8);
+  const r1 = new THREE.Mesh(rise, cold); r1.position.set(-1.08, 3.2, 1.12); g.add(r1);
+  const r2 = new THREE.Mesh(rise, warm); r2.position.set(-0.9, 3.2, 1.12); g.add(r2);
+  // ...into the overhead manifold, which runs the whole length of the row.
+  const run = CylG(0.17, 0.17, 2.52, 10);
+  const m1 = new THREE.Mesh(run, cold); m1.rotation.z = Math.PI / 2; m1.position.set(0, 6.05, 1.2); g.add(m1);
+  const m2 = new THREE.Mesh(run, warm); m2.rotation.z = Math.PI / 2; m2.position.set(0, 6.45, 0.85); g.add(m2);
+  const clamp = metal(0x8d9298);
+  const cl = boxM(0.12, 0.65, 0.5, clamp); cl.position.set(1.0, 6.25, 1.03); g.add(cl);
+  // Ladder tray of cables on top, violet and orange bundles.
+  const tray = boxM(2.5, 0.1, 1.2, lam(0x2a2c31)); tray.position.set(0, 5.75, -0.1); g.add(tray);
+  const c1 = boxM(2.5, 0.16, 0.45, lam(0x5b3fa0)); c1.position.set(0, 5.88, -0.35); g.add(c1);
+  const c2 = boxM(2.5, 0.14, 0.35, lam(0xd8742a)); c2.position.set(0, 5.87, 0.15); g.add(c2);
+  for (const x of [-1.1, 1.1]) { const hanger = boxM(0.06, 1.3, 0.06, clamp); hanger.position.set(x, 6.5, 0.6); g.add(hanger); }
   g.userData.radius = 1.4; return g;
 }
-// The air conditioner that keeps all of this alive. A tall cream cabinet with a
-// status panel; stood at the end of a row it is also where the cold blast comes from.
+// Kept for the menu diorama's older name.
+const makeTallRack = () => makeGPURack();
+// The coolant distribution unit: a tall cream cabinet with a sight glass of
+// glowing coolant and fat pipes up to the ceiling. Stood at the end of a row.
 function makeCRAC() {
   const g = new THREE.Group();
   g.userData.amb = 'hum';
   const body = new THREE.Mesh(BevG(4.2, 4.8, 2.2, 0.06), lam(0xd8d6cf)); body.position.y = 2.4; g.add(body);
-  for (let k = 0; k < 10; k++) { const l = boxM(3.6, 0.07, 0.04, lam(0x9a9890)); l.position.set(0, 0.5 + k * 0.22, 1.12); g.add(l); }
-  const panel = boxM(1.0, 0.6, 0.04, glowMat(0x4fb8ff, 1.5)); panel.position.set(1.2, 3.8, 1.12); g.add(panel);
-  const logo = boxM(1.4, 0.18, 0.04, lam(0x2f5a9c)); logo.position.set(-1.0, 4.3, 1.12); g.add(logo);
+  for (let k = 0; k < 6; k++) { const l = boxM(3.6, 0.07, 0.04, lam(0x9a9890)); l.position.set(0, 0.5 + k * 0.22, 1.12); g.add(l); }
+  const win = boxM(1.6, 1.6, 0.04, coolantMat('cold')); win.position.set(-0.9, 3.0, 1.12); g.add(win);
+  const win2 = boxM(0.7, 1.6, 0.04, coolantMat('warm')); win2.position.set(0.5, 3.0, 1.12); g.add(win2);
+  const panel = boxM(0.8, 0.5, 0.04, glowMat(0x46f08a, 1.5)); panel.position.set(1.45, 3.6, 1.12); g.add(panel);
+  const logo = boxM(1.4, 0.18, 0.04, lam(0x5b3fa0)); logo.position.set(-1.0, 4.45, 1.12); g.add(logo);
+  for (const [x, m] of [[-1.2, coolantMat('cold')], [1.2, coolantMat('warm')]]) {
+    const p = new THREE.Mesh(CylG(0.22, 0.22, 2.6, 10), m); p.position.set(x, 6.0, 0); g.add(p);
+  }
   g.userData.radius = 2.4; return g;
 }
 // A cable trench lid across the road: a low yellow and black ramp, which is the
-// server room's speed bump and throws you a short hop.
+// data centre's speed bump and throws you a short hop.
 function makeCableRamp() {
   const g = new THREE.Group();
   const deck = new THREE.Mesh(BoxG(TRACK_HALF * 2, 0.36, 1.8), lam(0xe2b52a)); deck.position.y = 0.18; g.add(deck);
@@ -7052,28 +7153,74 @@ function makeCableRamp() {
   }
   return g;
 }
-// The network operations centre: a glass box with a wall of screens, glowing.
-// The one warm thing in the room, and the landmark you steer by.
-function makeNOC() {
+// A pair of coolant mains crossing over the road between the rack rows. Most
+// are just plumbing; the leaking ones carry a strip of duct tape and drip.
+function makeCoolantBridge(span) {
   const g = new THREE.Group();
-  const W = 16, D = 10, H = 4.6;
-  const glass = new THREE.Mesh(BoxG(W, H, D), glassMat(0x6f9fc4, 0.35)); glass.position.y = H / 2; g.add(glass);
-  const frame = metal(0x3a3d45);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = new THREE.Mesh(BoxG(0.3, H, 0.3), frame); p.position.set(sx * W / 2, H / 2, sz * D / 2); g.add(p); }
-  const roof = new THREE.Mesh(BoxG(W + 0.4, 0.3, D + 0.4), lam(0x2a2d33)); roof.position.y = H + 0.15; g.add(roof);
-  const wall = boxM(W - 1.2, 3.4, 0.3, lam(0x101216)); wall.position.set(0, 2.1, -D / 2 + 0.6); g.add(wall);
-  const cols = [0x4fb8ff, 0x4fe06a, 0xffb03a, 0x4fb8ff, 0x9f7fff, 0x4fb8ff];
-  for (let c = 0; c < 3; c++) for (let r = 0; r < 2; r++) {
-    const s = boxM(4.2, 1.4, 0.05, glowMat(cols[c * 2 + r], 1.3)); s.position.set((c - 1) * 4.6, 1.4 + r * 1.6, -D / 2 + 0.8); g.add(s);
-  }
-  const desk = boxM(W - 3, 1.0, 1.6, lam(0x3a3d45)); desk.position.set(0, 0.5, 0.4); g.add(desk);
-  const sign = makeNeonSign('ALL SYSTEMS GO', '#4fe06a'); sign.position.set(0, H + 1.4, 0); g.add(sign);
-  g.userData.radius = 8.5; return g;
+  const geo = CylG(0.2, 0.2, span, 10);
+  const a = new THREE.Mesh(geo, coolantMat('cold')); a.rotation.z = Math.PI / 2; a.position.set(0, 6.3, -0.3); g.add(a);
+  const b = new THREE.Mesh(geo, coolantMat('warm')); b.rotation.z = Math.PI / 2; b.position.set(0, 6.3, 0.3); g.add(b);
+  for (const x of [-span / 4, span / 4]) { const h = boxM(0.08, 0.9, 0.9, metal(0x8d9298)); h.position.set(x, 6.75, 0); g.add(h); }
+  return g;
+}
+// The training run: a big screen on legs that never quite gets to 100%.
+function drawTrainingBoard(b, t) {
+  const g = b.ctx, W = 512, H = 288;
+  const pct = 97 + 2.89 * (1 - Math.exp(-(t + b.ph) / 140));
+  g.fillStyle = '#07090d'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#a46bff'; g.font = 'bold 30px Arial'; g.textAlign = 'left'; g.textBaseline = 'top';
+  g.fillText('TRAINING RUN #' + b.run, 26, 22);
+  g.fillStyle = '#46f08a'; g.font = 'bold 96px Arial';
+  g.fillText(pct.toFixed(1) + '%', 26, 66);
+  g.fillStyle = '#1b1f27'; g.fillRect(26, 180, W - 52, 26);
+  g.fillStyle = '#46f08a'; g.fillRect(26, 180, (W - 52) * pct / 100, 26);
+  g.fillStyle = '#c8d2e0'; g.font = 'bold 24px Arial';
+  g.fillText('ETA: 2 weeks', 26, 222);
+  g.textAlign = 'right'; g.fillStyle = (Math.floor(t * 2) % 2) ? '#ff8a4f' : '#c8d2e0';
+  g.fillText('loss ' + (0.0421 - pct * 0.0004).toFixed(4) + ' \u2193', W - 26, 222);
+  g.fillStyle = '#6f7a8c'; g.font = '20px Arial';
+  g.fillText('GPUs: 24,576  \u00b7  coffee: low', W - 26, 254);
+  b.tex.needsUpdate = true;
+}
+function makeTrainingBoard(run) {
+  const g = new THREE.Group();
+  const c = document.createElement('canvas'); c.width = 512; c.height = 288;
+  const tex = new THREE.CanvasTexture(c);
+  const frame = boxM(7.4, 4.3, 0.3, lam(0x101216)); frame.position.y = 3.4; g.add(frame);
+  const screen = new THREE.Mesh(PlaneG(7.0, 3.94), new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.5, 1.5, 1.5) }));
+  screen.position.set(0, 3.4, 0.16); g.add(screen);
+  for (const x of [-2.6, 2.6]) { const leg = boxM(0.18, 1.3, 0.18, metal(0x3a3d45)); leg.position.set(x, 0.65, 0); g.add(leg); }
+  const b = { ctx: c.getContext('2d'), tex, run, ph: Math.random() * 60, acc: 1 };
+  b.g = g; drawTrainingBoard(b, 0); dcBoards.push(b);
+  g.userData.radius = 3.8; return g;
+}
+// The cheeky robot arm: an orange industrial arm on a plinth that spends the
+// race pulling drives out of one rack and pushing them into the one opposite.
+function makeRobotArm() {
+  const g = new THREE.Group();
+  const orange = lam(0xe8892a), dark = metal(0x2a2d33);
+  const plinth = new THREE.Mesh(BevG(1.6, 0.6, 1.6, 0.06), dark); plinth.position.y = 0.3; g.add(plinth);
+  const turret = new THREE.Group(); turret.position.y = 0.6; g.add(turret);
+  const base = new THREE.Mesh(CylG(0.55, 0.65, 0.7, 14), orange); base.position.y = 0.35; turret.add(base);
+  const shoulder = new THREE.Group(); shoulder.position.y = 0.85; turret.add(shoulder);
+  const j1 = new THREE.Mesh(SphG(0.36, 12, 9), dark); shoulder.add(j1);
+  const up = new THREE.Mesh(BevG(0.42, 2.4, 0.42, 0.06), orange); up.position.y = 1.2; shoulder.add(up);
+  const elbow = new THREE.Group(); elbow.position.y = 2.4; shoulder.add(elbow);
+  const j2 = new THREE.Mesh(SphG(0.3, 12, 9), dark); elbow.add(j2);
+  const fore = new THREE.Mesh(BevG(0.34, 2.0, 0.34, 0.06), orange); fore.position.y = 1.0; elbow.add(fore);
+  const wrist = new THREE.Group(); wrist.position.y = 2.0; elbow.add(wrist);
+  const hand = boxM(0.5, 0.2, 0.3, dark); wrist.add(hand);
+  for (const x of [-0.2, 0.2]) { const f = boxM(0.07, 0.35, 0.22, dark); f.position.set(x, 0.25, 0); wrist.add(f); }
+  const drive = boxM(0.3, 0.42, 0.12, lam(0x3a3d45)); drive.position.y = 0.32; wrist.add(drive);
+  const ledD = boxM(0.06, 0.06, 0.02, glowMat(0x46f08a, 1.8)); ledD.position.set(0.08, 0.45, 0.07); wrist.add(ledD);
+  const eye = new THREE.Mesh(SphG(0.12, 8, 6), glowMat(0x4fb8ff, 2)); eye.position.set(0, 0.35, 0.5); turret.add(eye);
+  dcArms.push({ turret, shoulder, elbow, drive, ph: Math.random() * 6 });
+  g.userData.radius = 1.4; return g;
 }
 
-// Cold air from the floor vents, drawn as a handful of soft puffs that drift up
-// and fade. A list of its own rather than an event actor, because the event
-// queue is cleared every time a race starts.
+// Hot air from the GPUs, drawn as a handful of soft puffs that drift up and
+// fade. A list of its own rather than an event actor, because the event queue
+// is cleared every time a race starts.
 let mistPuffs = [];
 function mistTexture() {
   if (mistTexture.t) return mistTexture.t;
@@ -7083,9 +7230,10 @@ function mistTexture() {
   g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   return (mistTexture.t = new THREE.CanvasTexture(c));
 }
-function addMist(x, z, n) {
+function addMist(x, z, n, tint) {
   for (let k = 0; k < n; k++) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTexture(), transparent: true, depthWrite: false, opacity: 0 }));
+    if (tint) sp.material.color.setHex(tint);
     sp.position.set(x, 0.5, z); scene.add(sp);
     mistPuffs.push({ sp, x: x + (Math.random() - 0.5) * 8, z: z + (Math.random() - 0.5) * 8, t: Math.random() * 4, life: 3.5 + Math.random() * 2 });
   }
@@ -7113,22 +7261,58 @@ function themeServers(batcher, CHUNK) {
     if (collide) obstacles.push({ position: obj.position.clone(), userData: collide });
     return obj;
   };
+  const near = (i, j, d) => Math.min((i - j + WP) % WP, (j - i + WP) % WP) <= d;
 
-  // Rack rows down both sides of every aisle, fronts to the road. One cabinet
+  // Set pieces first, so the rack rows can leave gaps for them.
+  const boardAt = [straight(0.1), straight(0.55)];
+  const armAt = [straight(0.27), straight(0.74)];
+  const leakAt = [straight(0.2), straight(0.47), straight(0.93)];
+
+  // GPU rows down both sides of every aisle, fronts to the road. One cabinet
   // per waypoint is very nearly one cabinet width, so the row closes up into a
-  // wall of blinking doors. The corners are left open, which is where the room
-  // turns and where you can see the next aisle coming.
+  // wall of light. The corners are left open, which is where the room turns
+  // and where you can see the next aisle coming.
   for (let i = 0; i < WP; i++) {
     if (turnAt(i, 4) > 0.2) continue;
     for (const side of [-1, 1]) {
-      if (Math.random() < 0.05) continue;                // a cabinet out for maintenance
-      put(makeTallRack(), i, side, TRACK_HALF + 4.0, true, (i % 2) ? null : { radius: 1.6, soft: true });
+      if (side === 1 && boardAt.some(j => near(i, j, 2))) continue;
+      if (Math.random() < 0.04) continue;                // a cabinet out for maintenance
+      const sign = Math.random() < 0.12 ? DC_SIGNS[Math.floor(Math.random() * DC_SIGNS.length)] : null;
+      put(makeGPURack(sign), i, side, TRACK_HALF + 4.0, true, (i % 2) ? null : { radius: 1.6, soft: true });
     }
   }
 
-  // Air conditioners at the ends of rows, on the outside of each corner.
+  // The jokes: the training run that is always nearly done, and the robot arm.
+  boardAt.forEach((i, k) => {
+    const n = wpNormal(i), b = makeTrainingBoard(4071 + k * 17);
+    b.position.copy(waypoints[i]).addScaledVector(n, TRACK_HALF + 3.6);
+    b.rotation.y = Math.atan2(-n.x, -n.z); scene.add(b);
+    obstacles.push({ position: b.position.clone(), userData: { radius: 2.0 } });
+  });
+  armAt.forEach(i => {
+    const n = wpNormal(i), a = makeRobotArm();
+    // Stood just off the road in front of the rack row, working on the doors.
+    a.position.copy(waypoints[i]).addScaledVector(n, -(TRACK_HALF + 1.9));
+    a.rotation.y = Math.atan2(n.x, n.z); a.scale.setScalar(1.4); scene.add(a);
+    a.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    obstacles.push({ position: a.position.clone(), userData: { radius: 1.0 } });
+  });
+  { const s = makeNeonSign('DO NOT UNPLUG', '#ff5a4f'); const i = straight(0.38), n = wpNormal(i);
+    s.position.copy(waypoints[i]).addScaledVector(n, TRACK_HALF + 2.9); s.position.y = 4.4;
+    s.rotation.y = Math.atan2(-n.x, -n.z); scene.add(s); }
+
+  // Coolant distribution units at the ends of rows, on the outside of each corner.
   const cracAt = [0.165, 0.33, 0.5, 0.665, 0.84];
   for (const f of cracAt) put(makeCRAC(), at(f), (cracAt.indexOf(f) % 2) ? 1 : -1, TRACK_HALF + 5.0, true, { radius: 2.4 });
+
+  // Coolant mains across the road every so often, tying the two rows together.
+  const span = (TRACK_HALF + 3.2) * 2;
+  for (let i = 6; i < WP; i += 34) {
+    if (turnAt(i, 4) > 0.2 || leakAt.some(j => near(i, j, 8))) continue;
+    const br = makeCoolantBridge(span), d = wpDir(i);
+    br.position.copy(waypoints[i]); br.rotation.y = Math.atan2(d.x, d.z) + Math.PI / 2;
+    batcher.add(br, 'sr' + Math.floor(i / CHUNK));
+  }
 
   // Cable trench lids across the road, on the two long aisles.
   for (const f of [0.03, 0.62]) {
@@ -7138,27 +7322,45 @@ function themeServers(batcher, CHUNK) {
     batcher.add(rp, 'sr' + Math.floor(i / CHUNK));
   }
 
-  // The cold aisle. Floor vents blow hard enough to shove a chair sideways, the
-  // air comes up as mist, and the condensation under them is slippery.
-  const wi = straight(0.86), wp = waypoints[wi], wn = wpNormal(wi);
-  windZone = { x: wp.x, z: wp.z, r: 15, nx: wn.x, nz: wn.z, strength: 11 };
-  const ventMat = glowMat(0x7fc8ff, 0.9);
-  for (let k = -3; k <= 3; k++) {
-    const i = (wi + k * 2 + WP) % WP, p = waypoints[i], d = wpDir(i);
-    const v = new THREE.Mesh(PlaneG(3.0, 1.8), ventMat); v.rotation.x = -Math.PI / 2; v.rotation.z = Math.atan2(d.x, d.z);
-    v.position.set(p.x, 0.06, p.z); batcher.add(v, 'sr' + Math.floor(i / CHUNK));
+  // Coolant leaks: a main overhead with duct tape round it, dripping into a
+  // glowing slick on the racing line.
+  for (const i of leakAt) {
+    const p = waypoints[i], d = wpDir(i);
+    const br = makeCoolantBridge(span); br.position.copy(p); br.rotation.y = Math.atan2(d.x, d.z) + Math.PI / 2;
+    const tape = boxM(0.7, 0.48, 0.48, lam(0xb8bcc2)); tape.position.set(0.6, 6.3, -0.3); br.add(tape);
+    batcher.add(br, 'sr' + Math.floor(i / CHUNK));
+    slicks.push({ x: p.x, z: p.z, r: 3.3 });
+    const puddle = new THREE.Mesh(CircleG(3.3, 20), new THREE.MeshBasicMaterial({ color: 0x2fe0c8, transparent: true, opacity: 0.42 }));
+    puddle.rotation.x = -Math.PI / 2; puddle.position.set(p.x, 0.05, p.z); scene.add(puddle);
+    const sheen = new THREE.Mesh(CircleG(3.3, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08 }));
+    sheen.rotation.x = -Math.PI / 2; sheen.position.set(p.x, 0.06, p.z); scene.add(sheen); slickSheens.push(sheen);
+    for (let k = 0; k < 3; k++) {
+      const m = new THREE.Mesh(SphG(0.09, 6, 4), glowMat(0x5ff0e0, 1.8));
+      const off = (k - 1) * 0.5;
+      m.position.set(p.x + d.x * off, 6.1, p.z + d.z * off); scene.add(m);
+      dcDrips.push({ m, y0: 6.1, t: k * 0.37 });
+    }
   }
-  addMist(wp.x, wp.z, MOBILE_GPU ? 6 : 10);
-  for (const k of [-9, 9]) {
-    const i = (wi + k + WP) % WP, pos = waypoints[i];
-    slicks.push({ x: pos.x, z: pos.z, r: 3.0 });
-    const puddle = new THREE.Mesh(CircleG(3.0, 20), new THREE.MeshBasicMaterial({ color: 0x7fb8e0, transparent: true, opacity: 0.35 }));
-    puddle.rotation.x = -Math.PI / 2; puddle.position.set(pos.x, 0.05, pos.z); scene.add(puddle);
-    const sheen = new THREE.Mesh(CircleG(3.0, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08 }));
-    sheen.rotation.x = -Math.PI / 2; sheen.position.set(pos.x, 0.06, pos.z); scene.add(sheen); slickSheens.push(sheen);
-  }
-  // A second, gentler patch of mist on the far aisle, for the look.
-  { const p = waypoints[straight(0.4)]; addMist(p.x, p.z, MOBILE_GPU ? 3 : 6); }
+
+  // Hot aisles. The GPUs exhaust into them hard enough to shove a chair
+  // sideways, and the hot air comes up shimmering orange.
+  const hotAisle = (wi, r, strength, puffs) => {
+    const wp = waypoints[wi], wn = wpNormal(wi);
+    const zone = { x: wp.x, z: wp.z, r, nx: wn.x, nz: wn.z, strength, steady: true };
+    const ventMat = glowMat(0xff6a2a, 1.1);
+    for (let k = -3; k <= 3; k++) {
+      const i = (wi + k * 2 + WP) % WP, p = waypoints[i], d = wpDir(i);
+      const v = new THREE.Mesh(PlaneG(3.0, 1.8), ventMat); v.rotation.x = -Math.PI / 2; v.rotation.z = Math.atan2(d.x, d.z);
+      v.position.set(p.x, 0.06, p.z); batcher.add(v, 'sr' + Math.floor(i / CHUNK));
+    }
+    addMist(wp.x, wp.z, puffs, 0xff9a5a);
+    const s = makeNeonSign('HOT AISLE', '#ff8a3a'), n = wpNormal((wi + 8) % WP);
+    s.position.copy(waypoints[(wi + 8) % WP]).addScaledVector(n, -(TRACK_HALF + 2.9)); s.position.y = 4.4;
+    s.rotation.y = Math.atan2(n.x, n.z); scene.add(s);
+    return zone;
+  };
+  windZone = hotAisle(straight(0.86), 15, 9, MOBILE_GPU ? 6 : 10);
+  extraWinds.push(hotAisle(straight(0.4), 13, 7, MOBILE_GPU ? 4 : 7));
 }
 
 // ---------- the fire drill ----------
@@ -8558,8 +8760,12 @@ PERIMETER.servers = {
       return g;
     }
     const g = new THREE.Group();
-    const tray = new THREE.Mesh(BoxG(w, 0.2, 1.0), lam(0xd6a92a)); tray.position.set(0, 6.0, 0.8); g.add(tray);
-    const cab = new THREE.Mesh(BoxG(w, 0.2, 0.7), lam(0x2f5a9c)); cab.position.set(0, 6.18, 0.8); g.add(cab);
+    const tray = new THREE.Mesh(BoxG(w, 0.2, 1.0), lam(0x2a2c31)); tray.position.set(0, 6.0, 0.8); g.add(tray);
+    const cab = new THREE.Mesh(BoxG(w, 0.2, 0.7), lam(0x5b3fa0)); cab.position.set(0, 6.18, 0.8); g.add(cab);
+    // Coolant mains along the wall, feeding the rows.
+    for (const [y, m] of [[4.9, coolantMat('cold')], [5.45, coolantMat('warm')]]) {
+      const pipe = new THREE.Mesh(CylG(0.24, 0.24, w, 10), m); pipe.rotation.z = Math.PI / 2; pipe.position.set(0, y, 0.6); g.add(pipe);
+    }
     if (faceIdx === 0 && mod(i, 4) === 2) {
       const win = new THREE.Mesh(PlaneG(w - 3, 2.4), glowMat(0x4fb8ff, 0.7)); win.position.set(0, 2.6, 0.1); g.add(win);
     }
@@ -10228,7 +10434,9 @@ function updateRacer(r, dt, controlsOn) {
   }
 
   // rooftop wind gusts push racers sideways
-  if (windZone) { const dx = r.pos.x - windZone.x, dz = r.pos.z - windZone.z; if (dx * dx + dz * dz < windZone.r * windZone.r) { const gust = Math.sin(elapsed * 1.7) * windZone.strength * dt; r.pos.x += windZone.nx * gust; r.pos.z += windZone.nz * gust; } }
+  // (the data centre's hot aisles push steadily one way instead of gusting)
+  if (windZone) pushWind(r, windZone, dt);
+  for (let k = 0; k < extraWinds.length; k++) pushWind(r, extraWinds[k], dt);
 
   // Infield furniture. On a fixed grid, so this is nine hash lookups rather than
   // several hundred more entries in the obstacle scan below. Circles round each
@@ -11927,6 +12135,7 @@ function animate() {
   if (screenMat.m) screenMat.m.map.offset.y = (elapsed * 0.015) % 1;
   if (blinkMats.length) updateBlinkMats(elapsed);
   if (mistPuffs.length) updateMist(dt);
+  if (dcBoards.length) updateDataCentre(dt, elapsed);
   if (flickerLight) {
     // A tired tube on Level -2: mostly steady, with a stutter every few seconds.
     const f = elapsed % 5.3;
