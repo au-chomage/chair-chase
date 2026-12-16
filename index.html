@@ -36,8 +36,14 @@
 <meta name="twitter:description" content="Race office chairs against your colleagues across five workplaces. Fast chairs, slow promotions, and a global leaderboard.">
 <meta name="twitter:image" content="https://chairchase.com/social-preview.jpg?v=1">
 <!-- Self-hosted so a cdnjs outage cannot leave a blank page. Same builds as
-     before: three.js r128 and Tone.js 14.8.49. -->
-<script src="/vendor/three.r128.min.js"></script>
+     before: three.js r128 and Tone.js 14.8.49.
+     One local patch to three: its UUID generator (function ct) reads a copy of
+     Math.random taken at load time instead of the live one. Every new geometry,
+     material and mesh asks for a UUID, so while withSeed() had Math.random
+     swapped for the room's seeded stream, how many objects three happened to
+     create (which depends on what this tab had already cached) shifted the
+     stream and two players in the same room got different offices. -->
+<script src="/vendor/three.r128.min.js?v=uuid-rng"></script>
 <script src="/vendor/tone.14.8.49.js"></script>
 <style>
   /* Archivo, self-hosted beside three.js and Tone.js. One variable family does
