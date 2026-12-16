@@ -235,6 +235,36 @@
     #hudBottom > #speedWrap { grid-area:speed; }
     #hudBottom > #minimap { grid-area:map; width:132px; height:104px; }
   }
+  /* ---- webcam call ----
+     Frames only: the picture is drawn by WebGL into the same rectangle, so the
+     tile itself stays transparent. Rival joins to the left of your own tile. */
+  #callDock { display:flex; flex-direction:row-reverse; gap:8px; margin-top:4px; }
+  #callDock.hidden { display:none; }
+  .callTile { position:relative; width:clamp(150px,14vw,232px); aspect-ratio:4/3; border-radius:9px;
+    box-shadow:0 0 0 2px rgba(28,28,31,.6), 0 5px 14px rgba(0,0,0,.32); transition:box-shadow .18s; }
+  #callRival { display:none; transform-origin:50% 50%; }
+  #callRival.on { display:block; }
+  .callTile.speak { box-shadow:0 0 0 2px #6fdc96, 0 0 12px rgba(111,220,150,.55), 0 5px 14px rgba(0,0,0,.32); }
+  .ctTag { position:absolute; left:6px; bottom:6px; display:flex; align-items:center; gap:4px; max-width:calc(100% - 12px);
+    padding:2px 7px 2px 5px; border-radius:5px; background:rgba(28,28,31,.66); color:#fbf4ea;
+    font-family:var(--f-body); font-size:11px; line-height:1.3; letter-spacing:.02em; white-space:nowrap; }
+  .ctTag span { overflow:hidden; text-overflow:ellipsis; }
+  .ctTag svg { flex:none; }
+  .ctBars { display:flex; align-items:flex-end; gap:1.5px; height:9px; flex:none; }
+  .ctBars i { width:2px; height:3px; border-radius:1px; background:#cfc6bb; }
+  .callTile.speak .ctBars i { background:#6fdc96; animation:ctBar .42s ease-in-out infinite alternate; }
+  .callTile.speak .ctBars i:nth-child(2) { animation-delay:-.2s; }
+  .callTile.speak .ctBars i:nth-child(3) { animation-delay:-.33s; }
+  @keyframes ctBar { from { height:3px; } to { height:9px; } }
+  .ctToast { position:absolute; left:50%; top:8px; transform:translate(-50%,-4px); padding:3px 9px; border-radius:5px;
+    background:rgba(28,28,31,.78); color:#fbf4ea; font-family:var(--f-body); font-size:11px; white-space:nowrap;
+    opacity:0; transition:opacity .2s, transform .2s; }
+  .ctToast.show { opacity:1; transform:translate(-50%,0); }
+  @media (max-width:640px){ .callTile { width:118px; } }
+  body.touchui .callTile { width:clamp(104px,24vh,168px); border-radius:8px; }
+  /* Small tiles: the tag goes up top so it never sits across the face. */
+  body.touchui .ctTag { top:4px; bottom:auto; left:4px; font-size:8px; padding:1px 5px 1px 4px; }
+  body.touchui .ctToast { top:auto; bottom:5px; font-size:8px; }
   #abilityFlash { position:fixed; left:50%; bottom:27%; transform:translateX(-50%); z-index:9; pointer-events:none;
     font-style:italic; font-weight:bold; letter-spacing:2px; text-transform:uppercase; white-space:nowrap;
     font-size:clamp(15px,2.6vw,28px); opacity:0; text-shadow:0 3px 0 rgba(0,0,0,.45); }
@@ -851,6 +881,12 @@
       </div>
       <div id="lapWrap" class="banner"><div class="inner"><div class="lab">LAP</div><div id="lapNum">1<b>/3</b></div><div id="timeNum" class="lapTime">0:00.00</div></div></div>
     </div>
+    <!-- Webcam call: your face live, and a rival's when they get close. The
+         pictures are drawn by WebGL underneath; these are only the frames. -->
+    <div id="callDock" class="hidden">
+      <div class="callTile you" id="callYou"><div class="ctTag"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 11.4 4.3M12 17.5V21"/><path d="M4 4l16 16" stroke="#ff8a7a"/></svg><span>You</span></div><div class="ctToast"></div></div>
+      <div class="callTile" id="callRival"><div class="ctTag"><span class="ctBars" aria-hidden="true"><i></i><i></i><i></i></span><span class="ctName"></span></div><div class="ctToast"></div></div>
+    </div>
     <div id="specBar" class="hidden">
       <span class="lab">Watching</span><span class="nm"></span><span class="of"></span>
       <button type="button" id="specNextBtn">Next</button>
@@ -911,9 +947,10 @@
     <button class="go" id="resumeBtn">Resume</button>
     <button class="go" id="restartBtn">Restart race</button>
     <button class="go alt" id="menuBtn">Main menu</button>
+    <button class="go alt" id="camBtn">Webcam: on</button>
     <button class="go alt hidden" id="vibeBtn">Vibration: on</button>
   </div>
-  <p id="pauseHint">Arrows / WASD to steer · Space to boost · V to drift · X Ability · F for first person · Esc to pause</p>
+  <p id="pauseHint">Arrows / WASD to steer · Space to boost · V to drift · X Ability · F for first person · C for webcam · Esc to pause</p>
 </div>
 
 <div id="touch">
@@ -1637,6 +1674,9 @@ const Sound = (() => {
         crowdGain.gain.linearRampToValueAtTime(raceMode ? 0.03 : 0, t + 0.8);
       } catch (e) {}
     },
+    // Someone joining or leaving the webcam call: the two-note chime every call app has.
+    callJoin() { if (ready) try { blip.triggerAttackRelease('E5', '32n', undefined, 0.22); blip.triggerAttackRelease('A5', '32n', '+0.09', 0.22); } catch (e) {} },
+    callLeave() { if (ready) try { blip.triggerAttackRelease('A5', '32n', undefined, 0.18); blip.triggerAttackRelease('E5', '32n', '+0.09', 0.18); } catch (e) {} },
     toggleMute() { try { const d = Tone.getDestination(); d.mute = !d.mute; return d.mute; } catch (e) { return false; } }
   };
   return api;
@@ -3668,9 +3708,12 @@ function flushCrowdMatrices() {
     ch.dirty = false;
   }
 }
-function cullBatches() {
+// Takes a camera so the webcam tile can cull for its own view, which looks the
+// opposite way to the chase camera.
+function cullBatches(cam) {
   if (!batchChunks.length) return;
-  _bProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  cam = cam || camera;
+  _bProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
   _bFrustum.setFromProjectionMatrix(_bProj);
   for (let i = 0; i < batchChunks.length; i++) {
     const ch = batchChunks[i];
@@ -8501,6 +8544,9 @@ function animateRider(r, dt) {
     else if (dazed || r.crashCd > 0.3) expr = 'ouch';
     else if (r.boostT > 0 || r.driftBoostT > 0) expr = 'grit';
     else if (spd > 8) expr = 'focus';
+    // Overtake reactions (see Webcam): a grin for getting past, a sulk for being
+    // passed. A knock still wins, since nobody looks smug while spinning out.
+    if (r._reactT > 0) { r._reactT -= dt; if (!r.finished && expr !== 'ouch') expr = r._reactExpr; }
     // A blink every few seconds, skipped while the eyes are doing something else.
     r._blinkCd = (r._blinkCd === undefined ? Math.random() * 4 : r._blinkCd) - dt;
     if (r._blinkCd < 0) r._blinkCd = 2.5 + Math.random() * 3.5;
@@ -9557,6 +9603,313 @@ function showResults(order) {
   document.getElementById('results').classList.remove('hidden');
 }
 
+// ---------- webcam call ----------
+// The chase camera only ever shows the back of your head, so a laptop webcam
+// rides along on the armrest: a little video-call tile with your face live and
+// whoever is chasing you over your shoulder. When a rival gets close they join
+// the call in a second tile, so two faces react to the same moment. Overtakes
+// set off a smug face on whoever got past and a sulk on whoever got passed.
+//
+// Each tile is the real scene from a second camera, drawn into a small render
+// target at video-call frame rates (one tile per frame at most, never the full
+// 60) and then laid onto the screen inside the HUD's own tile frames.
+const Webcam = (() => {
+  const KEY = 'chairchase.cam';
+  let on = true;
+  try { on = localStorage.getItem(KEY) !== 'off'; } catch (e) {}
+  const RT_W = MOBILE_GPU ? 200 : 320, RT_H = Math.round(RT_W * 0.75);
+  const FPS = MOBILE_GPU ? 10 : 20;   // call-app frame rates, which also keeps the extra renders cheap
+  const JOIN = 13, LEAVE = 21;           // metres
+  const dock = document.getElementById('callDock');
+  const elYou = document.getElementById('callYou'), elRival = document.getElementById('callRival');
+  const rivalName = elRival.querySelector('.ctName');
+  const toasts = [elYou.querySelector('.ctToast'), elRival.querySelector('.ctToast')];
+
+  const QUAD_VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const TILE_FRAG = `
+    uniform sampler2D tTex; uniform vec2 size; uniform float radius, alpha, time, exposure, saturation, contrast;
+    uniform vec3 lift, gain;
+    varying vec2 vUv;
+    vec3 RRTAndODTFit(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537;
+      vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
+    vec3 aces(vec3 c){
+      const mat3 I = mat3(vec3(0.59719,0.07600,0.02840), vec3(0.35458,0.90834,0.13383), vec3(0.04823,0.01566,0.83777));
+      const mat3 O = mat3(vec3(1.60475,-0.10208,-0.00327), vec3(-0.53108,1.10813,-0.07276), vec3(-0.07367,-0.00605,1.07602));
+      return clamp(O * RRTAndODTFit(I * c), 0.0, 1.0); }
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      vec3 c = aces(texture2D(tTex, vUv).rgb * (exposure / 0.6));
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      // A laptop camera: a touch washed out, a touch soft in the blacks, a bit of grain.
+      c = mix(vec3(l), c, saturation * 0.88);
+      c = (c - 0.5) * contrast * 0.94 + 0.5;
+      c = c * gain + lift + 0.025;
+      c += (hash(floor(vUv * size) + floor(time * 24.0)) - 0.5) * 0.045;
+      vec2 q = vUv - 0.5;
+      c *= 1.0 - 0.55 * dot(q, q);
+      vec2 p = abs(q * size) - (size * 0.5 - radius);
+      float d = length(max(p, 0.0)) + min(max(p.x, p.y), 0.0) - radius;
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), alpha * clamp(0.5 - d, 0.0, 1.0));
+    }`;
+  const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quadGeo = new THREE.BufferGeometry();
+  quadGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1,-1,0, 3,-1,0, -1,3,0], 3));
+  quadGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0,0, 2,0, 0,2], 2));
+  const quadScene = new THREE.Scene();
+  const quadMesh = new THREE.Mesh(quadGeo, null);
+  quadMesh.frustumCulled = false;
+  quadScene.add(quadMesh);
+
+  function makeTile(el) {
+    return {
+      el, who: null, a: 0, show: false, rt: null,
+      cam: new THREE.PerspectiveCamera(50, 4 / 3, 0.05, 45),
+      pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true,
+      due: 0, rect: null, speak: false,
+      mat: new THREE.ShaderMaterial({
+        vertexShader: QUAD_VERT, fragmentShader: TILE_FRAG, transparent: true, depthTest: false, depthWrite: false,
+        uniforms: {
+          tTex: { value: null }, size: { value: new THREE.Vector2(1, 1) }, radius: { value: 9 },
+          alpha: { value: 1 }, time: { value: 0 }, exposure: { value: 1.12 }, saturation: { value: 1 },
+          contrast: { value: 1 }, lift: { value: new THREE.Vector3() }, gain: { value: new THREE.Vector3(1, 1, 1) }
+        }
+      })
+    };
+  }
+  const you = makeTile(elYou), rival = makeTile(elRival);
+  const tiles = [you, rival];
+
+  let reactCd = 0, seen = null, prevIdx = -1, hold = 0, away = 0, stickyT = 0, rectT = 0, turn = 0, muteCd = 0, wasOuch = false;
+  const toastT = [0, 0];
+  const _h = new THREE.Vector3(), _f = new THREE.Vector3(), _s = new THREE.Vector3();
+  const _vp = new THREE.Vector4(), _sc = new THREE.Vector4();
+
+  function toast(i, txt, secs) {
+    const t = toasts[i];
+    if (t.textContent !== txt) t.textContent = txt;
+    t.classList.add('show'); toastT[i] = secs;
+  }
+  function react(r, expr, secs) { r._reactExpr = expr; r._reactT = secs; }
+
+  function reset() {
+    seen = racers; prevIdx = -1; stickyT = 0; hold = 0; away = 0; muteCd = 0; wasOuch = false;
+    rival.who = null; rival.lastWho = null; rival.joined = false; rival.show = false; rival.a = 0; rival.el.classList.remove('on');
+    you.snap = rival.snap = true; you.due = rival.due = 0;
+    for (const r of racers) r._reactT = 0;
+    for (let i = 0; i < 2; i++) { toastT[i] = 0; toasts[i].classList.remove('show'); }
+    rectT = 0;
+  }
+
+  function pickRival(me, dt) {
+    let best = null, bd = JOIN;
+    for (const r of racers) {
+      if (r === me || !r.pos || !r.mesh || !r.mesh.userData.head) continue;
+      const d = r.pos.distanceTo(me.pos);
+      if (d < bd) { bd = d; best = r; }
+    }
+    const cur = rival.who;
+    if (stickyT > 0 && cur) return cur;
+    if (cur) {
+      const d = racers.includes(cur) ? cur.pos.distanceTo(me.pos) : 1e9;
+      away = d > LEAVE ? away + dt : 0;
+      if (away > 1.0) return best;
+      if (best && best !== cur && hold > 3 && best.pos.distanceTo(me.pos) < d * 0.6) return best;
+      return cur;
+    }
+    return best;
+  }
+
+  // Once a frame from the race loop, with the live order updateHUD worked out.
+  function update(order, dt) {
+    if (seen !== racers) reset();
+    const me = racers[playerIdx];
+    const live = on && !netSpectate && !freeDrive;
+    dock.classList.toggle('hidden', !live);
+    if (!live || !me) return;
+
+    // ---- overtakes: whoever got past grins, whoever got passed sulks ----
+    const idx = order.indexOf(me);
+    reactCd -= dt;
+    // The cooldown stops two chairs side by side, swapping places every other
+    // frame, from flickering between a grin and a sulk.
+    if (prevIdx >= 0 && idx !== prevIdx && countdownT <= 0 && !me.finished && raceT > 2 && reactCd <= 0) {
+      const other = idx < prevIdx ? order[idx + 1] : order[idx - 1];
+      if (other && !other.finished && other.pos.distanceTo(me.pos) < 30) {
+        reactCd = 1.2;
+        if (idx < prevIdx) { react(me, 'win', 1.6); react(other, 'boo', 1.8); }
+        else { react(other, 'win', 1.8); react(me, 'boo', 1.6); }
+        if (rival.who !== other) { rival.who = other; rival.snap = true; hold = 0; rival.joined = false; }
+        stickyT = 4;
+      }
+    }
+    prevIdx = idx;
+    stickyT = Math.max(0, stickyT - dt);
+
+    // ---- who is on the call ----
+    hold += dt;
+    const next = pickRival(me, dt);
+    if (next !== rival.who) { rival.who = next; rival.snap = true; hold = 0; away = 0; rival.joined = false; }
+    const wantShow = !!rival.who && !raceOver;
+    if (wantShow && !rival.joined) {
+      rival.joined = true;
+      if (rivalName.textContent !== rival.who.name) rivalName.textContent = rival.who.name || 'Rival';
+      const col = CHAIRS[rival.who.chairKey] ? '#' + CHAIRS[rival.who.chairKey].color.toString(16).padStart(6, '0') : '#e07a4f';
+      elRival.style.setProperty('--who', col);
+      toast(1, (rival.who.name || 'Rival') + ' joined', 1.6);
+      if (!rival.show) Sound.callJoin();
+    }
+    if (!wantShow && rival.show) { toastT[1] = 0; toasts[1].classList.remove('show'); }
+    if (!wantShow && rival.show && rival.lastWho && !raceOver) { toast(0, (rival.lastWho.name || 'Rival') + ' left', 1.4); Sound.callLeave(); }
+    if (rival.who) rival.lastWho = rival.who;
+    rival.show = wantShow;
+
+    // ---- the gag: shout at the screen and the call reminds you you're muted ----
+    muteCd -= dt;
+    const ouch = me.wobbleT > 0 || me.crashCd > 0.3;
+    if (ouch && !wasOuch && muteCd <= 0 && !me.finished) { muteCd = 25; toast(0, "You're on mute", 1.8); }
+    wasOuch = ouch;
+
+    for (let i = 0; i < 2; i++) if (toastT[i] > 0 && (toastT[i] -= dt) <= 0) toasts[i].classList.remove('show');
+
+    // Active-speaker ring, the way a call lights up whoever is making noise.
+    for (const t of tiles) {
+      const r = t === you ? me : t.who;
+      const f = r && r.mesh.userData.head && r.mesh.userData.head.userData.face;
+      const e = f && f.userData.expr ? f.userData.expr.replace(/b$/, '') : 'smile';
+      const speak = e !== 'smile' && e !== 'focus';
+      if (speak !== t.speak) { t.speak = speak; t.el.classList.toggle('speak', speak); }
+    }
+  }
+
+  // Webcam on an arm off the armrest, out in front of the face, looking back
+  // past it: your face to one side, the track and whoever is chasing on the other.
+  function aim(t, r, dt) {
+    const head = r.mesh.userData.head;
+    head.getWorldPosition(_h);
+    // The rig is rebuilt round the head every time, so it never trails behind a
+    // chair doing 30 m/s. Only the yaw is smoothed, which takes the jitter out of
+    // steering without letting the camera drift round behind the rider.
+    if (t.snap || t.yaw === undefined) t.yaw = r.heading;
+    else t.yaw += normAngle(r.heading - t.yaw) * Math.min(dt * 10, 1);
+    const h = t.yaw;
+    _f.set(Math.sin(h), 0, Math.cos(h));
+    _s.set(Math.cos(h), 0, -Math.sin(h));
+    const sp = Math.min(Math.abs(r.speed) / 30, 1);
+    const shake = Math.sin(elapsed * 31 + (r.legPhase || 0)) * 0.012 * sp + (r.wobbleT > 0 ? Math.sin(elapsed * 23) * 0.05 : 0);
+    // A little above eye level and looking down, like a laptop lid. Set off to
+    // one side so the face sits right of centre, clear of the name tag, and the
+    // chasers come up the track over the other shoulder.
+    t.pos.copy(_h).addScaledVector(_f, 1.85).addScaledVector(_s, -0.5).y += 0.42 + shake;
+    t.look.copy(_h).addScaledVector(_f, -3).addScaledVector(_s, 0.2).y -= 0.62;
+    t.snap = false;
+    t.cam.position.copy(t.pos); t.cam.up.set(0, 1, 0); t.cam.lookAt(t.look);
+    t.cam.rotateZ(shake * 0.6);
+    t.cam.updateMatrixWorld();
+  }
+
+  function renderTile(t, r, dt) {
+    if (!t.rt) {
+      const half = Post.enabled && Post.tier.indexOf('hdr') === 0;
+      t.rt = new THREE.WebGLRenderTarget(RT_W, RT_H, {
+        type: half ? THREE.HalfFloatType : THREE.UnsignedByteType,
+        minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true
+      });
+      t.mat.uniforms.tTex.value = t.rt.texture;
+    }
+    aim(t, r, dt);
+    t.cam.updateProjectionMatrix();
+    cullBatches(t.cam);
+    const upper = r.upper, hid = upper && !upper.visible;
+    if (hid) upper.visible = true;
+    const tm = renderer.toneMapping, au = renderer.shadowMap.autoUpdate;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.shadowMap.autoUpdate = false;
+    if (skyDome) skyDome.position.copy(t.cam.position);
+    renderer.setRenderTarget(t.rt);
+    renderer.clear();
+    renderer.render(scene, t.cam);
+    renderer.setRenderTarget(null);
+    renderer.shadowMap.autoUpdate = au;
+    renderer.toneMapping = tm;
+    if (skyDome) skyDome.position.copy(camera.position);
+    if (hid) upper.visible = false;
+  }
+
+  function measure() {
+    for (const t of tiles) {
+      const b = t.el.getBoundingClientRect();
+      t.rect = b.width > 4 ? { x: b.left, y: b.top, w: b.width, h: b.height } : null;
+    }
+  }
+
+  // After the main frame is on screen: refresh at most one tile's picture, then
+  // lay every visible tile over its HUD frame.
+  function draw(dt) {
+    if (!on || !racers || seen !== racers || netSpectate || freeDrive || dock.classList.contains('hidden')) return;
+    const hud = document.getElementById('hud');
+    if (hud.classList.contains('hidden')) return;
+    const me = racers[playerIdx];
+    if (!me || !me.mesh.userData.head) return;
+    rival.a += ((rival.show ? 1 : 0) - rival.a) * Math.min(dt * 9, 1);
+    if (!rival.show && rival.a < 0.02) rival.a = 0;
+    you.a = 1;
+    const vis = rival.show || rival.a > 0;
+    if (vis !== rival.el.classList.contains('on')) { rival.el.classList.toggle('on', vis); rectT = 0; }
+    if ((rectT -= dt) <= 0) { rectT = 0.5; measure(); }
+    const moving = running && !paused;
+    for (const t of tiles) t.due -= dt;
+    // One scene render per frame at most, handed to whichever tile is most overdue.
+    let pick = null;
+    for (const t of tiles) {
+      const r = t === you ? me : t.who;
+      if (!r || t.a <= 0 || !t.rect) continue;
+      if ((moving || !t.rt) && t.due <= 0 && (!pick || t.due < pick.due)) pick = t;
+    }
+    if (pick) { pick.due = 1 / FPS; renderTile(pick, pick === you ? me : pick.who, Math.max(dt, 1 / FPS)); }
+
+    renderer.getViewport(_vp); renderer.getScissor(_sc);
+    const sct = renderer.getScissorTest(), ac = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.setScissorTest(true);
+    const U = Post.uniforms, gr = (scene.userData && scene.userData.grade) || null;
+    for (const t of tiles) {
+      if (!t.rt || t.a <= 0.01 || !t.rect) continue;
+      const s = t === rival ? 0.86 + 0.14 * t.a : 1;
+      const w = t.rect.w * s, h = t.rect.h * s;
+      const x = t.rect.x + (t.rect.w - w) / 2, y = innerHeight - (t.rect.y + (t.rect.h + h) / 2);
+      const u = t.mat.uniforms, dpr = renderer.getPixelRatio();
+      u.size.value.set(w * dpr, h * dpr); u.radius.value = 9 * dpr * s;
+      u.alpha.value = t.a; u.time.value = elapsed;
+      u.exposure.value = Post.enabled ? U.exposure.value : 1.12;
+      u.saturation.value = Post.enabled && gr ? gr.sat : 1;
+      u.contrast.value = Post.enabled ? U.contrast.value : 1;
+      if (Post.enabled && gr) { u.lift.value.fromArray(gr.lift); u.gain.value.fromArray(gr.gain); }
+      quadMesh.material = t.mat;
+      renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
+      renderer.render(quadScene, quadCam);
+      if (t === rival) { t.el.style.opacity = t.a.toFixed(3); t.el.style.transform = 'scale(' + s.toFixed(3) + ')'; }
+    }
+    renderer.setScissorTest(sct); renderer.setScissor(_sc); renderer.setViewport(_vp);
+    renderer.autoClear = ac;
+  }
+
+  return {
+    get on() { return on; },
+    update, draw, react,
+    _tiles: tiles,   // for play-test scripts
+    toggle() {
+      on = !on;
+      try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) {}
+      dock.classList.toggle('hidden', !on || netSpectate || freeDrive);
+      return on;
+    }
+  };
+})();
+function refreshCamBtn() {
+  const b = document.getElementById('camBtn');
+  if (b) b.textContent = 'Webcam: ' + (Webcam.on ? 'on' : 'off');
+}
+
 // ---------- camera ----------
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let camBank = 0, camInit = false, camKick = 0;
@@ -10153,6 +10506,7 @@ function animate() {
     for (const c of chevrons) c.material.opacity = 0.65 + Math.sin(elapsed * 6) * 0.3;
     const { order } = updateHUD();
     updateLiveOrder(order, dt);
+    Webcam.update(order, dt);
     if (racers[playerIdx].finished && !raceOver) {
       raceOver = true;
       order.forEach((r, i) => { if (!r.finished) r.place = i + 1; });
@@ -10167,6 +10521,7 @@ function animate() {
   cullBatches();
   if (skyDome) skyDome.position.copy(camera.position);   // sky travels with you
   Post.render(scene, camera);
+  Webcam.draw(rdt);
 }
 animate();
 
@@ -10191,6 +10546,7 @@ addEventListener('keydown', e => {
     if (e.code === 'Escape') { endSpectate(); showLobby(); e.preventDefault(); return; }
   }
   if (e.code === 'KeyF' && mode === 'race') { setPov(!povMode); e.preventDefault(); return; }
+  if (e.code === 'KeyC' && mode === 'race' && !paused) { Webcam.toggle(); refreshCamBtn(); Sound.click(); e.preventDefault(); return; }
   if (e.code === 'Escape') {
     // Both of these live over the title screen and previously trapped you until
     // you found the Back button.
@@ -10341,7 +10697,7 @@ function pauseGame() {
   // The frame loop stops here, so the floor has to be told. Left alone it would
   // hold its last level and hiss quietly underneath the pause menu.
   Sound.rollOff();
-  refreshVibeBtn();
+  refreshVibeBtn(); refreshCamBtn();
   document.getElementById('pause').classList.remove('hidden');
 }
 function resumeGame() {
@@ -10365,6 +10721,7 @@ document.getElementById('restartBtn').onclick = () => {
     endFreeDrive(); endNetRace(); endSpectate(); showLobby();
   } else startRace();
 };
+document.getElementById('camBtn').onclick = () => { Sound.click(); Webcam.toggle(); refreshCamBtn(); };
 document.getElementById('vibeBtn').onclick = () => { Sound.click(); Haptics.toggle(); refreshVibeBtn(); };
 document.getElementById('menuBtn').onclick = () => { Sound.click(); bankRun(); running = false; showTitle(); };
 
