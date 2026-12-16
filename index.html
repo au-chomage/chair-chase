@@ -6264,6 +6264,332 @@ function updateEvents(dt) {
   for (let k = eventActors.length - 1; k >= 0; k--) { const a = eventActors[k]; if (!a.update(dt)) { if (a.done) a.done(); eventActors.splice(k, 1); } }
   if (printerJamT > 0) { printerJamT -= dt; if (scene && scene.fog) scene.fog.near = printerJamT > 0 ? 24 : 60; }
 }
+// ---------- traps: hazards a racer sets off ----------
+// The scripted events fire on a timer, so who they catch is luck. Traps are
+// props parked on the edge of the racing line that go off when somebody drives
+// into them, and what they release lands BEHIND that racer. They are a tool for
+// the leader to defend with and something for the chasers to read and avoid.
+//
+// Each map gets five: its own signature prop plus a mix of the office regulars.
+// A trap is marked by a soft honey ring on the floor while it is armed, goes
+// quiet for TRAP_RESET seconds once used, and rivals use them too.
+//
+// Online, the props are placed inside the seeded world build so every screen
+// has them in the same spots, and a trigger rides along in the position frame
+// as a sequence number, so everyone sees the same trap go off.
+const TRAP_RESET = 14;
+const TRAP_SITES = [0.21, 0.39, 0.57, 0.75, 0.93];   // between the coffee pickups
+const TRAP_KINDS = {
+  office:    ['printer', 'cooler', 'bucket', 'chair', 'printer'],
+  warehouse: ['crates', 'bucket', 'cooler', 'crates', 'chair'],
+  startup:   ['pingpong', 'cooler', 'printer', 'chair', 'pingpong'],
+  carpark:   ['alarm', 'cooler', 'bucket', 'alarm', 'chair'],
+  hq:        ['sprinkler', 'cooler', 'chair', 'sprinkler', 'printer']
+};
+const TRAP_LABEL = {
+  cooler: 'Cooler away!', chair: 'Chair launched!', bucket: 'Floor is wet!', printer: 'Paper jam!',
+  crates: 'Stock spill!', pingpong: 'Balls everywhere!', alarm: 'Car alarm!', sprinkler: 'Sprinklers on!'
+};
+let traps = [], trapSeq = 0, trapLastIdx = -1;
+
+function makeMopBucket() {
+  const g = new THREE.Group();
+  const yellow = lam(0xf2c230), grey = lam(0x3a3d45);
+  const pail = new THREE.Mesh(CylG(0.5, 0.42, 0.7, 14), yellow); pail.position.y = 0.45; g.add(pail);
+  const water = new THREE.Mesh(CircleG(0.44, 14), lam(0x6f8f9c)); water.rotation.x = -Math.PI / 2; water.position.y = 0.79; g.add(water);
+  const wringer = boxM(0.7, 0.2, 0.3, grey); wringer.position.set(0, 0.9, -0.12); g.add(wringer);
+  for (const [x, z] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) {
+    const w = new THREE.Mesh(CylG(0.08, 0.08, 0.06, 8), grey); w.rotation.z = Math.PI / 2; w.position.set(x, 0.08, z); g.add(w);
+  }
+  const stick = new THREE.Mesh(CylG(0.04, 0.04, 2.0, 6), wood(0xb08a5a)); stick.position.set(0.12, 1.5, 0.1); stick.rotation.z = -0.2; g.add(stick);
+  const sign = new THREE.Group();
+  for (const s of [-1, 1]) { const p = boxM(0.6, 0.9, 0.03, yellow); p.position.set(0, 0.45, s * 0.14); p.rotation.x = s * 0.28; sign.add(p); }
+  sign.position.set(0.9, 0, 0.3); g.add(sign);
+  return g;
+}
+function makeSprinkler() {
+  const g = new THREE.Group();
+  const head = new THREE.Mesh(CylG(0.16, 0.22, 0.3, 10), metal(0x9aa1a8)); head.position.y = 0.15; g.add(head);
+  const nozzle = boxM(0.5, 0.08, 0.08, lam(0x3a3d45)); nozzle.position.y = 0.34; g.add(nozzle);
+  const lid = new THREE.Mesh(CircleG(0.55, 14), lam(0x58764a)); lid.rotation.x = -Math.PI / 2; lid.position.y = 0.02; g.add(lid);
+  g.userData.spin = nozzle;
+  return g;
+}
+function makeCrateStack() {
+  const g = new THREE.Group();
+  const a = makeCrate(1.5), b = makeCrate(1.5), c = makeCrate(1.3);
+  a.position.set(-0.8, 0, 0); b.position.set(0.8, 0, 0.1); c.position.set(0, 1.5, 0); c.rotation.y = 0.3;
+  g.add(a, b, c);
+  return g;
+}
+
+function placeTraps(mapKey) {
+  traps = []; trapSeq = 0; trapLastIdx = -1;
+  const kinds = TRAP_KINDS[mapKey] || TRAP_KINDS.office;
+  const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffcf6b).multiplyScalar(1.6), transparent: true, opacity: 0.6, depthWrite: false });
+  const tagMat = _sharedMat('trapTag', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffcf6b).multiplyScalar(2.2) }));
+  TRAP_SITES.forEach((f, k) => {
+    const kind = kinds[k];
+    let i = Math.round(f * WP_COUNT) % WP_COUNT;
+    // Straights only: a trap buried in a hairpin is luck, not a choice.
+    for (let s = 0; s < 16 && turnAt(i, 3) > 0.22; s++) i = (i + 2) % WP_COUNT;
+    const side = Math.random() < 0.5 ? 1 : -1;
+    const n = wpNormal(i), d = wpDir(i), wp = waypoints[i];
+    const big = kind === 'alarm' || kind === 'pingpong';
+    // Small props sit just inside the edge of the road, so you have to choose
+    // to hug that side. The big ones park off the road with their trigger at
+    // the kerb.
+    const propOff = kind === 'alarm' ? TRACK_HALF + 2.6 : kind === 'pingpong' ? TRACK_HALF + 1.6 : TRACK_HALF - 1.0;
+    const trig = wp.clone().addScaledVector(n, side * (TRACK_HALF - 1.0)).setY(0);
+    let mesh;
+    if (kind === 'cooler') mesh = makeWaterCooler();
+    else if (kind === 'chair') mesh = makeStrayChair();
+    else if (kind === 'bucket') mesh = makeMopBucket();
+    else if (kind === 'printer') mesh = makePrinter();
+    else if (kind === 'crates') mesh = makeCrateStack();
+    else if (kind === 'pingpong') mesh = makePingPong();
+    else if (kind === 'alarm') mesh = makeParkedCar([0xb8423a, 0x3f6f9c, 0xd8d4c8][k % 3]);
+    else mesh = makeSprinkler();
+    mesh.position.copy(wp).addScaledVector(n, side * propOff).setY(0);
+    // Big props run along the road; small ones face it.
+    mesh.rotation.y = big ? Math.atan2(d.x, d.z) : Math.atan2(-n.x * side, -n.z * side);
+    mesh.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(mesh);
+    if (big) {
+      // Solid like any other parked thing; only the kerbside trigger is live.
+      mesh.userData.radius = kind === 'alarm' ? 2.1 : 1.6;
+      obstacles.push(mesh);
+    }
+    let flash = null;
+    if (kind === 'alarm') {
+      flash = [];
+      for (const z of [4.33, -4.33]) for (const sx of [-1, 1]) {
+        const l = boxM(1.0, 0.5, 0.12, glowMat(0xffb347, 3.0)); l.position.set(sx * 1.17, 1.27, z); l.visible = false; mesh.add(l); flash.push(l);
+      }
+      for (const sx of [-1, 1]) { const m = boxM(0.14, 0.3, 0.5, glowMat(0xffb347, 3.0)); m.position.set(sx * 1.85, 1.95, 1.0); m.visible = false; mesh.add(m); flash.push(m); }
+    }
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.3, 32), ringMat.clone());
+    ring.rotation.x = -Math.PI / 2; ring.position.copy(trig).setY(0.06); scene.add(ring);
+    // A small glowing marker over the trigger, so a trap reads from down the straight.
+    const tag = new THREE.Mesh(_geo(THREE.OctahedronGeometry, 'oct', [0.38, 0]), tagMat);
+    tag.scale.set(1, 1.5, 1); tag.position.copy(trig).setY(3.4); scene.add(tag);
+    traps.push({ kind, i, side, trig, mesh, ring, tag, flash, home: { rx: mesh.rotation.x, rz: mesh.rotation.z, y: mesh.position.y },
+                 armed: true, resetT: 0, by: null, fx: 0 });
+  });
+}
+
+// Something rolled down the road toward the pack. `path` gives position by time.
+function trapRoller(obj, life, step) {
+  obj.userData.crash = true; obj.userData.hr = true;
+  scene.add(obj); obstacles.push(obj);
+  let t = 0;
+  eventActors.push({
+    update: dt => { t += dt; step(obj, t, dt); return t < life; },
+    done: () => { scene.remove(obj); const k = obstacles.indexOf(obj); if (k >= 0) obstacles.splice(k, 1); }
+  });
+}
+function trapSlick(x, z, r, life, dots) {
+  const s = { x, z, r }; slicks.push(s);
+  const puddle = new THREE.Mesh(CircleG(r, 24), new THREE.MeshBasicMaterial({ color: 0x4a7f9f, transparent: true, opacity: 0.5, depthWrite: false }));
+  puddle.rotation.x = -Math.PI / 2; puddle.position.set(x, 0.05, z); scene.add(puddle);
+  let balls = null;
+  if (dots) {
+    puddle.material.opacity = 0;
+    balls = new THREE.Group();
+    const g = SphG(0.14, 8, 6), m = lam(0xff8a3d), w = lam(0xf6f2ea);
+    for (let k = 0; k < 34; k++) {
+      const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * r * 0.95;
+      const b = new THREE.Mesh(g, k % 3 ? w : m); b.position.set(Math.cos(a) * rr, 0.14, Math.sin(a) * rr); balls.add(b);
+    }
+    balls.position.set(x, 0, z); scene.add(balls);
+  }
+  let t = life;
+  eventActors.push({
+    update: dt => {
+      t -= dt;
+      if (!dots) puddle.material.opacity = 0.5 * Math.min(1, t / 2.5);
+      else balls.scale.setScalar(Math.min(1, t / 1.5));
+      return t > 0;
+    },
+    done: () => { scene.remove(puddle); if (balls) scene.remove(balls); const k = slicks.indexOf(s); if (k >= 0) slicks.splice(k, 1); }
+  });
+}
+// A patch of road that does something to whoever drives through it for a while.
+function trapZone(x, z, r, life, by, effect, tick, hex) {
+  let t = 0, disc = null;
+  // The patch is drawn, so you can see where not to drive.
+  if (hex) {
+    disc = new THREE.Mesh(CircleG(r, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(1.4), transparent: true, opacity: 0, depthWrite: false }));
+    disc.rotation.x = -Math.PI / 2; disc.position.set(x, 0.07, z); scene.add(disc);
+  }
+  eventActors.push({
+    done: () => { if (disc) scene.remove(disc); },
+    update: dt => {
+      t += dt;
+      if (disc) disc.material.opacity = Math.min(1, t * 4, (life - t) * 2) * (0.16 + Math.abs(Math.sin(t * 7)) * 0.14);
+      if (tick) tick(t, dt);
+      for (const o of racers) {
+        if (o === by || o.finished || o.isRemote) continue;
+        const dx = o.pos.x - x, dz = o.pos.z - z;
+        if (dx * dx + dz * dz < r * r) effect(o);
+      }
+      return t < life;
+    }
+  });
+}
+const blind = o => {
+  if (o.isPlayer) {
+    if (printerJamT <= 0) { Sound.paper(); Haptics.hit(); }
+    printerJamT = Math.max(printerJamT, 1.6);
+  } else if (o.ai) { o.ai.braking = Math.max(o.ai.braking, 0.5); }
+  o.wobbleT = Math.max(o.wobbleT, 0.15);
+};
+const rattle = o => {
+  if (o.isPlayer && o.wobbleT <= 0) { hudGlitch(); Haptics.hit(); }
+  o.wobbleT = Math.max(o.wobbleT, 0.3);
+};
+
+function fireTrap(idx, by) {
+  const tp = traps[idx];
+  if (!tp || !tp.armed) return;
+  tp.armed = false; tp.resetT = TRAP_RESET; tp.by = by; tp.fx = 0;
+  tp.ring.visible = false; tp.tag.visible = false;
+  const i = tp.i, n = wpNormal(i);
+  const back = k => waypoints[(i - k + WP_COUNT) % WP_COUNT];
+  const lane = (k, f) => back(k).clone().addScaledVector(wpNormal((i - k + WP_COUNT) % WP_COUNT), tp.side * TRACK_HALF * f).setY(0);
+  const mine = by && by.isPlayer;
+  const near = mine || (racers[playerIdx] && racers[playerIdx].pos.distanceTo(tp.trig) < 60);
+
+  if (tp.kind === 'cooler') {
+    // Tips over and rolls back down the road toward the pack.
+    tp.mesh.visible = false;
+    const c = makeWaterCooler(); c.scale.setScalar(1.35); c.userData.radius = 1.3;
+    const steps = 14 / wpSpacing;
+    trapRoller(c, 4.6, (o, t) => {
+      const k = 3 + t * steps, f = 0.55 - Math.min(t / 3, 1) * 0.5;
+      o.position.copy(lane(Math.floor(k), f));
+      o.rotation.set(0, 0, Math.PI / 2); o.rotateX(-t * 9);
+    });
+  } else if (tp.kind === 'chair') {
+    // Shoved across the road, angled back the way you came.
+    tp.mesh.visible = false;
+    const c = makeStrayChair(); c.userData.radius = 1.15;
+    const from = lane(2, 0.85), to = lane(16, -1.25);
+    trapRoller(c, 2.6, (o, t) => { o.position.lerpVectors(from, to, t / 2.6); o.rotation.y += 0.25; });
+  } else if (tp.kind === 'bucket') {
+    tp.mesh.rotation.z = tp.side * 1.3; tp.mesh.position.y = 0.4;
+    const p = lane(5, 0.35);
+    trapSlick(p.x, p.z, 4.4, 11);
+  } else if (tp.kind === 'printer') {
+    const p = lane(3, 0.3);
+    if (near) for (let b = 0; b < 4; b++) { const w = lane(b * 2, 0.2); spawnPapers(w.x, 2.4, w.z, 14); }
+    trapZone(p.x, p.z, 8, 4.5, by, blind, (t, dt) => {
+      tp.fx -= dt;
+      if (near && tp.fx <= 0) { tp.fx = 0.35; spawnPapers(p.x + (Math.random() - 0.5) * 6, 2.6, p.z + (Math.random() - 0.5) * 6, 6); }
+    }, 0xfff0d0);
+  } else if (tp.kind === 'crates') {
+    // The top crate and two more come down across the road behind you.
+    tp.mesh.visible = false;
+    for (let k = 0; k < 3; k++) {
+      const c = makeCrate(1.4); c.userData.radius = 1.2;
+      const p = lane(4 + k * 3, 0.7 - k * 0.65), spin = (Math.random() - 0.5) * 2;
+      trapRoller(c, 8, (o, t) => {
+        o.position.set(p.x, Math.max(0, 3 - t * 9), p.z);
+        if (t < 0.35) o.rotation.y += spin * 0.1;
+        if (t > 7) o.scale.setScalar(Math.max(0.01, 8 - t));
+      });
+    }
+  } else if (tp.kind === 'pingpong') {
+    const p = lane(4, 0.2);
+    trapSlick(p.x, p.z, 4.6, 10, true);
+  } else if (tp.kind === 'alarm') {
+    const p = lane(3, 0.1);
+    if (near) Sound.alarm();
+    trapZone(p.x, p.z, 9, 5, by, rattle, (t, dt) => {
+      const on = Math.floor(t * 4) % 2 === 0;
+      for (const l of tp.flash) l.visible = on && t < 5;
+      tp.fx -= dt;
+      if (near && tp.fx <= 0) { tp.fx = 1.0; Sound.alarm(); }
+      if (t >= 4.95) for (const l of tp.flash) l.visible = false;
+    }, 0xffa040);
+  } else if (tp.kind === 'sprinkler') {
+    const p = lane(4, 0.15);
+    trapSlick(p.x, p.z, 5, 7);
+    trapZone(p.x, p.z, 6, 6, by, rattle, (t, dt) => {
+      if (tp.mesh.userData.spin) tp.mesh.userData.spin.rotation.y += dt * 12;
+      tp.fx -= dt;
+      if (near && tp.fx <= 0) {
+        tp.fx = 0.08;
+        const a = Math.random() * Math.PI * 2, rr = 1 + Math.random() * 5;
+        spawnDust(p.x + Math.cos(a) * rr, p.z + Math.sin(a) * rr, true, 0x9fd8f0);
+      }
+    }, 0x7fc8e8);
+  }
+
+  if (mine) {
+    flashAbility(null, TRAP_LABEL[tp.kind], '#ffcf6b');
+    camKick = Math.max(camKick, 0.035);
+    Haptics.knock();
+  }
+  if (near) Sound.crash();
+}
+
+// Which trap, if any, a rival is steering for. Decided once per trap per lap,
+// and only worth it with somebody close behind to catch.
+function aiTrapTarget(r) {
+  const ai = r.ai;
+  if (!ai.trapSeen) { ai.trapSeen = {}; ai.trapAim = -1; }
+  if (!traps.length) return null;
+  if (ai.trapAim >= 0) {
+    const tp = traps[ai.trapAim], ahead = (tp.i - r.nextWp + WP_COUNT) % WP_COUNT;
+    if (tp.armed && ahead > 1 && ahead < 24) return tp.trig;
+    ai.trapAim = -1;
+  }
+  for (let k = 0; k < traps.length; k++) {
+    const tp = traps[k];
+    if (!tp.armed) continue;
+    const ahead = (tp.i - r.nextWp + WP_COUNT) % WP_COUNT;
+    if (ahead < 8 || ahead > 22) continue;
+    const key = k + ':' + r.lap;
+    if (ai.trapSeen[key]) continue;
+    ai.trapSeen[key] = true;
+    let chaser = false;
+    for (const o of racers) if (o !== r && !o.finished && r.progress - o.progress > 2 && r.progress - o.progress < 30) { chaser = true; break; }
+    if (chaser && Math.random() < 0.55) { ai.trapAim = k; return tp.trig; }
+  }
+  return null;
+}
+
+function updateTraps(dt) {
+  if (!traps.length) return;
+  for (let k = 0; k < traps.length; k++) {
+    const tp = traps[k];
+    if (!tp.armed) {
+      tp.resetT -= dt;
+      if (tp.resetT <= 0) {
+        // Back to how it started, ready for the next lap.
+        tp.armed = true; tp.ring.visible = true; tp.tag.visible = true; tp.mesh.visible = true;
+        tp.mesh.rotation.x = tp.home.rx; tp.mesh.rotation.z = tp.home.rz; tp.mesh.position.y = tp.home.y;
+      }
+      continue;
+    }
+    tp.ring.material.opacity = 0.4 + Math.abs(Math.sin(elapsed * 2.4 + k)) * 0.4;
+    tp.tag.rotation.y = elapsed * 2; tp.tag.position.y = 3.3 + Math.sin(elapsed * 3 + k) * 0.25;
+    // Only chairs simulated on this machine can set one off. A remote chair's
+    // trigger arrives in its position frame instead.
+    for (const r of racers) {
+      if (r.isRemote || r.finished || Math.abs(r.speed) < 10) continue;
+      const dx = r.pos.x - tp.trig.x, dz = r.pos.z - tp.trig.z;
+      if (dx * dx + dz * dz < 2.4 * 2.4) {
+        r.speed *= 0.9;
+        fireTrap(k, r);
+        if (r.isPlayer && netSession()) { trapSeq++; trapLastIdx = k; }
+        break;
+      }
+    }
+  }
+}
+
 function updatePickups(dt) {
   if (!pickups.length) return;
   for (const pk of pickups) {
@@ -7544,6 +7870,7 @@ function buildScene(mapKey) {
   }
 
   placePickups();
+  placeTraps(mapKey);
   // Same schedule, same hazards, same order, on every machine in the room.
   Sound.surface(M.surface);
   scene.traverse(o => { if (o.userData.amb) { o.updateMatrixWorld(true); noteAmbSpot(o); } });
@@ -8322,7 +8649,7 @@ function updateRacer(r, dt, controlsOn) {
     ai.mistakeT -= dt;
     if (ai.mistakeT <= 0) { ai.braking = 0.5 + Math.random() * 0.4; ai.mistakeT = 5 + Math.random() * 10; }
     if (ai.braking > 0) ai.braking -= dt;
-    const target = waypoints[(r.nextWp + ai.look) % WP_COUNT];
+    const target = aiTrapTarget(r) || waypoints[(r.nextWp + ai.look) % WP_COUNT];
     const desired = Math.atan2(target.x - r.pos.x, target.z - r.pos.z);
     const diff = normAngle(desired - r.dir);
     const maxTurn = S.steer * 1.15 * (slick ? 0.45 : 1) * dt;
@@ -9715,6 +10042,7 @@ function animate() {
     updatePapers(dt);
     if (active) updateCrossers(dt);
     updatePickups(dt);
+    if (active) updateTraps(dt);
     for (let k = 0; k < slickSheens.length; k++) slickSheens[k].material.opacity = 0.06 + Math.abs(Math.sin(elapsed * 1.6 + k * 1.7)) * 0.07;
     if ((frame & 1) === 0) for (let k = 0; k < neonMats.length; k++) neonMats[k].opacity = (Math.random() < 0.008 ? 0.45 : 1) * (0.92 + Math.sin(elapsed * 2.2 + k * 2.1) * 0.08);
     if (active) updateEvents(dt);
@@ -10874,6 +11202,11 @@ const Net = (() => {
       // Standings read these directly rather than through the position buffer:
       // being a tenth of a second behind on a lap counter would show.
       if (f.length > 8) { r.lap = +f[8] | 0; r.progress = +f[9] || 0; }
+      if (f.length > 11) {
+        const seq = +f[10] | 0;
+        if (r.trapSeq !== undefined && seq > r.trapSeq) fireTrap(+f[11] | 0, r);
+        r.trapSeq = seq;
+      }
       if (r.buf.length > 20) r.buf.shift();
       return;
     }
@@ -11099,7 +11432,10 @@ const Net = (() => {
     // to understand the track.
     send('s|' + p.pos.x.toFixed(2) + '|' + p.mesh.position.y.toFixed(2) + '|' + p.pos.z.toFixed(2) +
          '|' + p.heading.toFixed(3) + '|' + p.speed.toFixed(1) + '|' + f +
-         '|' + (p.lap | 0) + '|' + (p.progress || 0).toFixed(1));
+         '|' + (p.lap | 0) + '|' + (p.progress || 0).toFixed(1) +
+         // The last trap this chair set off, as a counter so a dropped frame
+         // can't lose one and a repeated frame can't fire one twice.
+         '|' + trapSeq + '|' + trapLastIdx);
   }
 
   return {
