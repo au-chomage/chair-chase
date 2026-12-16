@@ -6264,6 +6264,9 @@ function decorate(mapKey, batcher, CHUNK) {
     if (withLight) scene.add(prop);
     else batcher.add(prop, 'prop' + Math.floor(i / CHUNK));
     contactSpots.push({ x: prop.position.x, z: prop.position.z, r: Math.max(1.3, (prop.userData.radius || 1) * 1.45) });
+    // Solid too. On the open maps (roof, car park, campus, data centre) you can
+    // drive off the road and reach these, and you used to go straight through.
+    obstacles.push({ position: prop.position.clone(), userData: { radius: prop.userData.radius || 1, soft: true } });
   }
 }
 
@@ -6929,15 +6932,15 @@ function themeRooftop(batcher, CHUNK) {
   // The plant deck: condenser units in a row, fans turning, on the far side of
   // the lap. They are what you are cooling down the floors below with.
   for (const f of [0.40, 0.43, 0.46, 0.70, 0.73]) put(makeHVACUnit(), at(f), f < 0.6 ? 1 : -1, TRACK_HALF + 7.5, false, { radius: 2.8 });
-  put(makeSolarPanel(), at(0.52), 1, TRACK_HALF + 6, true);
-  put(makeSolarPanel(), at(0.535), 1, TRACK_HALF + 6, true);
-  put(makeSolarPanel(), at(0.55), 1, TRACK_HALF + 6, true);
+  put(makeSolarPanel(), at(0.52), 1, TRACK_HALF + 6, true, { radius: 1.3 });
+  put(makeSolarPanel(), at(0.535), 1, TRACK_HALF + 6, true, { radius: 1.3 });
+  put(makeSolarPanel(), at(0.55), 1, TRACK_HALF + 6, true, { radius: 1.3 });
 
   // The terrace bar: cafe tables, loungers and a few trees in tubs.
   for (const [f, s] of [[0.15, 1], [0.17, 1], [0.19, -1], [0.62, -1], [0.64, 1], [0.88, -1], [0.9, 1]])
     put(makeCafeSet(Math.random() < 0.3), at(f), s, TRACK_HALF + 6.5, true, { radius: 1.8 });
   for (const [f, s] of [[0.16, -1], [0.63, -1], [0.89, -1]]) {
-    const p = put(makeParasol([0xe07a4f, 0xf2c230, 0x5fa8a0][Math.floor(Math.random() * 3)]), at(f), s, TRACK_HALF + 6.5, true);
+    const p = put(makeParasol([0xe07a4f, 0xf2c230, 0x5fa8a0][Math.floor(Math.random() * 3)]), at(f), s, TRACK_HALF + 6.5, true, { radius: 0.4 });
     p.userData.radius = 0.5;
   }
   for (const [f, s] of [[0.25, 1], [0.3, -1], [0.78, 1], [0.95, -1]]) put(makeLoungers(), at(f), s, TRACK_HALF + 7.2, true, { radius: 2.0 });
@@ -6963,6 +6966,10 @@ function themeRooftop(batcher, CHUNK) {
     const d = wpDir(i);
     const fs = makeFestoon(TRACK_HALF * 2 + 4);
     fs.position.copy(waypoints[i]); fs.rotation.y = Math.atan2(d.x, d.z) + Math.PI / 2;
+    // The two posts stand just off the road, so they need to be solid.
+    fs.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    fs.traverse(o => { if (o.isMesh && o.userData.solid) { o.getWorldPosition(v); obstacles.push({ position: v.clone(), userData: { radius: 0.35 } }); } });
     batcher.add(fs, 'rt' + Math.floor(i / CHUNK));
   }
 
@@ -6973,7 +6980,7 @@ function themeRooftop(batcher, CHUNK) {
     const sock = new THREE.Group();
     const pole = new THREE.Mesh(CylG(0.08, 0.08, 4.2, 6), metal(0x9aa0ad)); pole.position.y = 2.1; sock.add(pole);
     const cloth = new THREE.Mesh(ConeG(0.45, 2.0, 10, 1, true), lam(0xf06a2a)); cloth.rotation.z = Math.PI / 2; cloth.position.set(1.0, 4.0, 0); sock.add(cloth);
-    put(sock, (wi + k * 6 - 6 + WP) % WP, k % 2 ? 1 : -1, TRACK_HALF + 3.2, false);
+    put(sock, (wi + k * 6 - 6 + WP) % WP, k % 2 ? 1 : -1, TRACK_HALF + 3.2, false, { radius: 0.3 });
   }
 }
 
@@ -7275,10 +7282,14 @@ function themeServers(batcher, CHUNK) {
   for (let i = 0; i < WP; i++) {
     if (turnAt(i, 4) > 0.2) continue;
     for (const side of [-1, 1]) {
-      if (side === 1 && boardAt.some(j => near(i, j, 2))) continue;
-      if (Math.random() < 0.04) continue;                // a cabinet out for maintenance
+      if (side === 1 && boardAt.some(j => near(i, j, 1))) continue;
       const sign = Math.random() < 0.12 ? DC_SIGNS[Math.floor(Math.random() * DC_SIGNS.length)] : null;
-      put(makeGPURack(sign), i, side, TRACK_HALF + 4.0, true, (i % 2) ? null : { radius: 1.6, soft: true });
+      put(makeGPURack(sign), i, side, TRACK_HALF + 4.0, true, null);
+      // Every cabinet is solid. One circle per rack, pulled a little towards the
+      // road, overlaps its neighbours enough that the row is a wall: with one on
+      // every other rack there was a chair-sized hole in front of each odd one.
+      const n = wpNormal(i);
+      obstacles.push({ position: waypoints[i].clone().addScaledVector(n, side * (TRACK_HALF + 3.7)), userData: { radius: 1.45, soft: true } });
     }
   }
 
@@ -7287,7 +7298,8 @@ function themeServers(batcher, CHUNK) {
     const n = wpNormal(i), b = makeTrainingBoard(4071 + k * 17);
     b.position.copy(waypoints[i]).addScaledVector(n, TRACK_HALF + 3.6);
     b.rotation.y = Math.atan2(-n.x, -n.z); scene.add(b);
-    obstacles.push({ position: b.position.clone(), userData: { radius: 2.0 } });
+    const d = wpDir(i);
+    for (const along of [-2.4, 0, 2.4]) obstacles.push({ position: b.position.clone().addScaledVector(d, along), userData: { radius: 1.3 } });
   });
   armAt.forEach(i => {
     const n = wpNormal(i), a = makeRobotArm();
