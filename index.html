@@ -628,7 +628,7 @@
     margin:0; max-width:34ch; }
   .joinErr.hidden { display:none; }
 
-  #board .brand { margin-bottom:26px; }
+  #board .brand { margin-bottom:22px; flex-shrink:0; }
   .boardTabs { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin:14px 0 18px; }
   .boardTab { font:inherit; font-size:13px; letter-spacing:0; color:#f2e4d2;
     background:rgba(46,46,50,.7); border:2px solid rgba(224,122,79,.3); padding:8px 16px; cursor:pointer;
@@ -645,25 +645,108 @@
   .segmented .boardTab { transform:none; border:none; border-right:2px solid rgba(224,122,79,.25);
     font-size:12px; padding:7px 18px; background:transparent; }
   .segmented .boardTab:last-child { border-right:none; }
+  #boardMetric .boardTab { white-space:nowrap; }
   .segmented .boardTab.on { background:#e07a4f; color:#232326; }
 
-  .boardHead { display:flex; align-items:center; gap:12px; width:min(560px,92vw);
+  /* Seven tracks outgrew a row of chips (two to four rows of them on a phone,
+     pushing the times off screen). The board is now a body that shrinks to fit:
+     a rail of tracks beside the table where there is room, and one track
+     stepper above it where there is not. */
+  #board { padding-top:max(20px, var(--sat, 0px)); }
+  #board > .boardNote, #board > .resultBtns { flex-shrink:0; }
+  .boardBody { display:flex; gap:22px; align-items:stretch; min-height:0; flex:0 1 auto; max-width:100%; }
+  .boardMain { display:flex; flex-direction:column; align-items:center; min-height:0; width:min(560px,92vw); }
+  .boardCtl { display:flex; flex-direction:column; align-items:center; gap:10px; margin-bottom:12px; flex-shrink:0; }
+  .trackIco { display:block; width:100%; height:100%; }
+  .trackIco polygon { fill:none; stroke:currentColor; stroke-width:7; stroke-linejoin:round; }
+  .trackIco circle { fill:#ffd34d; }
+
+  .boardRail { display:none; flex-direction:column; gap:6px; width:210px; flex-shrink:0; overflow-y:auto; }
+  .railItem { font:inherit; font-size:13px; letter-spacing:0; color:#f2e4d2; text-align:left; cursor:pointer;
+    display:flex; align-items:center; gap:11px; padding:7px 12px 7px 9px; border-radius:7px;
+    background:rgba(46,46,50,.55); border:2px solid transparent; transition:background .15s, border-color .15s, color .15s; }
+  .railItem .ri { width:30px; height:30px; flex-shrink:0; color:#c9a78c; }
+  .railItem:hover { border-color:rgba(224,122,79,.6); }
+  .railItem.on { background:#e07a4f; color:#232326; }
+  .railItem.on .ri { color:#232326; }
+  .railItem.on .trackIco circle { fill:#fbf3e8; }
+
+  .trackStep { display:flex; align-items:stretch; gap:8px; width:min(400px,100%); }
+  .tsArrow { font:inherit; font-size:26px; line-height:1; width:48px; flex-shrink:0; cursor:pointer; color:#f2e4d2;
+    background:rgba(46,46,50,.7); border:2px solid rgba(224,122,79,.35); border-radius:7px; }
+  .tsArrow:hover { border-color:rgba(224,122,79,.8); }
+  .tsCur { font:inherit; flex:1; min-width:0; display:flex; align-items:center; gap:12px; cursor:pointer; color:#232326;
+    background:#e07a4f; border:2px solid #e07a4f; border-radius:7px; padding:6px 12px 6px 10px; text-align:left; }
+  .tsIco { width:38px; height:38px; flex-shrink:0; }
+  .tsIco .trackIco circle { fill:#fbf3e8; }
+  .tsTxt { display:flex; flex-direction:column; min-width:0; flex:1; }
+  .tsName { font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tsCount { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:11px; opacity:.75; }
+  .tsMore { font-size:12px; opacity:.7; }
+
+  .trackSheet { position:absolute; inset:0; z-index:3; display:flex; align-items:center; justify-content:center;
+    background:rgba(20,20,22,.72); padding:20px; }
+  .trackSheet.hidden { display:none; }
+  .tsPanel { background:#2b2b2f; border:2px solid rgba(224,122,79,.4); border-radius:10px; padding:16px;
+    width:min(520px,100%); max-height:100%; overflow-y:auto; }
+  .tsHead { font-size:13px; color:#b3a79a; margin:0 0 12px 2px; text-align:left; }
+  .tsGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; }
+  .tsCard { font:inherit; font-size:13px; letter-spacing:0; color:#f2e4d2; cursor:pointer; text-align:center;
+    display:flex; flex-direction:column; align-items:center; gap:7px; padding:12px 8px 10px;
+    background:rgba(46,46,50,.8); border:2px solid rgba(224,122,79,.25); border-radius:8px; }
+  .tsCard .ri { width:54px; height:54px; color:#c9a78c; }
+  .tsCard:hover { border-color:rgba(224,122,79,.7); }
+  .tsCard.on { background:#e07a4f; border-color:#e07a4f; color:#232326; }
+  .tsCard.on .ri { color:#232326; }
+  .tsCard.on .trackIco circle { fill:#fbf3e8; }
+
+  /* Room for a rail: it shows every track at once, and the stepper goes. */
+  @media (min-width:900px) and (min-height:600px) {
+    .boardRail { display:flex; }
+    .trackStep { display:none; }
+  }
+
+  .boardHead { display:flex; align-items:center; gap:12px; width:100%; flex-shrink:0;
     padding:0 14px 7px; margin-bottom:4px; border-bottom:1px solid rgba(224,122,79,.22);
     font-size:11px; letter-spacing:0; color:#b3a79a; }
   .boardHead .rk { width:32px; }
   .boardHead .dl { min-width:52px; }
-  .boardHead .nm { flex:1; }
   .boardHead .tm { text-align:right; }
-  .boardList { list-style:none; margin:0; padding:0; width:min(560px,92vw); max-height:46vh; overflow-y:auto; }
+  .who { flex:1; min-width:0; display:flex; align-items:center; gap:12px; }
+  .boardList { list-style:none; margin:0; padding:0; width:100%; min-height:0; flex:0 1 auto; overflow-y:auto;
+    overscroll-behavior:contain; }
   .boardList li { display:flex; align-items:center; gap:12px; padding:9px 14px; margin-bottom:6px;
     background:rgba(46,46,50,.62); border-left:4px solid rgba(224,122,79,.4); font-size:15px; }
   .boardList li.you { background:rgba(224,122,79,.2); border-left-color:#ffd34d; }
-  .boardList .rk { width:32px; color:#bdb0a2; font-size:13px; }
-  .boardList .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .boardList .ch { color:#bdb0a2; font-size:12px; letter-spacing:.5px; }
-  .boardList .tm { font-variant-numeric:tabular-nums; color:#f6e8d6; }
+  .boardList .rk { width:32px; color:#bdb0a2; font-size:13px; flex-shrink:0; }
+  .who .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
+  .boardList .ch { color:#bdb0a2; font-size:12px; letter-spacing:.5px; white-space:nowrap; }
+  .boardList .tm { font-variant-numeric:tabular-nums; color:#f6e8d6; flex-shrink:0; }
+  /* Narrow: the chair drops under the name instead of squeezing it to "Pr...". */
+  @media (max-width:620px) {
+    .who { flex-direction:column; align-items:flex-start; gap:1px; }
+    .who .nm { width:100%; }
+    .boardList .ch { font-size:11px; }
+    .boardHead .ch { display:none; }
+    .boardList li { padding:7px 12px; }
+    .segmented .boardTab { padding:7px 12px; }
+  }
+  /* Short landscape phones: the title strip goes, and the stepper and ranking
+     share one line, so the list keeps more than a single row. */
+  @media (max-height:520px) {
+    #board .brand { display:none; }
+    .boardCtl { flex-direction:row; justify-content:center; gap:10px; margin-bottom:8px; }
+    .trackStep { width:min(330px,48vw); }
+    .tsIco { width:30px; height:30px; }
+    .tsName { font-size:14px; }
+    .tsCount { display:none; }
+    .segmented .boardTab { white-space:nowrap; padding:7px 12px; }
+    #board .boardNote { margin:8px 0 2px; }
+    #board .resultBtns { margin-top:4px; }
+    #board .resultBtns .go { padding-top:8px; padding-bottom:8px; }
+  }
   .boardEmpty { color:#bdb0a2; padding:22px 0; }
-  .boardNote { color:#b3a79a; font-size:12px; margin:14px 0 4px; min-height:16px; }
+  .boardNote { color:#b3a79a; font-size:12px; margin:14px 0 4px; min-height:16px; text-align:center; }
 
   /* ---- about panel ---- */
   /* Scrolls internally rather than growing the screen, so the Back button stays
@@ -1117,11 +1200,29 @@
 
 <div id="board" class="screen hidden">
   <div class="brand small"><span class="l1">Leaderboard</span></div>
-  <div class="boardRow"><span class="rowLab">Track</span><div id="boardTabs" class="boardTabs"></div></div>
-  <div class="boardRow"><span class="rowLab">Rank by</span><div id="boardMetric" class="segmented"></div></div>
-  <div id="boardHead" class="boardHead hidden"></div>
-  <ol id="boardList" class="boardList"></ol>
+  <div class="boardBody">
+    <nav id="boardRail" class="boardRail" aria-label="Track"></nav>
+    <div class="boardMain">
+      <div class="boardCtl">
+        <div id="trackStep" class="trackStep">
+          <button class="tsArrow" id="tsPrev" aria-label="Previous track">&lsaquo;</button>
+          <button class="tsCur" id="tsCur" aria-haspopup="dialog" aria-label="Choose a track">
+            <span class="tsIco" id="tsIco"></span>
+            <span class="tsTxt"><span class="tsName" id="tsName"></span><span class="tsCount" id="tsCount"></span></span>
+            <span class="tsMore" aria-hidden="true">&#9662;</span>
+          </button>
+          <button class="tsArrow" id="tsNext" aria-label="Next track">&rsaquo;</button>
+        </div>
+        <div id="boardMetric" class="segmented" role="tablist" aria-label="Rank by"></div>
+      </div>
+      <div id="boardHead" class="boardHead hidden"></div>
+      <ol id="boardList" class="boardList"></ol>
+    </div>
+  </div>
   <div id="boardNote" class="boardNote"></div>
+  <div id="trackSheet" class="trackSheet hidden" role="dialog" aria-label="Choose a track">
+    <div class="tsPanel"><div class="tsHead">Choose a track</div><div id="tsGrid" class="tsGrid"></div></div>
+  </div>
   <div class="resultBtns">
     <button class="go alt" id="boardBackBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Back</button>
   </div>
@@ -12081,6 +12182,10 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF' && mode === 'race') { setPov(!povMode); e.preventDefault(); return; }
   if (e.code === 'KeyC' && mode === 'race' && !paused) { Webcam.toggle(); refreshCamBtn(); Sound.click(); e.preventDefault(); return; }
   if (e.code === 'Escape' && shareSheetOpen()) { closeShareSheet(); e.preventDefault(); return; }
+  if (e.code === 'Escape' && trackSheetOpen()) { closeTrackSheet(); e.preventDefault(); return; }
+  if (boardOpen() && !trackSheetOpen() && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+    boardStep(e.code === 'ArrowLeft' ? -1 : 1); e.preventDefault(); return;
+  }
   if (e.code === 'Escape') {
     // Both of these live over the title screen and previously trapped you until
     // you found the Back button.
@@ -12431,35 +12536,103 @@ const Leaderboard = (() => {
   };
 })();
 
-let boardMap = 'office', boardBy = 'lap';
+let boardMap = null, boardBy = 'lap';
+// A small top-down outline of each track, drawn from its own path, so a track
+// can be recognised by shape and not only by name. Cached: the paths never change.
+const trackIcoCache = {};
+function trackIcon(k) {
+  if (trackIcoCache[k]) return trackIcoCache[k];
+  const pts = MAPS[k].path;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  pts.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
+  const sc = 84 / Math.max(x1 - x0, z1 - z0), ox = 50 - (x0 + x1) / 2 * sc, oz = 50 - (z0 + z1) / 2 * sc;
+  const P = ([x, z]) => (x * sc + ox).toFixed(1) + ',' + (z * sc + oz).toFixed(1);
+  const [sx, sz] = P(pts[0]).split(',');
+  return trackIcoCache[k] = '<svg class="trackIco" viewBox="0 0 100 100" aria-hidden="true"><polygon points="' +
+    pts.map(P).join(' ') + '"/><circle cx="' + sx + '" cy="' + sz + '" r="8"/></svg>';
+}
+function boardStep(d) {
+  const keys = Object.keys(MAPS), n = keys.length;
+  boardMap = keys[(keys.indexOf(boardMap) + d + n) % n];
+  Sound.click(); showBoard();
+}
+function boardPick(k) { Sound.click(); boardMap = k; closeTrackSheet(); showBoard(); }
+function openTrackSheet() {
+  const grid = document.getElementById('tsGrid');
+  grid.innerHTML = '';
+  Object.keys(MAPS).forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'tsCard' + (k === boardMap ? ' on' : '');
+    b.innerHTML = '<span class="ri">' + trackIcon(k) + '</span><span></span>';
+    b.lastChild.textContent = MAPS[k].name;
+    b.onclick = () => boardPick(k);
+    grid.appendChild(b);
+  });
+  Sound.click();
+  document.getElementById('trackSheet').classList.remove('hidden');
+  const on = grid.querySelector('.on'); if (on) on.focus();
+}
+function closeTrackSheet() { document.getElementById('trackSheet').classList.add('hidden'); }
+function trackSheetOpen() { return !document.getElementById('trackSheet').classList.contains('hidden'); }
+function boardOpen() { return !document.getElementById('board').classList.contains('hidden'); }
+
 function showBoard() {
   document.getElementById('start').classList.add('hidden');
   document.getElementById('results').classList.add('hidden');
   document.getElementById('board').classList.remove('hidden');
-  const tabs = document.getElementById('boardTabs');
-  tabs.innerHTML = '';
-  Object.keys(MAPS).forEach(k => {
+  const keys = Object.keys(MAPS);
+  // Open on the track you last picked, not always the first one.
+  if (!MAPS[boardMap]) boardMap = MAPS[selMap] ? selMap : keys[0];
+  const rail = document.getElementById('boardRail');
+  rail.innerHTML = '';
+  keys.forEach(k => {
     const b = document.createElement('button');
-    b.className = 'boardTab' + (k === boardMap ? ' on' : '');
-    b.textContent = MAPS[k].name;
-    b.onclick = () => { Sound.click(); boardMap = k; showBoard(); };
-    tabs.appendChild(b);
+    b.className = 'railItem' + (k === boardMap ? ' on' : '');
+    if (k === boardMap) b.setAttribute('aria-current', 'true');
+    b.innerHTML = '<span class="ri">' + trackIcon(k) + '</span><span></span>';
+    b.lastChild.textContent = MAPS[k].name;
+    b.onclick = () => boardPick(k);
+    rail.appendChild(b);
   });
+  document.getElementById('tsIco').innerHTML = trackIcon(boardMap);
+  document.getElementById('tsName').textContent = MAPS[boardMap].name;
+  document.getElementById('tsCount').textContent = 'Track ' + (keys.indexOf(boardMap) + 1) + ' of ' + keys.length + ' \u00b7 tap to see all';
   const metric = document.getElementById('boardMetric');
   metric.innerHTML = '';
   [['lap', 'Fastest lap'], ['dist', 'Distance'], ['hr', 'HR complaints']].forEach(([k, label]) => {
     const b = document.createElement('button');
     b.className = 'boardTab' + (k === boardBy ? ' on' : '');
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', k === boardBy);
     b.textContent = label;
     b.onclick = () => { Sound.click(); boardBy = k; showBoard(); };
     metric.appendChild(b);
   });
   renderBoard();
 }
+document.getElementById('tsPrev').onclick = () => boardStep(-1);
+document.getElementById('tsNext').onclick = () => boardStep(1);
+document.getElementById('tsCur').onclick = openTrackSheet;
+document.getElementById('trackSheet').addEventListener('click', e => {
+  if (e.target.id === 'trackSheet') { Sound.click(); closeTrackSheet(); }
+});
+// Swipe the list sideways to change track, the way the stepper arrows do.
+(function () {
+  const list = document.getElementById('boardList');
+  let sx = 0, sy = 0, st = 0;
+  list.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = performance.now(); }, { passive: true });
+  list.addEventListener('touchend', e => {
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.8 && performance.now() - st < 600) boardStep(dx < 0 ? 1 : -1);
+  }, { passive: true });
+})();
 async function renderBoard() {
   const list = document.getElementById('boardList'), note = document.getElementById('boardNote');
   list.innerHTML = '<li class="boardEmpty">Loading...</li>';
+  delete note.dataset.rank;
+  const ticket = renderBoard.ticket = (renderBoard.ticket || 0) + 1;
   const { rows, online } = await Leaderboard.top(boardMap, boardBy);
+  // Stepping through tracks fires several fetches; only the last one may draw.
+  if (ticket !== renderBoard.ticket) return;
   const me = cleanName(Leaderboard.getName());
   const head = document.getElementById('boardHead');
   list.innerHTML = '';
@@ -12471,8 +12644,8 @@ async function renderBoard() {
     head.classList.remove('hidden');
     // The empty span keeps the header aligned with the delta column that rows
     // below the break carry.
-    head.innerHTML = '<span class="rk">#</span><span class="nm">Player</span>' +
-      '<span class="ch">' + (boardBy === 'lap' ? 'Chair' : 'Races') + '</span>' +
+    head.innerHTML = '<span class="rk">#</span><span class="who"><span class="nm">Player</span>' +
+      '<span class="ch">' + (boardBy === 'lap' ? 'Chair' : 'Races') + '</span></span>' +
       '<span class="dl"></span>' +
       '<span class="tm">' + (boardBy === 'dist' ? 'Distance' : boardBy === 'hr' ? 'Complaints' : 'Best lap') + '</span>';
     // How many rows count as "the top of the board". Twenty normally, but
@@ -12489,6 +12662,7 @@ async function renderBoard() {
     const inTop = top20.some(e => me && e.name === me);
     if (me && !inTop) {
       const r = await Leaderboard.rank(boardMap, boardBy, me);
+      if (ticket !== renderBoard.ticket) return;
       if (r && r.ranked && r.near && r.near.length) {
         // The server sends three either side of you without knowing how many
         // rows are already on screen above. Anyone ranked just past the cut has
@@ -12564,9 +12738,9 @@ function boardRow(e, rank, me) {
              : fmtTime(e.bestLap);
   const sub  = boardBy === 'lap'
     ? (CHAIRS[e.chair] ? CHAIRS[e.chair].name : '')
-    : String(e.races || 1);
-  li.innerHTML = '<span class="rk">' + rank + '</span><span class="nm"></span>' +
-                 '<span class="ch"></span><span class="dl"></span>' +
+    : (e.races || 1) + ((e.races || 1) === 1 ? ' race' : ' races');
+  li.innerHTML = '<span class="rk">' + rank + '</span><span class="who"><span class="nm"></span>' +
+                 '<span class="ch"></span></span><span class="dl"></span>' +
                  '<span class="tm">' + main + '</span>';
   li.querySelector('.nm').textContent = e.name || 'Anonymous';
   li.querySelector('.ch').textContent = sub;
@@ -12641,6 +12815,7 @@ document.getElementById('aboutBackBtn').onclick = () => {
 };
 document.getElementById('boardBackBtn').onclick = () => {
   Sound.click();
+  closeTrackSheet();
   document.getElementById('board').classList.add('hidden');
   document.getElementById('start').classList.remove('hidden');
 };
