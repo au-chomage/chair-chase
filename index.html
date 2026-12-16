@@ -714,6 +714,7 @@
 
   #controlsHint { position:fixed; left:50%; bottom:15vh; transform:translateX(-50%); z-index:8; display:flex; gap:16px; pointer-events:none; opacity:0; transition:opacity .4s; }
   #controlsHint.show { opacity:1; }
+  button.padFocus { outline:3px solid var(--honey); outline-offset:3px; }
   #controlsHint .k { display:flex; flex-direction:column; align-items:center; gap:5px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:11px; color:#f0e8de; letter-spacing:.4px; text-shadow:1px 1px 3px rgba(0,0,0,.7); }
   #controlsHint .keys { display:flex; gap:4px; }
   #controlsHint .key { min-width:26px; height:26px; padding:0 7px; display:flex; align-items:center; justify-content:center; border:2px solid rgba(255,255,255,.5); border-radius:6px; background:rgba(46,46,50,.55); font-weight:bold; font-size:12px; color:#fff; }
@@ -910,6 +911,7 @@
     <button class="go" id="resumeBtn">Resume</button>
     <button class="go" id="restartBtn">Restart race</button>
     <button class="go alt" id="menuBtn">Main menu</button>
+    <button class="go alt hidden" id="vibeBtn">Vibration: on</button>
   </div>
   <p id="pauseHint">Arrows / WASD to steer · Space to boost · V to drift · X Ability · F for first person · Esc to pause</p>
 </div>
@@ -6278,7 +6280,7 @@ function updatePickups(dt) {
         r.boost = 100;
         r.boostT = Math.max(r.boostT, 0.15);
         pk.active = false; pk.mesh.visible = false; pk.respawn = 6;
-        if (r.isPlayer) Sound.select();   // stay quiet when a rival grabs one off-screen
+        if (r.isPlayer) { Sound.select(); Haptics.pickup(); }   // stay quiet when a rival grabs one off-screen
         break;
       }
     }
@@ -8006,7 +8008,7 @@ function knockCrosser(c, r) {
   const push = Math.min(Math.abs(r.speed), 22) * 0.5;
   c.vel = new THREE.Vector3(dx/d*push + Math.sin(r.heading)*3, 4.5, dz/d*push + Math.cos(r.heading)*3);
   spawnPapers(c.mesh.position.x, 1.5, c.mesh.position.z, 9);
-  if (r.isPlayer) { Sound.crash(); Sound.cheer(); camKick = 0.055; crowdFlinch(r.pos.x, r.pos.z); }
+  if (r.isPlayer) { Sound.crash(); Sound.cheer(); camKick = 0.055; crowdFlinch(r.pos.x, r.pos.z); Haptics.knock(); }
 }
 
 // ---------- physics ----------
@@ -8060,6 +8062,7 @@ function cashDrift(r, maxS) {
     flashAbility(null, tier.label, tier.css);
     Sound.go();
     camKick = Math.max(camKick, 0.03);
+    Haptics.drift((3 - DRIFT_TIERS.indexOf(tier)) / 3);
   }
 }
 
@@ -8227,7 +8230,7 @@ function updateRacer(r, dt, controlsOn) {
   const slick = onSlick(r.pos);
   if (r.air && r.air.t > 0) r.air.t -= dt;
   const airborne = r.air && r.air.t > 0;
-  if (r.air && r.air.t <= 0) { r.air = null; r.landT = 0.45; if (r.isPlayer) spawnDust(r.pos.x, r.pos.z, false); }
+  if (r.air && r.air.t <= 0) { r.air = null; r.landT = 0.45; if (r.isPlayer) { spawnDust(r.pos.x, r.pos.z, false); Haptics.land(); } }
 
   // How far the chair can kick out sideways before the casters bite. This is the
   // whole point of the grip stat: a gaming chair swings to ~46 degrees, a folding
@@ -8244,7 +8247,7 @@ function updateRacer(r, dt, controlsOn) {
       if (input.up || gas > 0) r.speed += S.accel * accelM * Math.max(input.up ? 1 : 0, gas) * dt;
       else if (input.down || brake > 0) r.speed -= S.accel * accelM * 1.4 * Math.max(input.down ? 1 : 0, brake) * dt;
       else r.speed -= Math.sign(r.speed) * S.accel * 0.35 * (slick ? 0.22 : 1) * dt;
-      if (input.boost && r.boost >= 100 && r.boostT <= 0) { r.boostT = 1.3; r.boost = 0; }
+      if (input.boost && r.boost >= 100 && r.boostT <= 0) { r.boostT = 1.3; r.boost = 0; Haptics.boost(); }
       if (input.ability) { useAbility(r); input.ability = false; }
       const steerIn = steerInput();
       const speedGrip = Math.min(Math.abs(r.speed) / 12, 1);
@@ -8270,6 +8273,7 @@ function updateRacer(r, dt, controlsOn) {
         r.driftMeter = Math.min(100, r.driftMeter + (Math.abs(r.slip) / slipMax) * (Math.abs(r.speed) / S.maxSpeed) * 55 * dt);
         r.driftGrace = 0.35;
         if (!r.driftActive) { r.driftActive = true; Sound.beep(); }
+        Haptics.slide(r.driftMeter / 100);
       } else if (r.driftActive) {
         // Don't cash out the instant the angle dips. The slide passes through
         // zero every time you swap direction, and a steering correction dropped
@@ -8469,11 +8473,11 @@ function updateRacer(r, dt, controlsOn) {
         r.crashCd = 1.0; r.speed *= 0.5;
         r.dir += (Math.random() - 0.5) * 0.5;
         r.slip *= 0.3;
-        if (r.isPlayer) { Sound.crash(); camKick = 0.06; crowdFlinch(r.pos.x, r.pos.z); }
+        if (r.isPlayer) { Sound.crash(); camKick = 0.06; crowdFlinch(r.pos.x, r.pos.z); Haptics.crash(1); }
       } else if (o.userData.paper && wasFast && r.crashCd <= 0) {
         spawnPapers(o.position.x, 1.8, o.position.z, 7);
         r.crashCd = 0.8;
-        if (r.isPlayer) { Sound.crash(); camKick = 0.045; }
+        if (r.isPlayer) { Sound.crash(); camKick = 0.045; Haptics.crash(0.4); }
       }
     }
   }
@@ -8533,6 +8537,8 @@ function updateRacer(r, dt, controlsOn) {
           crowdHypeT = 3.2;
           crowdHypeAmp = r.place === 1 ? 1 : 0.5;
           Sound.cheer();
+          // Online the place is not known yet; recordNetFinish buzzes when it is.
+          if (!netRace) Haptics.finish(r.place === 1);
         }
       }
     }
@@ -8728,7 +8734,7 @@ function useAbility(r) {
   if (rig.card) rig.card.visible = true;
   abilityBurst(r, a);
   if (r.isPlayer) {
-    Sound.ability(a.sfx); flashAbility(a); camKick = Math.max(camKick, 0.05);
+    Sound.ability(a.sfx); flashAbility(a); camKick = Math.max(camKick, 0.05); Haptics.ability();
   } else {
     // Rivals announce themselves in world space, so you can read the threat
     // instead of wondering why the pack suddenly changed shape.
@@ -8817,8 +8823,8 @@ function updateAbilities(dt, active) {
         if (oa && oa.steady) continue;            // Series A Energy shrugs it off
         const dx = o.pos.x - r.pos.x, dz = o.pos.z - r.pos.z;
         if (dx * dx + dz * dz > a.radius * a.radius) continue;
-        if (a.aura === 'wobble') { o.wobbleT = Math.max(o.wobbleT, 0.3); if (o.isPlayer) { hudGlitch(); flashHit(a.css); } }
-        else if (a.aura === 'slow') { o.slowT = Math.max(o.slowT, 0.3); if (o.isPlayer) { hudNotify(); flashHit(a.css); } }
+        if (a.aura === 'wobble') { o.wobbleT = Math.max(o.wobbleT, 0.3); if (o.isPlayer) { hudGlitch(); flashHit(a.css); Haptics.hit(); } }
+        else if (a.aura === 'slow') { o.slowT = Math.max(o.slowT, 0.3); if (o.isPlayer) { hudNotify(); flashHit(a.css); Haptics.hit(); } }
       }
     }
     // trail matched to the ability rather than the same puff recoloured
@@ -8928,6 +8934,7 @@ function racerCollisions() {
     if ((heavy && heavy.impact) || jImp > 22) spawnShock(mx, mz, (heavy && heavy.tint) || tint);
     if (a.isPlayer || b.isPlayer) {
       camKick = Math.max(camKick, Math.min(0.11, 0.02 + jImp * 0.0035));
+      if (jImp > 6) Haptics.bump(Math.min(1, jImp / 30));
       if (jImp > 18) {
         Sound.crash();
         crowdFlinch(mx, mz);
@@ -9335,9 +9342,261 @@ function showCount(txt, pop) {
   if (pop) { cdEl.classList.remove('pop'); void cdEl.offsetWidth; cdEl.classList.add('pop'); }
 }
 function hideCount() { cdEl.classList.add('hidden'); cdEl.classList.remove('pop'); }
+// ---------- gamepad + vibration ----------
+// Pads are polled once a frame from animate(). Nothing here owns `input`: held
+// buttons are written on press and release edges only, and the stick and
+// triggers only write the axes while they are actually being used, so the
+// keyboard and touch controls keep working alongside a connected pad.
+//
+// Layout (standard mapping, so Xbox, PlayStation and Switch Pro pads all agree):
+//   left stick / d-pad steer · RT go · LT brake · A boost · B, LB or RB drift
+//   X ability · Y camera · Start pause
+// Outside a race the pad drives the UI: d-pad or stick moves between buttons,
+// A presses, B goes back, the right stick scrolls.
+const Haptics = (() => {
+  const KEY = 'chairchase.vibe';
+  let on = true;
+  try { on = localStorage.getItem(KEY) !== '0'; } catch (e) {}
+  let busyUntil = 0, busyLevel = 0, slideNext = 0;
+  const phoneOk = () => typeof navigator.vibrate === 'function'
+    && (matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window);
+  // strong/weak are 0..1 for the two pad motors. Phones only have one motor and
+  // feel a lot harsher, so they get a shorter buzz and nothing below `level` 0.35.
+  function pulse(strong, weak, ms, phone) {
+    if (!on) return;
+    const now = performance.now(), level = Math.max(strong, weak);
+    // A light tick never cuts off a heavy hit that is still playing.
+    if (now < busyUntil && level < busyLevel) return;
+    busyUntil = now + ms; busyLevel = level;
+    const p = Pad.current();
+    if (p && p.vibrationActuator && Pad.recent()) {
+      try {
+        const r = p.vibrationActuator.playEffect('dual-rumble',
+          { startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak });
+        if (r && r.catch) r.catch(() => {});
+      } catch (e) {}
+    } else if (phone !== false && level >= 0.35 && phoneOk()) {
+      try { navigator.vibrate(Math.round(Math.min(ms, 90) * level)); } catch (e) {}
+    }
+  }
+  return {
+    get on() { return on; },
+    supported() { return phoneOk() || !!Pad.current(); },
+    toggle() {
+      on = !on;
+      try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
+      if (on) pulse(0.5, 0.5, 120);
+      return on;
+    },
+    pulse,
+    crash(k)   { pulse(0.55 + 0.45 * (k || 1), 0.6, 170); },
+    bump(k)    { pulse(0.2 + 0.6 * k, 0.4 + 0.3 * k, 90 + 90 * k); },
+    knock()    { pulse(0.5, 0.7, 140); },
+    hit()      { pulse(0.35, 0.8, 220); },
+    boost()    { pulse(0.25, 0.75, 260); },
+    drift(t)   { pulse(0.15 + 0.25 * t, 0.5 + 0.25 * t, 110 + 80 * t); },
+    pickup()   { pulse(0, 0.45, 70, false); },
+    ability()  { pulse(0.4, 0.6, 200); },
+    land()     { pulse(0.6, 0.3, 110); },
+    tick()     { pulse(0, 0.35, 60, false); },
+    go()       { pulse(0.3, 0.8, 200); },
+    finish(w)  { pulse(w ? 0.7 : 0.4, 0.9, w ? 450 : 250); },
+    // Continuous rumble while sliding, pad only: a phone buzzing through every
+    // corner is a reason to switch the whole thing off.
+    slide(level) {
+      if (!on) return;
+      const now = performance.now();
+      if (now < slideNext) return;
+      slideNext = now + 90;
+      pulse(0, 0.12 + 0.3 * level, 100, false);
+    }
+  };
+})();
+
+const Pad = (() => {
+  const B = { A:0, B:1, X:2, Y:3, LB:4, RB:5, LT:6, RT:7, BACK:8, START:9, UP:12, DOWN:13, LEFT:14, RIGHT:15 };
+  let pad = null, prev = [], lastUse = -1e9, axesOwned = false, held = {}, lastDevice = 'keys';
+  const rep = { dir: null, t: 0 };   // stick/d-pad auto-repeat in menus
+  const dz = (v, d) => Math.abs(v) < d ? 0 : Math.sign(v) * (Math.abs(v) - d) / (1 - d);
+
+  function current() {
+    const list = navigator.getGamepads ? navigator.getGamepads() : [];
+    let best = null;
+    for (const g of list) {
+      if (!g || !g.connected) continue;
+      if (!best || (g.mapping === 'standard' && best.mapping !== 'standard')) best = g;
+    }
+    return best;
+  }
+  const btn = (g, i) => { const b = g.buttons[i]; return !!b && (b.pressed || b.value > 0.5); };
+  const val = (g, i) => { const b = g.buttons[i]; return b ? (b.value || (b.pressed ? 1 : 0)) : 0; };
+
+  function key(code) { dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true })); }
+
+  // Holds are only released by the pad if the pad set them.
+  function hold(name, on) {
+    if (on && !held[name]) { held[name] = true; input[name] = true; }
+    else if (!on && held[name]) { held[name] = false; input[name] = false; }
+  }
+  function releaseAll() {
+    for (const k in held) if (held[k]) { held[k] = false; input[k] = false; }
+    if (axesOwned) { input.axisX = 0; input.axisY = 0; axesOwned = false; }
+  }
+
+  // ---- UI focus ----
+  let focusEl = null;
+  function visibleButtons() {
+    const out = [];
+    for (const el of document.querySelectorAll('button')) {
+      if (el.disabled || el.closest('#hud, #touch')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || +cs.opacity === 0 || cs.pointerEvents === 'none') continue;
+      // Skip buttons sitting under another screen.
+      const hitEl = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (!hitEl || (hitEl !== el && !el.contains(hitEl))) continue;
+      out.push(el);
+    }
+    return out;
+  }
+  function setFocus(el) {
+    if (focusEl && focusEl !== el) focusEl.classList.remove('padFocus');
+    focusEl = el;
+    if (el) { el.classList.add('padFocus'); try { el.focus({ preventScroll: true }); } catch (e) {} el.scrollIntoView({ block: 'nearest' }); }
+  }
+  function firstFocus(list) {
+    return list.find(b => b.classList.contains('go') && !b.classList.contains('alt'))
+        || list.find(b => b.classList.contains('go')) || list.find(b => b.id === 'nextBtn') || list[0];
+  }
+  function moveFocus(dx, dy) {
+    const list = visibleButtons();
+    if (!list.length) return;
+    if (!focusEl || !list.includes(focusEl)) { setFocus(firstFocus(list)); Sound.nav(); return; }
+    const a = focusEl.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    let best = null, bestS = Infinity;
+    for (const el of list) {
+      if (el === focusEl) continue;
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2 - ax, y = r.top + r.height / 2 - ay;
+      const along = x * dx + y * dy, across = Math.abs(x * dy - y * dx);
+      if (along <= 4) continue;
+      const s = along + across * 2.2;
+      if (s < bestS) { bestS = s; best = el; }
+    }
+    if (best) { setFocus(best); Sound.nav(); }
+  }
+  function press() {
+    const list = visibleButtons();
+    if (!focusEl || !list.includes(focusEl)) { setFocus(firstFocus(list)); return; }
+    focusEl.click();
+    // The button often swaps the screen out from under itself.
+    setTimeout(() => { if (focusEl && !visibleButtons().includes(focusEl)) setFocus(null); }, 60);
+  }
+  addEventListener('mousedown', () => setFocus(null), true);
+
+  // ---- hints ----
+  const PAD_HINT = [['LS', 'Steer'], ['RT', 'Go'], ['LT', 'Brake'], ['A', 'Boost'], ['B', 'Drift'], ['Y', 'View'], ['X', 'Ability'], ['Start', 'Pause']]
+    .map(([k, l]) => '<div class="k"><div class="keys"><div class="key">' + k + '</div></div>' + l + '</div>').join('');
+  const PAD_PAUSE = 'Left stick to steer · RT to go · LT to brake · A to boost · B or bumpers to drift · X Ability · Y for first person · Start to pause';
+  const PAD_MENU = '<b>◀ ▶</b> browse &nbsp;·&nbsp; <b>A</b> continue &nbsp;·&nbsp; <b>B</b> back';
+  const orig = {};
+  function setDevice(d) {
+    if (d === lastDevice) return;
+    lastDevice = d;
+    const swap = (id, padHtml) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (!(id in orig)) orig[id] = el.innerHTML;
+      el.innerHTML = d === 'pad' ? padHtml : orig[id];
+    };
+    swap('controlsHint', PAD_HINT); swap('pauseHint', PAD_PAUSE); swap('menuHint', PAD_MENU);
+    refreshVibeBtn();
+  }
+  addEventListener('keydown', e => { if (e.isTrusted) setDevice('keys'); }, true);
+  addEventListener('gamepadconnected', () => refreshVibeBtn());
+  addEventListener('gamepaddisconnected', () => { releaseAll(); if (!current()) setDevice('keys'); });
+
+  function poll(dt) {
+    const g = current();
+    if (!g) { if (pad) { pad = null; releaseAll(); } return; }
+    if (g !== pad) { pad = g; prev = []; }
+    const now = [];
+    let any = false;
+    for (let i = 0; i < g.buttons.length; i++) { now[i] = btn(g, i); if (now[i]) any = true; }
+    const lx = dz(g.axes[0] || 0, 0.15), ly = dz(g.axes[1] || 0, 0.25), ry = dz(g.axes[3] || 0, 0.2);
+    const gas = val(g, B.RT), brake = val(g, B.LT);
+    if (any || lx || ly || ry || gas > 0.05 || brake > 0.05) { lastUse = performance.now(); setDevice('pad'); }
+    const down = i => now[i] && !prev[i];
+
+    const driving = mode === 'race' && running && !paused && !raceOver && !netSpectate;
+    if (driving) {
+      setFocus(null);
+      hold('boost', now[B.A]);
+      hold('drift', now[B.B] || now[B.LB] || now[B.RB]);
+      hold('left', now[B.LEFT]); hold('right', now[B.RIGHT]);
+      if (down(B.X)) input.ability = true;
+      if (down(B.Y)) setPov(!povMode);
+      if (down(B.START)) key('Escape');
+      // Slight curve on the stick: small corrections stay small.
+      const sx = Math.sign(lx) * Math.pow(Math.abs(lx), 1.35);
+      const sy = (brake > 0.05 ? brake : 0) - (gas > 0.05 ? gas : 0);
+      if (sx || sy) { input.axisX = sx; input.axisY = sy; axesOwned = true; }
+      else if (axesOwned) { input.axisX = 0; input.axisY = 0; axesOwned = false; }
+    } else {
+      releaseAll();
+      // Directional input with auto-repeat, from the d-pad or the left stick.
+      let dir = null;
+      if (now[B.LEFT] || lx < -0.6) dir = 'L';
+      else if (now[B.RIGHT] || lx > 0.6) dir = 'R';
+      else if (now[B.UP] || ly < -0.6) dir = 'U';
+      else if (now[B.DOWN] || ly > 0.6) dir = 'D';
+      let fire = null;
+      if (dir !== rep.dir) { rep.dir = dir; rep.t = 0.38; fire = dir; }
+      else if (dir) { rep.t -= dt; if (rep.t <= 0) { rep.t = 0.14; fire = dir; } }
+
+      if (netSpectate && mode === 'race') {
+        if (fire === 'R' || down(B.A) || down(B.RB)) key('Space');
+        if (fire === 'L' || down(B.LB)) key('ArrowLeft');
+        if (down(B.B) || down(B.START)) key('Escape');
+      } else if (mode === 'menu' && !paused) {
+        if (fire === 'L' || down(B.LB)) key('ArrowLeft');
+        if (fire === 'R' || down(B.RB)) key('ArrowRight');
+        if (down(B.A) || down(B.START)) key('Enter');
+        if (down(B.B)) key('Escape');
+      } else {
+        if (fire) moveFocus(fire === 'L' ? -1 : fire === 'R' ? 1 : 0, fire === 'U' ? -1 : fire === 'D' ? 1 : 0);
+        if (down(B.A)) press();
+        if (down(B.B)) key('Escape');
+        if (down(B.START)) { if (paused) key('Escape'); else press(); }
+        if (ry) {
+          // Scroll whatever long panel is open (About, the leaderboard).
+          for (const el of document.querySelectorAll('.aboutScroll, .boardList')) {
+            if (el.offsetParent && el.scrollHeight > el.clientHeight) { el.scrollTop += ry * 900 * dt; break; }
+          }
+        }
+      }
+    }
+    prev = now;
+  }
+  return {
+    poll, current,
+    // The pad counts as the device in use if it was touched in the last minute.
+    recent: () => performance.now() - lastUse < 60000
+  };
+})();
+
+function refreshVibeBtn() {
+  const b = document.getElementById('vibeBtn');
+  if (!b) return;
+  b.classList.toggle('hidden', !Haptics.supported());
+  b.textContent = 'Vibration: ' + (Haptics.on ? 'on' : 'off');
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const rdt = Math.min(clock.getDelta(), 0.05);   // real time, unscaled
+  Pad.poll(rdt);
   // The finish sequence runs on real time so it always lasts the same wall-clock
   // length, but everything it drives runs on the scaled clock. Slowest right at
   // the line, easing back to normal speed rather than snapping out of it.
@@ -9422,7 +9681,7 @@ function animate() {
       controlsOn = countdownT <= 0.6;
       const shown = countdownT > 0.6 ? Math.ceil(countdownT - 0.6) : 0;
       showCount(shown > 0 ? shown : 'GO!', shown !== lastCountShown);
-      if (shown !== lastCountShown) { lastCountShown = shown; if (shown > 0) Sound.beep(); else Sound.go(); }
+      if (shown !== lastCountShown) { lastCountShown = shown; if (shown > 0) { Sound.beep(); Haptics.tick(); } else { Sound.go(); Haptics.go(); } }
       if (countdownT <= 0.6 && !hintShown) { hintShown = true; document.getElementById('controlsHint').classList.remove('show'); }
       if (countdownT <= 0) hideCount();
     } else if (countdownT > -1) {
@@ -9754,6 +10013,7 @@ function pauseGame() {
   // The frame loop stops here, so the floor has to be told. Left alone it would
   // hold its last level and hiss quietly underneath the pause menu.
   Sound.rollOff();
+  refreshVibeBtn();
   document.getElementById('pause').classList.remove('hidden');
 }
 function resumeGame() {
@@ -9777,6 +10037,7 @@ document.getElementById('restartBtn').onclick = () => {
     endFreeDrive(); endNetRace(); endSpectate(); showLobby();
   } else startRace();
 };
+document.getElementById('vibeBtn').onclick = () => { Sound.click(); Haptics.toggle(); refreshVibeBtn(); };
 document.getElementById('menuBtn').onclick = () => { Sound.click(); bankRun(); running = false; showTitle(); };
 
 // ---------- title / results ----------
@@ -11181,6 +11442,7 @@ function recordNetFinish(f) {
       finishFxT = FINISH_FX; camKick = Math.max(camKick, 0.05); Sound.go();
       crowdHypeT = 3.2; crowdHypeAmp = f.place === 1 ? 1 : 0.5;
       Sound.cheer();
+      Haptics.finish(f.place === 1);
     }
   }
   // The first person over the line starts a clock on everyone else. Without it,
