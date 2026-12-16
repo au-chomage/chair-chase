@@ -1755,8 +1755,26 @@ const AI_DEPTS = [
   'Procurement','Payroll','Compliance','Design','Support','Operations','QA',
   'Reception','Security','Data','Comms','R&D','Accounts','Warehouse','Catering','Archives'
 ];
+// Which of those are women's names. A rival's look follows their name, so
+// "Freya from HR" turns up as a woman. Names worn by either (Camille, Yuki, Sora
+// and most of the Chinese ones here) can go either way.
+const AI_FEM = new Set([
+  'Solène','Margot','Maëlle','Océane','Amélie','Chloé','Manon',
+  'Lena','Greta','Annika','Franziska','Heike','Katrin','Birgit',
+  'Anouk','Femke','Lieke','Marieke','Sanne','Maartje','Fenna',
+  'Chiara','Giulia','Francesca','Valentina','Sofia','Elena','Beatrice','Ludovica',
+  'Imogen','Freya','Poppy','Millie','Eleanor','Fiona','Charlotte','Sophie',
+  'Priya','Ananya','Meera','Divya','Aishwarya','Neha','Kavya','Sneha',
+  'Mei','Lian','Fang','Ling','Ning',
+  'Hana','Rika','Miyu','Yui'
+]);
+const AI_EITHER = new Set(['Camille','Wen','Xiaoyu','Hui','Zhen','Yun','Qing','Rui','Yuki','Sora','Aoi','Nao']);
+// 'f', 'm' or 'x' (either).
+const nameGender = full => { const n = String(full).split(' ')[0]; return AI_FEM.has(n) ? 'f' : AI_EITHER.has(n) ? 'x' : 'm'; };
 // Shuffle then take, rather than picking at random with retries: this guarantees
-// no repeated name or department inside a single race.
+// no repeated name or department inside a single race. The field is split as
+// evenly as it can be between women and men (a name that can be either fills
+// whichever side is short), and the order is shuffled afterwards.
 function pickRivalNames(n) {
   const shuffled = arr => {
     const a = arr.slice();
@@ -1767,7 +1785,10 @@ function pickRivalNames(n) {
     return a;
   };
   const names = shuffled(AI_NAMES), depts = shuffled(AI_DEPTS);
-  return Array.from({ length: n }, (_, i) => names[i] + ' from ' + depts[i]);
+  const wantF = Math.random() < 0.5 ? Math.ceil(n / 2) : Math.floor(n / 2);
+  const f = names.filter(x => nameGender(x) !== 'm').slice(0, wantF);
+  const m = names.filter(x => nameGender(x) !== 'f' && !f.includes(x)).slice(0, n - f.length);
+  return shuffled(f.concat(m)).map((nm, i) => ({ name: nm + ' from ' + depts[i], fem: f.includes(nm) }));
 }
 const MAPS = {
   office: { surface:'carpet', name:'Open Office', desc:'Tall sweeping open-plan circuit', floor:0xb3a089, wall:0xd9b98a, road:0x9a8a7c,
@@ -1888,7 +1909,10 @@ const LIGHTING = {
 };
 const LAPS = 5;
 
-// spectators: office staff + a janitor, used for cheering crowds and track crossers
+// spectators: office staff + a janitor, used for cheering crowds and track crossers.
+// These are the men's outfits; WOMEN_OUTFITS below are the women's. Hair is
+// drawn per person in pickSpectator, so the colours here only matter for the
+// janitors, who are built straight from JANITOR_CFGS.
 const SPECTATORS = [
   { shirt:0xf0f2f4, pants:0x2e3138, tie:0x2e3138, hair:0x6b4a2f },
   { shirt:0x4e8c5a, pants:0x4a5568, cap:0xd32f2f, hair:0x2a2a2a },
@@ -1899,12 +1923,65 @@ const SPECTATORS = [
   { shirt:0x3a6f9c, pants:0x33628c, cap:0x214a6b, hair:0x2a2a2a, janitor:true },
   { shirt:0x3a6f9c, pants:0x33628c, cap:0x214a6b, hair:0x3a2a1a, janitor:true }
 ];
+// Blouses, cardigans and blazers, skirts and dresses (a dress is a skirt in the
+// shirt's colour), and trousers too. Same palette as the men's, so a crowd
+// still reads as one office.
+const WOMEN_OUTFITS = [
+  { shirt:0xf0f2f4, skirt:0x2e3138, cardigan:0x2e3138 },                 // blazer and pencil skirt
+  { shirt:0xc76b8a, pants:0x3a3f4d },                                    // blouse and trousers
+  { shirt:0x6f8f4e, skirt:0x6f8f4e },                                    // green dress
+  { shirt:0xe9dcc4, cardigan:0x9c4f5e, pants:0x33628c },                 // cardigan and jeans
+  { shirt:0x3a6f9c, skirt:0x2e3138, glasses:true },
+  { shirt:0x4e8c5a, pants:0x4a5568, cap:0xd32f2f },
+  { shirt:0xd9963f, skirt:0xd9963f },                                    // mustard dress
+  { shirt:0x24262e, cardigan:0x5b6c8f, skirt:0x3a3f4d, glasses:true },
+  { shirt:0x5b6c8f, pants:0x3a3f4d, headphones:true },
+  { shirt:0x3a6f9c, pants:0x33628c, cap:0x214a6b, janitor:true, fem:true, hairStyle:'pony', hair:0x5a3a2a }
+];
+const HAIR_COLOURS = [0x1d1d1d, 0x2a2a2a, 0x3a2a1a, 0x5a3a2a, 0x6b4a2f, 0x8a5a32, 0xb08a52, 0x8e8a84];
+// Weighted by repeating: short is still the most common cut on men.
+const HAIR_MEN = ['short', 'short', 'short', 'short', 'curly', 'curly', 'bald'];
+const HAIR_WOMEN = ['bob', 'bob', 'long', 'long', 'long', 'pony', 'pony', 'bun', 'bun', 'curly', 'curly', 'short'];
+const TIGHTS = 0x2b2a33;
 
-// A spectator outfit with a skin tone drawn for this one person. Two draws from
-// the shared sequence, same on every client, so a shared world still matches.
+// One person for the crowd, the walkers or a desk: a woman or a man, an outfit,
+// a skin tone, a haircut and colour, and a beard or bare legs. Always exactly
+// six draws from Math.random, whatever is picked, so a seeded online world
+// still lays out the same on every client.
 function pickSpectator() {
-  const base = SPECTATORS[Math.floor(Math.random() * SPECTATORS.length)];
-  return Object.assign({}, base, { skin: SKIN_TONES[Math.floor(Math.random() * SKIN_TONES.length)] });
+  const R = [Math.random(), Math.random(), Math.random(), Math.random(), Math.random(), Math.random()];
+  const pick = (arr, r) => arr[Math.floor(r * arr.length)];
+  const fem = R[0] < 0.5;
+  const base = pick(fem ? WOMEN_OUTFITS : SPECTATORS, R[1]);
+  const cfg = Object.assign({}, base, { skin: pick(SKIN_TONES, R[2]) });
+  if (!base.janitor) {
+    cfg.hairStyle = pick(fem ? HAIR_WOMEN : HAIR_MEN, R[3]);
+    cfg.hair = pick(HAIR_COLOURS, R[4]);
+  }
+  if (fem) {
+    cfg.fem = true;
+    if (cfg.skirt) cfg.legs = R[5] < 0.5 ? TIGHTS : null;   // null: bare legs, skin-coloured
+  } else if (R[5] < 0.3) cfg.beard = true;
+  return cfg;
+}
+
+// How a rival who is a woman looks in each character's kit. The colours and the
+// one thing that marks the character out (the intern's cap, IT's glasses, the
+// warehouse headphones, the founder's vest and AirPods) stay, so you can still
+// tell who has which ability at a glance.
+const RIVAL_WOMEN = {
+  manager: { cardigan:0x2e3138, skirt:0x2e3138, legs:TIGHTS, tie:null, hairStyle:'bob' },
+  intern:  { hairStyle:'pony' },
+  itguy:   { hairStyle:'bun' },
+  mover:   { hairStyle:'pony' },
+  founder: { hairStyle:'long' }
+};
+const RIVAL_HAIR_F = [0x3a2a1a, 0x5a3a2a, 0x6b4a2f, 0x1d1d1d, 0x8a5a32, 0xb08a52];
+function rivalCfg(charKey, fem) {
+  const base = CHARACTERS[charKey];
+  if (!fem) return Math.random() < 0.3 ? Object.assign({}, base, { beard: true }) : base;
+  return Object.assign({}, base, RIVAL_WOMEN[charKey] || {}, { fem: true,
+    hair: RIVAL_HAIR_F[Math.floor(Math.random() * RIVAL_HAIR_F.length)] });
 }
 
 // ---------- track ----------
@@ -2356,7 +2433,7 @@ function matPhong(key, makeTex, opts) {
 }
 const leather   = h => matPhong('lea' + h, () => leatherTexture(h), { specular: 0x2a2a30, shininess: 22 });
 const meshMat   = h => matWith('msh' + h, () => meshTexture(h));
-const cloth     = h => matWith('clo' + h, () => clothTexture(h));
+const cloth     = h => { const m = matWith('clo' + h, () => clothTexture(h)); m.userData.clothHex = h; return m; };
 const metal     = h => matPhong('met' + h, () => metalTexture(h), { specular: 0x9aa2ad, shininess: 62 });
 const wood      = h => matPhong('wd' + h, () => woodTexture(h), { specular: 0x4a4038, shininess: 16 });
 const cardboard = () => matWith('cbd', () => cardboardTexture());
@@ -2387,7 +2464,7 @@ const _faceCache = {};
 //   boo    crowd: scowl
 function faceMat(cfg, expr, blink) {
   expr = expr || cfg.expr || 'smile';
-  const skin = cfg.skin || DEFAULT_SKIN, key = skin + '|' + (cfg.glasses ? 1 : 0) + '|' + expr + (blink ? '|b' : '');
+  const skin = cfg.skin || DEFAULT_SKIN, key = skin + '|' + (cfg.glasses ? 1 : 0) + (cfg.fem ? 'f' : '') + '|' + expr + (blink ? '|b' : '');
   if (_faceCache[key]) return _faceCache[key];
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const x = c.getContext('2d'), cx = 64;
@@ -2425,13 +2502,31 @@ function faceMat(cfg, expr, blink) {
       for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 6, 57.5); x.lineTo(cx + s * 16, 57.5); x.stroke(); }
     }
   }
+  // ---- lashes ----
+  // Women get two short flicks off the outer corner of each eye, thinner brows
+  // and a little colour on the lips. Everything else, every expression
+  // included, is the same face.
+  if (cfg.fem) {
+    x.strokeStyle = INK; x.lineWidth = 1.7;
+    const top = closed ? 62 : expr === 'ouch' ? 52.5 : (expr === 'focus' || expr === 'grit' || expr === 'boo') ? 57.5 : 54.5;
+    for (const s of [-1, 1]) {
+      const ex = cx + s * (closed ? 15.5 : expr === 'ouch' ? 15 : 14.2);
+      x.beginPath(); x.moveTo(ex, top + 1.5); x.lineTo(ex + s * 4, top - 1.5);
+      x.moveTo(ex - s * 2.2, top - 0.2); x.lineTo(ex + s * 0.6, top - 3.6); x.stroke();
+    }
+  }
   // ---- brows: [outer y, inner y] ----
   const BR = { smile: [49, 48], focus: [46, 51], grit: [45, 52], boo: [45, 52.5], ouch: [43, 41],
                win: [47, 46], lose: [50, 44.5], cheer: [46, 45] }[expr] || [49, 48];
-  x.strokeStyle = BROW; x.lineWidth = 2.6;
-  for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 16, BR[0]); x.lineTo(cx + s * 6, BR[1]); x.stroke(); }
+  x.strokeStyle = BROW; x.lineWidth = cfg.fem ? 1.9 : 2.6;
+  for (const s of [-1, 1]) {
+    x.beginPath(); x.moveTo(cx + s * 16, BR[0]);
+    if (cfg.fem) x.quadraticCurveTo(cx + s * 11, Math.min(BR[0], BR[1]) - 2, cx + s * 6, BR[1]);   // a gentle arch
+    else x.lineTo(cx + s * 6, BR[1]);
+    x.stroke();
+  }
   // ---- mouth ----
-  x.strokeStyle = LIP; x.lineWidth = 1.8;
+  x.strokeStyle = cfg.fem ? '#a8424a' : LIP; x.lineWidth = cfg.fem ? 2.3 : 1.8;
   if (expr === 'focus') {
     x.lineWidth = 2.2; x.beginPath(); x.moveTo(cx - 6, 73); x.lineTo(cx + 6, 72.5); x.stroke();
   } else if (expr === 'grit') {
@@ -2463,16 +2558,21 @@ function faceMat(cfg, expr, blink) {
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
   return (_faceCache[key] = new THREE.MeshLambertMaterial({ map: t }));
 }
-// Skin is the only colour that varies person to person in a crowd, and giving
-// every tone its own materials would split each instanced batch five ways.
-// Instead, batched figures swap their skin and face materials for white ones
-// and carry the tone as a per-instance colour (InstancedMesh.instanceColor).
+// Skin, hair and clothes all vary person to person in a crowd, and giving every
+// colour its own materials would split each instanced batch many ways (one
+// torso batch per shirt colour, one hair batch per hair colour...). Instead,
+// batched figures swap those materials for white ones and carry the colour as
+// a per-instance colour (InstancedMesh.instanceColor), so a stand of mixed
+// people still costs one draw per body part.
 function tagSkin(g, cfg) {
   const skin = cfg.skin || DEFAULT_SKIN, sm = lam(skin), fm = faceMat(cfg);
   g.traverse(o => {
     if (!o.isMesh) return;
+    const hex = o.material.userData.clothHex;
     if (o.material === sm) o.userData.tint = { mat: lam(0xffffff), color: skin };
-    else if (o.material === fm) o.userData.tint = { mat: faceMat({ skin: 0xffffff, glasses: cfg.glasses, expr: cfg.expr }), color: skin };
+    else if (o.material === fm) o.userData.tint = { mat: faceMat({ skin: 0xffffff, glasses: cfg.glasses, fem: cfg.fem, expr: cfg.expr }), color: skin };
+    else if (o.userData.hair) o.userData.tint = { mat: lam(0xffffff), color: o.userData.hair };
+    else if (hex !== undefined) o.userData.tint = { mat: cloth(0xffffff), color: hex };
   });
 }
 const _white = new THREE.Color(0xffffff), _tintC = new THREE.Color();
@@ -2482,24 +2582,79 @@ function applyTints(im, cols) {
   im.instanceColor.needsUpdate = true;
 }
 
-// One piece of hair for everyone: a sphere cap tipped backwards, so it sits
-// high over the forehead and comes down to the nape. The chase camera looks at
-// the back of a head all race, and this reads as a haircut from there instead
-// of the old flattened ball.
+// Hair is built from four shared shapes, so a crowd of mixed haircuts costs one
+// instanced batch per shape, not one per person:
+//   cap    a sphere cap tipped backwards, high over the forehead and down to the
+//          nape. Everyone with hair has it; it is the whole of a short cut.
+//   shell  a band round the back and sides with the face left open, down to
+//          the jaw. On its own that is a bob.
+//   panel  a rounded slab hanging down the back from the shell: long hair.
+//   knot   a small sphere: a bun on top, or stretched into a ponytail.
+// Curly hair is the cap (and for women the shell) scaled up into a fuller shape.
+// Beards are a band of the same lower face in the hair colour.
+// hairStyle: short (default) | curly | bald | bob | long | pony | bun
+const HAIR_OPEN = 2.1;   // radians of face left uncovered by the shell
+function hairMesh(geo, cfg) {
+  const m = new THREE.Mesh(geo, lam(cfg.hair || 0x3a2a1a));
+  m.userData.hair = cfg.hair || 0x3a2a1a;   // tagSkin turns this into an instance colour
+  return m;
+}
 function addHeadgear(g, cfg, headY, headZ, headR, opts) {
   const hr = headR || 0.3, sc = hr / 0.3, rider = opts && opts.fringe, lod = (opts && opts.lod) || 0;
+  const style = cfg.hairStyle || 'short', curly = style === 'curly';
+  const seg = (a, b, c) => lod === 2 ? a : lod ? b : c;
   // Under a cap only the riders keep hair: the chase camera is close enough to
   // see the nape, and for a crowd it would just be one more instanced batch.
-  if (!cfg.cap || (rider && !lod)) {
-    const hair = new THREE.Mesh(SphG(hr * 1.09, lod === 2 ? 8 : lod ? 10 : 14, lod === 2 ? 5 : lod ? 6 : 9, 0, Math.PI * 2, 0, Math.PI * 0.55), lam(cfg.hair || 0x3a2a1a));
+  if (style !== 'bald' && (!cfg.cap || (rider && !lod))) {
+    const hair = hairMesh(SphG(hr * 1.09, seg(8, 10, 14), seg(5, 6, 9), 0, Math.PI * 2, 0, Math.PI * 0.55), cfg);
     hair.rotation.x = -0.55;
-    hair.position.set(0, headY, headZ - 0.01 * sc); g.add(hair);
+    hair.position.set(0, headY, headZ - 0.01 * sc);
+    if (curly) { hair.scale.set(1.24, 1.2, 1.22); hair.position.y += 0.05 * sc; hair.position.z -= 0.04 * sc; }
+    g.add(hair);
   }
-  if (rider && !cfg.cap) {
+  // Bob, long hair and women's curls frame the face down to the jaw. The shell
+  // stops above the brim of a cap, so it shows under one too.
+  if (style === 'bob' || style === 'long' || (curly && cfg.fem)) {
+    const sh = hairMesh(SphG(hr * 1.1, seg(8, 12, 18), seg(4, 5, 7), Math.PI / 2 + HAIR_OPEN / 2, Math.PI * 2 - HAIR_OPEN,
+                             Math.PI * 0.3, Math.PI * (style === 'bob' ? 0.4 : 0.42)), cfg);
+    sh.position.set(0, headY, headZ);
+    if (curly) { sh.scale.set(1.22, 1.1, 1.2); sh.position.z -= 0.03 * sc; }
+    g.add(sh);
+  }
+  if (style === 'long') {
+    const pn = hairMesh(lod === 2 ? BoxG(0.52, 0.86, 0.16) : RBoxG(0.52, 0.86, 0.16, 0.08, lod ? 3 : 4), cfg);
+    pn.position.set(0, headY - 0.44 * sc, headZ - 0.22 * sc); pn.rotation.x = 0.1;
+    pn.scale.setScalar(sc); pn.userData.panel = true;
+    g.add(pn);
+  }
+  if (style === 'bun' || style === 'pony') {
+    const kg = SphG(0.15, seg(6, 8, 12), seg(4, 6, 9));
+    if (style === 'bun') {
+      const bun = hairMesh(kg, cfg);
+      bun.position.set(0, headY + 0.2 * sc, headZ - 0.24 * sc); bun.scale.setScalar(sc);
+      g.add(bun);
+    } else {
+      // On its own pivot at the back of the head, so a rider's can swing.
+      const pv = new THREE.Group();
+      pv.position.set(0, headY + 0.05 * sc, headZ - 0.3 * sc);
+      pv.rotation.x = 0.45; pv.userData.rx = 0.45;
+      const tail = hairMesh(kg, cfg);
+      tail.scale.set(0.75 * sc, 1.9 * sc, 0.75 * sc); tail.position.y = -0.22 * sc;
+      pv.add(tail); g.add(pv);
+      if (rider) { pv.userData.anim = true; g.userData.pony = pv; }
+    }
+  }
+  if (cfg.beard) {
+    // Round the jaw and chin, below the mouth, ear to ear.
+    const bd = hairMesh(SphG(hr * 1.045, seg(8, 10, 16), seg(3, 4, 5), Math.PI / 2 - 1.3, 2.6, Math.PI * 0.6, Math.PI * 0.26), cfg);
+    bd.position.set(0, headY, headZ);
+    g.add(bd);
+  }
+  if (rider && !cfg.cap && style !== 'bald' && !curly) {
     // The fringe is a second, thin shell over the front of the crown rather than
     // a block, so it follows the head instead of sitting on it like a bar.
     // Tipped a little to one side for a parting.
-    const fr = new THREE.Mesh(SphG(hr * 1.1, lod ? 10 : 16, lod ? 4 : 6, Math.PI / 2 - 0.95, 1.9, 0, 0.78), lam(cfg.hair || 0x3a2a1a));
+    const fr = hairMesh(SphG(hr * 1.1, lod ? 10 : 16, lod ? 4 : 6, Math.PI / 2 - 0.95, 1.9, 0, 0.78), cfg);
     fr.rotation.set(0.05, 0, -0.14);
     fr.position.set(0, headY, headZ); g.add(fr);
   }
@@ -2602,6 +2757,10 @@ function personHead(parent, cfg, y, z, lod) {
     }
   }
   addHeadgear(head, cfg, 0, 0, 0.31, { fringe: true, lod });
+  // Long hair falls onto the back, so it hangs from the body rather than
+  // turning with the head.
+  const pn = head.children.find(o => o.userData.panel);
+  if (pn) { head.remove(pn); pn.position.add(head.position); parent.add(pn); }
   return head;
 }
 
@@ -2613,15 +2772,23 @@ function buildRider(cfg, lod) {
   const shirt = cloth(cfg.shirt);
   const pants = cloth(cfg.pants || 0x3a3f4d);
   const shoe = lam(0x2a2420);
+  // A skirt or dress, sitting down, is the thighs in the skirt's colour with
+  // tights or bare legs below the knee.
+  const thighM = cfg.skirt ? cloth(cfg.skirt) : pants;
+  const shinM = cfg.skirt ? (cfg.legs ? cloth(cfg.legs) : skin) : pants;
+  const sleeve = cfg.cardigan ? cloth(cfg.cardigan) : shirt;
+  // Women are a touch narrower across the shoulders. A scale on the same
+  // geometry, so it batches with everyone else's torso.
+  const shW = cfg.fem ? 0.91 : 1, shX = cfg.fem ? 0.52 : 0.56;
   for (const side of [-1, 1]) {
-    const thigh = new THREE.Mesh(partG(0.32, 0.3, 0.88, 0.12, lod), pants);
+    const thigh = new THREE.Mesh(partG(0.32, 0.3, 0.88, 0.12, lod), thighM);
     thigh.position.set(side * 0.3, 1.42, 0.5); g.add(thigh);
   }
   const legs = [];
   for (const side of [-1, 1]) {
     const knee = new THREE.Group();
     knee.position.set(side * 0.3, 1.32, 0.86);
-    const shin = new THREE.Mesh(partG(0.27, 0.86, 0.27, 0.11, lod), pants);
+    const shin = new THREE.Mesh(partG(0.27, 0.86, 0.27, 0.11, lod), shinM);
     shin.position.set(0, -0.42, 0.08); shin.rotation.x = 0.2; knee.add(shin);
     const foot = new THREE.Mesh(partG(0.3, 0.17, 0.52, 0.08, lod && 2), shoe);
     foot.position.set(0, -0.86, 0.26); knee.add(foot);
@@ -2633,22 +2800,28 @@ function buildRider(cfg, lod) {
   upper.position.set(0, 1.45, 0);
   upper.userData.anim = true;
   const addU = (geo, mat, x, y, z, rx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y - 1.45, z); if (rx) m.rotation.x = rx; upper.add(m); return m; };
-  addU(partG(0.95, 1.05, 0.52, 0.2, lod), shirt, 0, 2.05, -0.12, -0.14);
+  addU(partG(0.95, 1.05, 0.52, 0.2, lod), shirt, 0, 2.05, -0.12, -0.14).scale.x = shW;
   if (cfg.vest) {
     // Sits just proud of the torso and stops short of the collar, so the tee
     // shows at the neck and the sleeves stay shirt-coloured.
-    addU(partG(1.03, 0.86, 0.58, 0.2, lod), cloth(cfg.vest), 0, 1.99, -0.13, -0.14);
+    addU(partG(1.03, 0.86, 0.58, 0.2, lod), cloth(cfg.vest), 0, 1.99, -0.13, -0.14).scale.x = shW;
     addU(BoxG(0.05, 0.8, 0.03), lam(0xb8bec4), 0, 1.99, 0.17, -0.14);
+  } else if (cfg.cardigan) {
+    // The vest's shape with sleeves to match, worn open: a strip of the top
+    // underneath shows down the front.
+    addU(partG(1.01, 1.06, 0.58, 0.2, lod), sleeve, 0, 2.05, -0.13, -0.14).scale.x = shW;
+    addU(BoxG(0.2, 0.92, 0.03), shirt, 0, 2.05, 0.17, -0.14);
   }
   if (cfg.tie) addU(BoxG(0.14, 0.62, 0.05), lam(cfg.tie), 0, 2.08, 0.15, -0.14);
   addU(CylG(0.13, 0.15, 0.22, lod ? 8 : 10), skin, 0, 2.64, -0.05);
   const arms = [];
   for (const s of [-1, 1]) {
-    arms.push(limb(upper, new THREE.Vector3(s * 0.56, 2.42 - 1.45, -0.08),
-                          new THREE.Vector3(s * 0.8, 1.66 - 1.45, 0.3), 0.22, shirt, skin, lod));
+    arms.push(limb(upper, new THREE.Vector3(s * shX, 2.42 - 1.45, -0.08),
+                          new THREE.Vector3(s * (shX + 0.24), 1.66 - 1.45, 0.3), 0.22, sleeve, skin, lod));
   }
   g.userData.arms = arms;
   g.userData.head = personHead(upper, cfg, 2.9 - 1.45, -0.02, lod);
+
   g.add(upper);
   g.userData.upper = upper;
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -2679,12 +2852,16 @@ function buildStanding(cfg, pose, lod) {
   const shirt = cloth(cfg.shirt);
   const pants = cloth(cfg.pants || 0x3a3f4d);
   const shoe = lam(0x2a2420);
+  const skirt = cfg.skirt ? cloth(cfg.skirt) : null;
+  const legM = skirt ? (cfg.legs ? cloth(cfg.legs) : skin) : pants;
+  const sleeve = cfg.cardigan ? cloth(cfg.cardigan) : shirt;
+  const shW = cfg.fem ? 0.91 : 1, shX = cfg.fem ? 0.52 : 0.56;
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
   // Legs hang from the hip so a walk is a rotation, the way the racer's knees are.
   const legs = [];
   for (const s of [-1, 1]) {
     const hip = new THREE.Group(); hip.position.set(s * 0.22, 1.5, 0);
-    const leg = new THREE.Mesh(partG(0.31, 1.42, 0.33, 0.12, lod), pants); leg.position.y = -0.72; hip.add(leg);
+    const leg = new THREE.Mesh(partG(0.31, 1.42, 0.33, 0.12, lod), legM); leg.position.y = -0.72; hip.add(leg);
     const foot = new THREE.Mesh(partG(0.3, 0.17, 0.52, 0.08, lod && 2), shoe); foot.position.set(0, -1.415, 0.1); hip.add(foot);
     hip.userData.anim = true;
     g.add(hip); legs.push(hip);
@@ -2692,18 +2869,26 @@ function buildStanding(cfg, pose, lod) {
   // Hips in the trouser colour, rounded like everything else, closing the gap
   // between the legs and the shirt. (This used to be a hard dark belt box that
   // stuck out past the rounded body as a slab.)
-  add(partG(0.86, 0.34, 0.42, 0.14, lod), pants, 0, 1.55, 0);
-  add(partG(0.95, 1.05, 0.5, 0.2, lod), shirt, 0, 2.12, 0);
+  add(partG(0.86, 0.34, 0.42, 0.14, lod), skirt || pants, 0, 1.55, 0);
+  if (skirt) {
+    // A flared tube from the hips to just above the knee. The legs swing inside
+    // it when walking, and at a walk's stride they stay under the hem.
+    add(CylG(0.45, 0.56, 0.66, lod === 2 ? 8 : lod ? 10 : 14), skirt, 0, 1.2, 0);
+  }
+  add(partG(0.95, 1.05, 0.5, 0.2, lod), shirt, 0, 2.12, 0).scale.x = shW;
   if (cfg.vest) {
-    add(partG(1.03, 0.86, 0.56, 0.2, lod), cloth(cfg.vest), 0, 2.05, 0);
+    add(partG(1.03, 0.86, 0.56, 0.2, lod), cloth(cfg.vest), 0, 2.05, 0).scale.x = shW;
     add(BoxG(0.05, 0.8, 0.03), lam(0xb8bec4), 0, 2.05, 0.28);
+  } else if (cfg.cardigan) {
+    add(partG(1.01, 1.06, 0.56, 0.2, lod), sleeve, 0, 2.12, 0).scale.x = shW;
+    add(BoxG(0.2, 0.92, 0.03), shirt, 0, 2.12, 0.28);
   }
   if (cfg.tie) add(BoxG(0.14, 0.7, 0.05), lam(cfg.tie), 0, 2.2, 0.26);
   add(CylG(0.13, 0.15, 0.22, lod ? 8 : 10), skin, 0, 2.71, 0);
   const arms = [];
   for (const s of [-1, 1]) {
-    arms.push(limb(g, new THREE.Vector3(s * 0.56, 2.5, 0),
-                      new THREE.Vector3(s * 0.66, 1.62, 0.04), 0.22, shirt, skin, lod));
+    arms.push(limb(g, new THREE.Vector3(s * shX, 2.5, 0),
+                      new THREE.Vector3(s * (shX + 0.1), 1.62, 0.04), 0.22, sleeve, skin, lod));
   }
   const P = ARM_POSES[pose] || ARM_POSES.stand;
   arms[0].rotation.set(P[0], 0, P[1]); arms[1].rotation.set(P[2], 0, P[3]);
@@ -6018,10 +6203,17 @@ const DRILL_PARTS = [
   { key: 'legs',  geo: () => RBoxG(0.31, 1.42, 0.33, 0.12, 3), mat: () => cloth(0x3a3f4d), per: 2 },
   { key: 'shoes', geo: () => BoxG(0.3, 0.17, 0.52),          mat: () => lam(0x2a2420),   per: 2 },
   { key: 'belt',  geo: () => RBoxG(0.86, 0.34, 0.42, 0.14, 3), mat: () => cloth(0x3a3f4d), per: 1 },
-  { key: 'hands', geo: () => SphG(0.115, 6, 4),              mat: () => lam(DEFAULT_SKIN), per: 2 },
-  { key: 'neck',  geo: () => CylG(0.13, 0.15, 0.22, 8),      mat: () => lam(DEFAULT_SKIN), per: 1 },
-  { key: 'head',  geo: () => SphG(0.31, 12, 9),              mat: () => faceMat({}),     per: 1 },
-  { key: 'hair',  geo: () => SphG(0.31 * 1.09, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), mat: () => lam(0x3a2a1a), per: 1 }
+  // Skin and hair are white here and coloured per person (instanceColor), so a
+  // mixed crowd is still one draw per part.
+  { key: 'hands', geo: () => SphG(0.115, 6, 4),              mat: () => lam(0xffffff), per: 2, tint: 'skin' },
+  { key: 'neck',  geo: () => CylG(0.13, 0.15, 0.22, 8),      mat: () => lam(0xffffff), per: 1, tint: 'skin' },
+  { key: 'head',  geo: () => SphG(0.31, 12, 9),              mat: () => faceMat({ skin: 0xffffff }), per: 1, tint: 'skin' },
+  { key: 'headF', geo: () => SphG(0.31, 12, 9),              mat: () => faceMat({ skin: 0xffffff, fem: true }), per: 1, tint: 'skin' },
+  { key: 'hair',  geo: () => SphG(0.31 * 1.09, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), mat: () => lam(0xffffff), per: 1, tint: 'hair' },
+  // The women's hair: the shell that frames the face, and a bun.
+  { key: 'shell', geo: () => SphG(0.31 * 1.1, 12, 5, Math.PI / 2 + HAIR_OPEN / 2, Math.PI * 2 - HAIR_OPEN, Math.PI * 0.3, Math.PI * 0.42),
+    mat: () => lam(0xffffff), per: 1, tint: 'hair' },
+  { key: 'knot',  geo: () => SphG(0.15, 8, 6),               mat: () => lam(0xffffff), per: 1, tint: 'hair' }
 ];
 
 function makeDrillCrowd(n) {
@@ -6035,7 +6227,16 @@ function makeDrillCrowd(n) {
     g.add(m);
     return m;
   };
-  for (const p of DRILL_PARTS) parts[p.key] = fit(new THREE.InstancedMesh(p.geo(), p.mat(), n * p.per));
+  // Every other person is a woman. Skin and hair colours drawn per person.
+  const people = Array.from({ length: n }, (_, k) => ({ fem: k % 2 === 1,
+    skin: SKIN_TONES[Math.floor(Math.random() * SKIN_TONES.length)],
+    hair: HAIR_COLOURS[Math.floor(Math.random() * HAIR_COLOURS.length)] }));
+  for (const p of DRILL_PARTS) {
+    const im = parts[p.key] = fit(new THREE.InstancedMesh(p.geo(), p.mat(), n * p.per));
+    const cols = [];
+    for (let k = 0; k < n; k++) for (let j = 0; j < p.per; j++) cols.push(people[k][p.tint]);
+    applyTints(im, cols);
+  }
   // Torso and arms take the shirt colour, so they split by colour rather than
   // by part. Two shirts, two of each.
   const counts = [half, n - half];
@@ -6044,7 +6245,7 @@ function makeDrillCrowd(n) {
     parts['torso' + s] = fit(new THREE.InstancedMesh(RBoxG(0.95, 1.05, 0.5, 0.2, 3), shirt, counts[s]));
     parts['arms' + s] = fit(new THREE.InstancedMesh(RBoxG(0.22, 0.89, 0.22, 0.1, 3), shirt, counts[s] * 2));
   }
-  return { group: g, parts, half };
+  return { group: g, parts, half, people };
 }
 
 function triggerFireDrill(p) {
@@ -6090,8 +6291,10 @@ function triggerFireDrill(p) {
   const OFF = {
     belt: fixed([0, 1.55, 0]), torso: fixed([0, 2.12, 0]),
     neck: fixed([0, 2.71, 0]), head: fixed([0, 2.98, 0]),
-    hair: fixed([0, 2.98, -0.01]).multiply(new THREE.Matrix4().makeRotationX(-0.55))
+    hair: fixed([0, 2.98, -0.01]).multiply(new THREE.Matrix4().makeRotationX(-0.55)),
+    shell: fixed([0, 2.98, 0]), knot: fixed([0, 3.18, -0.24])
   };
+  const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
   // Hips and shoulders are pivots, so those offsets are built per frame from the
   // swing angle rather than baked.
   // Shoes and hands hang off the same pivots as the leg and arm they belong to,
@@ -6115,7 +6318,7 @@ function triggerFireDrill(p) {
       alarmT -= dt;
       if (alarmT <= 0 && life > 2) { alarmT = 1.4; Sound.alarm(); }
 
-      const idx = { legs: 0, shoes: 0, belt: 0, hands: 0, neck: 0, head: 0, hair: 0, torso0: 0, torso1: 0, arms0: 0, arms1: 0 };
+      const idx = { legs: 0, shoes: 0, belt: 0, hands: 0, neck: 0, head: 0, headF: 0, hair: 0, shell: 0, knot: 0, torso0: 0, torso1: 0, arms0: 0, arms1: 0 };
       const put = (key, m) => crowd.parts[key].setMatrixAt(idx[key]++, m);
 
       for (let k = 0; k < walkers.length; k++) {
@@ -6148,8 +6351,15 @@ function triggerFireDrill(p) {
         put('belt', OUT.multiplyMatrices(BASE, OFF.belt).clone());
         put('torso' + shirt, OUT.multiplyMatrices(BASE, OFF.torso).clone());
         put('neck', OUT.multiplyMatrices(BASE, OFF.neck).clone());
-        put('head', OUT.multiplyMatrices(BASE, OFF.head).clone());
+        // Everyone fills a slot in every part, so instance k is always person k
+        // and their colours line up; the parts a person doesn't have are
+        // scaled to nothing.
+        const fem = crowd.people[k].fem;
+        put('head', fem ? GONE : OUT.multiplyMatrices(BASE, OFF.head).clone());
+        put('headF', fem ? OUT.multiplyMatrices(BASE, OFF.head).clone() : GONE);
         put('hair', OUT.multiplyMatrices(BASE, OFF.hair).clone());
+        put('shell', fem ? OUT.multiplyMatrices(BASE, OFF.shell).clone() : GONE);
+        put('knot', fem ? OUT.multiplyMatrices(BASE, OFF.knot).clone() : GONE);
 
         // Once someone is clear of the track they stop being an obstacle, so the
         // scan does not carry fourteen people who are already in the car park.
@@ -8095,8 +8305,8 @@ function buildRaceNow() {
   for (let i = 0; i < RIVALS; i++) {
     const ck = chairKeys[Math.floor(Math.random() * chairKeys.length)];
     const charKey = charKeys[i % charKeys.length];
-    const r = makeRacer(ck, CHARACTERS[charKey], false, i + 1, charKey);
-    r.name = aiNames[i];
+    const r = makeRacer(ck, rivalCfg(charKey, aiNames[i].fem), false, i + 1, charKey);
+    r.name = aiNames[i].name;
     racers.push(r);
   }
   playerIdx = 0;
@@ -8202,7 +8412,7 @@ function updatePapers(dt) {
 }
 
 // ---------- pedestrians crossing the track ----------
-const JANITOR_CFGS = SPECTATORS.filter(c => c.janitor);
+const JANITOR_CFGS = SPECTATORS.concat(WOMEN_OUTFITS).filter(c => c.janitor);
 function setupCrossers() {
   crossers = [];
   // People walk between buildings all day on a campus. An office corridor mid-race
@@ -8640,6 +8850,12 @@ function animateRider(r, dt) {
     const accNod = Math.max(-0.14, Math.min(0.14, -r._acc * 0.003));
     head.rotation.x = springTo(S, 'hx', hx + accNod, 1.9, 0.34, dt);
     head.rotation.z = springTo(S, 'hz', hz + r._turn * 0.09, 1.9, 0.38, dt);
+    // A ponytail trails in the wind with speed and swings out of the turns.
+    const pony = head.userData.pony;
+    if (pony) {
+      pony.rotation.x = pony.userData.rx + springTo(S, 'px', Math.min(0.75, spd * 0.018) - head.rotation.x, 2.6, 0.3, dt);
+      pony.rotation.z = springTo(S, 'pz', r._turn * 0.6 - head.rotation.z * 1.5, 2.6, 0.28, dt);
+    }
     // ---- face ----
     let expr = 'smile';
     if (r.finished) expr = r.place === 1 ? 'win' : lastPlace ? 'lose' : 'smile';
