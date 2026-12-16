@@ -640,6 +640,13 @@
   .nameRow { margin:14px 0 4px; }
   .nameInput { font:inherit; font-stretch:100%; font-weight:600; font-size:17px; letter-spacing:0; color:#fbf3e8; background:rgba(28,28,31,.72);
     border:2px solid rgba(224,122,79,.55); padding:11px 15px; width:min(300px,70vw); outline:none; }
+  /* The default name ("Employee 12743") read as a fixed label, not a field.
+     A pencil inside the box says it can be changed. */
+  .nameField { display:inline-block; position:relative; max-width:100%; cursor:text; }
+  .nameField .nameInput { padding-right:44px; }
+  .nameEdit { position:absolute; right:13px; top:50%; width:20px; height:20px; transform:translateY(-50%);
+    color:#c9b9a6; pointer-events:none; transition:color .15s; }
+  .nameField:hover .nameEdit, .nameInput:focus + .nameEdit { color:#ffcf6b; }
   .nameInput::placeholder { color:#b3a79a; letter-spacing:.5px; }
   .nameInput:focus { border-color:#ffcf6b; background:rgba(28,28,31,.9); }
   .titleBtns { display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
@@ -968,6 +975,7 @@
        different widths stacked up read as ragged rather than as a menu. */
     .nameRow { width:min(490px,100%); margin:12px auto 4px; }
     .nameInput { width:100%; }
+    .nameField { display:block; }
     .joinRow { align-items:center; margin:12px auto 0; }
     .tagline { margin:12px auto 0; }
     /* Pinned to the bottom right of the viewport, which on a narrow screen is
@@ -988,6 +996,8 @@
     #start.title { padding-top:calc(12px + var(--sat)); padding-bottom:calc(14px + var(--sab)); }
     .nameRow { margin:8px 0 2px; }
     .nameInput { font-size:15px; padding:8px 12px; }
+    .nameField .nameInput { padding-right:38px; }
+    .nameEdit { right:11px; width:17px; height:17px; }
     /* The two ways to play keep a full-width row each; the two reference items
        share one. That is a whole button row of height back. */
     .titleBtns { display:grid; grid-template-columns:1fr 1fr; column-gap:12px; row-gap:7px; margin-top:8px; }
@@ -1170,7 +1180,7 @@
 <div id="start" class="screen title">
   <div class="titleInner">
     <img id="titleLogo" class="titleLogo" alt="Chair Chase">
-    <div class="nameRow"><input id="playerName" class="nameInput" type="text" maxlength="14" placeholder="Your name" autocomplete="off" spellcheck="false"></div>
+    <div class="nameRow"><label class="nameField" title="Tap to change your name"><input id="playerName" class="nameInput" type="text" maxlength="14" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name, tap to change it"><svg class="nameEdit" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.2 4.6 L19.4 8.8 L8.6 19.6 L3.6 20.4 L4.4 15.4 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.8 7 L17 11.2" stroke="currentColor" stroke-width="2.2"/></svg></label></div>
     <div class="titleBtns">
       <button class="go" id="startBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg></span>Start</button>
       <button class="go netGo" id="netBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" aria-hidden="true"><circle cx="8.6" cy="6.6" r="3.4" fill="currentColor"/><path d="M2.4 20.5 C2.4 15.6 5.2 13.2 8.6 13.2 C12 13.2 14.8 15.6 14.8 20.5 Z" fill="currentColor"/><circle cx="18" cy="8.4" r="2.7" fill="currentColor" opacity=".62"/><path d="M14.2 20.5 C14.2 16.6 15.9 14.8 18 14.8 C20.1 14.8 21.8 16.6 21.8 20.5 Z" fill="currentColor" opacity=".62"/></svg></span>Race a colleague</button>
@@ -1178,7 +1188,7 @@
       <button class="go alt" id="aboutBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="10.7" y="10" width="2.6" height="8" fill="currentColor"/><rect x="10.7" y="5.6" width="2.6" height="2.8" fill="currentColor"/></svg></span>About</button>
     </div>
     <div class="joinRow">
-      <button class="joinLink" id="joinToggle">Received a code? Get started here.</button>
+      <button class="joinLink" id="joinToggle">Received a game code from a colleague? <span style="white-space:nowrap">Get started here.</span></button>
       <div class="joinOpen hidden" id="joinOpen">
         <input id="joinCode" class="codeInput" type="text" maxlength="40" placeholder="CODE"
                autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">
@@ -13084,6 +13094,11 @@ function boardDelta(above, mine) {
 const nameInput = document.getElementById('playerName');
 nameInput.value = Leaderboard.getName();
 nameInput.addEventListener('input', () => Leaderboard.setName(cleanName(nameInput.value)));
+// Selecting the whole default name on focus makes replacing it one step.
+let nameJustFocused = false;
+nameInput.addEventListener('focus', () => { nameInput.select(); nameJustFocused = true; });
+// The click that focused the field would otherwise drop the selection on release.
+nameInput.addEventListener('mouseup', e => { if (nameJustFocused) e.preventDefault(); nameJustFocused = false; });
 nameInput.addEventListener('keydown', e => { if (e.code === 'Enter') document.getElementById('startBtn').click(); });
 
 document.getElementById('boardBtn').onclick = () => { Sound.unlock(); Sound.click(); showBoard(); };
