@@ -1753,6 +1753,15 @@ const Sound = (() => {
         crowdGain.gain.linearRampToValueAtTime(raceMode ? 0.03 : 0, t + 1.3);
       } catch (e) {}
     },
+    // Taking the lead on the throne: a short brass call.
+    fanfare() {
+      if (!ready) return;
+      try {
+        const t = Tone.now();
+        [['G4', 0], ['G4', 0.11], ['G4', 0.22], ['C5', 0.36]].forEach(([n, d]) => lead.triggerAttackRelease(n, '16n', t + d, 0.9));
+        chords.triggerAttackRelease(['C4', 'E4', 'G4', 'C5'], '4n', t + 0.36, 0.45);
+      } catch (e) {}
+    },
     finish(win) {
       if (!ready) return;
       try {
@@ -1918,8 +1927,17 @@ const CHAIRS = {
   // handles beautifully. The catch is the copilot: once a race it takes the
   // wheel for 4 seconds (see COPILOT). Appended last on purpose: online kits
   // send the chair as its index in this object, so never reorder it.
-  copilot:    { name:'AI Copilot Chair', desc:'Hovers. Once a race, it drives itself', color:0x3fd2dc, maxSpeed:44.5, accel:30, steer:2.5, grip:0.82, hover:true }
+  copilot:    { name:'AI Copilot Chair', desc:'Hovers. Once a race, it drives itself', color:0x3fd2dc, maxSpeed:44.5, accel:30, steer:2.5, grip:0.82, hover:true },
+  // The Stapler Throne. A stone plinth down to the floor hides whatever it rolls
+  // on, so it glides rather than rattles. Heaviest seat in the game: slowest off
+  // the line and wide in the bends, but it holds a high top speed and mass makes
+  // bumps from other chairs barely move it (see chairMass). Appended last for the
+  // same reason as the copilot: online kits send this object's index.
+  throne:     { name:'Stapler Throne', desc:'Slow to start, wide in the bends, impossible to shove', color:0x8e2330, maxSpeed:46.5, accel:22, steer:1.7, grip:0.6, mass:2.4, glide:true, menuScale:0.64, camLift:0.4 }
 };
+// Menu order only. New chairs sit among the old ones rather than trailing at
+// the end; online code still uses Object.keys(CHAIRS), which must never reorder.
+const CHAIR_MENU = ['gaming', 'copilot', 'ergo', 'folding', 'throne', 'wheelchair', 'boardroom'];
 // The copilot takeover. Once per race, somewhere between the first and the last
 // lap, the chair steers itself for DUR seconds. A coin flip decides how that
 // goes: a clean racing line with a little extra pace, or a hallucination that
@@ -1976,7 +1994,9 @@ const speedMod = r => ((abilityOf(r) || {}).speed || 1) * (r.slowT > 0 ? 0.86 : 
   * (r.takeT > 0 ? 1 + ABILITIES.ceo.drain : 1) * (r.drainT > 0 ? 1 - ABILITIES.ceo.drain : 1)
   * (r.cpT > 0 ? (r.cpGood ? COPILOT.goodSpeed : COPILOT.badSpeed) : 1);
 const abilityOf = r => (r && r.abilityT > 0) ? ABILITIES[r.charKey] : null;
-const abilityMass = r => { const a = abilityOf(r); return (a && a.mass) || 1; };
+const abilityMass = r => { const a = abilityOf(r); return ((a && a.mass) || 1) * chairMass(r); };
+// A chair's own weight, separate from abilities. Only the throne has one.
+const chairMass = r => (r && r.stats && r.stats.mass) || 1;
 
 // The wardrobe. Every outfit is drawn from this one palette, so any crowd,
 // grid or desk row reads as one well-dressed office rather than random colours:
@@ -4112,6 +4132,120 @@ function copilotPoolMat() {
   return (copilotPoolMat.m = m);
 }
 
+// throne: the Stapler Throne. An office parody of a seat of power: a stepped
+// stone plinth that reaches the floor (no wheels to be seen, it just slides), a
+// red velvet seat, armrests of bundled rulers ending in stapler claws, and a
+// tall fan of fused office blades behind - letter openers, rulers, scissors and
+// paper spikes - with a ring of staplers welded round its root. A brass plate on
+// the front reads Regional Manager; the back, which the chase camera watches
+// all race, says World's Best Boss.
+function thronePlateMat(text) {
+  return matWith('thp' + text, () => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 56;
+    const x = c.getContext('2d');
+    const gr = x.createLinearGradient(0, 0, 0, 56);
+    gr.addColorStop(0, '#f2c86a'); gr.addColorStop(0.5, '#d9a545'); gr.addColorStop(1, '#a8772c');
+    x.fillStyle = gr; x.fillRect(0, 0, 256, 56);
+    x.strokeStyle = 'rgba(70,40,10,.6)'; x.lineWidth = 3; x.strokeRect(5, 5, 246, 46);
+    x.fillStyle = '#3b240c'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    let fs = 26; do { x.font = 'bold ' + fs + 'px Georgia, serif'; fs--; } while (x.measureText(text).width > 222 && fs > 10);
+    x.fillText(text, 128, 30);
+    return new THREE.CanvasTexture(c);
+  });
+}
+function addStapler(g, x, y, z, ry, rz, top, dark) {
+  const s = new THREE.Group(); s.position.set(x, y, z); s.rotation.set(0, ry || 0, rz || 0);
+  const b = new THREE.Mesh(RBoxG(0.56, 0.08, 0.17, 0.03), dark); s.add(b);
+  const t = new THREE.Mesh(RBoxG(0.5, 0.11, 0.15, 0.045), top); t.position.set(0.03, 0.1, 0); t.rotation.z = 0.08; s.add(t);
+  g.add(s); return s;
+}
+function buildStaplerThrone(g) {
+  const stoneA = matWith('stn0x8a8680', () => feltTexture(0x8a8680)), stoneB = matWith('stn0x6f6b65', () => feltTexture(0x6f6b65));
+  const velvet = cloth(0x7d1d28), iron = metal(0x3e4047), steel = metal(0xc3c8cf), brass = metal(0xd9a545);
+  const ruler = wood(0xd8b24c), red = lam(0xb3262b), black = lam(0x1f2025);
+
+  // the plinth, three steps down to the floor
+  const s1 = new THREE.Mesh(RBoxG(2.3, 0.3, 2.3, 0.05), stoneB); s1.position.y = 0.15; g.add(s1);
+  const s2 = new THREE.Mesh(RBoxG(2.0, 0.42, 2.0, 0.06), stoneA); s2.position.y = 0.51; g.add(s2);
+  const s3 = new THREE.Mesh(RBoxG(1.72, 0.42, 1.68, 0.06), stoneB); s3.position.y = 0.93; g.add(s3);
+  // iron corner caps on the bottom step, where the sparks come from
+  for (const cx of [-1, 1]) for (const cz of [-1, 1]) {
+    const cap = new THREE.Mesh(BoxG(0.26, 0.32, 0.26), iron); cap.position.set(cx * 1.06, 0.16, cz * 1.06); g.add(cap);
+  }
+  // the plates: Regional Manager on the front, World's Best Boss on the back
+  // Front plate on the bottom step, below where the rider's feet rest.
+  for (const [y, z, ry, txt] of [[0.16, 1.15, 0, 'REGIONAL MANAGER'], [0.52, -1.0, Math.PI, "WORLD'S BEST BOSS"]]) {
+    const fr = new THREE.Mesh(RBoxG(1.24, 0.25, 0.04, 0.015), brass); fr.position.set(0, y, z); g.add(fr);
+    const pl = new THREE.Mesh(PlaneG(1.14, 0.2), thronePlateMat(txt));
+    pl.position.set(0, y, z + Math.sign(z) * 0.025); pl.rotation.y = ry; g.add(pl);
+  }
+
+  // the seat
+  const seat = new THREE.Mesh(RBoxG(1.52, 0.24, 1.42, 0.1), velvet); seat.position.set(0, 1.25, 0.04); g.add(seat);
+  const piping = new THREE.Mesh(RBoxG(1.58, 0.06, 1.48, 0.03), brass); piping.position.set(0, 1.15, 0.04); g.add(piping);
+
+  // the backrest: velvet on an iron slab
+  const slab = new THREE.Mesh(RBoxG(1.6, 1.5, 0.18, 0.05), iron); slab.position.set(0, 1.97, -0.82); slab.rotation.x = -0.06; g.add(slab);
+  const pad = new THREE.Mesh(RBoxG(1.32, 1.25, 0.18, 0.09), velvet); pad.position.set(0, 1.95, -0.68); pad.rotation.x = -0.06; g.add(pad);
+
+  // the fan of blades, radiating from behind the rider's shoulders. It opens in
+  // a V with nothing straight up the middle: the rider's head sits in the notch,
+  // and the chase camera can still see the road over it.
+  const O = new THREE.Vector3(0, 1.7, -0.96), N = 16;
+  const kinds = ['opener', 'ruler', 'scissors', 'opener', 'spike', 'ruler', 'opener', 'scissors'];
+  for (let i = 0; i < N; i++) {
+    const side = i < N / 2 ? -1 : 1, k = i < N / 2 ? N / 2 - 1 - i : i - N / 2;   // 0 = innermost
+    const a = side * (0.36 + k / (N / 2 - 1) * 1.0);
+    const L = 2.75 - k * 0.17 + ((i * 7) % 3) * 0.14;
+    const kind = kinds[(i * 5) % kinds.length];
+    const arm = new THREE.Group(); arm.position.copy(O); arm.position.z -= (i % 2) * 0.07; arm.rotation.z = -a; g.add(arm);
+    const len = L - 0.45, mid = 0.45 + len / 2;
+    if (kind === 'opener') {
+      const bl = new THREE.Mesh(CylG(0, 0.1, len, 4), steel); bl.position.y = mid; bl.scale.z = 0.3; arm.add(bl);
+      const hilt = new THREE.Mesh(BoxG(0.24, 0.05, 0.07), brass); hilt.position.y = 0.5; arm.add(hilt);
+    } else if (kind === 'ruler') {
+      const r = new THREE.Mesh(BoxG(0.17, len, 0.035), ruler); r.position.y = mid; arm.add(r);
+      const tip = new THREE.Mesh(CylG(0, 0.085, 0.2, 4), ruler); tip.position.y = mid + len / 2 + 0.1; tip.scale.z = 0.25; arm.add(tip);
+    } else if (kind === 'scissors') {
+      for (const sk of [-1, 1]) {
+        const bl = new THREE.Mesh(CylG(0, 0.07, len * 0.85, 4), steel);
+        bl.position.set(sk * 0.05, 0.45 + len * 0.425, 0); bl.rotation.z = sk * -0.05; bl.scale.z = 0.3; arm.add(bl);
+      }
+      const pin = new THREE.Mesh(CylG(0.04, 0.04, 0.1, 8), black); pin.rotation.x = Math.PI / 2; pin.position.y = 0.6; arm.add(pin);
+    } else {
+      const rod = new THREE.Mesh(CylG(0.012, 0.035, len, 6), iron); rod.position.y = mid; arm.add(rod);
+      for (let k = 0; k < 3; k++) {   // a few skewered memos
+        const memo = new THREE.Mesh(BoxG(0.24, 0.01, 0.24), lam(0xf3ecd8)); memo.position.y = 0.55 + k * 0.05; memo.rotation.y = k * 0.7; arm.add(memo);
+      }
+    }
+  }
+  // a ring of staplers welded round the root of the fan
+  for (let i = 0; i < 8; i++) {
+    const a = (i < 4 ? -1 : 1) * (0.42 + (i < 4 ? 3 - i : i - 4) / 3 * 1.0), rad = 0.9;
+    addStapler(g, O.x + Math.sin(a) * rad, O.y + Math.cos(a) * rad, -1.06 - (i % 2) * 0.05, 0, -a + Math.PI / 2, i % 3 === 1 ? black : red, i % 3 === 1 ? red : black);
+  }
+  // and a heap of them on the shoulders of the slab
+  for (const sx of [-1, 1]) {
+    addStapler(g, sx * 0.66, 2.76, -0.88, sx * 0.4, sx * 0.25, red, black);
+    addStapler(g, sx * 0.58, 2.88, -0.98, -sx * 0.5, -sx * 0.15, black, red);
+  }
+
+  // armrests: bundles of rulers, banded in brass, with stapler claws at the front
+  for (const sx of [-1, 1]) {
+    const post = new THREE.Mesh(RBoxG(0.28, 0.42, 0.34, 0.05), iron); post.position.set(sx * 0.86, 1.34, -0.25); g.add(post);
+    for (let k = 0; k < 3; k++) {
+      const r = new THREE.Mesh(BoxG(0.2, 0.035, 1.22), k === 1 ? steel : ruler);
+      r.position.set(sx * (0.86 + (k - 1) * 0.02), 1.57 + k * 0.04, 0.05 + (k - 1) * 0.03); g.add(r);
+    }
+    for (const bz of [-0.35, 0.3]) { const band = new THREE.Mesh(BoxG(0.25, 0.17, 0.06), brass); band.position.set(sx * 0.86, 1.61, bz); g.add(band); }
+    const head = new THREE.Mesh(RBoxG(0.26, 0.16, 0.26, 0.05), red); head.position.set(sx * 0.86, 1.62, 0.72); g.add(head);
+    for (let k = -1; k <= 1; k++) {
+      const claw = new THREE.Mesh(CylG(0, 0.045, 0.3, 4), steel);
+      claw.position.set(sx * 0.86 + k * 0.08, 1.52, 0.9); claw.rotation.x = Math.PI / 2 + 0.6; g.add(claw);
+    }
+  }
+}
+
 function buildChair(spec, riderCfg) {
   const key = (typeof spec === 'string' && CHAIRS[spec]) ? spec : null;
   const color = key ? CHAIRS[key].color : (typeof spec === 'number' ? spec : 0x2a2c34);
@@ -4127,6 +4261,7 @@ function buildChair(spec, riderCfg) {
   else if (key === 'wheelchair') buildWheelchair(top, color);
   else if (key === 'boardroom') buildBoardroomChair(top, color, base);
   else if (key === 'copilot') buildCopilotChair(top, color, base);
+  else if (key === 'throne') buildStaplerThrone(top, color);
   else buildErgoChair(top, color, base);
   const ud = g.userData;
   ud.top = top; ud.base = base;
@@ -4514,7 +4649,7 @@ let netFlow = false;
 let particles = [], chevrons = [], elapsed = 0, frame = 0;
 let crowd = [], crossers = [], papers = [], startSheets = [];
 let finalLapShown = false, hintShown = false, lastCountShown = -1, lastResumeShown = -1;
-let hudPrevReady = false, hudLastLap = -1, hudLastRank = 0;
+let hudPrevReady = false, hudLastLap = -1, hudLastRank = 0, fanfareCd = 0;
 const input = { up:false, down:false, left:false, right:false, boost:false, ability:false, drift:false,
                 axisX:0, axisY:0 };
 // One reader for 'which way is the player asking to turn', so keys and stick agree.
@@ -5677,11 +5812,11 @@ function mapDiorama(key) {
 }
 
 const menuSteps = [
-  { title: 'Choose a chair', keys: Object.keys(CHAIRS),
+  { title: 'Choose a chair', keys: CHAIR_MENU,
     info: k => CHAIRS[k],
-    // The hover chair's backrest is a head taller than the rest, so it is shown
-    // a little smaller to keep it inside the frame.
-    build: k => { const c = buildChair(k, null); if (k !== 'copilot') return c; const w = new THREE.Group(); c.scale.setScalar(0.8); w.add(c); return w; },
+    // The hover chair and the throne stand a head taller than the rest, so they
+    // are shown a little smaller to keep them inside the frame.
+    build: k => { const c = buildChair(k, null); const sc = k === 'copilot' ? 0.8 : CHAIRS[k].menuScale; if (!sc) return c; const w = new THREE.Group(); c.scale.setScalar(sc); w.add(c); return w; },
     scale: 1.25,
     get: () => selChair, set: k => selChair = k },
   { title: 'Choose a character', keys: CHARACTER_MENU,
@@ -9839,7 +9974,7 @@ function buildRaceNow() {
   mode = 'race';
   lastCountShown = -1;
   lastResumeShown = -1;
-  hudPrevReady = false; hudLastLap = -1; hudLastRank = 0;
+  hudPrevReady = false; hudLastLap = -1; hudLastRank = 0; fanfareCd = 0;
   document.getElementById('speedFx').classList.remove('on');
   document.getElementById('abilityFlash').classList.remove('show');
   document.getElementById('hud').classList.remove('glitch');
@@ -10742,6 +10877,7 @@ function updateRacer(r, dt, controlsOn) {
   // long flat wall is a poor fit for the circle-based obstacle test.
   if (bounds) {
     const lim = 1.4, wk = (abil && abil.impact === 1) ? 1 : 0.45;
+    if (S.glide && Math.abs(r.speed) > 12 && (Math.abs(r.pos.x) > bounds.x - lim || Math.abs(r.pos.z) > bounds.z - lim)) throneClips(r);
     if (r.pos.x >  bounds.x - lim) { r.pos.x =  bounds.x - lim; r.speed *= wk; }
     else if (r.pos.x < -bounds.x + lim) { r.pos.x = -bounds.x + lim; r.speed *= wk; }
     if (r.pos.z >  bounds.z - lim) { r.pos.z =  bounds.z - lim; r.speed *= wk; }
@@ -10788,6 +10924,7 @@ function updateRacer(r, dt, controlsOn) {
       const wasFast = Math.abs(r.speed) > 12;
       if (o.userData.hr && r.hrCd <= 0) { r.hr++; r.hrCd = 0.7; }
       const keep = o.userData.soft ? 0.8 : 0.45;
+      if (S.glide && wasFast) throneClips(r);
       r.speed *= (abil && abil.impact) ? keep + (1 - keep) * abil.impact : keep;
       if (o.userData.crash && wasFast && r.crashCd <= 0 && !(abil && abil.impact === 1)) {
         spawnPapers(o.position.x, 1.8, o.position.z, 9);
@@ -10877,8 +11014,11 @@ function updateRacer(r, dt, controlsOn) {
         // two plumes off the loaded casters, thrown out to the side of the slide
         const sx = Math.cos(r.heading), sz = -Math.sin(r.heading);
         const off = Math.sign(r.slip) * 0.75;
-        spawnDust(bx + sx * off, bz + sz * off, true);
-        spawnDust(bx - sx * off * 0.5, bz - sz * off * 0.5, false);
+        if (S.glide) throneSparks(r, sx, sz);
+        else {
+          spawnDust(bx + sx * off, bz + sz * off, true);
+          spawnDust(bx - sx * off * 0.5, bz - sz * off * 0.5, false);
+        }
         r.dustT = 0.022;
       } else {
         spawnDust(bx, bz, r.boostT > 0);
@@ -10890,7 +11030,7 @@ function updateRacer(r, dt, controlsOn) {
   r.mesh.position.copy(r.pos);
   animateRider(r, dt);
   if (r.air) { const u = 1 - r.air.t / r.air.dur; r.mesh.position.y = r.pos.y + Math.sin(Math.PI * u) * r.air.H; }
-  else if (Math.abs(r.speed) > 5 && !S.hover) r.mesh.position.y = r.pos.y + Math.abs(Math.sin(elapsed * 13 + (r.gridSlot || 0))) * 0.045;
+  else if (Math.abs(r.speed) > 5 && !S.hover && !S.glide) r.mesh.position.y = r.pos.y + Math.abs(Math.sin(elapsed * 13 + (r.gridSlot || 0))) * 0.045;
   const hd = normAngle(r.dir - (r.lastDir === undefined ? r.dir : r.lastDir)) / Math.max(dt, 0.001);
   r.lastDir = r.dir;
   const rollT = Math.max(-0.13, Math.min(0.13, -hd * 0.045 * Math.min(Math.abs(r.speed) / 22, 1)));
@@ -10946,6 +11086,33 @@ function spawnShock(x, z, color) {
   const m = new THREE.Mesh(shockGeo(), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
   m.rotation.x = -Math.PI / 2; m.position.set(x, 0.08, z); scene.add(m);
   particles.push({ m, t: 0, life: 0.5, shock: true });
+}
+
+// ---------- the Stapler Throne ----------
+// Drifting scrapes the plinth's iron corners along the floor: sparks off the two
+// corners on the outside of the slide, instead of the casters' dust.
+function throneSparks(r, sx, sz) {
+  const fx = Math.sin(r.heading), fz = Math.cos(r.heading), side = Math.sign(r.slip) || 1;
+  for (const along of [-1.05, 1.05]) {
+    const x = r.pos.x + fx * along + sx * side * 1.05, z = r.pos.z + fz * along + sz * side * 1.05;
+    spawnBit(sparkGeo(), Math.random() < 0.5 ? 0xffd27a : 0xff9a3c, x, 0.12, z,
+      new THREE.Vector3(sx * side * (2 + Math.random() * 3) - fx * 3, 2 + Math.random() * 3, sz * side * (2 + Math.random() * 3) - fz * 3),
+      0.3 + Math.random() * 0.15, 16, 9);
+  }
+}
+// A hard knock shakes loose a shower of paper clips.
+let _clipGeo;
+const clipGeo = () => _clipGeo || (_clipGeo = new THREE.TorusGeometry(0.07, 0.016, 4, 8));
+function throneClips(r) {
+  if ((r.clipCd || 0) > elapsed) return;
+  r.clipCd = elapsed + 0.6;
+  for (let i = 0; i < 16; i++) {
+    const a = Math.random() * Math.PI * 2, v = 2.5 + Math.random() * 4;
+    const tint = [0xc9ced6, 0xc9ced6, 0xe85a4f, 0x4f9fe8, 0xf2c94c][i % 5];
+    spawnBit(clipGeo(), tint, r.pos.x, 1.6 + Math.random() * 1.2, r.pos.z,
+      new THREE.Vector3(Math.cos(a) * v, 3 + Math.random() * 4, Math.sin(a) * v), 0.9 + Math.random() * 0.4, 14, 12);
+  }
+  if (r.isPlayer) Sound.paper();
 }
 
 // One rig per racer: a ground aura everyone gets, plus whatever prop their
@@ -11581,6 +11748,11 @@ function updateHUD() {
     abilityBarEl.style.borderColor = (armed || running) ? ab.css : 'rgba(224,122,79,.4)';
     abilityNameEl.style.color = (armed || running) ? ab.css : '#f3e6d6';
   }
+  // The throne gets a fanfare every time it takes the lead, after the start.
+  if (!freeDrive && rank === 1 && hudLastRank > 1 && p.stats.glide && !p.finished && raceT > 2 && elapsed > fanfareCd) {
+    fanfareCd = elapsed + 6; Sound.fanfare();
+    flashAbility(null, 'All hail the Regional Manager', '#d9a545');
+  }
   if (!freeDrive && rank !== hudLastRank) { hudLastRank = rank; posWrapEl.classList.remove('pulse'); void posWrapEl.offsetWidth; posWrapEl.classList.add('pulse'); }
   const lapShown = Math.min(p.lap + 1, LAPS);
   if (!freeDrive && lapShown !== hudLastLap) { if (hudLastLap > 0 && lapShown < LAPS && !p.finished) Sound.beep(); hudLastLap = lapShown; }
@@ -12103,7 +12275,8 @@ function updateCamera(dt) {
     const fwd = new THREE.Vector3(Math.sin(camDir), 0, Math.cos(camDir));
     // raised chase cam, angled down over the chair so the head-top shows; dips/pulls in with speed
     const dist = 6.2 - speedK * 0.8;
-    const height = 3.9 - speedK * 0.45;
+    // A tall chair (the throne) lifts the camera a little so its back doesn't fill the view.
+    const height = 3.9 - speedK * 0.45 + (p.stats.camLift || 0);
     target = p.pos.clone().addScaledVector(fwd, -dist).add(new THREE.Vector3(0, height, 0));
     lookTarget = p.pos.clone().addScaledVector(fwd, 6).add(new THREE.Vector3(0, 2.35, 0));
     targetFov = 72 + speedK * 15 + (boosting ? 9 : 0);
@@ -14356,7 +14529,7 @@ function buildFreeDriveNow() {
   elapsed = 0; raceT = 0;
   raceBanked = true;                    // belt and braces; bankRun also refuses
   mode = 'race'; lastCountShown = -1; lastResumeShown = -1;
-  hudPrevReady = false; hudLastLap = -1; hudLastRank = 0;
+  hudPrevReady = false; hudLastLap = -1; hudLastRank = 0; fanfareCd = 0;
   glitchCd = 0; notifyCd = 0; hitFxT = 0;
   camInit = false;
   document.getElementById('pause').classList.add('hidden');
@@ -14435,7 +14608,7 @@ function buildNetRaceNow(race) {
   elapsed = 0; raceT = 0;
   raceBanked = true;              // a race against people is not a solo board run
   mode = 'race'; lastCountShown = -1; lastResumeShown = -1;
-  hudPrevReady = false; hudLastLap = -1; hudLastRank = 0;
+  hudPrevReady = false; hudLastLap = -1; hudLastRank = 0; fanfareCd = 0;
   glitchCd = 0; notifyCd = 0; hitFxT = 0;
   camInit = false;
   document.getElementById('pause').classList.add('hidden');
@@ -14585,7 +14758,7 @@ function buildSpectateNow(race) {
   paused = false; resumeT = 0; finalLapShown = true;
   elapsed = 0; raceT = 0; raceBanked = true;
   mode = 'race'; lastCountShown = -1; lastResumeShown = -1;
-  hudPrevReady = false; hudLastLap = -1; hudLastRank = 0;
+  hudPrevReady = false; hudLastLap = -1; hudLastRank = 0; fanfareCd = 0;
   glitchCd = 0; notifyCd = 0; hitFxT = 0;
   camInit = false;
   document.getElementById('pause').classList.add('hidden');
