@@ -2360,7 +2360,7 @@ const ORD_TXT = n => ['','1st','2nd','3rd','4th'][n] || n+'th';
 // Four of the seven characters you did not pick, on different people.
 const RIVALS = 4;
 const _lamCache = {};
-const lam = c => _lamCache[c] || (_lamCache[c] = new THREE.MeshLambertMaterial({ color: c }));
+const lam = c => _lamCache[c] || (_lamCache[c] = addGrit(new THREE.MeshLambertMaterial({ color: c })));
 
 // Self-lit surfaces (screens, neon, bulbs, boost trails, pickups). Colours are pushed
 // past 1.0 so they clear the bloom threshold while ordinary lit geometry stays under
@@ -2631,21 +2631,6 @@ function skyTexture(warm, sunset) {
   t.wrapS = THREE.RepeatWrapping;   // lets the sampler blend across the wrap point
   return t;
 }
-function grassTexture(hex) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = hex; g.fillRect(0, 0, 128, 128);
-  // mown stripes, the thing that actually makes turf read as maintained lawn
-  g.fillStyle = 'rgba(255,255,255,0.05)';
-  for (let x = 0; x < 128; x += 32) g.fillRect(x, 0, 16, 128);
-  for (let i = 0; i < 900; i++) {
-    g.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '255,255,255,0.05' : '0,0,0,0.05') + ')';
-    g.fillRect(Math.random() * 128, Math.random() * 128, 1, 2);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
 function carpetTexture(hex) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
@@ -2685,29 +2670,9 @@ function _noise(g, w, h, n, alpha) {
     g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
   }
 }
-function leatherTexture(hex) {
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-  g.fillStyle = hexCss(hex); g.fillRect(0, 0, 64, 64);
-  _noise(g, 64, 64, 320, 0.05);
-  g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 1.4; g.strokeRect(7, 7, 50, 50);
-  g.strokeStyle = 'rgba(255,255,255,.06)'; g.strokeRect(8, 8, 48, 48);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
-function meshTexture(hex) {
-  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
-  g.fillStyle = hexCss(hex); g.fillRect(0, 0, 32, 32);
-  g.fillStyle = 'rgba(0,0,0,.4)';
-  for (let y = 2; y < 32; y += 4) for (let x = 2; x < 32; x += 4) g.fillRect(x, y, 2, 2);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 5); return t;
-}
-function clothTexture(hex) {
-  const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d');
-  g.fillStyle = hexCss(hex); g.fillRect(0, 0, 48, 48);
-  _noise(g, 48, 48, 600, 0.045);
-  g.strokeStyle = 'rgba(0,0,0,.05)';
-  for (let i = 0; i < 48; i += 3) { g.beginPath(); g.moveTo(0, i); g.lineTo(48, i); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); return t;
-}
+function leatherTexture(hex) { return _surfTex(SURFACE.leather(_hexNum(hex))); }
+function meshTexture(hex) { const t = _surfTex(SURFACE.mesh(_hexNum(hex))); t.repeat.set(5, 5); return t; }
+function clothTexture(hex) { const t = _surfTex(SURFACE.cloth(_hexNum(hex))); t.repeat.set(2, 2); return t; }
 // Patterned cloth. Each pattern is one white texture shared by every colour:
 // the garment colour goes on the material (or, in a crowd, on the instance), so
 // a navy pinstripe and a grey pinstripe are the same texture. Colour multiplies
@@ -2798,25 +2763,8 @@ function clothAtlasMat() {
   m.customProgramCacheKey = () => 'clothAtlas';
   return (_clothAtlas = m);
 }
-function metalTexture(hex) {
-  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
-  g.fillStyle = hexCss(hex); g.fillRect(0, 0, 32, 32);
-  for (let i = 0; i < 46; i++) {
-    g.strokeStyle = 'rgba(' + (Math.random() < 0.5 ? '255,255,255' : '0,0,0') + ',' + (Math.random() * 0.13) + ')';
-    const x = Math.random() * 32; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 32); g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
-function woodTexture(hex) {
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-  g.fillStyle = hexCss(hex); g.fillRect(0, 0, 64, 64);
-  for (let i = 0; i < 13; i++) {
-    g.strokeStyle = 'rgba(0,0,0,' + (0.04 + Math.random() * 0.06) + ')'; g.lineWidth = 1 + Math.random() * 1.5;
-    const y = i * 5 + Math.random() * 2; g.beginPath(); g.moveTo(0, y);
-    for (let x = 0; x <= 64; x += 8) g.lineTo(x, y + Math.sin(x * 0.2 + i) * 1.4); g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
+function metalTexture(hex) { return _surfTex(SURFACE.metal(_hexNum(hex))); }
+function woodTexture(hex) { return _surfTex(SURFACE.wood(_hexNum(hex))); }
 function cardboardTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
   g.fillStyle = '#c49a5e'; g.fillRect(0, 0, 64, 64);
@@ -2825,11 +2773,347 @@ function cardboardTexture() {
   g.strokeStyle = 'rgba(0,0,0,.15)'; g.strokeRect(4, 4, 56, 56);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
-function feltTexture(hex) {
+function feltTexture(hex) { return _surfTex(SURFACE.felt(_hexNum(hex))); }
+// The old fine speckle, still right for modelling clay.
+function speckleTexture(hex) {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
   g.fillStyle = hexCss(hex); g.fillRect(0, 0, 64, 64);
   _noise(g, 64, 64, 1100, 0.06);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+
+// ---------- generated surfaces (Dec 2026) ----------
+// Every surface texture below is painted from layered noise at load, so the game
+// still ships no image files. They draw from their own little generator rather
+// than Math.random, which keeps them off the seeded world stream entirely: a
+// texture built (or already cached) on one machine and not the other can never
+// shift what gets built after it.
+function _srng(key) {
+  let s = 2166136261;
+  for (let i = 0; i < key.length; i++) s = Math.imul(s ^ key.charCodeAt(i), 16777619);
+  return () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 >>> 0) / 4294967296);
+}
+// Tileable value noise, n x n pixels, `cells` lattice cells across.
+function _vnoise(n, cells, R) {
+  const L = new Float32Array(cells * cells);
+  for (let i = 0; i < L.length; i++) L[i] = R();
+  const out = new Float32Array(n * n), s = t => t * t * (3 - 2 * t);
+  for (let y = 0; y < n; y++) {
+    const fy = y / n * cells, y0 = Math.floor(fy), ty = s(fy - y0), r0 = (y0 % cells) * cells, r1 = ((y0 + 1) % cells) * cells;
+    for (let x = 0; x < n; x++) {
+      const fx = x / n * cells, x0 = Math.floor(fx), tx = s(fx - x0), c0 = x0 % cells, c1 = (x0 + 1) % cells;
+      const top = L[r0 + c0] + (L[r0 + c1] - L[r0 + c0]) * tx, bot = L[r1 + c0] + (L[r1 + c1] - L[r1 + c0]) * tx;
+      out[y * n + x] = top + (bot - top) * ty;
+    }
+  }
+  return out;
+}
+// Octaves of the above: [[cells, weight], ...], normalised to 0..1.
+function _fbm(n, octs, key) {
+  const R = _srng(key), out = new Float32Array(n * n); let tot = 0;
+  for (const [cells, amp] of octs) { const v = _vnoise(n, cells, R); for (let i = 0; i < out.length; i++) out[i] += v[i] * amp; tot += amp; }
+  for (let i = 0; i < out.length; i++) out[i] /= tot;
+  return out;
+}
+const _rgb = h => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
+const _hexNum = h => typeof h === 'number' ? h : parseInt(String(h).replace('#', ''), 16);
+function _mixHex(a, b, t) {
+  const A = _rgb(a), B = _rgb(b);
+  return (Math.round(A[0] + (B[0] - A[0]) * t) << 16) | (Math.round(A[1] + (B[1] - A[1]) * t) << 8) | Math.round(A[2] + (B[2] - A[2]) * t);
+}
+// Fill a w x h canvas with `hex`, brightened and darkened by a noise field.
+// The field is n x n and tiles down the canvas if the canvas is taller.
+function _paintField(g, w, h, hex, f, n, amt) {
+  const im = g.createImageData(w, h), d = im.data, [r, gg, b] = _rgb(hex);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, k = 1 + (f[(y % n) * n + (x % n)] - 0.5) * amt;
+    d[i * 4] = Math.min(255, r * k); d[i * 4 + 1] = Math.min(255, gg * k); d[i * 4 + 2] = Math.min(255, b * k); d[i * 4 + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+}
+function _canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h || w; return [c, c.getContext('2d')]; }
+function _surfTex(c) {
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+const SURFACE = {
+  // Open Office: carpet tiles, pile striations quarter-turned from tile to tile.
+  carpet(hex) {
+    const n = 512, [c, g] = _canvas(n), R = _srng('carpet' + hex);
+    _paintField(g, n, n, hex, _fbm(n, [[16, 0.5], [64, 1], [128, 1.2]], 'carpet'), n, 0.16);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const x0 = i * 128, y0 = j * 128, v = (R() - 0.5) * 0.07, hor = (i + j) % 2 === 0;
+      g.fillStyle = v > 0 ? `rgba(255,250,240,${v})` : `rgba(40,25,10,${-v})`; g.fillRect(x0, y0, 128, 128);
+      for (let k = 0; k < 520; k++) {
+        const a = R() * 0.07; g.fillStyle = R() < 0.5 ? `rgba(60,40,20,${a})` : `rgba(255,245,225,${a})`;
+        const p = x0 + R() * 128, q = y0 + R() * 128, len = 6 + R() * 14;
+        if (hor) g.fillRect(p, q, len, 1); else g.fillRect(p, q, 1, len);
+      }
+      g.fillStyle = 'rgba(50,32,18,0.16)'; g.fillRect(x0, y0, 128, 1.2); g.fillRect(x0, y0, 1.2, 128);
+    }
+    return c;
+  },
+  // Warehouse slab and car park deck: power-floated concrete with trowel swirls,
+  // stains and a saw-cut joint.
+  concrete(hex) {
+    const n = 512, [c, g] = _canvas(n), R = _srng('concrete' + hex);
+    _paintField(g, n, n, hex, _fbm(n, [[4, 1], [16, 0.8], [64, 0.5], [256, 0.5]], 'concrete'), n, 0.26);
+    for (let k = 0; k < 120; k++) { g.strokeStyle = `rgba(255,255,255,${0.02 + R() * 0.03})`; g.lineWidth = 6 + R() * 10; g.beginPath(); g.arc(R() * n, R() * n, 20 + R() * 60, R() * 6, R() * 6 + 1.5); g.stroke(); }
+    for (let k = 0; k < 8; k++) { g.fillStyle = `rgba(40,35,30,${0.04 + R() * 0.06})`; g.beginPath(); g.ellipse(R() * n, R() * n, 10 + R() * 40, 8 + R() * 25, R() * 3, 0, 7); g.fill(); }
+    for (let k = 0; k < 3000; k++) { g.fillStyle = `rgba(${R() < 0.5 ? '0,0,0' : '255,255,255'},${R() * 0.12})`; g.fillRect(R() * n, R() * n, 1, 1); }
+    g.fillStyle = 'rgba(30,28,26,0.35)'; g.fillRect(0, 0, n, 2); g.fillRect(0, 0, 2, n);
+    return c;
+  },
+  // The Startup: sheet lino, a soft marbled fleck and welded seams.
+  lino(hex) {
+    const n = 512, [c, g] = _canvas(n), R = _srng('lino' + hex);
+    _paintField(g, n, n, hex, _fbm(n, [[4, 0.8], [16, 1], [128, 0.5]], 'lino'), n, 0.18);
+    for (let k = 0; k < 2600; k++) { g.fillStyle = `rgba(${R() < 0.5 ? '30,25,25' : '250,245,240'},${R() * 0.14})`; g.fillRect(R() * n, R() * n, 1 + R() * 2, 1); }
+    g.fillStyle = 'rgba(0,0,0,0.14)'; g.fillRect(0, 0, n, 1.5); g.fillRect(256, 0, 1.5, n);
+    return c;
+  },
+  // Rooftop: sandstone pavers, a little weathering, moss in the joints.
+  pavers(hex) {
+    const n = 512, [c, g] = _canvas(n), R = _srng('pavers' + hex);
+    _paintField(g, n, n, hex, _fbm(n, [[8, 0.6], [32, 1], [128, 0.8], [256, 0.6]], 'pavers'), n, 0.2);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const v = (R() - 0.5) * 0.12, x0 = i * 128, y0 = j * 128;
+      g.fillStyle = v > 0 ? `rgba(255,240,220,${v})` : `rgba(60,40,30,${-v})`; g.fillRect(x0, y0, 128, 128);
+      const gr = g.createLinearGradient(x0, y0, x0 + 128, y0 + 128);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(R(), `rgba(90,70,60,${0.04 + R() * 0.05})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(x0, y0, 128, 128);
+      for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(70,50,40,${0.1 + R() * 0.15})`; g.beginPath(); g.arc(x0 + R() * 128, y0 + R() * 128, 0.6 + R(), 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(255,245,230,0.16)'; g.fillRect(x0 + 2, y0 + 2, 124, 2); g.fillRect(x0 + 2, y0 + 2, 2, 124);
+      g.fillStyle = 'rgba(50,30,25,0.18)'; g.fillRect(x0 + 2, y0 + 124, 124, 2); g.fillRect(x0 + 124, y0 + 2, 2, 124);
+    }
+    g.fillStyle = 'rgba(70,58,52,0.55)';
+    for (let i = 0; i <= 4; i++) { g.fillRect(i * 128 - 2, 0, 4, n); g.fillRect(0, i * 128 - 2, n, 4); }
+    for (let k = 0; k < 160; k++) {
+      g.fillStyle = `rgba(110,130,70,${0.2 + R() * 0.3})`; const a = Math.floor(R() * 5) * 128, b = R() * n;
+      if (R() < 0.5) g.fillRect(a - 2, b, 4, 2 + R() * 6); else g.fillRect(b, a - 2, 2 + R() * 6, 4);
+    }
+    return c;
+  },
+  // AI Data Centre: anti-static raised-floor tiles, every other one perforated.
+  raised(hex) {
+    const n = 512, [c, g] = _canvas(n), R = _srng('raised' + hex);
+    _paintField(g, n, n, hex, _fbm(n, [[16, 0.4], [64, 1], [256, 1.2]], 'raised'), n, 0.22);
+    for (let k = 0; k < 9000; k++) {
+      const t = R(); g.fillStyle = t < 0.4 ? `rgba(200,215,230,${R() * 0.22})` : t < 0.8 ? `rgba(10,12,16,${R() * 0.25})` : `rgba(120,150,190,${R() * 0.2})`;
+      g.fillRect(R() * n, R() * n, 1.4, 1.4);
+    }
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+      const x0 = i * 256, y0 = j * 256;
+      if ((i + j) % 2 === 1) {
+        g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(x0 + 24, y0 + 24, 208, 208);
+        for (let y = y0 + 34; y < y0 + 226; y += 12) for (let x = x0 + 34; x < x0 + 226; x += 12) {
+          g.fillStyle = 'rgba(4,6,10,0.75)'; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill();
+          g.fillStyle = 'rgba(190,210,235,0.18)'; g.fillRect(x - 3, y + 3, 6, 1);
+        }
+      }
+      g.fillStyle = 'rgba(210,225,240,0.22)'; g.fillRect(x0 + 3, y0 + 3, 250, 3); g.fillRect(x0 + 3, y0 + 3, 3, 250);
+      g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x0 + 3, y0 + 250, 250, 3); g.fillRect(x0 + 250, y0 + 3, 3, 250);
+      g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(x0, y0, 256, 2); g.fillRect(x0, y0, 2, 256);
+    }
+    return c;
+  },
+  // Headquarters lawn: the old mown stripes, with clumps and blades on top.
+  grass(hex) {
+    const n = 256, [c, g] = _canvas(n), R = _srng('grass' + hex);
+    _paintField(g, n, n, hex, _fbm(n, [[4, 0.6], [16, 1], [64, 0.8]], 'grass'), n, 0.2);
+    g.fillStyle = 'rgba(255,255,255,0.05)';
+    for (let x = 0; x < n; x += 64) g.fillRect(x, 0, 32, n);
+    for (let k = 0; k < 3200; k++) { g.fillStyle = R() < 0.5 ? `rgba(255,255,220,${R() * 0.08})` : `rgba(0,20,0,${R() * 0.1})`; g.fillRect(R() * n, R() * n, 1, 2 + R() * 2); }
+    return c;
+  },
+  // ---- the racing lane, u across the lane and v along it ----
+  // Carpet runner with castor-worn lanes where the chairs actually go.
+  runner(hex) {
+    const w = 256, h = 512, [c, g] = _canvas(w, h), R = _srng('runner' + hex);
+    const f = _fbm(256, [[16, 0.4], [64, 1], [128, 1]], 'runner');
+    const im = g.createImageData(w, h), d = im.data, [r, gg, b] = _rgb(hex);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const u = x / w, i = y * w + x;
+      const lane = Math.exp(-((u - 0.3) ** 2) / 0.004) + Math.exp(-((u - 0.7) ** 2) / 0.004) + 0.6 * Math.exp(-((u - 0.5) ** 2) / 0.006);
+      const k = (1 + (f[(y % 256) * 256 + x] - 0.5) * 0.18) * (1 + lane * 0.07) * (Math.min(u, 1 - u) < 0.02 ? 0.88 : 1);
+      d[i * 4] = Math.min(255, r * k); d[i * 4 + 1] = Math.min(255, gg * k); d[i * 4 + 2] = Math.min(255, b * k); d[i * 4 + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    for (let k = 0; k < 500; k++) {
+      const u = [0.3, 0.7, 0.5][k % 3] + (R() - 0.5) * 0.12;
+      g.fillStyle = R() < 0.6 ? `rgba(40,30,25,${R() * 0.045})` : `rgba(255,245,230,${R() * 0.04})`;
+      g.fillRect(u * w, R() * h, 1, 6 + R() * 14);
+    }
+    return c;
+  },
+  // Poured rubber (roof speedway, car park ramps, campus path): crumb speckle.
+  rubber(hex) {
+    const w = 256, h = 512, [c, g] = _canvas(w, h), R = _srng('rubber' + hex);
+    _paintField(g, w, h, hex, _fbm(256, [[32, 0.6], [128, 1], [256, 1]], 'rubber'), 256, 0.22);
+    for (let k = 0; k < 6000; k++) { g.fillStyle = R() < 0.5 ? `rgba(255,235,220,${R() * 0.18})` : `rgba(30,15,15,${R() * 0.18})`; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
+    return c;
+  },
+  // Sealed concrete aisle (warehouse): float marks and forklift scuffs.
+  slab(hex) {
+    const w = 256, h = 512, [c, g] = _canvas(w, h), R = _srng('slab' + hex);
+    _paintField(g, w, h, hex, _fbm(256, [[4, 1], [16, 0.8], [64, 0.5], [256, 0.4]], 'slab'), 256, 0.22);
+    for (let k = 0; k < 40; k++) { g.strokeStyle = `rgba(20,18,16,${0.04 + R() * 0.05})`; g.lineWidth = 2 + R() * 3; g.beginPath(); const x = 30 + R() * 196, y = R() * h; g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 30, y + 40 + R() * 80); g.stroke(); }
+    for (let k = 0; k < 2000; k++) { g.fillStyle = `rgba(${R() < 0.5 ? '0,0,0' : '255,255,255'},${R() * 0.1})`; g.fillRect(R() * w, R() * h, 1, 1); }
+    return c;
+  },
+  // Epoxy aisle (data centre): mottled resin, scuffs, yellow walkway tape.
+  epoxy(hex) {
+    const w = 256, h = 512, [c, g] = _canvas(w, h), R = _srng('epoxy' + hex);
+    _paintField(g, w, h, hex, _fbm(256, [[8, 1], [32, 0.7], [128, 0.5]], 'epoxy'), 256, 0.3);
+    for (let k = 0; k < 260; k++) {
+      g.strokeStyle = `rgba(${R() < 0.5 ? '0,0,0' : '170,190,215'},${0.05 + R() * 0.08})`; g.lineWidth = 0.7;
+      g.beginPath(); const x = R() * w, y = R() * h; g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 8, y + 10 + R() * 30); g.stroke();
+    }
+    g.fillStyle = 'rgba(240,190,60,0.5)'; g.fillRect(w * 0.06, 0, 3, h); g.fillRect(w * 0.94 - 3, 0, 3, h);
+    return c;
+  },
+  // ---- props ----
+  // Planks with warped grain and the odd knot.
+  wood(hex) {
+    const n = 256, [c, g] = _canvas(n), R = _srng('wood' + hex);
+    const warp = _fbm(n, [[4, 1], [16, 0.4]], 'woodwarp'), fine = _fbm(n, [[64, 1], [256, 0.6]], 'woodfine');
+    const im = g.createImageData(n, n), d = im.data, [r, gg, b] = _rgb(hex);
+    const knots = [0, 1, 2].map(() => [R() * n, R() * n, 5 + R() * 6]);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const i = y * n + x, plank = Math.floor(y / 64);
+      let yy = y + warp[i] * 22 + plank * 17;
+      for (const [kx, ky, kr] of knots) { const dx = x - kx, dy = y - ky; yy += kr * 6 / (Math.sqrt(dx * dx * 0.15 + dy * dy) + kr) * Math.sign(dy || 1); }
+      const ring = Math.pow(0.5 + 0.5 * Math.sin(yy * 0.55), 6);
+      const k = (0.93 + (fine[i] - 0.5) * 0.12 - ring * 0.13) * (1 + ((plank * 37) % 7 - 3) * 0.015) * ((y % 64) < 1 ? 0.75 : 1);
+      d[i * 4] = Math.min(255, r * k); d[i * 4 + 1] = Math.min(255, gg * k); d[i * 4 + 2] = Math.min(255, b * k); d[i * 4 + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    for (const [kx, ky, kr] of knots) { g.fillStyle = 'rgba(50,25,10,0.35)'; g.beginPath(); g.ellipse(kx, ky, kr * 0.9, kr * 0.45, 0, 0, 7); g.fill(); }
+    return c;
+  },
+  // Brushed metal: long fine streaks and a soft sheen band.
+  metal(hex) {
+    const n = 128, [c, g] = _canvas(n), R = _srng('metal' + hex);
+    g.fillStyle = hexCss(hex); g.fillRect(0, 0, n, n);
+    for (let y = 0; y < n; y++) { const a = (R() - 0.5) * 0.18; g.fillStyle = a > 0 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${-a})`; g.fillRect(0, y, n, 1); }
+    for (let k = 0; k < 400; k++) { const a = R() * 0.12; g.fillStyle = R() < 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`; g.fillRect(R() * n, R() * n, 10 + R() * 50, 0.6); }
+    const gr = g.createLinearGradient(0, 0, n, n);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.1)'); gr.addColorStop(0.6, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, n, n);
+    return c;
+  },
+  // Acoustic panel fabric (cubicle walls, pin boards): tight weave, heathering.
+  felt(hex) {
+    const n = 128, [c, g] = _canvas(n), R = _srng('felt' + hex);
+    _paintField(g, n, n, hex, _fbm(n, [[8, 0.6], [32, 0.6], [128, 1.2]], 'felt'), n, 0.16);
+    g.fillStyle = 'rgba(0,0,0,0.05)'; for (let y = 0; y < n; y += 2) g.fillRect(0, y, n, 1);
+    g.fillStyle = 'rgba(255,255,255,0.035)'; for (let x = 0; x < n; x += 2) g.fillRect(x, 0, 1, n);
+    for (let k = 0; k < 700; k++) { g.fillStyle = R() < 0.5 ? `rgba(255,255,255,${R() * 0.08})` : `rgba(0,0,0,${R() * 0.08})`; g.fillRect(R() * n, R() * n, 2, 1); }
+    return c;
+  },
+  // Upholstery twill.
+  cloth(hex) {
+    const n = 64, [c, g] = _canvas(n);
+    _paintField(g, n, n, hex, _fbm(n, [[8, 0.5], [64, 1]], 'cloth'), n, 0.14);
+    g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,0.11)';
+    for (let k = -n; k < n * 2; k += 3) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + n, n); g.stroke(); }
+    g.lineWidth = 0.6; g.strokeStyle = 'rgba(255,255,255,0.05)';
+    for (let k = -n; k < n * 2; k += 3) { g.beginPath(); g.moveTo(k + 1.2, 0); g.lineTo(k + 1.2 + n, n); g.stroke(); }
+    return c;
+  },
+  // Chair-back mesh: open diamond weave with a highlight on each strand.
+  mesh(hex) {
+    const n = 32, [c, g] = _canvas(n);
+    g.fillStyle = hexCss(hex); g.fillRect(0, 0, n, n);
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    for (let y = 0; y < n; y += 8) for (let x = 0; x < n; x += 8) { g.beginPath(); g.moveTo(x + 4, y + 1.5); g.lineTo(x + 6.5, y + 4); g.lineTo(x + 4, y + 6.5); g.lineTo(x + 1.5, y + 4); g.fill(); }
+    g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 0.7;
+    for (let k = -n; k < n * 2; k += 8) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + n, n); g.stroke(); g.beginPath(); g.moveTo(k + n, 0); g.lineTo(k, n); g.stroke(); }
+    return c;
+  },
+  // Pebble-grain leather with a stitched welt.
+  leather(hex) {
+    const n = 128, [c, g] = _canvas(n), f = _fbm(n, [[32, 1], [64, 1]], 'leather');
+    const im = g.createImageData(n, n), d = im.data, [r, gg, b] = _rgb(hex);
+    for (let i = 0; i < n * n; i++) {
+      const k = 0.94 + Math.abs(Math.sin(f[i] * 40)) * 0.1;
+      d[i * 4] = Math.min(255, r * k); d[i * 4 + 1] = Math.min(255, gg * k); d[i * 4 + 2] = Math.min(255, b * k); d[i * 4 + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 2; g.strokeRect(12, 12, n - 24, n - 24);
+    g.setLineDash([4, 3]); g.strokeStyle = 'rgba(255,250,240,0.28)'; g.lineWidth = 1.2; g.strokeRect(17, 17, n - 34, n - 34);
+    return c;
+  }
+};
+// Floor and lane surface for each map, and how many world units one copy of the
+// floor texture covers (the lane repeats every LANE_LEN units along the track).
+const MAP_SURFACE = {
+  office:    { floor: 'carpet',   tile: 6,  lane: 'runner' },
+  warehouse: { floor: 'concrete', tile: 12, lane: 'slab' },
+  startup:   { floor: 'lino',     tile: 10, lane: 'runner' },
+  carpark:   { floor: 'concrete', tile: 10, lane: 'rubber' },
+  hq:        { floor: 'grass',    tile: 10, lane: 'rubber' },
+  rooftop:   { floor: 'pavers',   tile: 7,  lane: 'rubber' },
+  servers:   { floor: 'raised',   tile: 4,  lane: 'epoxy' }
+};
+const LANE_LEN = 9;
+const _surfCache = {};
+function surfaceTexture(kind, hex) {
+  hex = _hexNum(hex);
+  const key = kind + hex;
+  return _surfCache[key] || (_surfCache[key] = _surfTex(SURFACE[kind](hex)));
+}
+
+// World-space grit. Plain-colour materials (plaster, plastic, concrete, painted
+// metal) get a faint triplanar noise from one shared 256px texture, so big flat
+// faces stop reading as untouched paint. The red channel is the grit, the green
+// channel a much larger blotch that also breaks up floor tiling. Phones skip it.
+let _detailTex = null;
+function detailTexture() {
+  if (_detailTex) return _detailTex;
+  const n = 256, [c, g] = _canvas(n);
+  const a = _fbm(n, [[16, 0.6], [32, 0.8], [64, 1], [128, 0.8]], 'grit'), b = _fbm(n, [[2, 1], [4, 0.8], [8, 0.4]], 'blotch');
+  const im = g.createImageData(n, n), d = im.data;
+  for (let i = 0; i < n * n; i++) { d[i * 4] = a[i] * 255; d[i * 4 + 1] = b[i] * 255; d[i * 4 + 2] = 0; d[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0);
+  _detailTex = new THREE.CanvasTexture(c); _detailTex.wrapS = _detailTex.wrapT = THREE.RepeatWrapping;
+  return _detailTex;
+}
+// A function, not a const: lam() can run before this line during start-up.
+function gritOn() { return !(matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900); }
+function addGrit(m) {
+  if (!gritOn()) return m;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uDetail = { value: detailTexture() };
+    sh.vertexShader = 'varying vec3 vGWP; varying vec3 vGWN;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+      vec4 gW = vec4(transformed, 1.0); vec3 gN = objectNormal;
+      #ifdef USE_INSTANCING
+        gW = instanceMatrix * gW; gN = mat3(instanceMatrix) * gN;
+      #endif
+      gW = modelMatrix * gW; vGWP = gW.xyz; vGWN = normalize(mat3(modelMatrix) * gN);`);
+    sh.fragmentShader = 'uniform sampler2D uDetail; varying vec3 vGWP; varying vec3 vGWN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 bw = pow(abs(vGWN), vec3(4.0)); bw /= (bw.x + bw.y + bw.z + 1e-4);
+        vec3 p = vGWP * 0.45;
+        float d = texture2D(uDetail, p.yz).r * bw.x + texture2D(uDetail, p.xz).r * bw.y + texture2D(uDetail, p.xy).r * bw.z;
+        float m = texture2D(uDetail, p.xz * 0.06 + p.y * 0.03).g;
+        diffuseColor.rgb *= (1.0 + (d - 0.5) * 0.16) * (0.95 + m * 0.1); }`);
+  };
+  m.customProgramCacheKey = () => 'grit';
+  return m;
+}
+// Floors: one copy of a texture repeated over 600 units shows its grid, so two
+// large blotches from the detail texture shade it unevenly on top.
+function addFloorMacro(m, amt) {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uDetail = { value: detailTexture() };
+    sh.fragmentShader = 'uniform sampler2D uDetail;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { float m = texture2D(uDetail, vUv * 0.021).g, m2 = texture2D(uDetail, vUv * 0.11 + 0.3).g;
+        diffuseColor.rgb *= 1.0 + (m - 0.5) * ${amt.toFixed(2)} + (m2 - 0.5) * ${(amt * 0.5).toFixed(2)}; }`);
+  };
+  m.customProgramCacheKey = () => 'floorMacro' + amt;
+  return m;
 }
 const _mat = {};
 
@@ -2881,7 +3165,7 @@ const metal     = h => matPhong('met' + h, () => metalTexture(h), { specular: 0x
 const wood      = h => matPhong('wd' + h, () => woodTexture(h), { specular: 0x4a4038, shininess: 16 });
 const cardboard = () => matWith('cbd', () => cardboardTexture());
 const felt      = h => matWith('flt' + h, () => feltTexture(h));
-const clay      = h => matWith('cly' + h, () => feltTexture(h));
+const clay      = h => matWith('cly' + h, () => speckleTexture(h));
 
 // ---------- characters ----------
 // Skin tones for the crowd. The named characters keep the default; everyone
@@ -5885,12 +6169,17 @@ document.getElementById('nextBtn').onclick = () => {
 
 // ---------- race scene build ----------
 function ribbonMesh(offset, halfWidth, y, mat) {
-  const pos = [], idx = [];
+  // u runs across the ribbon, v along it in units of LANE_LEN, so a lane
+  // texture keeps its proportions however far apart the waypoints are.
+  const pos = [], idx = [], uv = [];
+  let run = 0;
   for (let i = 0; i < WP_COUNT; i++) {
     const n = wpNormal(i), c = waypoints[i];
+    if (i > 0) run += c.distanceTo(waypoints[i - 1]);
     const a = c.clone().addScaledVector(n, offset + halfWidth);
     const b = c.clone().addScaledVector(n, offset - halfWidth);
     pos.push(a.x, y, a.z, b.x, y, b.z);
+    uv.push(0, run / LANE_LEN, 1, run / LANE_LEN);
   }
   for (let i = 0; i < WP_COUNT; i++) {
     const A = i*2, B = i*2+1, C = ((i+1)%WP_COUNT)*2, D = ((i+1)%WP_COUNT)*2+1;
@@ -5898,18 +6187,188 @@ function ribbonMesh(offset, halfWidth, y, mat) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   return new THREE.Mesh(g, mat);
 }
-function buildRoad(roadColor) {
+function buildRoad(M, mapKey) {
+  // The lane used to be a flat 62% wash of the road colour over the floor. It is
+  // now an opaque surface of its own (carpet runner, rubber, slab, epoxy) painted
+  // in the colour that wash came out as, so the maps keep their look.
+  const surf = MAP_SURFACE[mapKey] || MAP_SURFACE.office;
   const road = ribbonMesh(0, TRACK_HALF, 0.02,
-    new THREE.MeshLambertMaterial({ color: roadColor, transparent: true, opacity: 0.62 }));
+    new THREE.MeshLambertMaterial({ map: surfaceTexture(surf.lane, _mixHex(M.road, M.floor, 0.38)) }));
   road.receiveShadow = true;
   scene.add(road);
   const edgeMat = new THREE.MeshBasicMaterial({ color: 0xe07a4f });
   scene.add(ribbonMesh(TRACK_HALF, 0.3, 0.05, edgeMat));
   scene.add(ribbonMesh(-TRACK_HALF, 0.3, 0.05, edgeMat));
+}
+
+// ---------- god rays (Dec 2026) ----------
+// Light shafts are hand-placed, and only where something in the room explains
+// them: skylights in the Open Office, roof lights in the Warehouse, the strip
+// battens in the AI Data Centre and the low sun behind the city on the Rooftop.
+// The Startup (after hours), Level -2 and Headquarters have no such source, so
+// they get none: a beam with nothing casting it just clutters the screen.
+// Each shaft is a soft additive frustum. It is brightest where its walls are
+// seen face-on and fades at its silhouette, towards the floor, into the fog and
+// when the camera is inside it, so driving through one never washes the screen.
+const GODRAY_T = { value: 0 };
+let _rayStreak = null;
+function rayStreakTex() {
+  if (_rayStreak) return _rayStreak;
+  const [c, g] = _canvas(256, 4), R = _srng('raystreak'), f = _vnoise(256, 24, R);
+  const im = g.createImageData(256, 4);
+  for (let x = 0; x < 256; x++) {
+    const v = Math.min(255, (0.45 + 0.55 * Math.pow(R(), 0.7)) * 127 + (0.35 + 0.65 * f[x]) * 127);
+    for (let y = 0; y < 4; y++) { const i = (y * 256 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  }
+  g.putImageData(im, 0, 0);
+  _rayStreak = new THREE.CanvasTexture(c); _rayStreak.wrapS = THREE.RepeatWrapping; _rayStreak.minFilter = THREE.LinearFilter;
+  return _rayStreak;
+}
+function rayMat(col, str, fog, near, top, rep) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uCol: { value: new THREE.Color(col) }, uStr: { value: str }, uT: GODRAY_T, uStreak: { value: rayStreakTex() },
+      uFog: { value: new THREE.Vector2(fog[0], fog[1]) }, uNear: { value: near }, uTop: { value: top }, uRep: { value: rep } },
+    vertexShader: `varying vec2 vUv; varying vec3 vV; varying vec3 vN;
+      void main() {
+        vec4 p = vec4(position, 1.0); vec3 n = normal;
+        #ifdef USE_INSTANCING
+          p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
+        #endif
+        vUv = uv; vec4 mv = modelViewMatrix * p; vV = mv.xyz; vN = normalize(normalMatrix * n);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 uCol; uniform float uStr; uniform float uT; uniform sampler2D uStreak;
+      uniform vec2 uFog; uniform float uNear; uniform float uTop; uniform float uRep;
+      varying vec2 vUv; varying vec3 vV; varying vec3 vN;
+      void main() {
+        float edge = abs(dot(normalize(vN), normalize(-vV))); edge *= edge;
+        float fall = smoothstep(0.0, uTop, vUv.y) * (0.35 + 0.65 * vUv.y);   // vUv.y: 1 at the source, 0 on the floor
+        float st = texture2D(uStreak, vec2(vUv.x * uRep + uT * 0.004, 0.5)).r;
+        float st2 = texture2D(uStreak, vec2(vUv.x * uRep * 2.3 - uT * 0.007 + 0.37, 0.5)).r;
+        float d = length(vV);
+        float a = edge * fall * (0.35 + 0.65 * st * st2) * smoothstep(1.0, uNear, d) * (1.0 - smoothstep(uFog.x, uFog.y, d));
+        gl_FragColor = vec4(uCol * uStr * a, 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false
+  });
+}
+// Four-sided shaft: a tw x td opening at height h, landing as a bw x bd patch on
+// the floor shifted by (sx, sz). u runs round the walls, v from floor (0) to source (1).
+function shaftGeometry(tw, td, bw, bd, h, sx, sz) {
+  const T = [[-tw / 2, h, -td / 2], [tw / 2, h, -td / 2], [tw / 2, h, td / 2], [-tw / 2, h, td / 2]];
+  const B = [[-bw / 2 + sx, 0, -bd / 2 + sz], [bw / 2 + sx, 0, -bd / 2 + sz], [bw / 2 + sx, 0, bd / 2 + sz], [-bw / 2 + sx, 0, bd / 2 + sz]];
+  const pos = [], uv = [];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4, u0 = i * 0.25, u1 = u0 + 0.25;
+    pos.push(...T[i], ...B[i], ...B[j], ...T[i], ...B[j], ...T[j]);
+    uv.push(u0, 1, u0, 0, u1, 0, u0, 1, u1, 0, u1, 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+let _softPatch = null;
+function softPatchTex() {
+  if (_softPatch) return _softPatch;
+  const [c, g] = _canvas(128), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return (_softPatch = new THREE.CanvasTexture(c));
+}
+// A skylight in the ceiling with its frame, the shaft under it, and the patch
+// of daylight where the shaft lands. Square to the building, not the track.
+function addSkylights(batcher, CHUNK, opt) {
+  const N = waypoints.length, lean = opt.lean;
+  const shaft = shaftGeometry(opt.w - 0.2, opt.d - 0.2, opt.w + 0.6, opt.d + 0.8, 7.1, lean.x, lean.z);
+  const rm = rayMat(opt.col, opt.str, opt.fog, 7, 0.15, 2);
+  const paneM = new THREE.MeshBasicMaterial({ color: opt.pane });
+  const frameM = lam(0x8f8371);
+  const patchM = new THREE.MeshBasicMaterial({ map: softPatchTex(), color: new THREE.Color(opt.col).multiplyScalar(opt.patch),
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const paneG = PlaneG(opt.w, opt.d), railX = BoxG(opt.w + 0.3, 0.12, 0.18), railZ = BoxG(0.18, 0.12, opt.d + 0.3), patchG = PlaneG(opt.w * 1.7, opt.d * 1.5);
+  for (let k = 0; k < opt.count; k++) {
+    const i = Math.floor(N * (opt.start + k / opt.count)) % N, p = waypoints[i];
+    const g = new THREE.Group(); g.position.set(p.x, 0, p.z);
+    const pane = new THREE.Mesh(paneG, paneM); pane.rotation.x = Math.PI / 2; pane.position.y = 7.17; g.add(pane);
+    for (const s of [-1, 1]) {
+      const a = new THREE.Mesh(railX, frameM); a.position.set(0, 7.1, s * opt.d / 2); g.add(a);
+      const b = new THREE.Mesh(railZ, frameM); b.position.set(s * opt.w / 2, 7.1, 0); g.add(b);
+    }
+    const beam = new THREE.Mesh(shaft, rm); beam.position.y = 0.02; beam.renderOrder = 4; g.add(beam);
+    const patch = new THREE.Mesh(patchG, patchM); patch.rotation.x = -Math.PI / 2; patch.position.set(lean.x, 0.09, lean.z); patch.renderOrder = 3; g.add(patch);
+    batcher.add(g, 'sky' + Math.floor(i / CHUNK));
+  }
+}
+let sunFan = null;
+function addGodRays(mapKey, L, batcher, CHUNK) {
+  sunFan = null;
+  const N = waypoints.length;
+  if (mapKey === 'office') {
+    // A few skylights over the lane. Neutral daylight, so the room is no warmer.
+    addSkylights(batcher, CHUNK, { count: 8, start: 0.03, w: 3.2, d: 5.4, lean: { x: -2.2, z: 1.4 },
+      col: 0xfff6ea, str: 0.55, patch: 0.5, pane: 0xfffaf0, fog: [40, 200] });
+  } else if (mapKey === 'warehouse') {
+    // Roof lights between the high-bays: wider and paler than the office's.
+    addSkylights(batcher, CHUNK, { count: 7, start: 0.08, w: 4.2, d: 6.5, lean: { x: 1.8, z: -1.6 },
+      col: 0xf3efe6, str: 0.42, patch: 0.38, pane: 0xf6f4ee, fog: [40, 190] });
+  } else if (mapKey === 'servers') {
+    // Cold light falling out of each strip batten through the chilled haze. Same
+    // spacing as the battens in buildScene.
+    const lampStep = Math.max(8, Math.floor(WP_COUNT / L.lampDiv));
+    const shaft = shaftGeometry(0.4, 7.4, 6.5, 10.5, 6.6, 0, 0);
+    const rm = rayMat(0xb8dcff, 0.2, [20, 110], 5, 0.06, 4);
+    for (let i = 0; i < WP_COUNT; i += lampStep) {
+      const p = waypoints[i], d = wpDir(i);
+      const beam = new THREE.Mesh(shaft, rm);
+      beam.position.set(p.x, 0.03, p.z); beam.rotation.y = Math.atan2(d.x, d.z); beam.renderOrder = 4;
+      batcher.add(beam, 'lamp' + Math.floor(i / CHUNK));
+    }
+  } else if (mapKey === 'rooftop') {
+    // The sun sits on the horizon straight down the long back straight (a little
+    // to the right), so it is in view for the longest run of the lap. One big
+    // sprite of radial streaks hangs behind the skyline; the towers stand in
+    // front of it and cut it into shafts. It follows the camera like the sky dome.
+    const i0 = Math.floor(N * 0.3), a = waypoints[(i0 + 12) % N], b = waypoints[(i0 - 8 + N) % N];
+    const fwd = new THREE.Vector3(a.x - b.x, 0, a.z - b.z).normalize();
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const sunDir = fwd.multiplyScalar(0.93).addScaledVector(right, 0.37).normalize();
+    const [gc, gg] = _canvas(256), glowG = gg.createRadialGradient(128, 128, 0, 128, 128, 128);
+    glowG.addColorStop(0, 'rgba(255,248,225,1)'); glowG.addColorStop(0.07, 'rgba(255,236,190,1)'); glowG.addColorStop(0.1, 'rgba(255,200,140,0.55)');
+    glowG.addColorStop(0.35, 'rgba(255,160,100,0.18)'); glowG.addColorStop(1, 'rgba(255,140,90,0)');
+    gg.fillStyle = glowG; gg.fillRect(0, 0, 256, 256);
+    const [fc, fg] = _canvas(512), R = _srng('sunfan');
+    fg.translate(256, 256);
+    for (let k = 0; k < 46; k++) {
+      const a0 = R() * Math.PI * 2, w = 0.02 + R() * 0.07, al = 0.12 + R() * 0.3;
+      const gr = fg.createRadialGradient(0, 0, 10, 0, 0, 256);
+      gr.addColorStop(0, `rgba(255,225,180,${al})`); gr.addColorStop(0.5, `rgba(255,200,150,${al * 0.4})`); gr.addColorStop(1, 'rgba(255,190,140,0)');
+      fg.fillStyle = gr; fg.beginPath(); fg.moveTo(0, 0); fg.arc(0, 0, 256, a0, a0 + w); fg.closePath(); fg.fill();
+    }
+    const sprite = (tex, size, col) => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(tex), blending: THREE.AdditiveBlending,
+        depthWrite: false, fog: false, color: new THREE.Color(col) }));
+      s.scale.set(size, size, 1); s.renderOrder = -1; s.frustumCulled = false; scene.add(s); return s;
+    };
+    const glow = sprite(gc, 150, 0xffffff), fan = sprite(fc, 760, 0x999999);
+    sunFan = { glow, fan, dir: sunDir };
+  }
+}
+// Keeps the rooftop sun on the horizon as the camera moves, and drifts the streaks.
+function updateGodRays(t) {
+  GODRAY_T.value = t;
+  if (!sunFan) return;
+  for (const s of [sunFan.glow, sunFan.fan]) {
+    s.position.copy(camera.position).addScaledVector(sunFan.dir, s === sunFan.fan ? 365 : 360);
+    s.position.y = camera.position.y + 16;
+  }
+  sunFan.fan.material.rotation = t * 0.004;
 }
 
 // scatter cosy dressing along the sidelines (beyond the drivable track, non-colliding)
@@ -7054,27 +7513,6 @@ function themeHQ(batcher, CHUNK) {
 // ---------- Rooftop Terrace: the roof garden at sunset ----------
 // The second open-air map, and the opposite of the campus: no lawn and no trees
 // in the ground, just a deck on top of the building with everything in planters,
-// the plant that keeps the floors below cool, and the city all the way round.
-function paverTexture(hex) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = hex; g.fillRect(0, 0, 128, 128);
-  // Big square slabs, each a shade off its neighbour, on a thin dark joint.
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-    const v = Math.random() * 0.08 - 0.04;
-    g.fillStyle = v > 0 ? 'rgba(255,255,255,' + v + ')' : 'rgba(0,0,0,' + (-v) + ')';
-    g.fillRect(i * 32 + 1, j * 32 + 1, 30, 30);
-  }
-  g.fillStyle = 'rgba(40,30,30,0.22)';
-  for (let i = 0; i <= 4; i++) { g.fillRect(i * 32 - 1, 0, 2, 128); g.fillRect(0, i * 32 - 1, 128, 2); }
-  for (let i = 0; i < 500; i++) {
-    g.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '255,255,255' : '0,0,0') + ',' + (Math.random() * 0.05) + ')';
-    g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
 // Office windows across the street, some of them still lit at the end of the day.
 function cityWindowTexture() {
   if (cityWindowTexture.t) return cityWindowTexture.t;
@@ -7391,25 +7829,6 @@ function pushWind(r, w, dt) {
   if (dx * dx + dz * dz >= w.r * w.r) return;
   const gust = (w.steady ? 0.75 + 0.25 * Math.sin(elapsed * 2.3) : Math.sin(elapsed * 1.7)) * w.strength * dt;
   r.pos.x += w.nx * gust; r.pos.z += w.nz * gust;
-}
-// Raised floor: 60cm tiles, every fourth one perforated for the cold air.
-function raisedFloorTexture(hex) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = hex; g.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-    if ((i + j * 3) % 5 === 0) {
-      g.fillStyle = 'rgba(0,0,0,0.28)';
-      for (let x = 0; x < 6; x++) for (let y = 0; y < 6; y++) g.fillRect(i * 32 + 5 + x * 4, j * 32 + 5 + y * 4, 2, 2);
-    }
-  }
-  g.fillStyle = 'rgba(0,0,0,0.35)';
-  for (let i = 0; i <= 4; i++) { g.fillRect(i * 32 - 1, 0, 2, 128); g.fillRect(0, i * 32 - 1, 128, 2); }
-  g.fillStyle = 'rgba(255,255,255,0.06)';
-  for (let i = 0; i < 4; i++) { g.fillRect(i * 32 + 1, 0, 1, 128); g.fillRect(0, i * 32 + 1, 128, 1); }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
 }
 // Hazard placards for the rack doors. One material per message, so the batches
 // stay at three extra draws however many racks carry one.
@@ -9392,11 +9811,13 @@ function buildScene(mapKey) {
     }
   }
 
-  const groundHex = '#' + M.floor.toString(16).padStart(6, '0');
-  const carpetTex = M.floorKind === 'pavers' ? paverTexture(groundHex) : M.floorKind === 'raised' ? raisedFloorTexture(groundHex)
-    : outdoor ? grassTexture(groundHex) : carpetTexture(groundHex);
-  carpetTex.repeat.set(60, 60);
-  const floor = new THREE.Mesh(PlaneG(600, 600), new THREE.MeshLambertMaterial({ map: carpetTex }));
+  // Each map's own floor (see MAP_SURFACE), one texture copy per `tile` units.
+  // The texture is cached and shared, so clone it to give this floor its own repeat.
+  const surf = MAP_SURFACE[mapKey] || MAP_SURFACE.office;
+  const carpetTex = surfaceTexture(surf.floor, M.floor).clone(); carpetTex.needsUpdate = true;
+  const tileRep = 600 / surf.tile;
+  carpetTex.repeat.set(tileRep, tileRep);
+  const floor = new THREE.Mesh(PlaneG(600, 600), addFloorMacro(new THREE.MeshLambertMaterial({ map: carpetTex }), surf.floor === 'raised' ? 0.12 : 0.22));
   floor.rotation.x = -Math.PI/2; floor.receiveShadow = true;
   scene.add(floor);
 
@@ -9416,7 +9837,7 @@ function buildScene(mapKey) {
   scene.add(ceil);
 
   // road ribbon following the circuit centreline
-  buildRoad(M.road);
+  buildRoad(M, mapKey);
 
   const startMat = glowMat(0xffcf6b, 1.8);
   const line = new THREE.Mesh(PlaneG(TRACK_HALF*2, 0.7), startMat);
@@ -9497,7 +9918,7 @@ function buildScene(mapKey) {
       // and under it is the building itself, its own windows running down the
       // facade to the street.
       floor.scale.set((bounds.x * 2 + 4) / 600, (bounds.z * 2 + 4) / 600, 1);
-      carpetTex.repeat.set(60 * floor.scale.x, 60 * floor.scale.y);
+      carpetTex.repeat.set(tileRep * floor.scale.x, tileRep * floor.scale.y);
       // Its top sits a few units under the paving so the two never fight for depth.
       const fw = bounds.x * 2 + 3.2, fd = bounds.z * 2 + 3.2, fh = -STREET - 4;
       const facade = new THREE.Mesh(cityBoxG(fw, fh, fd), cityTowerMat());
@@ -9613,6 +10034,7 @@ function buildScene(mapKey) {
   else if (mapKey === 'hq') themeHQ(batcher, CHUNK);
   else if (mapKey === 'rooftop') themeRooftop(batcher, CHUNK);
   else if (mapKey === 'servers') themeServers(batcher, CHUNK);
+  addGodRays(mapKey, L, batcher, CHUNK);
   batcher.flush(scene);
   scene.add(makeMotes(L));
 
@@ -12581,6 +13003,7 @@ function animate() {
   if (blinkMats.length) updateBlinkMats(elapsed);
   if (mistPuffs.length) updateMist(dt);
   if (dcBoards.length) updateDataCentre(dt, elapsed);
+  updateGodRays(elapsed);
   if (flickerLight) {
     // A tired tube on Level -2: mostly steady, with a stutter every few seconds.
     const f = elapsed % 5.3;
