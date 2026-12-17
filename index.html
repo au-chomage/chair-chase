@@ -6205,172 +6205,6 @@ function buildRoad(M, mapKey) {
   scene.add(ribbonMesh(TRACK_HALF, 0.3, 0.05, edgeMat));
   scene.add(ribbonMesh(-TRACK_HALF, 0.3, 0.05, edgeMat));
 }
-
-// ---------- god rays (Dec 2026) ----------
-// Light shafts are hand-placed, and only where something in the room explains
-// them: skylights in the Open Office, roof lights in the Warehouse, the strip
-// battens in the AI Data Centre and the low sun behind the city on the Rooftop.
-// The Startup (after hours), Level -2 and Headquarters have no such source, so
-// they get none: a beam with nothing casting it just clutters the screen.
-// Each shaft is a soft additive frustum. It is brightest where its walls are
-// seen face-on and fades at its silhouette, towards the floor, into the fog and
-// when the camera is inside it, so driving through one never washes the screen.
-const GODRAY_T = { value: 0 };
-let _rayStreak = null;
-function rayStreakTex() {
-  if (_rayStreak) return _rayStreak;
-  const [c, g] = _canvas(256, 4), R = _srng('raystreak'), f = _vnoise(256, 24, R);
-  const im = g.createImageData(256, 4);
-  for (let x = 0; x < 256; x++) {
-    const v = Math.min(255, (0.45 + 0.55 * Math.pow(R(), 0.7)) * 127 + (0.35 + 0.65 * f[x]) * 127);
-    for (let y = 0; y < 4; y++) { const i = (y * 256 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
-  }
-  g.putImageData(im, 0, 0);
-  _rayStreak = new THREE.CanvasTexture(c); _rayStreak.wrapS = THREE.RepeatWrapping; _rayStreak.minFilter = THREE.LinearFilter;
-  return _rayStreak;
-}
-function rayMat(col, str, fog, near, top, rep) {
-  return new THREE.ShaderMaterial({
-    uniforms: { uCol: { value: new THREE.Color(col) }, uStr: { value: str }, uT: GODRAY_T, uStreak: { value: rayStreakTex() },
-      uFog: { value: new THREE.Vector2(fog[0], fog[1]) }, uNear: { value: near }, uTop: { value: top }, uRep: { value: rep } },
-    vertexShader: `varying vec2 vUv; varying vec3 vV; varying vec3 vN;
-      void main() {
-        vec4 p = vec4(position, 1.0); vec3 n = normal;
-        #ifdef USE_INSTANCING
-          p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
-        #endif
-        vUv = uv; vec4 mv = modelViewMatrix * p; vV = mv.xyz; vN = normalize(normalMatrix * n);
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: `uniform vec3 uCol; uniform float uStr; uniform float uT; uniform sampler2D uStreak;
-      uniform vec2 uFog; uniform float uNear; uniform float uTop; uniform float uRep;
-      varying vec2 vUv; varying vec3 vV; varying vec3 vN;
-      void main() {
-        float edge = abs(dot(normalize(vN), normalize(-vV))); edge *= edge;
-        float fall = smoothstep(0.0, uTop, vUv.y) * (0.35 + 0.65 * vUv.y);   // vUv.y: 1 at the source, 0 on the floor
-        float st = texture2D(uStreak, vec2(vUv.x * uRep + uT * 0.004, 0.5)).r;
-        float st2 = texture2D(uStreak, vec2(vUv.x * uRep * 2.3 - uT * 0.007 + 0.37, 0.5)).r;
-        float d = length(vV);
-        float a = edge * fall * (0.35 + 0.65 * st * st2) * smoothstep(1.0, uNear, d) * (1.0 - smoothstep(uFog.x, uFog.y, d));
-        gl_FragColor = vec4(uCol * uStr * a, 1.0);
-      }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false
-  });
-}
-// Four-sided shaft: a tw x td opening at height h, landing as a bw x bd patch on
-// the floor shifted by (sx, sz). u runs round the walls, v from floor (0) to source (1).
-function shaftGeometry(tw, td, bw, bd, h, sx, sz) {
-  const T = [[-tw / 2, h, -td / 2], [tw / 2, h, -td / 2], [tw / 2, h, td / 2], [-tw / 2, h, td / 2]];
-  const B = [[-bw / 2 + sx, 0, -bd / 2 + sz], [bw / 2 + sx, 0, -bd / 2 + sz], [bw / 2 + sx, 0, bd / 2 + sz], [-bw / 2 + sx, 0, bd / 2 + sz]];
-  const pos = [], uv = [];
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4, u0 = i * 0.25, u1 = u0 + 0.25;
-    pos.push(...T[i], ...B[i], ...B[j], ...T[i], ...B[j], ...T[j]);
-    uv.push(u0, 1, u0, 0, u1, 0, u0, 1, u1, 0, u1, 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.computeVertexNormals();
-  return g;
-}
-let _softPatch = null;
-function softPatchTex() {
-  if (_softPatch) return _softPatch;
-  const [c, g] = _canvas(128), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  return (_softPatch = new THREE.CanvasTexture(c));
-}
-// A skylight in the ceiling with its frame, the shaft under it, and the patch
-// of daylight where the shaft lands. Square to the building, not the track.
-function addSkylights(batcher, CHUNK, opt) {
-  const N = waypoints.length, lean = opt.lean;
-  const shaft = shaftGeometry(opt.w - 0.2, opt.d - 0.2, opt.w + 0.6, opt.d + 0.8, 7.1, lean.x, lean.z);
-  const rm = rayMat(opt.col, opt.str, opt.fog, 7, 0.15, 2);
-  const paneM = new THREE.MeshBasicMaterial({ color: opt.pane });
-  const frameM = lam(0x8f8371);
-  const patchM = new THREE.MeshBasicMaterial({ map: softPatchTex(), color: new THREE.Color(opt.col).multiplyScalar(opt.patch),
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  const paneG = PlaneG(opt.w, opt.d), railX = BoxG(opt.w + 0.3, 0.12, 0.18), railZ = BoxG(0.18, 0.12, opt.d + 0.3), patchG = PlaneG(opt.w * 1.7, opt.d * 1.5);
-  for (let k = 0; k < opt.count; k++) {
-    const i = Math.floor(N * (opt.start + k / opt.count)) % N, p = waypoints[i];
-    const g = new THREE.Group(); g.position.set(p.x, 0, p.z);
-    const pane = new THREE.Mesh(paneG, paneM); pane.rotation.x = Math.PI / 2; pane.position.y = 7.17; g.add(pane);
-    for (const s of [-1, 1]) {
-      const a = new THREE.Mesh(railX, frameM); a.position.set(0, 7.1, s * opt.d / 2); g.add(a);
-      const b = new THREE.Mesh(railZ, frameM); b.position.set(s * opt.w / 2, 7.1, 0); g.add(b);
-    }
-    const beam = new THREE.Mesh(shaft, rm); beam.position.y = 0.02; beam.renderOrder = 4; g.add(beam);
-    const patch = new THREE.Mesh(patchG, patchM); patch.rotation.x = -Math.PI / 2; patch.position.set(lean.x, 0.09, lean.z); patch.renderOrder = 3; g.add(patch);
-    batcher.add(g, 'sky' + Math.floor(i / CHUNK));
-  }
-}
-let sunFan = null;
-function addGodRays(mapKey, L, batcher, CHUNK) {
-  sunFan = null;
-  const N = waypoints.length;
-  if (mapKey === 'office') {
-    // A few skylights over the lane. Neutral daylight, so the room is no warmer.
-    addSkylights(batcher, CHUNK, { count: 8, start: 0.03, w: 3.2, d: 5.4, lean: { x: -2.2, z: 1.4 },
-      col: 0xfff6ea, str: 0.55, patch: 0.5, pane: 0xfffaf0, fog: [40, 200] });
-  } else if (mapKey === 'warehouse') {
-    // Roof lights between the high-bays: wider and paler than the office's.
-    addSkylights(batcher, CHUNK, { count: 7, start: 0.08, w: 4.2, d: 6.5, lean: { x: 1.8, z: -1.6 },
-      col: 0xf3efe6, str: 0.42, patch: 0.38, pane: 0xf6f4ee, fog: [40, 190] });
-  } else if (mapKey === 'servers') {
-    // Cold light falling out of each strip batten through the chilled haze. Same
-    // spacing as the battens in buildScene.
-    const lampStep = Math.max(8, Math.floor(WP_COUNT / L.lampDiv));
-    const shaft = shaftGeometry(0.4, 7.4, 6.5, 10.5, 6.6, 0, 0);
-    const rm = rayMat(0xb8dcff, 0.2, [20, 110], 5, 0.06, 4);
-    for (let i = 0; i < WP_COUNT; i += lampStep) {
-      const p = waypoints[i], d = wpDir(i);
-      const beam = new THREE.Mesh(shaft, rm);
-      beam.position.set(p.x, 0.03, p.z); beam.rotation.y = Math.atan2(d.x, d.z); beam.renderOrder = 4;
-      batcher.add(beam, 'lamp' + Math.floor(i / CHUNK));
-    }
-  } else if (mapKey === 'rooftop') {
-    // The sun sits on the horizon straight down the long back straight (a little
-    // to the right), so it is in view for the longest run of the lap. One big
-    // sprite of radial streaks hangs behind the skyline; the towers stand in
-    // front of it and cut it into shafts. It follows the camera like the sky dome.
-    const i0 = Math.floor(N * 0.3), a = waypoints[(i0 + 12) % N], b = waypoints[(i0 - 8 + N) % N];
-    const fwd = new THREE.Vector3(a.x - b.x, 0, a.z - b.z).normalize();
-    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
-    const sunDir = fwd.multiplyScalar(0.93).addScaledVector(right, 0.37).normalize();
-    const [gc, gg] = _canvas(256), glowG = gg.createRadialGradient(128, 128, 0, 128, 128, 128);
-    glowG.addColorStop(0, 'rgba(255,248,225,1)'); glowG.addColorStop(0.07, 'rgba(255,236,190,1)'); glowG.addColorStop(0.1, 'rgba(255,200,140,0.55)');
-    glowG.addColorStop(0.35, 'rgba(255,160,100,0.18)'); glowG.addColorStop(1, 'rgba(255,140,90,0)');
-    gg.fillStyle = glowG; gg.fillRect(0, 0, 256, 256);
-    const [fc, fg] = _canvas(512), R = _srng('sunfan');
-    fg.translate(256, 256);
-    for (let k = 0; k < 46; k++) {
-      const a0 = R() * Math.PI * 2, w = 0.02 + R() * 0.07, al = 0.12 + R() * 0.3;
-      const gr = fg.createRadialGradient(0, 0, 10, 0, 0, 256);
-      gr.addColorStop(0, `rgba(255,225,180,${al})`); gr.addColorStop(0.5, `rgba(255,200,150,${al * 0.4})`); gr.addColorStop(1, 'rgba(255,190,140,0)');
-      fg.fillStyle = gr; fg.beginPath(); fg.moveTo(0, 0); fg.arc(0, 0, 256, a0, a0 + w); fg.closePath(); fg.fill();
-    }
-    const sprite = (tex, size, col) => {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(tex), blending: THREE.AdditiveBlending,
-        depthWrite: false, fog: false, color: new THREE.Color(col) }));
-      s.scale.set(size, size, 1); s.renderOrder = -1; s.frustumCulled = false; scene.add(s); return s;
-    };
-    const glow = sprite(gc, 150, 0xffffff), fan = sprite(fc, 760, 0x999999);
-    sunFan = { glow, fan, dir: sunDir };
-  }
-}
-// Keeps the rooftop sun on the horizon as the camera moves, and drifts the streaks.
-function updateGodRays(t) {
-  GODRAY_T.value = t;
-  if (!sunFan) return;
-  for (const s of [sunFan.glow, sunFan.fan]) {
-    s.position.copy(camera.position).addScaledVector(sunFan.dir, s === sunFan.fan ? 365 : 360);
-    s.position.y = camera.position.y + 16;
-  }
-  sunFan.fan.material.rotation = t * 0.004;
-}
-
 // scatter cosy dressing along the sidelines (beyond the drivable track, non-colliding)
 function makeCoffeeMachine() {
   const g = new THREE.Group();
@@ -10034,7 +9868,6 @@ function buildScene(mapKey) {
   else if (mapKey === 'hq') themeHQ(batcher, CHUNK);
   else if (mapKey === 'rooftop') themeRooftop(batcher, CHUNK);
   else if (mapKey === 'servers') themeServers(batcher, CHUNK);
-  addGodRays(mapKey, L, batcher, CHUNK);
   batcher.flush(scene);
   scene.add(makeMotes(L));
 
@@ -13003,7 +12836,6 @@ function animate() {
   if (blinkMats.length) updateBlinkMats(elapsed);
   if (mistPuffs.length) updateMist(dt);
   if (dcBoards.length) updateDataCentre(dt, elapsed);
-  updateGodRays(elapsed);
   if (flickerLight) {
     // A tired tube on Level -2: mostly steady, with a stutter every few seconds.
     const f = elapsed % 5.3;
