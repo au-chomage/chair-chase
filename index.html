@@ -103,7 +103,7 @@
     .titleBtns .go { padding:13px 18px; }
     .joinRow { align-items:center; margin-left:auto; margin-right:auto; }
   }
-  button.go { margin-top:28px; font:inherit; font-size:20px; letter-spacing:0; color:#232326; background:#e07a4f; border:none; padding:14px 46px; cursor:pointer; border-radius:7px; }
+  button.go { margin-top:28px; font:inherit; font-size:20px; letter-spacing:0; color:#232326; background:#e07a4f; border:2px solid transparent; padding:14px 46px; cursor:pointer; border-radius:7px; }
   button.go:hover { background:#ea9068; transform: translateY(-2px); box-shadow:0 7px 0 rgba(0,0,0,.28); }
 
   /* Title menu: four buttons in one ragged column read as a list of equals and
@@ -130,12 +130,12 @@
   #menuTitle { position:absolute; top:4.5vh; left:50%; transform:translateX(-50%) rotate(-1.6deg); filter:drop-shadow(0 4px 0 rgba(0,0,0,.32)); }
   #menuTitle span { display:inline-block; font-size:clamp(22px,3.4vw,36px); font-weight:900; font-stretch:125%;
     color:var(--paper-ink); background:var(--paper); padding:.16em .8em .2em; border-radius:6px; white-space:nowrap; }
-  .mArrow { position:absolute; top:50%; transform:translateY(-50%); border-radius:10px; width:clamp(56px,7vw,80px); height:clamp(76px,10vw,104px); background:#b85f3c; border:none; color:#fff; font-size:clamp(26px,4vw,40px); cursor:pointer; pointer-events:auto; box-shadow:0 5px 0 rgba(0,0,0,.22); }
-  .mArrow:hover { background:#c96f4a; }
+  .mArrow { position:absolute; top:50%; transform:translateY(-50%); border-radius:10px; width:clamp(56px,7vw,80px); height:clamp(76px,10vw,104px); background:#e07a4f; border:none; color:#232326; font-size:clamp(26px,4vw,40px); cursor:pointer; pointer-events:auto; box-shadow:0 5px 0 rgba(0,0,0,.22); }
+  .mArrow:hover { background:#ea9068; }
   #arrowL { left:3vw; } #arrowR { right:3vw; }
-  .mBtn { position:absolute; bottom:4.5vh; border-radius:7px; background:#b85f3c; border:none; color:#fff; font:inherit; font-size:clamp(16px,2.4vw,24px); letter-spacing:0; padding:12px 30px; cursor:pointer; pointer-events:auto; transform:none; box-shadow:0 5px 0 rgba(0,0,0,.22); }
+  /* Same look as every other button (button.go / .go.alt); this only places them. */
+  .mBtn { position:absolute; bottom:4.5vh; margin-top:0; pointer-events:auto; }
   .mBtn span { display:inline-block; }
-  .mBtn:hover { background:#c96f4a; }
   #backBtn { left:4vw; } #nextBtn { right:4vw; }
   #menuInfo { position:absolute; bottom:13vh; left:50%; transform:translateX(-50%); text-align:center; text-shadow:2px 2px 4px rgba(0,0,0,.45); width:90vw; }
   #menuName { font-size:clamp(20px,3vw,30px); letter-spacing:1px; }
@@ -416,8 +416,13 @@
   #tPov.on { border-color:#ffcf6b; color:#ffcf6b; background:rgba(184,95,60,.7); }
   #pauseBtn:hover { background:rgba(184,95,60,.75); }
   #pause { background:rgba(28,28,31,.72); }
+  /* Cards are frozen while paused, so they would just sit over the menu. */
+  body:has(#pause:not(.hidden)) #abilNotes { visibility:hidden; }
   .pauseBtns { display:flex; flex-direction:column; gap:14px; align-items:center; }
-  .pauseBtns .go { margin-top:0; min-width:230px; }
+  .pauseBtns .go { margin-top:0; width:260px; max-width:80vw; }
+  /* Team call / Vibration are settings, not places to go: lighter and smaller. */
+  .pauseBtns .go.tog { font-size:15px; padding-top:10px; padding-bottom:10px; min-height:0; background:transparent; box-shadow:none; }
+  .pauseBtns .go.tog:hover { transform:none; box-shadow:none; }
   .go.alt { background:var(--ink-2); color:var(--text); border:2px solid var(--line); }
   .go.alt:hover { background:var(--ink-3); border-color:rgba(224,122,79,.5); }
   /* ---- ability card (pause menu) ---- */
@@ -443,9 +448,12 @@
   }
   @media (max-height:520px) {
     /* Five buttons now: two columns, so Team call still fits on a landscape phone. */
-    .pauseBtns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; width:min(620px,90vw); }
-    .pauseBtns .go { min-width:0 !important; }
+    /* Resume across the top, three places to go, then the two settings side by side. */
+    .pauseBtns { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; width:min(620px,90vw); }
+    .pauseBtns .go { min-width:0 !important; width:auto; max-width:none; grid-column:span 2; }
     #resumeBtn { grid-column:1 / -1; }
+    .pauseBtns .go.tog { grid-column:span 3; }
+    .pauseBtns:has(#vibeBtn.hidden) #camBtn { grid-column:2 / span 4; }
     #abilityCard .brand { display:none; }
     #abilNote { margin-top:0; }
   }
@@ -583,6 +591,7 @@
   /* Touch devices never see the keyboard hint strip. */
   @media (pointer:coarse) {
     #controlsHint { display:none !important; }
+    #pauseHint { display:none; }
     /* No Esc key on a phone, so the HUD button is the only way out of a race.
        Centred, because both top corners already hold panels. */
     #pauseBtn, #tPov { display:flex; }
@@ -1009,7 +1018,7 @@
   #countdown.pop span { animation:cdPop .45s cubic-bezier(.2,.9,.3,1.4); }
   @keyframes cdPop { 0% { transform:scale(1.7); opacity:.2; } 100% { transform:scale(1); opacity:1; } }
   .mArrow { transition:transform .12s, background .15s; }
-  .mArrow:hover { transform:translateY(-50%) scale(1.12); background:rgba(184,95,60,.8); }
+  .mArrow:hover { transform:translateY(-50%) scale(1.12); background:#ea9068; }
   .mArrow:active { transform:translateY(-50%) scale(0.96); }
   .mBtn { transition:transform .1s, background .15s; }
   .mBtn:hover { transform:translateY(-2px); }
@@ -1290,11 +1299,11 @@ const Loader = (() => {
   <div class="brand small"><span class="l1">Paused</span></div>
   <div class="pauseBtns">
     <button class="go" id="resumeBtn">Resume</button>
-    <button class="go" id="restartBtn">Restart race</button>
+    <button class="go alt" id="restartBtn">Restart race</button>
     <button class="go alt" id="abilBtn">Abilities</button>
     <button class="go alt" id="menuBtn">Main menu</button>
-    <button class="go alt" id="camBtn">Team call: on</button>
-    <button class="go alt hidden" id="vibeBtn">Vibration: on</button>
+    <button class="go alt tog" id="camBtn">Team call: on</button>
+    <button class="go alt tog hidden" id="vibeBtn">Vibration: on</button>
   </div>
   <p id="pauseHint">Arrows / WASD to steer · Space to boost · V to drift · X Ability · F for first person · C for team call · Esc to pause</p>
   <!-- Inside #pause, so anything that closes the pause menu closes this too. -->
@@ -1303,7 +1312,7 @@ const Loader = (() => {
     <p id="abilNote"></p>
     <div class="abilScroll"><ul id="abilList"></ul></div>
     <div class="resultBtns">
-      <button class="go alt" id="abilBackBtn">Back</button>
+      <button class="go alt" id="abilBackBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg></span>Back</button>
     </div>
   </div>
 </div>
@@ -1354,8 +1363,8 @@ const Loader = (() => {
       <div id="statPanel" class="hidden"></div>
       <div id="menuHint"><b>◀ ▶</b> browse &nbsp;·&nbsp; <b>Enter</b> continue &nbsp;·&nbsp; <b>Esc</b> back</div>
     </div>
-  <button class="mBtn" id="backBtn"><span>Back</span></button>
-  <button class="mBtn" id="nextBtn"><span>Next</span></button>
+  <button class="mBtn go alt" id="backBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg></span><span>Back</span></button>
+  <button class="mBtn go" id="nextBtn"><span>Next</span><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 L16 12 L9 19"/></svg></span></button>
   </div>
 </div>
 
@@ -12769,6 +12778,7 @@ function updateHUD() {
 
 function showResults(order) {
   running = false;
+  AbilNotes.clear();   // they only tick while racing, so a late one would freeze over the results
   document.getElementById('hud').classList.add('hidden');
   document.getElementById('touch').classList.remove('on');
   document.getElementById('rotate').classList.remove('show');
@@ -14068,6 +14078,7 @@ document.getElementById('menuBtn').onclick = () => { Sound.click(); bankRun(); r
 // ---------- title / results ----------
 function showTitle() {
   mode = 'title'; running = false; paused = false; resumeT = 0;
+  AbilNotes.clear();
   netFlow = false;
   endFreeDrive();
   endNetRace();
@@ -15354,6 +15365,7 @@ function showLobby() {
   menuUI.classList.add('hidden');
   lobbyEl.classList.remove('hidden');
   menuRoom('break');
+  AbilNotes.clear();
   syncLobbyChairs();
   renderLobby();
 }
