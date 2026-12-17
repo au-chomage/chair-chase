@@ -4512,6 +4512,7 @@ function buildChair(spec, riderCfg) {
   ud.swivel = base.children.length > 0 && key !== 'copilot';
   ud.hover = key === 'copilot';
   if (ud.hover) { ud.cpGlow = top.userData.cpGlow; ud.cpPool = base.userData.cpPool; }
+  RayLook.glossChair(top);
   if (riderCfg) {
     const rider = buildRider(riderCfg); top.add(rider);
     ud.legs = rider.userData.legs; ud.upper = rider.userData.upper;
@@ -5387,6 +5388,267 @@ const Post = (() => {
   return api;
 })();
 
+// ---------- the "ray-traced" look ----------
+// Three cheap stand-ins for what a path tracer gives you for free, kept subtle:
+//  1. Polished floors (epoxy, concrete, lino) show a soft, blurred reflection.
+//     A mirrored camera renders only the glowing things and the chairs into a
+//     half-size target, every other frame, and the floor samples it with a
+//     Fresnel falloff. Carpet, grass and pavers stay matte. Phones skip it.
+//  2. Chair shells (leather, plastic, the boardroom's plywood) get a clearcoat:
+//     a sharper highlight plus a faint reflection of the room's ceiling colour
+//     that grows toward the edges as the chair turns.
+//  3. Soft corner shading where walls, desks and racks meet the floor. Baked
+//     once per track into a top-down texture from the geometry near the floor,
+//     so at run time it is one texture read per pixel, not live SSAO.
+const RayLook = (() => {
+  const U = {
+    uAO: { value: null }, uAOB: { value: new THREE.Vector4() }, uAOk: { value: 0 },
+    uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflT: { value: new THREE.Vector2() },
+    uCam: { value: new THREE.Vector3() },
+    uEnvHi: { value: new THREE.Color(0xffe2b0) }, uEnvLo: { value: new THREE.Color(0x2a241e) }
+  };
+  const AO_K = 0.68;
+  // How glossy each floor and lane surface is (see MAP_SURFACE). Missing = matte.
+  const POLISH = { raised: 0.7, concrete: 0.35, lino: 0.6, epoxy: 0.95, slab: 0.5 };
+  const raceEnv = [new THREE.Color(), new THREE.Color()], menuEnv = [new THREE.Color(), new THREE.Color()];
+  const envFrom = (M, out) => {
+    out[0].set(M.lightTile).convertSRGBToLinear().multiplyScalar(1.1);
+    out[1].set(M.floor).convertSRGBToLinear().multiplyScalar(0.35);
+  };
+  envFrom(MAPS.office, menuEnv);
+
+  // Chains onto whatever onBeforeCompile the material already has (grit, floor
+  // macro), and keys the program so patched and unpatched copies never share one.
+  function patch(m, tag, fn) {
+    if (m.userData['rl' + tag]) return;
+    m.userData['rl' + tag] = true;
+    const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+    const own = prev !== THREE.Material.prototype.onBeforeCompile ? prev : null;
+    m.onBeforeCompile = (sh, r) => { if (own) own.call(m, sh, r); fn(sh); };
+    const k0 = prevKey !== THREE.Material.prototype.customProgramCacheKey ? prevKey.call(m) : '';
+    m.customProgramCacheKey = () => k0 + '|' + tag;
+    m.needsUpdate = true;
+  }
+  function worldPos(sh) {
+    if (sh.vertexShader.includes('vRlW')) return;
+    sh.vertexShader = 'varying vec3 vRlW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 rw = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          rw = instanceMatrix * rw;
+        #endif
+        vRlW = (modelMatrix * rw).xyz; }`);
+    sh.fragmentShader = 'varying vec3 vRlW;\n' + sh.fragmentShader;
+  }
+  const aoPatch = m => patch(m, 'ao', sh => {
+    Object.assign(sh.uniforms, { uAO: U.uAO, uAOB: U.uAOB, uAOk: U.uAOk });
+    worldPos(sh);
+    sh.fragmentShader = 'uniform sampler2D uAO; uniform vec4 uAOB; uniform float uAOk;\n' + sh.fragmentShader.replace('#include <envmap_fragment>', `#include <envmap_fragment>
+      { float a = texture2D(uAO, (vRlW.xz + uAOB.xy) * uAOB.zw).r;
+        outgoingLight *= mix(1.0, a, uAOk * (1.0 - smoothstep(0.0, 0.85, vRlW.y))); }`);
+  });
+  // Lambert gets no cameraPosition uniform in this three, so uCam carries it.
+  const reflPatch = (m, k) => patch(m, 'refl' + k, sh => {
+    Object.assign(sh.uniforms, { uRefl: U.uRefl, uReflM: U.uReflM, uReflT: U.uReflT, uCam: U.uCam });
+    worldPos(sh);
+    sh.fragmentShader = 'uniform sampler2D uRefl; uniform mat4 uReflM; uniform vec2 uReflT; uniform vec3 uCam;\n'
+      + sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
+      { vec4 rp = uReflM * vec4(vRlW.x, 0.0, vRlW.z, 1.0); vec2 ruv = rp.xy / rp.w;
+        vec3 vd = uCam - vRlW; float dist = length(vd); vd /= dist;
+        float F = 0.12 + 0.88 * pow(1.0 - clamp(vd.y, 0.0, 1.0), 3.0);
+        // glossy, not a mirror: wider with distance, stretched along the view like floor sheen
+        vec2 o = uReflT * (1.6 + dist * 0.09);
+        vec3 r = texture2D(uRefl, ruv).rgb * 0.24
+               + (texture2D(uRefl, ruv + vec2(o.x, 0.0)).rgb + texture2D(uRefl, ruv - vec2(o.x, 0.0)).rgb) * 0.14
+               + (texture2D(uRefl, ruv + vec2(0.0, o.y * 3.0)).rgb + texture2D(uRefl, ruv - vec2(0.0, o.y * 3.0)).rgb) * 0.19
+               + texture2D(uRefl, ruv - vec2(0.0, o.y * 6.0)).rgb * 0.10;
+        float edge = smoothstep(0.0, 0.03, ruv.x) * (1.0 - smoothstep(0.97, 1.0, ruv.x))
+                   * smoothstep(0.0, 0.03, ruv.y) * (1.0 - smoothstep(0.97, 1.0, ruv.y));
+        float k = min(${k.toFixed(2)} * F * (1.0 - smoothstep(22.0, 46.0, dist)) * edge, 0.3);
+        outgoingLight = outgoingLight * (1.0 - k * 0.45) + r * k; }
+      gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
+  });
+
+  // ---- clearcoat ----
+  const coatCache = new Map();
+  function coat(m) {
+    let g = coatCache.get(m);
+    if (g) return g;
+    g = new THREE.MeshPhongMaterial({ map: m.map || null, color: m.color.clone(), specular: 0x505058, shininess: 90 });
+    if (m.isMeshPhongMaterial && m.shininess > 60) { g.specular.copy(m.specular); g.shininess = Math.max(90, m.shininess); }
+    patch(g, 'coat', sh => {
+      Object.assign(sh.uniforms, { uEnvHi: U.uEnvHi, uEnvLo: U.uEnvLo });
+      sh.fragmentShader = 'uniform vec3 uEnvHi, uEnvLo;\n' + sh.fragmentShader.replace('#include <envmap_fragment>', `#include <envmap_fragment>
+        { vec3 V = normalize(vViewPosition), Nn = normalize(normal);
+          float F = 0.04 + 0.96 * pow(1.0 - clamp(dot(Nn, V), 0.0, 1.0), 5.0);
+          vec3 Rw = inverseTransformDirection(reflect(-V, Nn), viewMatrix);
+          vec3 env = mix(uEnvLo, uEnvHi, smoothstep(-0.35, 0.55, Rw.y))
+                   + uEnvHi * 1.6 * smoothstep(0.80, 0.97, Rw.y);   // the light panels overhead
+          outgoingLight += env * F * 0.55; }`);
+    });
+    coatCache.set(m, g);
+    return g;
+  }
+  // Called on a chair before its rider goes on: fabric, mesh and metal keep
+  // their own look, the shells get the coat.
+  function glossChair(root) {
+    const keyOf = new Map(); for (const k in _mat) keyOf.set(_mat[k], k);
+    root.traverse(o => {
+      if (!o.isMesh || Array.isArray(o.material)) return;
+      const m = o.material, k = keyOf.get(m) || '';
+      if (m.transparent || k.startsWith('met')) return;
+      if (k.startsWith('lea') || k.startsWith('wd') || (m.isMeshPhongMaterial && !k)
+          || (m.isMeshLambertMaterial && !m.map && !k)) o.material = coat(m);
+    });
+  }
+
+  // ---- baked corner shading ----
+  function bakeAO() {
+    let bx = 0, bz = 0;
+    for (const w of waypoints) { bx = Math.max(bx, Math.abs(w.x)); bz = Math.max(bz, Math.abs(w.z)); }
+    bx += 30; bz += 30;
+    const N = 2048, H = 0.35, sx = N / (2 * bx), sz = N / (2 * bz);
+    const [c, g] = _canvas(N);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, N, N);
+    g.fillStyle = g.strokeStyle = '#000'; g.lineJoin = 'round';
+    g.lineWidth = Math.max(1, 0.8 * sx);
+    scene.updateMatrixWorld(true);
+    const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], M = new THREE.Matrix4(), IM = new THREE.Matrix4();
+    const poly = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const bb = new THREE.Box3();
+    scene.traverse(o => {
+      if (!o.isMesh) return;
+      const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (!mat || mat.transparent || mat.isShaderMaterial || mat.isMeshBasicMaterial) return;
+      const pos = o.geometry.attributes.position; if (!pos) return;
+      if (!o.isInstancedMesh) {   // most meshes never come near the floor
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        if (bb.min.y > H) return;
+      }
+      const idx = o.geometry.index, n = idx ? idx.count : pos.count;
+      for (let inst = 0; inst < (o.isInstancedMesh ? o.count : 1); inst++) {
+        M.copy(o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(inst, IM); M.multiply(IM); }
+        for (let t = 0; t + 2 < n; t += 3) {
+          for (let j = 0; j < 3; j++) v[j].fromBufferAttribute(pos, idx ? idx.getX(t + j) : t + j).applyMatrix4(M);
+          const lo = Math.min(v[0].y, v[1].y, v[2].y), hi = Math.max(v[0].y, v[1].y, v[2].y);
+          if (lo > H || hi < -0.05 || (hi - lo < 0.02 && hi < 0.12)) continue;   // too high, or a flat floor decal
+          let p = 0;   // clip the triangle to the slab just above the floor
+          for (let j = 0; j < 3; j++) {
+            const a = v[j], b = v[(j + 1) % 3];
+            if (a.y <= H) poly[p++].copy(a);
+            if ((a.y <= H) !== (b.y <= H)) { const f = (H - a.y) / (b.y - a.y); poly[p++].set(a.x + (b.x - a.x) * f, H, a.z + (b.z - a.z) * f); }
+          }
+          if (p < 2) continue;
+          g.beginPath();
+          for (let j = 0; j < p; j++) { const X = (poly[j].x + bx) * sx, Y = (poly[j].z + bz) * sz; j ? g.lineTo(X, Y) : g.moveTo(X, Y); }
+          g.closePath(); g.fill(); g.stroke();
+        }
+      }
+    });
+    // A tight contact line plus a wider soft falloff, stored at half size: it is
+    // all soft by now. Handed to the GPU as a canvas, because reading the pixels
+    // back to build a smaller texture costs more than the whole bake.
+    const n2 = N >> 1, [c2, g2] = _canvas(n2);
+    g2.filter = `blur(${(0.45 * sx / 2).toFixed(1)}px)`; g2.drawImage(c, 0, 0, n2, n2);
+    g2.globalAlpha = 0.6; g2.filter = `blur(${(1.6 * sx / 2).toFixed(1)}px)`; g2.drawImage(c, 0, 0, n2, n2);
+    if (U.uAO.value) U.uAO.value.dispose();
+    const tex = new THREE.CanvasTexture(c2);
+    tex.flipY = false; tex.generateMipmaps = false; tex.magFilter = tex.minFilter = THREE.LinearFilter;
+    U.uAO.value = tex; U.uAOB.value.set(bx, bz, 1 / (2 * bx), 1 / (2 * bz));
+  }
+
+  // ---- reflections ----
+  let rt = null, flat = [], hideInRefl = [], reflOn = false, frame = 0, dirty = false;
+  const mcam = new THREE.PerspectiveCamera();
+  const P = new THREE.Vector3(), D = new THREE.Vector3(), UP = new THREE.Vector3(), SZ = new THREE.Vector2();
+  const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+  function reflPass(cam) {
+    renderer.getDrawingBufferSize(SZ);
+    const w = Math.max(1, SZ.x >> 1), h = Math.max(1, SZ.y >> 1);
+    if (!rt || rt.width !== w || rt.height !== h) {
+      if (rt) rt.dispose();
+      rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RGBAFormat,
+        minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+      U.uRefl.value = rt.texture; U.uReflT.value.set(1 / w, 1 / h);
+    }
+    cam.updateMatrixWorld();
+    P.setFromMatrixPosition(cam.matrixWorld); cam.getWorldDirection(D);
+    UP.set(0, 1, 0).applyQuaternion(cam.quaternion);
+    mcam.fov = cam.fov; mcam.aspect = cam.aspect; mcam.near = cam.near; mcam.far = 32;
+    mcam.updateProjectionMatrix();
+    mcam.position.set(P.x, -P.y, P.z); mcam.up.set(UP.x, -UP.y, UP.z);
+    mcam.lookAt(P.x + D.x, -P.y - D.y, P.z + D.z);
+    mcam.updateMatrixWorld();
+    U.uReflM.value.copy(BIAS).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse);
+    U.uCam.value.copy(P);
+    const vis = [];
+    for (const o of flat) { vis.push(o.visible); o.visible = false; }
+    for (const o of hideInRefl) { vis.push(o.visible); o.visible = false; }
+    const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, mcam);
+    renderer.setRenderTarget(prev);
+    renderer.shadowMap.autoUpdate = au;
+    let i = 0;
+    for (const o of flat) o.visible = vis[i++];
+    for (const o of hideInRefl) o.visible = vis[i++];
+  }
+  // Every lit material in the race scene gets the corner shading, and only the
+  // glowing things and the chairs go into the reflection: the dark bodies of
+  // racks and desks hardly show in a blurred reflection, and leaving them out
+  // keeps the extra pass to a fraction of the scene's draw calls.
+  function patchScene() {
+    dirty = false;
+    const inRacer = new Set();
+    for (const r of racers) if (r.mesh) r.mesh.traverse(x => inRacer.add(x));
+    hideInRefl = [];
+    scene.traverse(o => {
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      let lit = false;
+      for (const m of mats) if (m && (m.isMeshLambertMaterial || m.isMeshPhongMaterial)) { lit = true; if (!m.transparent) aoPatch(m); }
+      if (lit && !inRacer.has(o) && !flat.includes(o)) hideInRefl.push(o);
+    });
+  }
+  return {
+    glossChair,
+    markDirty() { dirty = true; },
+    // after buildScene: bake the shading, find the floor-level meshes, set the floor gloss
+    build(mapKey) {
+      const M = MAPS[mapKey], surf = MAP_SURFACE[mapKey] || MAP_SURFACE.office;
+      envFrom(M, raceEnv);
+      bakeAO();
+      flat = [];
+      const box = new THREE.Box3();
+      for (const o of scene.children) {
+        if (!o.isMesh || o.isInstancedMesh) continue;
+        box.setFromObject(o);
+        if (box.max.y < 0.12 && box.max.y - box.min.y < 0.1) flat.push(o);
+      }
+      reflOn = false;
+      if (gritOn()) for (const o of flat) {
+        const m = o.material;
+        if (!m.isMeshLambertMaterial || !m.map) continue;
+        const k = POLISH[o.userData.surface];
+        if (k) { reflPatch(m, k); reflOn = true; }
+      }
+      dirty = true;
+    },
+    // before every Post.render
+    before(sc, cam) {
+      const race = sc === scene;
+      const env = race ? raceEnv : menuEnv;
+      U.uEnvHi.value.copy(env[0]); U.uEnvLo.value.copy(env[1]);
+      U.uAOk.value = race && U.uAO.value ? AO_K : 0;
+      if (!race) return;
+      if (dirty) patchScene();
+      // every other frame: the floor reads the last one in between, which is
+      // projected from where it was rendered, so it still lines up
+      if (reflOn && Post.enabled && (frame++ & 1) === 0) reflPass(cam);
+    }
+  };
+})();
+
 // ---------- selection menu scene ----------
 let mScene, mCam, showcase = null, glowRing, eotmScreen = null, eotmTex = null;
 // The menu scene holds more than one room now. The office corner is where you
@@ -6200,6 +6462,7 @@ function buildRoad(M, mapKey) {
   const road = ribbonMesh(0, TRACK_HALF, 0.02,
     new THREE.MeshLambertMaterial({ map: surfaceTexture(surf.lane, _mixHex(M.road, M.floor, 0.38)) }));
   road.receiveShadow = true;
+  road.userData.surface = surf.lane;
   scene.add(road);
   const edgeMat = new THREE.MeshBasicMaterial({ color: 0xe07a4f });
   scene.add(ribbonMesh(TRACK_HALF, 0.3, 0.05, edgeMat));
@@ -9653,6 +9916,7 @@ function buildScene(mapKey) {
   carpetTex.repeat.set(tileRep, tileRep);
   const floor = new THREE.Mesh(PlaneG(600, 600), addFloorMacro(new THREE.MeshLambertMaterial({ map: carpetTex }), surf.floor === 'raised' ? 0.12 : 0.22));
   floor.rotation.x = -Math.PI/2; floor.receiveShadow = true;
+  floor.userData.surface = surf.floor;   // RayLook reads it to decide how glossy
   scene.add(floor);
 
   const ceilTex = ceilingTexture(M.ceil, M.lightTile);
@@ -10043,6 +10307,9 @@ function buildScene(mapKey) {
     scene.add(gate);
   }
 
+  // Baked before pickups and traps go down: they come and go, so they must not
+  // leave shading on the floor.
+  RayLook.build(mapKey);
   placePickups();
   placeTraps(mapKey);
   // Same schedule, same hazards, same order, on every machine in the room.
@@ -10096,6 +10363,7 @@ function mergedShadowProxy(root) {
 function makeRacer(chairKey, charCfg, isPlayer, gridSlot, charKey) {
   const stats = CHAIRS[chairKey];
   const mesh = buildChair(chairKey, charCfg);
+  RayLook.markDirty();   // its materials still need the corner shading
   mesh.add(mergedShadowProxy(mesh));
   // travelling patch so the chair keeps its footing as it moves
   const patch = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contactMaterial(0.7));
@@ -12873,7 +13141,7 @@ function animate() {
       // chairs land in the lower middle, under the roster, with the counter and
       // the back wall behind the text.
       mCam.lookAt(mCam.position.x * 0.3, 1.85, -1.2);
-      Post.render(mScene, mCam);
+      RayLook.before(mScene, mCam); Post.render(mScene, mCam);
       return;
     }
     if (showcase) { showcase.rotation.y += dt * (mode === 'title' ? 0.5 : 0.7); idleFigure(showcase, dt); }
@@ -12884,7 +13152,7 @@ function animate() {
     mCam.position.y += (2.9 - mCam.position.y) * Math.min(dt * 4, 1);
     mCam.position.z += (7.6 - mCam.position.z) * Math.min(dt * 4, 1);
     mCam.lookAt(mCam.position.x, 1.9, -0.2);
-    Post.render(mScene, mCam);
+    RayLook.before(mScene, mCam); Post.render(mScene, mCam);
     return;
   }
   if (!scene) return;
@@ -13063,6 +13331,7 @@ function animate() {
   updateSunShadow();
   cullBatches();
   if (skyDome) skyDome.position.copy(camera.position);   // sky travels with you
+  RayLook.before(scene, camera);
   Post.render(scene, camera);
   Webcam.draw(rdt);
 }
