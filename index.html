@@ -1913,8 +1913,18 @@ const CHAIRS = {
   // and still by far the sharpest steering.
   folding: { name:'Folding Chair',   desc:'Slower, turns on a dime',  color:0x8a8f9c, maxSpeed:45, accel:25, steer:2.8, grip:0.92 },
   wheelchair: { name:'Wheelchair',   desc:'Quick off the line, super agile', color:0x2f7fbf, maxSpeed:43, accel:36, steer:2.4, grip:0.68 },
-  boardroom:  { name:'Boardroom Chair', desc:'Slow to wind up, then unstoppable', color:0x7a4426, maxSpeed:48, accel:24, steer:2.2, grip:0.55 }
+  boardroom:  { name:'Boardroom Chair', desc:'Slow to wind up, then unstoppable', color:0x7a4426, maxSpeed:48, accel:24, steer:2.2, grip:0.55 },
+  // The AI hover chair. No wheels, so spilled coffee never touches it, and it
+  // handles beautifully. The catch is the copilot: once a race it takes the
+  // wheel for 4 seconds (see COPILOT). Appended last on purpose: online kits
+  // send the chair as its index in this object, so never reorder it.
+  copilot:    { name:'AI Copilot Chair', desc:'Hovers. Once a race, it drives itself', color:0x3fd2dc, maxSpeed:44.5, accel:30, steer:2.5, grip:0.82, hover:true }
 };
+// The copilot takeover. Once per race, somewhere between the first and the last
+// lap, the chair steers itself for DUR seconds. A coin flip decides how that
+// goes: a clean racing line with a little extra pace, or a hallucination that
+// weaves toward the walls.
+const COPILOT = { dur: 4.0, goodSpeed: 1.07, badSpeed: 0.95 };
 // ---------- character abilities ----------
 // One entry per character. Physics reads these flags rather than special-casing
 // names, so a new character only needs a row here plus a sound. `what` and
@@ -1963,7 +1973,8 @@ const ABILITIES = {
 // Every speed ceiling goes through here, so the takeover and the meeting stack
 // the same way wherever the limit is worked out.
 const speedMod = r => ((abilityOf(r) || {}).speed || 1) * (r.slowT > 0 ? 0.86 : 1)
-  * (r.takeT > 0 ? 1 + ABILITIES.ceo.drain : 1) * (r.drainT > 0 ? 1 - ABILITIES.ceo.drain : 1);
+  * (r.takeT > 0 ? 1 + ABILITIES.ceo.drain : 1) * (r.drainT > 0 ? 1 - ABILITIES.ceo.drain : 1)
+  * (r.cpT > 0 ? (r.cpGood ? COPILOT.goodSpeed : COPILOT.badSpeed) : 1);
 const abilityOf = r => (r && r.abilityT > 0) ? ABILITIES[r.charKey] : null;
 const abilityMass = r => { const a = abilityOf(r); return (a && a.mass) || 1; };
 
@@ -3967,6 +3978,140 @@ function buildBoardroomChair(g, color, base) {
   starBase(base || g);
 }
 
+// copilot: the AI hover chair. A glossy white shell with a pointed backrest,
+// a glowing teal "eye" up top, an orange chevron band, and two thruster pods
+// where the wheels would be. No wheels at all: the seat floats and bobs on its
+// glow. The teal parts share one material per chair, so the takeover can flash
+// this chair's lights without lighting up every other copilot on the grid.
+const _cpShell = {};
+function copilotShell(hex) {
+  return _cpShell[hex] || (_cpShell[hex] = new THREE.MeshPhongMaterial({ color: hex, specular: 0x8a8a90, shininess: 70 }));
+}
+function shieldShape(w, hBody, hTip, r) {
+  // The backrest seen from behind: straight sides, then a long taper to a
+  // rounded point, like the nose of a rocket.
+  const s = new THREE.Shape(), hw = w / 2;
+  s.moveTo(-hw + r, 0);
+  s.lineTo(hw - r, 0); s.quadraticCurveTo(hw, 0, hw, r);
+  s.lineTo(hw, hBody);
+  s.quadraticCurveTo(hw * 0.62, hBody + hTip * 0.62, 0.14, hBody + hTip - 0.04);
+  s.quadraticCurveTo(0, hBody + hTip + 0.02, -0.14, hBody + hTip - 0.04);
+  s.quadraticCurveTo(-hw * 0.62, hBody + hTip * 0.62, -hw, hBody);
+  s.lineTo(-hw, r); s.quadraticCurveTo(-hw, 0, -hw + r, 0);
+  return s;
+}
+function extrudeG(key, makeShape, depth, bevel) {
+  const k = 'ext|' + key;
+  if (_rboxCache[k]) return _rboxCache[k];
+  const g = new THREE.ExtrudeGeometry(makeShape(), { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 8 });
+  g.translate(0, 0, -depth / 2);
+  g.computeVertexNormals();
+  return (_rboxCache[k] = g);
+}
+function chevronShape(w, h, t) {
+  // A V pointing down, t thick.
+  const s = new THREE.Shape(), hw = w / 2;
+  s.moveTo(-hw, h); s.lineTo(-hw + t * 0.9, h); s.lineTo(0, t * 0.9); s.lineTo(hw - t * 0.9, h);
+  s.lineTo(hw, h); s.lineTo(hw, h - t); s.lineTo(0, -t * 0.1); s.lineTo(-hw, h - t);
+  s.lineTo(-hw, h);
+  return s;
+}
+function triShape(w, h, r) {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2 + r, 0); s.lineTo(w / 2 - r, 0);
+  s.quadraticCurveTo(w / 2, 0, w / 2 - r * 0.6, r);
+  s.lineTo(r * 0.6, h - r); s.quadraticCurveTo(0, h, -r * 0.6, h - r);
+  s.lineTo(-w / 2 + r * 0.6, r); s.quadraticCurveTo(-w / 2, 0, -w / 2 + r, 0);
+  return s;
+}
+function buildCopilotChair(g, color, base) {
+  const shell = copilotShell(0xf2eee8), shellShade = copilotShell(0xd9d6df);
+  const dark = lam(0x2a2b31), orange = copilotShell(0xef7a2c), cable = lam(0x7a2420);
+  const ringM = metal(0x8d939c);
+  // One glow material per chair: the takeover recolours it.
+  const glow = new THREE.MeshBasicMaterial({ color: 0x5ce8f2 });
+  glow.color.multiplyScalar(2.0); glow.userData.base = glow.color.clone();
+  g.userData.cpGlow = glow;
+
+  // seat, slightly dished, with a soft grey pan on top
+  const seat = new THREE.Mesh(RBoxG(1.42, 0.24, 1.3, 0.1), shell); seat.position.set(0, 1.08, 0.04); g.add(seat);
+  const pan = new THREE.Mesh(RBoxG(1.22, 0.06, 1.1, 0.03), shellShade); pan.position.set(0, 1.21, 0.06); g.add(pan);
+
+  // the backrest: a tall rocket-nose shield, built in its own group so every
+  // stripe and light follows the rake
+  const back = new THREE.Group(); back.position.set(0, 1.2, -0.66); back.rotation.x = -0.12; g.add(back);
+  const shieldG = extrudeG('cpShield', () => shieldShape(1.56, 0.95, 1.25, 0.16), 0.16, 0.06);
+  const shield = new THREE.Mesh(shieldG, shell); back.add(shield);
+  // dark seams and the orange chevron, on the back face the chase camera sees
+  const zB = -0.15;
+  const seam1 = new THREE.Mesh(extrudeG('cpChevD1', () => chevronShape(1.5, 0.34, 0.07), 0.03, 0), dark); seam1.position.set(0, 0.96, zB); back.add(seam1);
+  const chev = new THREE.Mesh(extrudeG('cpChevO', () => chevronShape(1.38, 0.38, 0.17), 0.035, 0), orange); chev.position.set(0, 1.22, zB - 0.005); back.add(chev);
+  // the same chevron on the front, above the rider's head
+  const chevF = new THREE.Mesh(chev.geometry, orange); chevF.position.set(0, 1.62, 0.155); chevF.scale.set(0.72, 0.72, 1); back.add(chevF);
+  const seam2 = new THREE.Mesh(extrudeG('cpChevD2', () => chevronShape(1.12, 0.28, 0.06), 0.03, 0), dark); seam2.position.set(0, 1.6, zB); back.add(seam2);
+  // the eye: a rounded triangle of light near the tip, front and back
+  const eyeG = extrudeG('cpEye', () => triShape(0.5, 0.46, 0.1), 0.04, 0);
+  for (const z of [zB - 0.01, 0.15]) { const eye = new THREE.Mesh(eyeG, glow); eye.position.set(0, 1.74, z); back.add(eye); }
+  // panel bolts
+  for (const [bx, by] of [[-0.58, 0.18], [0.58, 0.18], [-0.6, 0.9], [0.6, 0.9]]) {
+    const b = new THREE.Mesh(CylG(0.03, 0.03, 0.02, 6), dark); b.rotation.x = Math.PI / 2; b.position.set(bx, by, zB - 0.01); back.add(b);
+  }
+  // battery pack strapped to the back, with two orange straps
+  const pack = new THREE.Mesh(RBoxG(0.9, 0.5, 0.34, 0.07), lam(0x34363d)); pack.position.set(0, 0.28, -0.3); back.add(pack);
+  for (const sx of [-0.22, 0.22]) { const st = new THREE.Mesh(BoxG(0.08, 0.54, 0.38), orange); st.position.set(sx, 0.28, -0.3); back.add(st); }
+  const plug = new THREE.Mesh(RBoxG(0.18, 0.1, 0.03, 0.02), glow); plug.position.set(0.3, 0.36, -0.48); back.add(plug);
+
+  // swept armrests: the left carries three lit buttons, the right a little screen
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Mesh(RBoxG(0.24, 0.13, 1.15, 0.06), shell); arm.position.set(s * 0.84, 1.62, 0.12); arm.rotation.x = 0.06; g.add(arm);
+    const strut = new THREE.Mesh(RBoxG(0.14, 0.5, 0.22, 0.05), shell); strut.position.set(s * 0.82, 1.36, -0.32); strut.rotation.x = 0.4; g.add(strut);
+    const stripe = new THREE.Mesh(BoxG(0.25, 0.02, 0.24), orange); stripe.position.set(s * 0.84, 1.69, -0.05); g.add(stripe);
+  }
+  for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(CylG(0.04 + i * 0.012, 0.04 + i * 0.012, 0.02, 10), glow); b.position.set(-0.84, 1.7, 0.36 + i * 0.13); g.add(b); }
+  const scr = new THREE.Mesh(BoxG(0.16, 0.02, 0.26), glow); scr.position.set(0.84, 1.7, 0.42); g.add(scr);
+  const scrRim = new THREE.Mesh(BoxG(0.2, 0.015, 0.3), dark); scrRim.position.set(0.84, 1.69, 0.42); g.add(scrRim);
+
+  // the drive pod under the seat: a rounded body with two thrusters facing back
+  const pod = new THREE.Mesh(RBoxG(1.0, 0.5, 0.9, 0.22), shell); pod.position.set(0, 0.68, -0.08); g.add(pod);
+  for (const s of [-1, 1]) {
+    const nac = new THREE.Mesh(CylG(0.3, 0.34, 0.6, 16), shell); nac.rotation.x = Math.PI / 2; nac.position.set(s * 0.5, 0.62, -0.28); g.add(nac);
+    const rim = new THREE.Mesh(TorusG(0.3, 0.06, 8, 18), ringM); rim.position.set(s * 0.5, 0.62, -0.59); g.add(rim);
+    const jet = new THREE.Mesh(CylG(0.27, 0.27, 0.04, 16), glow); jet.rotation.x = Math.PI / 2; jet.position.set(s * 0.5, 0.62, -0.58); g.add(jet);
+  }
+  // braided cables from under the arms down into the pod
+  for (const s of [-1, 1]) {
+    const c = new THREE.Mesh(TorusG(0.42, 0.04, 6, 12, Math.PI * 0.75), cable);
+    c.rotation.y = Math.PI / 2; c.rotation.x = 0.3; c.position.set(s * 0.66, 1.02, -0.32); g.add(c);
+  }
+  // footplate with two dark grip pads
+  const foot = new THREE.Mesh(RBoxG(1.05, 0.12, 0.62, 0.05), shell); foot.position.set(0, 0.46, 1.0); foot.rotation.x = 0.06; g.add(foot);
+  const stem = new THREE.Mesh(RBoxG(0.4, 0.12, 0.6, 0.05), shellShade); stem.position.set(0, 0.55, 0.55); stem.rotation.x = -0.35; g.add(stem);
+  for (const s of [-1, 1]) { const pad = new THREE.Mesh(RBoxG(0.42, 0.03, 0.48, 0.01), dark); pad.position.set(s * 0.25, 0.53, 1.02); pad.rotation.x = 0.06; g.add(pad); }
+
+  // The hover glow on the floor. It stays on the ground in the base group while
+  // the seat bobs above it.
+  const pool = new THREE.Mesh(PlaneG(2.6, 2.6), copilotPoolMat());
+  pool.rotation.x = -Math.PI / 2; pool.position.y = 0.05; pool.renderOrder = 2;
+  pool.castShadow = false;
+  base.add(pool);
+  base.userData.cpPool = pool;
+}
+// A soft teal disc drawn in the shader, added on top of the floor.
+function copilotPoolMat() {
+  if (copilotPoolMat.m) return copilotPoolMat.m;
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: ambientTime, uCol: { value: new THREE.Color(0x5ce8f2) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform float uTime; uniform vec3 uCol; varying vec2 vUv;
+      void main(){ float d = length(vUv - 0.5) * 2.0;
+        float a = smoothstep(1.0, 0.15, d) * 0.55 + smoothstep(0.62, 0.5, d) * smoothstep(0.38, 0.5, d) * 0.5;
+        a *= 0.8 + 0.2 * sin(uTime * 5.0);
+        gl_FragColor = vec4(uCol * a, a); }`
+  });
+  return (copilotPoolMat.m = m);
+}
+
 function buildChair(spec, riderCfg) {
   const key = (typeof spec === 'string' && CHAIRS[spec]) ? spec : null;
   const color = key ? CHAIRS[key].color : (typeof spec === 'number' ? spec : 0x2a2c34);
@@ -3981,9 +4126,14 @@ function buildChair(spec, riderCfg) {
   else if (key === 'folding') buildFoldingChair(top, color);
   else if (key === 'wheelchair') buildWheelchair(top, color);
   else if (key === 'boardroom') buildBoardroomChair(top, color, base);
+  else if (key === 'copilot') buildCopilotChair(top, color, base);
   else buildErgoChair(top, color, base);
   const ud = g.userData;
-  ud.top = top; ud.base = base; ud.swivel = base.children.length > 0;
+  ud.top = top; ud.base = base;
+  // The hover chair's base holds only its floor glow, which must not swivel.
+  ud.swivel = base.children.length > 0 && key !== 'copilot';
+  ud.hover = key === 'copilot';
+  if (ud.hover) { ud.cpGlow = top.userData.cpGlow; ud.cpPool = base.userData.cpPool; }
   if (riderCfg) {
     const rider = buildRider(riderCfg); top.add(rider);
     ud.legs = rider.userData.legs; ud.upper = rider.userData.upper;
@@ -3995,6 +4145,7 @@ function buildChair(spec, riderCfg) {
     if (o.userData.caster) ud.casters.push(o);
     if (o.userData.roll) ud.rollers.push(o);
   });
+  if (ud.cpPool) ud.cpPool.castShadow = false;
   bakeStatic(g);
   return g;
 }
@@ -5528,7 +5679,9 @@ function mapDiorama(key) {
 const menuSteps = [
   { title: 'Choose a chair', keys: Object.keys(CHAIRS),
     info: k => CHAIRS[k],
-    build: k => buildChair(k, null),
+    // The hover chair's backrest is a head taller than the rest, so it is shown
+    // a little smaller to keep it inside the frame.
+    build: k => { const c = buildChair(k, null); if (k !== 'copilot') return c; const w = new THREE.Group(); c.scale.setScalar(0.8); w.add(c); return w; },
     scale: 1.25,
     get: () => selChair, set: k => selChair = k },
   { title: 'Choose a character', keys: CHARACTER_MENU,
@@ -9632,7 +9785,11 @@ function makeRacer(chairKey, charCfg, isPlayer, gridSlot, charKey) {
       // stuck detection: where it was last checked, and the reverse-out timer
       refX: pos.x, refZ: pos.z, stuckChk: 1.5, unstickT: 0, unstickSide: 1
     },
-    name: isPlayer ? 'You' : null
+    name: isPlayer ? 'You' : null,
+    // The copilot's one takeover, as a point in the race (in waypoints): some
+    // time after the first third of lap 1 and before the last lap is half done.
+    cpAt: stats.hover ? WP_COUNT * (0.35 + Math.random() * (LAPS - 0.85)) : -1,
+    cpT: 0, cpGood: false, cpPh: 0, cpBias: 0, cpSorry: false
   };
 }
 
@@ -10300,6 +10457,61 @@ function animateRider(r, dt) {
     let dip = 0;
     if (r.landT > 0) { r.landT -= dt; const u = 1 - r.landT / 0.45; dip = Math.sin(Math.PI * u) * Math.exp(-u * 2) * 0.22; }
     ud.top.position.y = -dip;
+    if (ud.hover) copilotHover(r, ud, T, dt);
+  }
+}
+
+// ---------- the AI Copilot Chair ----------
+// Counts down to the takeover, then runs it. Every racer on the chair gets one,
+// rivals included, so you can watch a rival's chair lose the plot too.
+function copilotTick(r, dt, controlsOn) {
+  if (r.cpT > 0) {
+    r.cpT -= dt; r.cpPh += dt;
+    if (r.cpT <= 0) {
+      r.cpT = 0;
+      if (r.isPlayer) {
+        flashAbility(null, r.cpGood ? 'Copilot: nailed it. Back to you' : 'Copilot: my apologies. Back to you', '#5ce8f2');
+        Sound.beep();
+      }
+    }
+    return;
+  }
+  if (r.cpAt < 0 || !controlsOn || r.finished || r.progress < r.cpAt) return;
+  r.cpAt = -1;
+  r.cpT = COPILOT.dur; r.cpPh = 0; r.cpSorry = false;
+  r.cpGood = Math.random() < 0.5;
+  r.cpBias = Math.random() < 0.5 ? -1 : 1;
+  if (r.isPlayer) {
+    flashAbility(null, "Copilot: I'll take it from here!", '#5ce8f2');
+    Sound.ability('reboot');
+    hudGlitch();
+  }
+}
+// The copilot's steering, as a stick position. A good run aims well up the
+// racing line. A bad one sees things that aren't there: the target swings from
+// side to side and drifts toward one wall.
+function copilotSteer(r) {
+  const look = r.cpGood ? 6 : 4;
+  const t = waypoints[(r.nextWp + look) % WP_COUNT];
+  let desired = Math.atan2(t.x - r.pos.x, t.z - r.pos.z);
+  if (!r.cpGood) desired += Math.sin(r.cpPh * 2.3) * 0.8 + r.cpBias * 0.45;
+  const diff = normAngle(desired - r.dir);
+  return Math.max(-1, Math.min(1, diff * 2.6));
+}
+// The seat floats on a slow bob, and the lights breathe. During a takeover they
+// flash: teal and white when it is going well, a hot magenta when it isn't.
+const _cpCol = new THREE.Color();
+function copilotHover(r, ud, T, dt) {
+  const spd = Math.abs(r.speed || 0);
+  ud.top.position.y += 0.14 + Math.sin(T * 2.4) * 0.06 + Math.sin(T * 5.3) * 0.015 * Math.min(spd / 20, 1);
+  const g = ud.cpGlow;
+  if (!g) return;
+  if (r.cpT > 0) {
+    const f = 0.5 + 0.5 * Math.sin(r.cpPh * 18);
+    _cpCol.set(r.cpGood ? 0xbffcff : 0xff3fb4).multiplyScalar(1.6 + f * 1.6);
+    g.color.copy(_cpCol);
+  } else {
+    g.color.copy(g.userData.base).multiplyScalar(0.85 + 0.15 * Math.sin(T * 3));
   }
 }
 
@@ -10325,8 +10537,11 @@ function updateRacer(r, dt, controlsOn) {
   const accelM = (abil && abil.accel) || 1;
   const maxS = S.maxSpeed * (boosting ? 1.45 : 1) * speedMod(r);
   const steerM = (abil && abil.steer) || 1, gripAb = !!(abil && abil.grip);
-  const slick = onSlick(r.pos);
+  // Hovering, so a coffee spill is just a reflection underneath.
+  const slick = !S.hover && onSlick(r.pos);
   if (r.air && r.air.t > 0) r.air.t -= dt;
+  copilotTick(r, dt, controlsOn);
+  const cp = r.cpT > 0;
   const airborne = r.air && r.air.t > 0;
   if (r.air && r.air.t <= 0) { r.air = null; r.landT = 0.45; if (r.isPlayer) { spawnDust(r.pos.x, r.pos.z, false); Haptics.land(); } }
 
@@ -10340,16 +10555,18 @@ function updateRacer(r, dt, controlsOn) {
     if (controlsOn && !r.finished) {
       // The stick reports an axis; keys report booleans. Whichever is live wins,
       // so a controller-style lean gives partial lock and a key gives full.
-      const gas = input.axisY < 0 ? -input.axisY : 0;
-      const brake = input.axisY > 0 ? input.axisY : 0;
-      if (input.up || gas > 0) r.speed += S.accel * accelM * Math.max(input.up ? 1 : 0, gas) * dt;
+      // While the copilot has it, your inputs are ignored and it floors it.
+      const gas = cp ? 1 : input.axisY < 0 ? -input.axisY : 0;
+      const brake = cp ? 0 : input.axisY > 0 ? input.axisY : 0;
+      if (cp) r.speed += S.accel * accelM * dt;
+      else if (input.up || gas > 0) r.speed += S.accel * accelM * Math.max(input.up ? 1 : 0, gas) * dt;
       else if (input.down || brake > 0) r.speed -= S.accel * accelM * 1.4 * Math.max(input.down ? 1 : 0, brake) * dt;
       else r.speed -= Math.sign(r.speed) * S.accel * 0.35 * (slick ? 0.22 : 1) * dt;
       if (input.boost && r.boost >= 100 && r.boostT <= 0) { r.boostT = 1.3; r.boost = 0; Haptics.boost(); }
       if (input.ability) { useAbility(r); input.ability = false; }
-      const steerIn = steerInput();
+      const steerIn = cp ? copilotSteer(r) : steerInput();
       const speedGrip = Math.min(Math.abs(r.speed) / 12, 1);
-      const drifting = input.drift && Math.abs(r.speed) > 10 && !airborne;
+      const drifting = !cp && input.drift && Math.abs(r.speed) > 10 && !airborne;
       // Steering turns the direction of travel. Drifting tightens it slightly,
       // which is the reward for taking the risk.
       const turn = S.steer * steerM * speedGrip * (drifting ? 1.15 : 1) * (slick && !gripAb ? 0.35 : 1);
@@ -10489,6 +10706,8 @@ function updateRacer(r, dt, controlsOn) {
 
   // A shimmy, never a stun: you keep full control, the line just wanders.
   if (r.wobbleT > 0) r.dir += Math.sin(elapsed * 13 + (r.gridSlot || 0) * 2.1) * 0.85 * dt;
+  // A rival's copilot hallucinating: the same lurching weave the player gets.
+  if (cp && !r.cpGood && !r.isPlayer) r.dir += (Math.sin(r.cpPh * 2.3) * 1.1 + r.cpBias * 0.5) * dt;
   if (r.boostT > 0) r.boostT -= dt;
   if (r.crashCd > 0) r.crashCd -= dt;
   if (r.hrCd > 0) r.hrCd -= dt;
@@ -10576,6 +10795,7 @@ function updateRacer(r, dt, controlsOn) {
         r.dir += (Math.random() - 0.5) * 0.5;
         r.slip *= 0.3;
         if (r.isPlayer) { Sound.crash(); camKick = 0.06; crowdFlinch(r.pos.x, r.pos.z); Haptics.crash(1); }
+        if (r.isPlayer && cp && !r.cpSorry) { r.cpSorry = true; flashAbility(null, "You're absolutely right!", '#5ce8f2'); }
       } else if (o.userData.paper && wasFast && r.crashCd <= 0) {
         spawnPapers(o.position.x, 1.8, o.position.z, 7);
         r.crashCd = 0.8;
@@ -10670,7 +10890,7 @@ function updateRacer(r, dt, controlsOn) {
   r.mesh.position.copy(r.pos);
   animateRider(r, dt);
   if (r.air) { const u = 1 - r.air.t / r.air.dur; r.mesh.position.y = r.pos.y + Math.sin(Math.PI * u) * r.air.H; }
-  else if (Math.abs(r.speed) > 5) r.mesh.position.y = r.pos.y + Math.abs(Math.sin(elapsed * 13 + (r.gridSlot || 0))) * 0.045;
+  else if (Math.abs(r.speed) > 5 && !S.hover) r.mesh.position.y = r.pos.y + Math.abs(Math.sin(elapsed * 13 + (r.gridSlot || 0))) * 0.045;
   const hd = normAngle(r.dir - (r.lastDir === undefined ? r.dir : r.lastDir)) / Math.max(dt, 0.001);
   r.lastDir = r.dir;
   const rollT = Math.max(-0.13, Math.min(0.13, -hd * 0.045 * Math.min(Math.abs(r.speed) / 22, 1)));
