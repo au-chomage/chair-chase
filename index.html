@@ -63,6 +63,10 @@
     font-synthesis:none; -webkit-font-smoothing:antialiased;
     overscroll-behavior:none; -webkit-text-size-adjust:100%; }
   body { touch-action:manipulation; }
+  /* One size for every cream label-tape title (screens, selection menu, loading). */
+  :root { --tape:clamp(26px,3.6vw,40px); }
+  @media (max-width:760px) { :root { --tape:24px; } }
+  @media (max-height:520px) { :root { --tape:22px; } }
   :root { --f-display:'Archivo','Arial Narrow',Arial,sans-serif; --f-body:'Archivo',Arial,sans-serif;
           /* Warm palette, no blues: charcoal panels, terracotta ("clay") for
              actions, honey for highlights, and the logo's cream label and sticky note. */
@@ -85,8 +89,8 @@
      printed on, tilted slightly. It is the one decorative idea in the interface,
      so nothing else gets a texture or a tilt. */
   .brand { line-height:1; transform:rotate(-1.6deg); filter:drop-shadow(0 4px 0 rgba(0,0,0,.38)); margin-bottom:22px; }
-  .brand span { display:inline-block; font-size:clamp(28px,4.6vw,46px); font-weight:900; font-stretch:125%;
-    letter-spacing:-.01em; color:var(--paper-ink); background:var(--paper); padding:.16em .8em .2em; border-radius:6px; }
+  .brand span { display:inline-block; font-size:var(--tape); font-weight:900; font-stretch:125%;
+    letter-spacing:-.01em; color:var(--paper-ink); background:var(--paper); padding:.16em .8em .2em; border-radius:7px; }
   /* Broken by hand into two lines. 32ch wrapped the second sentence onto a third
      line, and the break belongs between the sentences rather than wherever the
      measure happens to land. */
@@ -128,8 +132,8 @@
   #menuUI { position:fixed; inset:0; z-index:9; pointer-events:none; color:#fff; }
   /* Same cream label as every other screen title. */
   #menuTitle { position:absolute; top:4.5vh; left:50%; transform:translateX(-50%) rotate(-1.6deg); filter:drop-shadow(0 4px 0 rgba(0,0,0,.32)); }
-  #menuTitle span { display:inline-block; font-size:clamp(22px,3.4vw,36px); font-weight:900; font-stretch:125%;
-    color:var(--paper-ink); background:var(--paper); padding:.16em .8em .2em; border-radius:6px; white-space:nowrap; }
+  #menuTitle span { display:inline-block; font-size:var(--tape); font-weight:900; font-stretch:125%;
+    color:var(--paper-ink); background:var(--paper); padding:.16em .8em .2em; border-radius:7px; white-space:nowrap; }
   .mArrow { position:absolute; top:50%; transform:translateY(-50%); border-radius:10px; width:clamp(56px,7vw,80px); height:clamp(76px,10vw,104px); background:#e07a4f; border:none; color:#232326; font-size:clamp(26px,4vw,40px); cursor:pointer; pointer-events:auto; box-shadow:0 5px 0 rgba(0,0,0,.22); }
   .mArrow:hover { background:#ea9068; }
   #arrowL { left:3vw; } #arrowR { right:3vw; }
@@ -203,22 +207,22 @@
      tells them apart, not a different shape. */
   #abilitywrap { width:min(238px,46vw); text-align:center; }
   #abilityrow { display:flex; align-items:baseline; justify-content:center; gap:7px; margin-bottom:3px;
-    font-size:9px; letter-spacing:2px; text-transform:uppercase; text-shadow:1px 1px 2px rgba(0,0,0,.5); }
-  #abilityrow .alab { color:#b3a79a; flex:none; transition:color .2s; }
+    font-size:11px; letter-spacing:1.5px; text-transform:uppercase; text-shadow:0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.55); }
+  #abilityrow .alab { color:#d9cfc3; flex:none; transition:color .2s; }
   #abilityname { color:#f3e6d6; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color .2s; }
   #abilitybar { height:9px; background:rgba(40,40,44,.6); border:2px solid rgba(224,122,79,.4);
-    border-radius:6px; overflow:hidden; transition:border-color .2s; }
-  #abilityfill { height:100%; width:0; border-radius:6px; transition:width .12s linear; }
+    border-radius:7px; overflow:hidden; transition:border-color .2s; }
+  #abilityfill { height:100%; width:0; border-radius:7px; transition:width .12s linear; }
   /* Drift meter: shows accumulated drift energy, sitting below boost bar */
   #driftwrap { width:min(238px,46vw); text-align:center; margin-top:12px; }
   #driftrow { display:flex; align-items:baseline; justify-content:center; gap:7px; margin-bottom:3px;
-    font-size:9px; letter-spacing:2px; text-transform:uppercase; text-shadow:1px 1px 2px rgba(0,0,0,.5); }
-  #driftrow .dlab { color:#b3a79a; flex:none; }
+    font-size:11px; letter-spacing:1.5px; text-transform:uppercase; text-shadow:0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.55); }
+  #driftrow .dlab { color:#d9cfc3; flex:none; }
   #driftname { color:#f3e6d6; white-space:nowrap; }
   #driftbar { height:9px; background:rgba(40,40,44,.6); border:2px solid rgba(255,207,107,.4);
-    border-radius:6px; overflow:hidden; }
+    border-radius:7px; overflow:hidden; }
   #driftfill { height:100%; width:0; background:linear-gradient(90deg, rgba(255,207,107,.6), rgba(255,207,107,1));
-    border-radius:6px; transition:width .1s linear; }
+    border-radius:7px; transition:width .1s linear; }
   #driftwrap.active #driftbar { animation:driftGlow .5s ease-in-out infinite; border-color:rgba(255,207,107,.8); }
   @keyframes driftGlow {
     0%,100% { box-shadow:0 0 8px rgba(255,207,107,.4); }
@@ -244,13 +248,13 @@
      tile itself stays transparent. Rival joins to the left of your own tile. */
   #callDock { display:flex; flex-direction:row-reverse; gap:8px; margin-top:4px; }
   #callDock.hidden { display:none; }
-  .callTile { position:relative; width:clamp(150px,14vw,232px); aspect-ratio:4/3; border-radius:9px;
+  .callTile { position:relative; width:clamp(150px,14vw,232px); aspect-ratio:4/3; border-radius:10px;
     box-shadow:0 0 0 2px rgba(28,28,31,.6), 0 5px 14px rgba(0,0,0,.32); transition:box-shadow .18s; }
   #callRival { display:none; transform-origin:50% 50%; }
   #callRival.on { display:block; }
   .callTile.speak { box-shadow:0 0 0 2px #6fdc96, 0 0 12px rgba(111,220,150,.55), 0 5px 14px rgba(0,0,0,.32); }
   .ctTag { position:absolute; left:6px; bottom:6px; display:flex; align-items:center; gap:4px; max-width:calc(100% - 12px);
-    padding:2px 7px 2px 5px; border-radius:5px; background:rgba(28,28,31,.66); color:#fbf4ea;
+    padding:2px 7px 2px 5px; border-radius:4px; background:rgba(28,28,31,.66); color:#fbf4ea;
     font-family:var(--f-body); font-size:11px; line-height:1.3; letter-spacing:.02em; white-space:nowrap; }
   .ctTag span { overflow:hidden; text-overflow:ellipsis; }
   .ctTag svg { flex:none; }
@@ -260,12 +264,12 @@
   .callTile.speak .ctBars i:nth-child(2) { animation-delay:-.2s; }
   .callTile.speak .ctBars i:nth-child(3) { animation-delay:-.33s; }
   @keyframes ctBar { from { height:3px; } to { height:9px; } }
-  .ctToast { position:absolute; left:50%; top:8px; transform:translate(-50%,-4px); padding:3px 9px; border-radius:5px;
+  .ctToast { position:absolute; left:50%; top:8px; transform:translate(-50%,-4px); padding:3px 9px; border-radius:4px;
     background:rgba(28,28,31,.78); color:#fbf4ea; font-family:var(--f-body); font-size:11px; white-space:nowrap;
     opacity:0; transition:opacity .2s, transform .2s; }
   .ctToast.show { opacity:1; transform:translate(-50%,0); }
   @media (max-width:640px){ .callTile { width:118px; } }
-  body.touchui .callTile { width:clamp(104px,24vh,168px); border-radius:8px; }
+  body.touchui .callTile { width:clamp(104px,24vh,168px); border-radius:7px; }
   /* Small tiles: the tag goes up top so it never sits across the face. */
   body.touchui .ctTag { top:4px; bottom:auto; left:4px; font-size:8px; padding:1px 5px 1px 4px; }
   body.touchui .ctToast { top:auto; bottom:5px; font-size:8px; }
@@ -282,9 +286,11 @@
      chat ping. Yours have a teal edge, a rival's that lands on you a red one. */
   #abilNotes { position:fixed; left:50%; top:calc(16px + var(--sat)); transform:translateX(-50%); z-index:9;
     display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; }
-  body.touchui #abilNotes { top:calc(22px + var(--sat) + clamp(34px,10vh,44px)); gap:4px; }
+  /* Touch: pause/POV move beside the map, so the cards get the top edge to
+     themselves and shrink to one line each, keeping the road ahead clear. */
+  body.touchui #abilNotes { top:calc(var(--tEdge) + var(--sat)); gap:4px; }
   .abNote { --edge:#3fcfbf; display:flex; align-items:center; gap:10px; min-width:200px; max-width:min(440px,70vw);
-    padding:5px 16px 5px 5px; border-radius:12px; background:rgba(35,35,38,.9); color:var(--text);
+    padding:5px 16px 5px 5px; border-radius:10px; background:rgba(35,35,38,.9); color:var(--text);
     box-shadow:inset 3px 0 0 var(--edge), 0 0 0 1px rgba(255,255,255,.07), 0 6px 18px rgba(0,0,0,.35);
     font-family:var(--f-body); font-stretch:100%; line-height:1.15; white-space:nowrap;
     opacity:0; transform:translateY(calc(-100% - 24px - var(--sat))); transition:opacity .18s ease, transform .4s cubic-bezier(.2,.9,.3,1.08); }
@@ -302,15 +308,17 @@
   .abNote .ab .to { color:var(--text); font-weight:700; }
   .abNote.rival .ab .to { color:#ff8a7a; }
   body.touchui .abNote { gap:7px; min-width:0; padding:3px 12px 3px 3px; border-radius:10px; }
-  body.touchui .abNote .pf { width:30px; height:30px; }
-  body.touchui .abNote .nm { font-size:11px; }
+  body.touchui .abNote .pf { width:22px; height:22px; }
+  body.touchui .abNote .tx { flex-direction:row; align-items:center; gap:6px; }
+  body.touchui .abNote .nm { font-size:11px; flex:none; max-width:14ch; }
+  body.touchui .abNote .nm::after { content:' \00b7'; color:#9d9286; font-weight:400; }
   body.touchui .abNote .ab { font-size:10.5px; gap:5px; }
   body.touchui .abNote .ab i { width:7px; height:7px; }
   #hud.glitch { animation:hudGlitch .28s steps(2) 3; }
   @keyframes hudGlitch { 0%,100% { filter:none; transform:none; } 50% { filter:hue-rotate(95deg) saturate(2.4); transform:translateX(3px); } }
   #boostwrap { width:min(220px,44vw); text-align:center; }
-  #boostwrap .blabel { font-size:9px; letter-spacing:3px; color:#f3e6d6; text-shadow:1px 1px 2px rgba(0,0,0,.5); margin-bottom:3px; }
-  #boostbar { height:9px; background:rgba(40,40,44,.6); border:2px solid rgba(224,122,79,.7); border-radius:6px; overflow:hidden; }
+  #boostwrap .blabel { font-size:11px; letter-spacing:1.5px; color:#f3e6d6; text-shadow:0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.55); margin-bottom:3px; }
+  #boostbar { height:9px; background:rgba(40,40,44,.6); border:2px solid rgba(224,122,79,.7); border-radius:7px; overflow:hidden; }
   #boostfill { height:100%; width:100%; background:linear-gradient(90deg,#b85f3c,#ffcf6b); transition:width .1s linear; }
   #countdown { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; font-size:120px; font-style:italic; color:#ffcf6b; text-shadow:6px 6px 0 rgba(0,0,0,.45); z-index:8; pointer-events:none; }
   /* The display face has no real italic, so the browser synthesises one by
@@ -321,7 +329,7 @@
   #countdown span { display:inline-block; padding:0 .18em .04em 0; will-change:transform; }
   #results .standings { list-style:none; font-size:18px; margin-top:10px; }
   /* Same row as the leaderboard: one list style for every list of racers. */
-  #results .standings li { padding:8px 18px 8px 14px; border-radius:6px; margin:6px 0; background:rgba(46,46,50,.72); border-left:4px solid rgba(224,122,79,.4); min-width:min(420px,80vw); max-width:min(600px,92vw); }
+  #results .standings li { padding:8px 18px 8px 14px; border-radius:7px; margin:6px 0; background:rgba(46,46,50,.72); border-left:4px solid rgba(224,122,79,.4); min-width:min(420px,80vw); max-width:min(600px,92vw); }
   #results .standings li.you { background:rgba(224,122,79,.2); border-left-color:var(--sticky); }
   /* ---- touch controls: analog stick left, action pad right ---- */
   #touch { position:fixed; inset:0; z-index:6; display:none; pointer-events:none;
@@ -409,9 +417,11 @@
   #topMid { position:absolute; top:calc(14px + var(--sat)); left:50%; transform:translateX(-50%);
     display:flex; gap:8px; pointer-events:none; }
   #pauseBtn, #tPov { display:none; align-items:center; justify-content:center; pointer-events:auto;
-    width:clamp(34px,10vh,44px); height:clamp(34px,10vh,44px); border-radius:9px;
+    width:clamp(34px,10vh,44px); height:clamp(34px,10vh,44px); border-radius:10px;
     border:2px solid rgba(224,122,79,.6); background:rgba(46,46,50,.55); cursor:pointer; line-height:1; }
   #pauseBtn { color:#fff; font-size:18px; }
+  body.touchui #topMid { top:calc(var(--tEdge) + var(--sat)); left:calc(var(--tEdge) + var(--sal) + var(--tMap) + 8px);
+    transform:none; flex-direction:column; gap:6px; }
   #tPov { touch-action:none; color:#f3e6d6; font:inherit; font-size:clamp(9px,2.1vh,11px); letter-spacing:.5px; }
   #tPov.on { border-color:#ffcf6b; color:#ffcf6b; background:rgba(184,95,60,.7); }
   #pauseBtn:hover { background:rgba(184,95,60,.75); }
@@ -434,7 +444,7 @@
     -webkit-overflow-scrolling:touch; padding:0 4px; }
   #abilList { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:8px 12px; }
   #abilList li { text-align:left; padding:10px 14px 11px; background:rgba(46,46,50,.72); border-left:4px solid var(--c);
-    border-radius:0 6px 6px 0; }
+    border-radius:0 7px 7px 0; }
   #abilList li.you { background:rgba(224,122,79,.16); }
   #abilList .ah { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
   #abilList .an { color:var(--c); font-weight:800; font-size:15px; }
@@ -491,8 +501,8 @@
   #loadVeil.race .ldHead { display:flex; }
   .ldKick { font-family:var(--f-body); font-stretch:100%; font-weight:600; font-size:12px; letter-spacing:.14em;
     text-transform:uppercase; color:var(--honey); margin-bottom:10px; }
-  .ldTrack { display:inline-block; font-size:clamp(26px,5vw,44px); font-weight:900; font-stretch:125%; line-height:1;
-    color:var(--paper-ink); background:var(--paper); padding:.16em .7em .2em; border-radius:6px;
+  .ldTrack { display:inline-block; font-size:var(--tape); font-weight:900; font-stretch:125%; line-height:1;
+    color:var(--paper-ink); background:var(--paper); padding:.16em .7em .2em; border-radius:7px;
     transform:rotate(-1.6deg); filter:drop-shadow(0 4px 0 rgba(0,0,0,.38)); }
   .ldDesc { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; color:var(--muted); margin-top:14px; }
   /* The lane. --p is progress, 0 to 1. The rider is a full-width box slid by
@@ -549,7 +559,6 @@
   }
   @media (max-width:900px) and (orientation:landscape) {
     /* Short and wide: shrink the vertical furniture so the buttons stay reachable. */
-    .brand span { font-size:clamp(20px,5.6vh,32px); }
     .brand { margin-bottom:12px; }
     .tagline { margin-top:10px; font-size:12px; }
     button.go { margin-top:14px; }
@@ -566,7 +575,6 @@
   @media (max-width:760px) {
     /* Selection menu: arrows out of the thumb's way, panel gets the bottom band. */
     #menuTitle { top:calc(10px + var(--sat)); }
-    #menuTitle span { font-size:clamp(16px,4.2vw,22px); }
     .mArrow { width:clamp(46px,12vw,60px); height:clamp(64px,16vw,84px); font-size:clamp(20px,5vw,28px); }
     #arrowL { left:calc(6px + var(--sal)); } #arrowR { right:calc(6px + var(--sar)); }
     .mBtn { bottom:calc(12px + var(--sab)); padding:12px 22px; font-size:15px; min-height:46px; }
@@ -593,7 +601,7 @@
     #controlsHint { display:none !important; }
     #pauseHint { display:none; }
     /* No Esc key on a phone, so the HUD button is the only way out of a race.
-       Centred, because both top corners already hold panels. */
+       Placed beside the minimap by the touch HUD rules below. */
     #pauseBtn, #tPov { display:flex; }
   }
 
@@ -682,15 +690,30 @@
   .lobbyList li { display:flex; align-items:center; gap:12px; padding:9px 14px; margin-bottom:6px;
     background:rgba(46,46,50,.62); border-left:4px solid rgba(224,122,79,.4); font-size:15px; }
   .lobbyList li.you { background:rgba(224,122,79,.2); border-left-color:#ffd34d; }
-  .lobbyList .dot { width:13px; height:13px; border-radius:50%; flex:none; }
+  .lobbyList .dot { width:13px; height:13px; border-radius:50%; flex:none; box-shadow:0 0 0 1.5px rgba(255,255,255,.35); }
   .lobbyList .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .lobbyList .kit { font-family:var(--f-body); font-stretch:100%; font-size:12px; color:#bdb0a2; }
   .lobbyList .tag { font-size:10px; letter-spacing:0; color:#ffd34d; }
   .lobbyNote { font-family:var(--f-body); font-stretch:100%; font-size:12.5px; color:#b3a79a; margin:10px 0 0; text-align:center; max-width:44ch; }
   .lobbyNote.warn { color:#e8a06a; }
-  #lobbyMapRow .rowLab { min-width:auto; }
-  #lobbyBtns { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
-  #lobbyBtns .go { margin-top:22px; }
+  .lobbyTrack { width:min(460px,92vw); display:flex; justify-content:center; margin:0 0 12px; }
+  .lobbyTrack .trackStep { width:100%; }
+  /* A guest sees which track, but only the host can change it. */
+  .trackStep.ro .tsArrow, .trackStep.ro .tsMore { visibility:hidden; }
+  .trackStep.ro .tsCur { cursor:default; }
+  /* Readable over the room without leaning on a text shadow. */
+  .lobbyNote { background:rgba(28,28,31,.78); border-radius:7px; padding:7px 12px; text-shadow:none; color:#cbbdad; }
+  .lobbyNote:empty { display:none; }
+  /* Equal buttons: two across on a phone, four across where there is room. */
+  #lobbyBtns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; width:min(460px,92vw); margin-top:18px; }
+  @media (min-width:900px) { #lobbyBtns { grid-template-columns:repeat(4,minmax(0,1fr)); width:min(900px,92vw); } }
+  #lobbyBtns .go { margin-top:0; width:100%; padding-left:12px; padding-right:12px; white-space:nowrap; }
+  #lobbyBtns .go.hidden { display:none; }
+  @media (max-width:620px) {
+    .lobbyList li { flex-wrap:wrap; row-gap:1px; }
+    .lobbyList .nm { flex:1 1 60%; }
+    .lobbyList .kit { order:3; flex-basis:100%; padding-left:25px; font-size:11px; }
+  }
 
   /* Spectator bar. Sits low and central so it reads as an overlay on someone
      else's race rather than part of your own HUD. */
@@ -834,7 +857,7 @@
   .tsGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; }
   .tsCard { font:inherit; font-size:13px; letter-spacing:0; color:#f2e4d2; cursor:pointer; text-align:center;
     display:flex; flex-direction:column; align-items:center; gap:7px; padding:12px 8px 10px;
-    background:rgba(46,46,50,.8); border:2px solid rgba(224,122,79,.25); border-radius:8px; }
+    background:rgba(46,46,50,.8); border:2px solid rgba(224,122,79,.25); border-radius:7px; }
   .tsCard .ri { width:54px; height:54px; color:#c9a78c; }
   .tsCard:hover { border-color:rgba(224,122,79,.7); }
   .tsCard.on { background:#e07a4f; border-color:#e07a4f; color:#232326; }
@@ -844,7 +867,7 @@
   /* Room for a rail: it shows every track at once, and the stepper goes. */
   @media (min-width:900px) and (min-height:600px) {
     .boardRail { display:flex; }
-    .trackStep { display:none; }
+    #board .trackStep { display:none; }
   }
 
   .boardHead { display:flex; align-items:center; gap:12px; width:100%; flex-shrink:0;
@@ -886,6 +909,10 @@
     #board .resultBtns { margin-top:4px; }
     #board .resultBtns .go { padding-top:8px; padding-bottom:8px; }
   }
+  /* A scroll box that has more below fades out at the bottom edge, so a row
+     cut by the edge reads as "keep scrolling" rather than a layout bug. */
+  .fadeMore { -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 34px),transparent);
+    mask-image:linear-gradient(to bottom,#000 calc(100% - 34px),transparent); }
   .boardEmpty { color:#bdb0a2; padding:22px 0; }
   .boardNote { color:#b3a79a; font-size:12px; margin:14px 0 4px; min-height:16px; text-align:center; }
 
@@ -930,7 +957,7 @@
   .go .ico { font-style:normal; font-size:.9em; }
 
   #stepDots { position:absolute; top:calc(4.5vh + clamp(58px,8.5vw,86px)); left:50%; transform:translateX(-50%); display:flex; gap:8px; pointer-events:none; }
-  #stepDots .sd { font-family:var(--f-body); font-stretch:100%; font-weight:bold; font-size:clamp(9px,1.3vw,12px); letter-spacing:0; color:var(--muted); padding:5px 13px; border-radius:6px; background:rgba(40,40,44,.78); border:1px solid rgba(224,122,79,.3); }
+  #stepDots .sd { font-family:var(--f-body); font-stretch:100%; font-weight:bold; font-size:clamp(9px,1.3vw,12px); letter-spacing:0; color:var(--muted); padding:5px 13px; border-radius:7px; background:rgba(40,40,44,.78); border:1px solid rgba(224,122,79,.3); }
   #stepDots .sd.on { color:#232326; background:#e07a4f; border-color:#e07a4f; }
   #stepDots .sd.done { color:#f6e8d6; border-color:rgba(224,122,79,.55); }
 
@@ -943,8 +970,8 @@
   #statPanel.hidden { display:none !important; }
   .stat { display:grid; grid-template-columns:104px 1fr; align-items:center; gap:10px; }
   .stat .lab { font-family:var(--f-body); font-stretch:100%; font-weight:bold; font-size:10px; letter-spacing:0; color:#ccc2b8; text-align:right; white-space:nowrap; }
-  .stat .track { height:9px; background:rgba(40,40,44,.7); border-radius:6px; overflow:hidden; }
-  .stat .fill { height:100%; width:0; background:linear-gradient(90deg,#b85f3c,#ffcf6b); border-radius:6px; transition:width .28s ease; }
+  .stat .track { height:9px; background:rgba(40,40,44,.7); border-radius:7px; overflow:hidden; }
+  .stat .fill { height:100%; width:0; background:linear-gradient(90deg,#b85f3c,#ffcf6b); border-radius:7px; transition:width .28s ease; }
 
   #menuHint { position:absolute; bottom:calc(4.5vh + 54px); left:50%; transform:translateX(-50%); font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:clamp(10px,1.4vw,13px); color:#cbbdad; letter-spacing:.4px; pointer-events:none; white-space:nowrap; }
   #menuHint b { color:#f6e8d6; }
@@ -957,7 +984,7 @@
   #lapNum b { font-size:.58em; opacity:.82; font-style:italic; }
   #posWrap.lead #posNum { color:#ffd34d; }
 
-  #finalLap { position:fixed; top:22%; left:50%; transform:translateX(-50%); border-radius:7px; background:#e0312f; color:#fff; font-style:italic; font-size:clamp(20px,3.6vw,40px); letter-spacing:2px; text-transform:uppercase; padding:9px 28px; border-radius:6px; box-shadow:0 5px 0 rgba(0,0,0,.3); opacity:0; z-index:8; pointer-events:none; }
+  #finalLap { position:fixed; top:22%; left:50%; transform:translateX(-50%); border-radius:7px; background:#e0312f; color:#fff; font-style:italic; font-size:clamp(20px,3.6vw,40px); letter-spacing:2px; text-transform:uppercase; padding:9px 28px; border-radius:7px; box-shadow:0 5px 0 rgba(0,0,0,.3); opacity:0; z-index:8; pointer-events:none; }
   #finalLap.show { animation:flashLap 1.9s ease forwards; }
   @keyframes flashLap { 0%{opacity:0; transform:translateX(-50%) scale(1.4);} 14%{opacity:1; transform:translateX(-50%) scale(1);} 82%{opacity:1;} 100%{opacity:0;} }
 
@@ -971,7 +998,7 @@
   button.padFocus { outline:3px solid var(--honey); outline-offset:3px; }
   #controlsHint .k { display:flex; flex-direction:column; align-items:center; gap:5px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:11px; color:#f0e8de; letter-spacing:.4px; text-shadow:1px 1px 3px rgba(0,0,0,.7); }
   #controlsHint .keys { display:flex; gap:4px; }
-  #controlsHint .key { min-width:26px; height:26px; padding:0 7px; display:flex; align-items:center; justify-content:center; border:2px solid rgba(255,255,255,.5); border-radius:6px; background:rgba(46,46,50,.55); font-weight:bold; font-size:12px; color:#fff; }
+  #controlsHint .key { min-width:26px; height:26px; padding:0 7px; display:flex; align-items:center; justify-content:center; border:2px solid rgba(255,255,255,.5); border-radius:7px; background:rgba(46,46,50,.55); font-weight:bold; font-size:12px; color:#fff; }
   @media (max-width:600px){ #controlsHint{ display:none; } }
 
   #resultMedal { font-size:clamp(46px,9vw,76px); line-height:1; margin-bottom:14px; }
@@ -987,20 +1014,20 @@
   #shareSheet { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center;
     background:rgba(20,20,22,.72); padding:calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) calc(14px + var(--sal)); }
   #shareSheet .panel { position:relative; width:min(460px,100%); max-height:100%; overflow-y:auto; -webkit-overflow-scrolling:touch;
-    background:var(--ink-2); border:2px solid var(--line); border-radius:12px; padding:18px 18px 20px; color:var(--text);
+    background:var(--ink-2); border:2px solid var(--line); border-radius:10px; padding:18px 18px 20px; color:var(--text);
     box-shadow:0 18px 50px rgba(0,0,0,.45); animation:sheetIn .22s cubic-bezier(.2,.9,.3,1.15); }
   @keyframes sheetIn { from { transform:translateY(18px); opacity:0; } to { transform:none; opacity:1; } }
   #shareSheet h3 { margin:0 0 12px; font-size:20px; font-weight:800; }
-  #shareClose { position:absolute; top:10px; right:10px; width:38px; height:38px; border-radius:8px; border:none;
+  #shareClose { position:absolute; top:10px; right:10px; width:38px; height:38px; border-radius:7px; border:none;
     background:transparent; color:var(--muted); font-size:22px; line-height:1; cursor:pointer; }
   #shareClose:hover { background:var(--ink-3); color:var(--text); }
-  #sharePreview { display:block; width:100%; aspect-ratio:1200/630; border-radius:8px; background:var(--ink); margin-bottom:14px; object-fit:cover; }
+  #sharePreview { display:block; width:100%; aspect-ratio:1200/630; border-radius:7px; background:var(--ink); margin-bottom:14px; object-fit:cover; }
   #shareSheet .copyRow { margin:0 0 16px; }
   #shareSheet .linkBox { flex:1; width:auto; min-width:0; }
   #shareSheet .copyBtn { white-space:nowrap; min-height:42px; font-size:14px; font-weight:700; }
   .shareApps { display:grid; grid-template-columns:repeat(4,1fr); gap:12px 6px; }
   .shareApps button { font:inherit; font-family:var(--f-body); font-size:12px; color:var(--text); background:none; border:none;
-    cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; padding:4px 0; border-radius:8px; min-width:0; }
+    cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; padding:4px 0; border-radius:7px; min-width:0; }
   .shareApps button:hover { background:var(--ink-3); }
   .shareApps .ic { width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff;
     font-family:Arial,sans-serif; font-weight:900; font-size:21px; }
@@ -1009,7 +1036,7 @@
   .shareNote { font-family:var(--f-body); font-size:12px; color:var(--muted); text-align:center; margin:14px 0 0; }
   .shareNote:empty { display:none; }
   @media (max-height:560px) { #sharePreview { display:none; } }
-  #muteBtn { position:fixed; top:12px; right:12px; z-index:31; width:40px; height:40px; border-radius:9px; border:2px solid rgba(224,122,79,.55); background:rgba(46,46,50,.6); color:#f4e9da; cursor:pointer; line-height:1; padding:0; display:flex; align-items:center; justify-content:center; }
+  #muteBtn { position:fixed; top:12px; right:12px; z-index:31; width:40px; height:40px; border-radius:10px; border:2px solid rgba(224,122,79,.55); background:rgba(46,46,50,.6); color:#f4e9da; cursor:pointer; line-height:1; padding:0; display:flex; align-items:center; justify-content:center; }
   #muteBtn:hover { background:rgba(184,95,60,.75); }
 
   /* ---- polish pass ---- */
@@ -1489,15 +1516,29 @@ const Loader = (() => {
     <div class="linkBox" id="lobbyLink"></div>
     <button class="copyBtn" id="lobbyCopy">Copy link</button>
   </div>
-  <div class="boardRow" id="lobbyMapRow"><span class="rowLab">Track</span><div id="lobbyMaps" class="boardTabs"></div></div>
+  <!-- Same stepper and sheet as the leaderboard: seven chips wrapped to four rows on a phone. -->
+  <div id="lobbyMapRow" class="lobbyTrack">
+    <div id="lobbyStep" class="trackStep">
+      <button class="tsArrow" id="lsPrev" aria-label="Previous track">&lsaquo;</button>
+      <button class="tsCur" id="lsCur" aria-haspopup="dialog" aria-label="Choose a track">
+        <span class="tsIco" id="lsIco"></span>
+        <span class="tsTxt"><span class="tsName" id="lsName"></span><span class="tsCount" id="lsCount"></span></span>
+        <span class="tsMore" aria-hidden="true">&#9662;</span>
+      </button>
+      <button class="tsArrow" id="lsNext" aria-label="Next track">&rsaquo;</button>
+    </div>
+  </div>
   <ol class="lobbyList" id="lobbyList"></ol>
   <p class="lobbyNote" id="lobbyNote"></p>
   <div id="lobbyBtns">
     <button class="go hidden" id="lobbyWatchBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><path d="M1.6 12 C5 6.4 8.6 4.2 12 4.2 C15.4 4.2 19 6.4 22.4 12 C19 17.6 15.4 19.8 12 19.8 C8.6 19.8 5 17.6 1.6 12 Z" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="12" cy="12" r="3.3" fill="currentColor"/></svg></span>Watch race</button>
     <button class="go" id="lobbyRaceBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" aria-hidden="true"><path d="M4 3 H20 V7 H4 Z M4 3 V21" stroke="currentColor" stroke-width="2.2" fill="none"/><rect x="4" y="3" width="4" height="2" fill="currentColor"/><rect x="12" y="3" width="4" height="2" fill="currentColor"/><rect x="8" y="5" width="4" height="2" fill="currentColor"/><rect x="16" y="5" width="4" height="2" fill="currentColor"/></svg></span>Race</button>
     <button class="go alt" id="lobbyDriveBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg></span>Drive</button>
-    <button class="go alt" id="lobbyKitBtn">Change chair</button>
-    <button class="go alt" id="lobbyLeaveBtn">Leave</button>
+    <button class="go alt" id="lobbyKitBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8 H18"/><path d="M15 5 L18 8 L15 11"/><path d="M20 16 H6"/><path d="M9 13 L6 16 L9 19"/></svg></span>Change chair</button>
+    <button class="go alt" id="lobbyLeaveBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4 H5 V20 H14"/><path d="M10 12 H21"/><path d="M17 8 L21 12 L17 16"/></svg></span>Leave</button>
+  </div>
+  <div id="lobbySheet" class="trackSheet hidden" role="dialog" aria-label="Choose a track">
+    <div class="tsPanel"><div class="tsHead">Choose a track</div><div id="lsGrid" class="tsGrid"></div></div>
   </div>
 </div>
 
@@ -13002,11 +13043,10 @@ const Webcam = (() => {
       if (rivalName.textContent !== rival.who.name) rivalName.textContent = rival.who.name || 'Rival';
       const col = CHAIRS[rival.who.chairKey] ? '#' + CHAIRS[rival.who.chairKey].color.toString(16).padStart(6, '0') : '#e07a4f';
       elRival.style.setProperty('--who', col);
-      toast(1, (rival.who.name || 'Rival') + ' joined', 1.6);
       if (!rival.show) Sound.callJoin();
     }
     if (!wantShow && rival.show) { toastT[1] = 0; toasts[1].classList.remove('show'); }
-    if (!wantShow && rival.show && rival.lastWho && !raceOver) { toast(0, (rival.lastWho.name || 'Rival') + ' left', 1.4); Sound.callLeave(); }
+    if (!wantShow && rival.show && rival.lastWho && !raceOver) { Sound.callLeave(); }
     if (rival.who) rival.lastWho = rival.who;
     rival.show = wantShow;
 
@@ -14284,8 +14324,24 @@ function openTrackSheet() {
   document.getElementById('trackSheet').classList.remove('hidden');
   const on = grid.querySelector('.on'); if (on) on.focus();
 }
-function closeTrackSheet() { document.getElementById('trackSheet').classList.add('hidden'); }
-function trackSheetOpen() { return !document.getElementById('trackSheet').classList.contains('hidden'); }
+// Fade the bottom edge of a scroll box while there is more to scroll to.
+(function () {
+  const watch = el => {
+    if (!el) return;
+    const f = () => el.classList.toggle('fadeMore', el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+    el.addEventListener('scroll', f, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(f).observe(el);
+    new MutationObserver(f).observe(el, { childList: true, subtree: true });
+    f();
+  };
+  ['boardList', 'abilList', 'about'].forEach(id => {
+    const el = document.getElementById(id);
+    watch(id === 'boardList' ? el : el && el.closest('.abilScroll') || (el && el.querySelector('.aboutScroll')));
+  });
+})();
+// Covers both sheets: the leaderboard's and the lobby's.
+function closeTrackSheet() { document.querySelectorAll('.trackSheet').forEach(el => el.classList.add('hidden')); }
+function trackSheetOpen() { return !!document.querySelector('.trackSheet:not(.hidden)'); }
 function boardOpen() { return !document.getElementById('board').classList.contains('hidden'); }
 
 function showBoard() {
@@ -15370,27 +15426,47 @@ function showLobby() {
   renderLobby();
 }
 
+function lobbyPick(k) {
+  if (!Net.isHost() || !MAPS[k]) return;
+  Sound.click(); selMap = k; Net.sendMap(); closeTrackSheet(); renderLobby();
+}
+function lobbyStep(d) {
+  const mk = Object.keys(MAPS);
+  lobbyPick(mk[(mk.indexOf(selMap) + d + mk.length) % mk.length]);
+}
+document.getElementById('lsPrev').onclick = () => lobbyStep(-1);
+document.getElementById('lsNext').onclick = () => lobbyStep(1);
+document.getElementById('lsCur').onclick = () => {
+  if (!Net.isHost()) return;
+  const grid = document.getElementById('lsGrid');
+  grid.innerHTML = '';
+  Object.keys(MAPS).forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'tsCard' + (k === selMap ? ' on' : '');
+    b.innerHTML = '<span class="ri">' + trackIcon(k) + '</span><span></span>';
+    b.lastChild.textContent = MAPS[k].name;
+    b.onclick = () => lobbyPick(k);
+    grid.appendChild(b);
+  });
+  Sound.click();
+  document.getElementById('lobbySheet').classList.remove('hidden');
+  const on = grid.querySelector('.on'); if (on) on.focus();
+};
+document.getElementById('lobbySheet').addEventListener('click', e => {
+  if (e.target.id === 'lobbySheet') { Sound.click(); closeTrackSheet(); }
+});
 function renderLobby() {
   document.getElementById('lobbyCode').textContent = Net.code || '----';
   document.getElementById('lobbyLink').textContent = Net.code ? roomLink(Net.code) : '';
 
-  const maps = document.getElementById('lobbyMaps');
   const host = Net.isHost();
-  if (maps.childElementCount !== Object.keys(MAPS).length) {
-    maps.innerHTML = '';
-    Object.keys(MAPS).forEach(k => {
-      const b = document.createElement('button');
-      b.className = 'boardTab';
-      b.textContent = MAPS[k].name;
-      b.onclick = () => { if (!Net.isHost()) return; Sound.click(); selMap = k; Net.sendMap(); renderLobby(); };
-      maps.appendChild(b);
-    });
-  }
-  [...maps.children].forEach((b, i) => {
-    b.classList.toggle('on', Object.keys(MAPS)[i] === selMap);
-    b.style.opacity = host ? '1' : '.55';
-    b.style.cursor = host ? 'pointer' : 'default';
-  });
+  const mk = Object.keys(MAPS), cur = MAPS[selMap] ? selMap : mk[0];
+  document.getElementById('lobbyStep').classList.toggle('ro', !host);
+  document.getElementById('lsIco').innerHTML = trackIcon(cur);
+  document.getElementById('lsName').textContent = MAPS[cur].name;
+  document.getElementById('lsCount').textContent = host
+    ? 'Track ' + (mk.indexOf(cur) + 1) + ' of ' + mk.length + ' \u00b7 tap to see all'
+    : 'The host picks the track';
 
   // A race is already running and we are not in it: offer to watch rather than
   // leaving the only way in behind a page reload.
