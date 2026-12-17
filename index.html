@@ -278,6 +278,33 @@
     14% { opacity:1; transform:translateX(-50%) scale(1); }
     68% { opacity:1; transform:translateX(-50%) scale(1); }
     100% { opacity:0; transform:translateX(-50%) translateY(-32px) scale(1); } }
+  /* Ability notifications: a slim card that slides down from the top, like a
+     chat ping. Yours have a teal edge, a rival's that lands on you a red one. */
+  #abilNotes { position:fixed; left:50%; top:calc(16px + var(--sat)); transform:translateX(-50%); z-index:9;
+    display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; }
+  body.touchui #abilNotes { top:calc(22px + var(--sat) + clamp(34px,10vh,44px)); gap:4px; }
+  .abNote { --edge:#3fcfbf; display:flex; align-items:center; gap:10px; min-width:200px; max-width:min(440px,70vw);
+    padding:5px 16px 5px 5px; border-radius:12px; background:rgba(35,35,38,.9); color:var(--text);
+    box-shadow:inset 3px 0 0 var(--edge), 0 0 0 1px rgba(255,255,255,.07), 0 6px 18px rgba(0,0,0,.35);
+    font-family:var(--f-body); font-stretch:100%; line-height:1.15; white-space:nowrap;
+    opacity:0; transform:translateY(-14px) scale(.97); transition:opacity .22s ease, transform .26s cubic-bezier(.2,.9,.3,1.2); }
+  .abNote.rival { --edge:#ec5a4f; }
+  .abNote.in { opacity:1; transform:none; }
+  .abNote.out { opacity:0; transform:translateY(-10px); transition:opacity .3s ease, transform .3s ease; }
+  .abNote .pf { flex:none; width:40px; height:40px; border-radius:50%; background:#3b3b40 center/cover no-repeat;
+    box-shadow:0 0 0 2px var(--edge); display:flex; align-items:center; justify-content:center; }
+  .abNote .tx { min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .abNote .nm { font-weight:800; font-size:14px; overflow:hidden; text-overflow:ellipsis; }
+  .abNote .ab { display:flex; align-items:center; gap:6px; font-size:13px; color:#d9cfc3; overflow:hidden; }
+  .abNote .ab b { color:var(--ac); font-weight:700; }
+  .abNote .ab i { flex:none; width:9px; height:9px; border-radius:2px; background:var(--ac); transform:rotate(45deg); box-shadow:0 0 6px var(--ac); }
+  .abNote .ab .to { color:var(--text); font-weight:700; }
+  .abNote.rival .ab .to { color:#ff8a7a; }
+  body.touchui .abNote { gap:7px; min-width:0; padding:3px 12px 3px 3px; border-radius:10px; }
+  body.touchui .abNote .pf { width:30px; height:30px; }
+  body.touchui .abNote .nm { font-size:11px; }
+  body.touchui .abNote .ab { font-size:10.5px; gap:5px; }
+  body.touchui .abNote .ab i { width:7px; height:7px; }
   #hud.glitch { animation:hudGlitch .28s steps(2) 3; }
   @keyframes hudGlitch { 0%,100% { filter:none; transform:none; } 50% { filter:hue-rotate(95deg) saturate(2.4); transform:translateX(3px); } }
   #boostwrap { width:min(220px,44vw); text-align:center; }
@@ -1323,6 +1350,7 @@ const Loader = (() => {
 </div>
 <div id="finalLap">Final Lap!</div>
 <div id="abilityFlash"></div>
+<div id="abilNotes" aria-live="polite"></div>
 <div id="countdown" class="hidden"><span></span></div>
 <div id="controlsHint">
   <div class="k"><div class="keys"><div class="key">◀</div><div class="key">▶</div></div>Steer</div>
@@ -8969,9 +8997,18 @@ function placeTraps(mapKey) {
 function trapRoller(obj, life, step) {
   obj.userData.crash = true; obj.userData.hr = true;
   scene.add(obj); obstacles.push(obj);
-  let t = 0;
+  let t = 0, noted = false;
+  const by = trapOwner, kind = trapOwnerKind;
   eventActors.push({
-    update: dt => { t += dt; step(obj, t, dt); return t < life; },
+    update: dt => {
+      t += dt; step(obj, t, dt);
+      const me = racers[playerIdx];
+      if (!noted && by && !by.isPlayer && me && !me.finished) {
+        const dx = me.pos.x - obj.position.x, dz = me.pos.z - obj.position.z, rr = (obj.userData.radius || 1) + 1.4;
+        if (dx * dx + dz * dz < rr * rr) { noted = true; noteTrapHit(by, kind); }
+      }
+      return t < life;
+    },
     done: () => { scene.remove(obj); const k = obstacles.indexOf(obj); if (k >= 0) obstacles.splice(k, 1); }
   });
 }
@@ -8990,10 +9027,13 @@ function trapSlick(x, z, r, life, dots) {
     }
     balls.position.set(x, 0, z); scene.add(balls);
   }
-  let t = life;
+  let t = life, noted = false;
+  const by = trapOwner, kind = trapOwnerKind;
   eventActors.push({
     update: dt => {
       t -= dt;
+      const me = racers[playerIdx];
+      if (!noted && by && !by.isPlayer && me && !me.finished && (me.pos.x - x) ** 2 + (me.pos.z - z) ** 2 < r * r) { noted = true; noteTrapHit(by, kind); }
       if (!dots) puddle.material.opacity = 0.5 * Math.min(1, t / 2.5);
       else balls.scale.setScalar(Math.min(1, t / 1.5));
       return t > 0;
@@ -9003,7 +9043,8 @@ function trapSlick(x, z, r, life, dots) {
 }
 // A patch of road that does something to whoever drives through it for a while.
 function trapZone(x, z, r, life, by, effect, tick, hex) {
-  let t = 0, disc = null;
+  let t = 0, disc = null, noted = false;
+  const kind = trapOwnerKind;
   // The patch is drawn, so you can see where not to drive.
   if (hex) {
     disc = new THREE.Mesh(CircleG(r, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(1.4), transparent: true, opacity: 0, depthWrite: false }));
@@ -9018,7 +9059,10 @@ function trapZone(x, z, r, life, by, effect, tick, hex) {
       for (const o of racers) {
         if (o === by || o.finished || o.isRemote) continue;
         const dx = o.pos.x - x, dz = o.pos.z - z;
-        if (dx * dx + dz * dz < r * r) effect(o);
+        if (dx * dx + dz * dz < r * r) {
+          effect(o);
+          if (o.isPlayer && !noted) { noted = true; noteTrapHit(by, kind); }
+        }
       }
       return t < life;
     }
@@ -9045,6 +9089,7 @@ function fireTrap(idx, by) {
   const back = k => waypoints[(i - k + WP_COUNT) % WP_COUNT];
   const lane = (k, f) => back(k).clone().addScaledVector(wpNormal((i - k + WP_COUNT) % WP_COUNT), tp.side * TRACK_HALF * f).setY(0);
   const mine = by && by.isPlayer;
+  trapOwner = by; trapOwnerKind = tp.kind;
   const near = mine || (racers[playerIdx] && racers[playerIdx].pos.distanceTo(tp.trig) < 60);
 
   if (tp.kind === 'cooler') {
@@ -9113,8 +9158,9 @@ function fireTrap(idx, by) {
     }, 0x7fc8e8);
   }
 
+  trapOwner = null; trapOwnerKind = null;
   if (mine) {
-    flashAbility(null, TRAP_LABEL[tp.kind], '#ffcf6b');
+    AbilNotes.push({ who: by, name: 'You', label: TRAP_NOTE[tp.kind] || 'Trap', css: '#ffcf6b', key: 'mytrap' });
     camKick = Math.max(camKick, 0.035);
     Haptics.knock();
   }
@@ -10805,7 +10851,7 @@ function buildRaceNow() {
   document.getElementById('speedFx').classList.remove('on');
   document.getElementById('abilityFlash').classList.remove('show');
   document.getElementById('hud').classList.remove('glitch');
-  glitchCd = 0; notifyCd = 0; hitFxT = 0;
+  glitchCd = 0; hitFxT = 0; AbilNotes.clear();
   document.getElementById('hitFx').style.opacity = '0';
   camInit = false;
   Sound.setMode('race'); Sound.duck(false);
@@ -11459,7 +11505,7 @@ function copilotTakeover(r) {
   r.cpGood = Math.random() < 0.5;
   r.cpBias = Math.random() < 0.5 ? -1 : 1;
   if (r.isPlayer) {
-    flashAbility(null, "I'll take it from here!", '#5ce8f2');
+    noteCopilot("I'll take it from here!");
     Sound.ability('reboot');
     hudGlitch();
   }
@@ -11789,7 +11835,7 @@ function updateRacer(r, dt, controlsOn) {
         r.dir += (Math.random() - 0.5) * 0.5;
         r.slip *= 0.3;
         if (r.isPlayer) { Sound.crash(); camKick = 0.06; crowdFlinch(r.pos.x, r.pos.z); Haptics.crash(1); }
-        if (r.isPlayer && cp && !r.cpSorry) { r.cpSorry = true; flashAbility(null, "You're absolutely right!", '#5ce8f2'); }
+        if (r.isPlayer && cp && !r.cpSorry) { r.cpSorry = true; noteCopilot("You're absolutely right!"); }
       } else if (o.userData.paper && wasFast && r.crashCd <= 0) {
         spawnPapers(o.position.x, 1.8, o.position.z, 7);
         r.crashCd = 0.8;
@@ -12087,7 +12133,7 @@ function abilityBurst(r, a) {
 }
 
 // ---------- ability feedback ----------
-let glitchCd = 0, notifyCd = 0, hitFxT = 0;
+let glitchCd = 0, hitFxT = 0;
 // Whoever just hit you tints the screen edge in their colour.
 function flashHit(css) {
   const el = document.getElementById('hitFx');
@@ -12109,18 +12155,156 @@ function hudGlitch() {
   h.classList.remove('glitch'); void h.offsetWidth; h.classList.add('glitch');
   camKick = Math.max(camKick, 0.035);
 }
-// Mandatory Meeting landing on the player.
-function hudNotify() {
-  if (notifyCd > 0) return;
-  notifyCd = 1.3;
-  flashAbility(null, 'Meeting invite', '#e0703a');
-}
 
-// Hostile Takeover landing on the player.
-function hudTakeover() {
-  if (notifyCd > 0) return;
-  notifyCd = 1.6;
-  flashAbility(null, 'Taken over', '#d9b44a');
+// ---------- ability notifications ----------
+// Abilities announce themselves in a slim card that slides down from the top of
+// the screen, with the face, name and ability of whoever used it, so the middle
+// of the screen stays on the road. Only what concerns you shows: your own
+// abilities and traps, and a rival's that lands on you. Rival on rival is left
+// to the world (their name plate and the beams).
+const AbilNotes = (() => {
+  const box = document.getElementById('abilNotes');
+  const LIFE = 2.2, MAX = 2, SZ = 112;
+  let notes = [];
+  let rt = null, cam = null, buf = null, cvs = null, cx = null, warmI = 0;
+  const _h = new THREE.Vector3();
+  const COPILOT_ICON = '<svg viewBox="0 0 24 24" width="62%" height="62%" aria-hidden="true"><path d="M12 3 L21 19 H3 Z" fill="none" stroke="#5ce8f2" stroke-width="2.4" stroke-linejoin="round"/><circle cx="12" cy="14" r="2.3" fill="#5ce8f2"/></svg>';
+  const ACES = v => { const a = v * (v + 0.0245786) - 0.000090537, b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; };
+
+  // A still headshot from the front, taken once per racer and kept. The far
+  // plane sits just past the head, so the room drops away and the card's own
+  // backdrop shows round the face.
+  function snap(r) {
+    const head = r && r.mesh && r.mesh.userData.head;
+    if (!head) return null;
+    if (!rt) {
+      rt = new THREE.WebGLRenderTarget(SZ, SZ, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
+      cam = new THREE.PerspectiveCamera(24, 1, 0.3, 2.3);
+      buf = new Uint8Array(SZ * SZ * 4);
+      cvs = document.createElement('canvas'); cvs.width = cvs.height = SZ; cx = cvs.getContext('2d');
+    }
+    r.mesh.updateMatrixWorld(true);
+    head.getWorldPosition(_h);
+    const h = r.heading;
+    cam.position.set(_h.x + Math.sin(h) * 1.6, _h.y + 0.16, _h.z + Math.cos(h) * 1.6);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(_h.x, _h.y + 0.06, _h.z);
+    cam.updateMatrixWorld();
+    cullBatches(cam);
+    const upper = r.upper, hid = upper && !upper.visible;
+    if (hid) upper.visible = true;
+    const au = renderer.shadowMap.autoUpdate, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+    const sky = skyDome && skyDome.visible;
+    if (skyDome) skyDome.visible = false;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setClearColor(0x000000, 0);
+    renderer.setRenderTarget(rt);
+    renderer.clear();
+    renderer.render(scene, cam);
+    renderer.readRenderTargetPixels(rt, 0, 0, SZ, SZ, buf);
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(cc, ca);
+    renderer.shadowMap.autoUpdate = au;
+    if (skyDome) skyDome.visible = sky;
+    if (hid) upper.visible = false;
+    cullBatches();
+    // The scene renders untoned when post-processing is on (the post pass tone
+    // maps the main view), so the headshot gets the same ACES curve here.
+    const tone = renderer.toneMapping === THREE.NoToneMapping, k = 1.12 / 0.6;
+    const img = cx.createImageData(SZ, SZ), d = img.data;
+    for (let y = 0; y < SZ; y++) for (let x = 0; x < SZ; x++) {
+      const i = ((SZ - 1 - y) * SZ + x) * 4, o = (y * SZ + x) * 4;   // GL rows run bottom up
+      for (let c = 0; c < 3; c++) {
+        const v = buf[i + c] / 255;
+        d[o + c] = tone ? Math.min(255, Math.max(0, ACES(v * k) * 255)) : buf[i + c];
+      }
+      d[o + 3] = buf[i + 3];
+    }
+    cx.putImageData(img, 0, 0);
+    return cvs.toDataURL();
+  }
+  const faceOf = r => r._pf || (r._pf = snap(r));
+
+  function push(o) {
+    if (netSpectate || !box) return null;
+    const live = notes.filter(n => !n.out);
+    // The same thing again while its card is still up just keeps it up.
+    const same = o.key && live.find(n => n.key === o.key);
+    if (same) { same.life = LIFE; if (o.to) same.setTo(o.to); return same; }
+    while (live.length >= MAX) { const old = live.shift(); old.life = 0; drop(old); }
+    const el = document.createElement('div');
+    el.className = 'abNote' + (o.rival ? ' rival' : '');
+    el.innerHTML = '<div class="pf"></div><div class="tx"><div class="nm"></div><div class="ab"><i></i><b></b><span class="to"></span></div></div>';
+    el.style.setProperty('--ac', o.css || '#ffcf6b');
+    el.querySelector('.nm').textContent = o.name;
+    el.querySelector('b').textContent = o.label;
+    const toEl = el.querySelector('.to');
+    const pf = el.querySelector('.pf');
+    if (o.icon === 'copilot') { pf.innerHTML = COPILOT_ICON; pf.style.background = '#1d3a3d'; }
+    const n = { el, key: o.key, life: LIFE, out: 0, who: o.who, pf, to: '',
+      setTo(t) { if (t && t !== n.to) { n.to = t; toEl.textContent = '\u2192 ' + t; } } };
+    n.setTo(o.to);
+    if (n.who) {
+      // A face already taken goes straight on. A new one is taken after this
+      // frame is drawn, so the snapshot never lands in the middle of the update.
+      if (n.who._pf) pf.style.backgroundImage = 'url(' + n.who._pf + ')';
+      else n.need = true;
+    }
+    box.prepend(el);
+    void el.offsetWidth; el.classList.add('in');
+    notes.push(n);
+    return n;
+  }
+  function drop(n) { if (n.out) return; n.out = 0.32; n.el.classList.remove('in'); n.el.classList.add('out'); }
+
+  function tick(dt) {
+    for (const n of notes) {
+      if (!n.out) { n.life -= dt; if (n.life <= 0) drop(n); }
+      else if ((n.out -= dt) <= 0) { n.el.remove(); n.gone = true; }
+    }
+    if (notes.some(n => n.gone)) notes = notes.filter(n => !n.gone);
+  }
+  // After the main frame: fill in any face still missing, then, while the grid
+  // counts down, take one racer's headshot a frame so the race itself never pays.
+  function draw() {
+    if (mode !== 'race' || !racers || !racers.length) return;
+    const n = notes.find(n => n.need && !n.out);
+    if (n) { n.need = false; const f = faceOf(n.who); if (f) n.pf.style.backgroundImage = 'url(' + f + ')'; return; }
+    if (countdownT > 0) {
+      for (let k = 0; k < racers.length; k++) {
+        const r = racers[(warmI + k) % racers.length];
+        if (r._pf || !r.mesh || !r.mesh.userData.head) continue;
+        faceOf(r); warmI = (warmI + k + 1) % racers.length; break;
+      }
+    }
+  }
+  function clear() { for (const n of notes) n.el.remove(); notes = []; }
+  return { push, tick, draw, clear, faceOf };
+})();
+
+// Your own ability going off.
+function noteMine(r, a) {
+  r._note = AbilNotes.push({ who: r, name: 'You', label: a.name, css: a.css, key: 'me:' + r.charKey });
+}
+// A rival's ability landing on you. Once per use, however long it lasts.
+function noteHit(r, a) {
+  if (r._hitNoted) return;
+  r._hitNoted = true;
+  AbilNotes.push({ who: r, rival: true, name: r.name || 'Rival', label: a.name, css: a.css, to: 'you', key: 'hit:' + (r.name || '') });
+}
+// Traps: the name of the trap, not the shout ("Paper jam", not "Paper jam!").
+const TRAP_NOTE = {
+  cooler: 'Runaway cooler', chair: 'Stray chair', bucket: 'Wet floor', printer: 'Paper jam',
+  crates: 'Stock spill', pingpong: 'Ping-pong balls', alarm: 'Car alarm', sprinkler: 'Sprinklers'
+};
+// Set while fireTrap builds a trap, so the bits it makes know whose it was.
+let trapOwner = null, trapOwnerKind = null;
+function noteTrapHit(by, kind) {
+  if (!by || by.isPlayer) return;
+  AbilNotes.push({ who: by, rival: true, name: by.name || 'Rival', label: TRAP_NOTE[kind] || 'Trap', css: '#ffcf6b', to: 'you', key: 'trap:' + (by.name || '') + kind });
+}
+function noteCopilot(line) {
+  AbilNotes.push({ icon: 'copilot', name: 'AI Copilot', label: line, css: '#5ce8f2', key: 'copilot' });
 }
 // The CEO's mark: the nearest racer ahead of her on the track and in range.
 // Out of Office and Series A Energy are out of reach.
@@ -12152,7 +12336,7 @@ function useAbility(r) {
   if (a.ghost) setGhost(r, true);
   abilityBurst(r, a);
   if (r.isPlayer) {
-    Sound.ability(a.sfx); flashAbility(a); camKick = Math.max(camKick, 0.05); Haptics.ability();
+    Sound.ability(a.sfx); noteMine(r, a); camKick = Math.max(camKick, 0.05); Haptics.ability();
   } else {
     // Rivals announce themselves in world space, so you can read the threat
     // instead of wondering why the pack suddenly changed shape.
@@ -12222,7 +12406,7 @@ function updateRig(r, rig, dt) {
 
 function updateAbilities(dt, active) {
   if (glitchCd > 0) glitchCd -= dt;
-  if (notifyCd > 0) notifyCd -= dt;
+  AbilNotes.tick(dt);
   if (hitFxT > 0) { hitFxT -= dt; if (hitFxT <= 0) document.getElementById('hitFx').style.opacity = '0'; }
   for (const r of racers) {
     if (r.abilityCd > 0) r.abilityCd -= dt;
@@ -12273,7 +12457,7 @@ function updateAbilities(dt, active) {
 
     if (r.rig) updateRig(r, r.rig, dt);
 
-    if (r.abilityT <= 0) continue;
+    if (r.abilityT <= 0) { r._hitNoted = false; continue; }
     r.abilityT -= dt;
     const a = ABILITIES[r.charKey];
     if (!a) continue;
@@ -12289,7 +12473,9 @@ function updateAbilities(dt, active) {
       if (t) {
         if (!r.isRemote) r.takeT = 0.25;
         if (!t.isRemote) t.drainT = 0.25;
-        if (t.isPlayer) { hudTakeover(); flashHit(a.css); Haptics.hit(); }
+        if (t.isPlayer) { noteHit(r, a); flashHit(a.css); Haptics.hit(); }
+        // Yours: the card names who you are draining as soon as there is someone.
+        if (r.isPlayer && r._note && !r._note.out && !r._note.to) r._note.setTo(t.name);
         if ((frame & 3) === 0) spawnBit(sparkGeo(), 0xd9b44a, t.pos.x, 1.5, t.pos.z,
           new THREE.Vector3((r.pos.x - t.pos.x) * 1.5, 0.6, (r.pos.z - t.pos.z) * 1.5), 0.6, 0, 3);
       }
@@ -12301,8 +12487,8 @@ function updateAbilities(dt, active) {
         if (oa && oa.steady) continue;            // Series A Energy shrugs it off
         const dx = o.pos.x - r.pos.x, dz = o.pos.z - r.pos.z;
         if (dx * dx + dz * dz > a.radius * a.radius) continue;
-        if (a.aura === 'wobble') { o.wobbleT = Math.max(o.wobbleT, 0.3); if (o.isPlayer) { hudGlitch(); flashHit(a.css); Haptics.hit(); } }
-        else if (a.aura === 'slow') { o.slowT = Math.max(o.slowT, 0.3); if (o.isPlayer) { hudNotify(); flashHit(a.css); Haptics.hit(); } }
+        if (a.aura === 'wobble') { o.wobbleT = Math.max(o.wobbleT, 0.3); if (o.isPlayer) { hudGlitch(); noteHit(r, a); flashHit(a.css); Haptics.hit(); } }
+        else if (a.aura === 'slow') { o.slowT = Math.max(o.slowT, 0.3); if (o.isPlayer) { noteHit(r, a); flashHit(a.css); Haptics.hit(); } }
       }
     }
     // trail matched to the ability rather than the same puff recoloured
@@ -13709,6 +13895,7 @@ function animate() {
   RayLook.before(scene, camera);
   Post.render(scene, camera);
   Webcam.draw(rdt);
+  AbilNotes.draw();
 }
 animate();
 
@@ -15384,7 +15571,7 @@ function buildFreeDriveNow() {
   raceBanked = true;                    // belt and braces; bankRun also refuses
   mode = 'race'; lastCountShown = -1; lastResumeShown = -1;
   hudPrevReady = false; hudLastLap = -1; hudLastRank = 0; fanfareCd = 0;
-  glitchCd = 0; notifyCd = 0; hitFxT = 0;
+  glitchCd = 0; hitFxT = 0; AbilNotes.clear();
   camInit = false;
   document.getElementById('pause').classList.add('hidden');
   document.getElementById('speedFx').classList.remove('on');
@@ -15463,7 +15650,7 @@ function buildNetRaceNow(race) {
   raceBanked = true;              // a race against people is not a solo board run
   mode = 'race'; lastCountShown = -1; lastResumeShown = -1;
   hudPrevReady = false; hudLastLap = -1; hudLastRank = 0; fanfareCd = 0;
-  glitchCd = 0; notifyCd = 0; hitFxT = 0;
+  glitchCd = 0; hitFxT = 0; AbilNotes.clear();
   camInit = false;
   document.getElementById('pause').classList.add('hidden');
   document.getElementById('speedFx').classList.remove('on');
@@ -15613,7 +15800,7 @@ function buildSpectateNow(race) {
   elapsed = 0; raceT = 0; raceBanked = true;
   mode = 'race'; lastCountShown = -1; lastResumeShown = -1;
   hudPrevReady = false; hudLastLap = -1; hudLastRank = 0; fanfareCd = 0;
-  glitchCd = 0; notifyCd = 0; hitFxT = 0;
+  glitchCd = 0; hitFxT = 0; AbilNotes.clear();
   camInit = false;
   document.getElementById('pause').classList.add('hidden');
   document.getElementById('speedFx').classList.remove('on');
