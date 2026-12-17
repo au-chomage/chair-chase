@@ -10582,6 +10582,78 @@ function showLoadVeil(kick) {
   Loader.show({ kick, name: m.name, desc: m.desc });
 }
 
+// Warm-up, run while the loading screen is still up. The browser prepares a
+// material's shader, and uploads a texture to the GPU, the first time something
+// using it is drawn. Normally that is whenever it first comes into view, so the
+// far side of the track, a hidden effect or a prop round the next corner each
+// cost a stutter mid-lap (measured: shaders still compiling 10s into a race).
+// Drawing one frame with every object switched on and culling switched off
+// does all of that now, through the same pipeline a race frame uses, so the
+// same shader variants get built. Then everything goes back as it was.
+// Called before the countdown is set, so in an online race a slow machine
+// spends its own countdown on this rather than starting late.
+// Everything setFace can be asked for: the expressions updateRacer picks, and
+// the three it blinks in.
+const FACE_SET = [['smile', false], ['smile', true], ['focus', false], ['focus', true], ['lose', false], ['lose', true],
+  ['win', false], ['ouch', false], ['grit', false], ['cheer', false], ['boo', false]];
+function warmUpScene() {
+  if (!scene || !camera || !renderer) return;
+  const saved = [];
+  scene.traverse(o => { saved.push(o, o.visible, o.frustumCulled); o.visible = true; o.frustumCulled = false; });
+  const au = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate;
+  const zoo = [], nParticles = particles.length;
+  const at = racers && racers[0] ? racers[0].pos : new THREE.Vector3();
+  try {
+    // Every face a rider can pull, painted now. Each expression is its own
+    // canvas texture, so the first crash or the first boost used to paint and
+    // upload one mid-race. On stand-in heads before the surface finish runs,
+    // so they get the same corner shading as the face each rider starts with
+    // (they used to arrive without it and look a shade flatter).
+    const faces = new Set();
+    for (const r of racers || []) if (r.mesh) r.mesh.traverse(o => {
+      if (!o.userData.faceCfg) return;
+      for (const [e, b] of FACE_SET) {
+        const m = faceMat(o.userData.faceCfg, e, b);
+        if (faces.has(m)) continue;
+        faces.add(m);
+        const h = new THREE.Mesh(o.geometry, m); scene.add(h); zoo.push(h);
+      }
+    });
+    // The surface finish patches the track's own materials first, as it would
+    // on the first race frame. The visitors below join after it, the way they
+    // do mid-race, so they get the variant they will really be drawn with.
+    RayLook.before(scene, camera);
+    // One of each thing that only turns up mid-race: the hazards from
+    // triggerEvent, flying paper, dust, sparks and shock rings. Built here,
+    // drawn once in this frame, then taken away again.
+    for (const mk of [makeStrayChair, makeWaterCooler, makeDog, makeRobotVacuum, makeCoffeeBoost]) {
+      try { const o = mk(); o.position.set(at.x, 0, at.z); scene.add(o); zoo.push(o); } catch (e) {}
+    }
+    if (!paperMat) paperMat = new THREE.MeshLambertMaterial({ map: paperTexture(), side: THREE.DoubleSide });
+    const sheet = new THREE.Mesh(paperGeo, paperMat); sheet.position.set(at.x, 2, at.z); scene.add(sheet); zoo.push(sheet);
+    spawnDust(at.x, at.z, false); spawnDust(at.x, at.z, true); spawnDust(at.x, at.z, false, 0xffd34d);
+    spawnBit(dustGeo, 0xffffff, at.x, 1, at.z, new THREE.Vector3(), 0.1);
+    spawnShock(at.x, at.z, 0xffffff);
+    // Nothing has placed the camera yet, so none of them may be culled either.
+    for (const p of particles.slice(nParticles)) zoo.push(p.m);
+    for (const o of zoo) o.traverse(c => { c.frustumCulled = false; });
+    renderer.shadowMap.autoUpdate = true;   // the shadow pass has shaders of its own
+    RayLook.before(scene, camera);
+    Post.render(scene, camera);
+  } catch (e) { /* a warm-up that fails only costs the stutters it would have saved */ }
+  finally {
+    renderer.shadowMap.autoUpdate = au; renderer.shadowMap.needsUpdate = nu;
+    for (let i = 0; i < saved.length; i += 3) { saved[i].visible = saved[i + 1]; saved[i].frustumCulled = saved[i + 2]; }
+    for (const o of zoo) if (o.parent === scene) scene.remove(o);
+    RayLook.markDirty();   // re-list the scene on the first real frame, without the stand-ins
+    // Removed but deliberately not disposed. three throws a shader away once no
+    // live material uses it, and particles dispose theirs as they die, so a gap
+    // between two bursts of dust meant compiling the dust shader again. These
+    // few stay alive and hold every effect shader for the whole session.
+    for (const p of particles.splice(nParticles)) scene.remove(p.m);
+  }
+}
+
 function startRace() {
   // Building the scene is hundreds of meshes and nine generated textures. Doing
   // it inside the click handler meant the browser could not paint until it
@@ -10670,6 +10742,7 @@ function buildRaceNow() {
   document.getElementById('hud').classList.remove('hidden');
   if (isTouch) document.getElementById('touch').classList.add('on');
   checkOrientation();
+  warmUpScene();
   countdownT = 3.6;
   running = true;
   clock.getDelta();
@@ -15210,6 +15283,7 @@ function buildFreeDriveNow() {
   checkOrientation();
   // Below -1 so the countdown machinery stays entirely out of the way: free
   // drive has no start, so nothing to count down to and no GO to flash.
+  warmUpScene();
   countdownT = -2;
   if (!hintShown) {
     hintShown = true;
@@ -15293,6 +15367,7 @@ function buildNetRaceNow(race) {
   checkOrientation();
   // Everyone counts down to the same instant on the room clock, so a slower
   // machine loses build time rather than start time.
+  warmUpScene();
   countdownT = Math.max(0.6, race.at / 1000 - roomClock());
   hintShown = true;
   running = true;
@@ -15449,6 +15524,7 @@ function buildSpectateNow(race) {
   updateSpectateBar();
   updateNetChip();
   checkOrientation();
+  warmUpScene();
   countdownT = -2;
   running = true;
   clock.getDelta();
