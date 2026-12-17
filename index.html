@@ -495,8 +495,38 @@
     .ldMsg { margin-top:8px; }
     .ldDesc { margin-top:10px; }
   }
+  /* Office memos: chat-style notifications that pop in while you wait. Each
+     card is placed up front with its own animation-delay, so they keep arriving
+     on the compositor even while a track build has the main thread blocked. */
+  .ldMemos { position:absolute; top:calc(18px + var(--sat)); right:calc(18px + var(--sar)); width:min(310px,40vw);
+    display:flex; flex-direction:column; gap:10px; pointer-events:none; }
+  .ldMemo { display:flex; gap:10px; align-items:flex-start; padding:10px 12px 11px; border-radius:10px;
+    background:var(--ink-2); border:1px solid rgba(246,236,217,.08); box-shadow:0 10px 24px rgba(0,0,0,.38);
+    font-family:var(--f-body); font-stretch:100%; text-align:left;
+    opacity:0; transform:translateX(26px); animation:memoIn .42s cubic-bezier(.2,.8,.3,1.15) forwards; }
+  @keyframes memoIn { to { opacity:1; transform:translateX(0); } }
+  .ldAva { flex:none; width:30px; height:30px; border-radius:7px; display:flex; align-items:center; justify-content:center;
+    font-family:var(--f-display); font-weight:900; font-size:14px; color:var(--paper-ink); }
+  .ldMemo b { display:block; font-weight:700; font-size:12.5px; color:var(--text); line-height:1.2; }
+  .ldMemo b i { font-style:normal; font-weight:normal; color:var(--faint); margin-left:6px; font-size:11px; }
+  .ldMemo p { margin:3px 0 0; font-weight:normal; font-size:13px; line-height:1.35; color:#e3d9cc; }
+  #loadVeil.fail .ldMemos { display:none; }
+  /* A phone held upright has its spare room under the lane, not beside the
+     logo, so the memos stack up from the bottom there instead. */
+  @media (max-width:600px) {
+    .ldMemos { top:auto; bottom:calc(16px + var(--sab)); left:50%; right:auto; width:min(340px,90vw); margin-left:calc(min(340px,90vw) / -2); }
+    .ldMemo { transform:translateY(18px); }
+  }
+  @media (max-width:600px) and (max-height:760px) { .ldMemo:nth-child(n+3) { display:none; } }
+  @media (max-height:560px) and (min-width:601px) {
+    .ldMemos { width:min(270px,32vw); gap:7px; }
+    .ldMemo { padding:8px 10px; }
+    .ldMemo p { font-size:12px; }
+    .ldMemo:nth-child(n+3) { display:none; }
+  }
   @media (prefers-reduced-motion:reduce) {
     .ldLogo, .ldChair, .ldWheel { animation:none; }
+    .ldMemo { animation:none; opacity:1; transform:none; }
     #loadVeil.race .ldRider, #loadVeil.race .ldFill { animation:none; }
     #loadVeil.race .ldLane { --p:.5; }
   }
@@ -1097,6 +1127,7 @@
   </div>
   <p class="ldMsg" id="ldMsg">Unstacking the chairs…</p>
   <button class="go ldRetry" id="ldRetry" onclick="location.reload()">Try again</button>
+  <div class="ldMemos" id="ldMemos" aria-hidden="true"></div>
 </div>
 <script>
 // The loading screen's own few lines, run before anything else exists. The game
@@ -1118,6 +1149,51 @@ const Loader = (() => {
     touch ? 'Tap POV for the view from the seat.' : 'Press F for the view from the seat.',
     'Spectators and wet floors are not traps. Mostly.',
     'Clipping the walls costs more speed than a wider line does.'];
+  // Office memos. Sender, colour of their avatar, message. No names that
+  // match the rivals on the grid, so nobody reads one as a real opponent.
+  const MEMOS = [
+    ['Dave from IT', '#5ce8f2', 'Have you tried turning the chair off and on again?'],
+    ['HR', '#ffd34d', 'Friendly reminder that chair racing is not a team-building activity.'],
+    ['Facilities', '#e07a4f', 'Whoever took the good chair from meeting room 4B: we know.'],
+    ['Finance', '#7fd1a8', 'The expense code for replacement casters is 7741. Again.'],
+    ['Office Manager', '#c58ad6', 'The wet floor sign is a sign, not a starting line.'],
+    ['Reception', '#ffcf6b', 'A courier is here with forty office chairs. Is that normal?'],
+    ['Legal', '#bdb0a2', 'Please stop signing waivers on sticky notes.'],
+    ['Calendar', '#ea9068', '"Quarterly race" has been moved to now.'],
+    ['Security', '#a8d8de', 'Corridor B is clear. Godspeed.'],
+    ['The Intern', '#ffd34d', 'is this the meeting?? i am in the lobby'],
+    ['CEO', '#d9b44a', 'Quick sync at the finish line?'],
+    ['Kitchen', '#e0913f', 'Someone left a full coffee on the track. Again.'],
+    ['IT Support', '#5ce8f2', 'The wifi is fine. It is your chair.'],
+    ['Out of office', '#948a7f', 'Away until I win this race. For urgent matters, also wait.'],
+    ['Payroll', '#7fd1a8', 'Prize money will be paid in exposure.'],
+    ['Health & Safety', '#e07a4f', 'Helmets are recommended. Lanyards are mandatory.'],
+    ['Marketing', '#c58ad6', 'Can we get a logo on the back of every chair? Asking for a friend.'],
+    ['Team Lead', '#ea9068', 'Per my last email, please race responsibly.'],
+    ['Printer', '#bdb0a2', 'PC LOAD LETTER. Also, I am on fire a little.'],
+    ['Product', '#ffcf6b', 'Shipping a new chair today. It has not been tested.']
+  ];
+  const memoBox = document.getElementById('ldMemos');
+  let memoNext = Math.floor(Math.random() * MEMOS.length);
+  // Lays out the next n memos, each timed to pop in a beat after the last.
+  function memos(n, firstDelay) {
+    memoBox.textContent = '';
+    for (let i = 0; i < n; i++) {
+      const [who, col, text] = MEMOS[memoNext];
+      memoNext = (memoNext + 1 + Math.floor(Math.random() * 3)) % MEMOS.length;
+      const c = document.createElement('div'); c.className = 'ldMemo';
+      c.style.animationDelay = (firstDelay + i * 1.3).toFixed(2) + 's';
+      const a = document.createElement('span'); a.className = 'ldAva'; a.style.background = col; a.textContent = who[0];
+      const body = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = who;
+      const t = document.createElement('i'); t.textContent = 'now'; b.appendChild(t);
+      const p = document.createElement('p'); p.textContent = text;
+      body.append(b, p); c.append(a, body); memoBox.appendChild(c);
+    }
+  }
+  memos(3, 0.6);
+  // A slow first load refreshes the stack rather than leaving the same three.
+  const memoCycle = setInterval(() => { if (booting) memos(3, 0.2); }, 5200);
   let booting = true, ji = 0, goneT = 0;
   const step = p => lane.style.setProperty('--p', p);
   const cycle = setInterval(() => {
@@ -1155,13 +1231,13 @@ const Loader = (() => {
     // Title is up. Let the chair reach the end of the lane, then fade.
     done() {
       if (!booting) return;
-      booting = false; clearInterval(cycle);
+      booting = false; clearInterval(cycle); clearInterval(memoCycle);
       step(1);
       setTimeout(hide, 450);
     },
     // A track is about to be built. kick is the small line above the name.
     show(o) {
-      booting = false; clearInterval(cycle);
+      booting = false; clearInterval(cycle); clearInterval(memoCycle);
       clearTimeout(goneT);
       el.classList.remove('fail');
       el.classList.add('race');
@@ -1170,6 +1246,7 @@ const Loader = (() => {
       document.getElementById('ldDesc').textContent = o.desc || '';
       msg.classList.remove('swap');
       msg.textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
+      memos(3, 0.35);
       if (el.classList.contains('gone')) {
         el.classList.remove('gone');
         void el.offsetWidth;            // so the fade in actually runs
