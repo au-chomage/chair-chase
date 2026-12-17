@@ -5392,7 +5392,7 @@ const Post = (() => {
 // Three cheap stand-ins for what a path tracer gives you for free, kept subtle:
 //  1. Polished floors (epoxy, concrete, lino) show a soft, blurred reflection.
 //     A mirrored camera renders only the glowing things and the chairs into a
-//     half-size target, every other frame, and the floor samples it with a
+//     quarter-size target, every third frame, and the floor samples it with a
 //     Fresnel falloff. Carpet, grass and pavers stay matte. Phones skip it.
 //  2. Chair shells (leather, plastic, the boardroom's plywood) get a clearcoat:
 //     a sharper highlight plus a faint reflection of the room's ceiling colour
@@ -5407,9 +5407,10 @@ const RayLook = (() => {
     uCam: { value: new THREE.Vector3() },
     uEnvHi: { value: new THREE.Color(0xffe2b0) }, uEnvLo: { value: new THREE.Color(0x2a241e) }
   };
-  const AO_K = 0.68;
+  const AO_K = 0.2;   // toned down ~70% from the first version (0.68)
   // How glossy each floor and lane surface is (see MAP_SURFACE). Missing = matte.
-  const POLISH = { raised: 0.7, concrete: 0.35, lino: 0.6, epoxy: 0.95, slab: 0.5 };
+  // ~70% fainter than the first version, which read as too heavy
+  const POLISH = { raised: 0.21, concrete: 0.1, lino: 0.18, epoxy: 0.28, slab: 0.15 };
   const raceEnv = [new THREE.Color(), new THREE.Color()], menuEnv = [new THREE.Color(), new THREE.Color()];
   const envFrom = (M, out) => {
     out[0].set(M.lightTile).convertSRGBToLinear().multiplyScalar(1.1);
@@ -5456,14 +5457,14 @@ const RayLook = (() => {
         vec3 vd = uCam - vRlW; float dist = length(vd); vd /= dist;
         float F = 0.12 + 0.88 * pow(1.0 - clamp(vd.y, 0.0, 1.0), 3.0);
         // glossy, not a mirror: wider with distance, stretched along the view like floor sheen
-        vec2 o = uReflT * (1.6 + dist * 0.09);
+        vec2 o = uReflT * (0.8 + dist * 0.045);
         vec3 r = texture2D(uRefl, ruv).rgb * 0.24
                + (texture2D(uRefl, ruv + vec2(o.x, 0.0)).rgb + texture2D(uRefl, ruv - vec2(o.x, 0.0)).rgb) * 0.14
                + (texture2D(uRefl, ruv + vec2(0.0, o.y * 3.0)).rgb + texture2D(uRefl, ruv - vec2(0.0, o.y * 3.0)).rgb) * 0.19
                + texture2D(uRefl, ruv - vec2(0.0, o.y * 6.0)).rgb * 0.10;
         float edge = smoothstep(0.0, 0.03, ruv.x) * (1.0 - smoothstep(0.97, 1.0, ruv.x))
                    * smoothstep(0.0, 0.03, ruv.y) * (1.0 - smoothstep(0.97, 1.0, ruv.y));
-        float k = min(${k.toFixed(2)} * F * (1.0 - smoothstep(22.0, 46.0, dist)) * edge, 0.3);
+        float k = min(${k.toFixed(2)} * F * (1.0 - smoothstep(22.0, 46.0, dist)) * edge, 0.09);
         outgoingLight = outgoingLight * (1.0 - k * 0.45) + r * k; }
       gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
   });
@@ -5473,7 +5474,7 @@ const RayLook = (() => {
   function coat(m) {
     let g = coatCache.get(m);
     if (g) return g;
-    g = new THREE.MeshPhongMaterial({ map: m.map || null, color: m.color.clone(), specular: 0x505058, shininess: 90 });
+    g = new THREE.MeshPhongMaterial({ map: m.map || null, color: m.color.clone(), specular: 0x34343a, shininess: 70 });
     if (m.isMeshPhongMaterial && m.shininess > 60) { g.specular.copy(m.specular); g.shininess = Math.max(90, m.shininess); }
     patch(g, 'coat', sh => {
       Object.assign(sh.uniforms, { uEnvHi: U.uEnvHi, uEnvLo: U.uEnvLo });
@@ -5483,7 +5484,7 @@ const RayLook = (() => {
           vec3 Rw = inverseTransformDirection(reflect(-V, Nn), viewMatrix);
           vec3 env = mix(uEnvLo, uEnvHi, smoothstep(-0.35, 0.55, Rw.y))
                    + uEnvHi * 1.6 * smoothstep(0.80, 0.97, Rw.y);   // the light panels overhead
-          outgoingLight += env * F * 0.55; }`);
+          outgoingLight += env * F * 0.17; }`);
     });
     coatCache.set(m, g);
     return g;
@@ -5506,15 +5507,16 @@ const RayLook = (() => {
     let bx = 0, bz = 0;
     for (const w of waypoints) { bx = Math.max(bx, Math.abs(w.x)); bz = Math.max(bz, Math.abs(w.z)); }
     bx += 30; bz += 30;
-    const N = 2048, H = 0.35, sx = N / (2 * bx), sz = N / (2 * bz);
+    const N = 1024, H = 0.35, sx = N / (2 * bx), sz = N / (2 * bz);
     const [c, g] = _canvas(N);
     g.fillStyle = '#fff'; g.fillRect(0, 0, N, N);
     g.fillStyle = g.strokeStyle = '#000'; g.lineJoin = 'round';
-    g.lineWidth = Math.max(1, 0.8 * sx);
+    g.lineWidth = 1;   // hairlines are cheap to stroke; the blur below widens them
     scene.updateMatrixWorld(true);
     const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], M = new THREE.Matrix4(), IM = new THREE.Matrix4();
     const poly = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     const bb = new THREE.Box3();
+    let wp = new Float32Array(3 * 4096);
     scene.traverse(o => {
       if (!o.isMesh) return;
       const mat = Array.isArray(o.material) ? o.material[0] : o.material;
@@ -5526,10 +5528,24 @@ const RayLook = (() => {
         if (bb.min.y > H) return;
       }
       const idx = o.geometry.index, n = idx ? idx.count : pos.count;
+      // Each vertex is transformed once into a scratch array, and each mesh is
+      // drawn as one path: far fewer canvas calls than a fill per triangle.
+      const vc = pos.count;
+      if (wp.length < vc * 3) wp = new Float32Array(vc * 3);
       for (let inst = 0; inst < (o.isInstancedMesh ? o.count : 1); inst++) {
         M.copy(o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(inst, IM); M.multiply(IM); }
+        const e = M.elements;
+        let low = false;
+        for (let i = 0; i < vc; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          const Y = e[1] * x + e[5] * y + e[9] * z + e[13];
+          wp[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; wp[i * 3 + 1] = Y; wp[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+          if (Y <= H) low = true;
+        }
+        if (!low) continue;
+        g.beginPath();
         for (let t = 0; t + 2 < n; t += 3) {
-          for (let j = 0; j < 3; j++) v[j].fromBufferAttribute(pos, idx ? idx.getX(t + j) : t + j).applyMatrix4(M);
+          for (let j = 0; j < 3; j++) { const k = (idx ? idx.getX(t + j) : t + j) * 3; v[j].set(wp[k], wp[k + 1], wp[k + 2]); }
           const lo = Math.min(v[0].y, v[1].y, v[2].y), hi = Math.max(v[0].y, v[1].y, v[2].y);
           if (lo > H || hi < -0.05 || (hi - lo < 0.02 && hi < 0.12)) continue;   // too high, or a flat floor decal
           let p = 0;   // clip the triangle to the slab just above the floor
@@ -5539,10 +5555,10 @@ const RayLook = (() => {
             if ((a.y <= H) !== (b.y <= H)) { const f = (H - a.y) / (b.y - a.y); poly[p++].set(a.x + (b.x - a.x) * f, H, a.z + (b.z - a.z) * f); }
           }
           if (p < 2) continue;
-          g.beginPath();
           for (let j = 0; j < p; j++) { const X = (poly[j].x + bx) * sx, Y = (poly[j].z + bz) * sz; j ? g.lineTo(X, Y) : g.moveTo(X, Y); }
-          g.closePath(); g.fill(); g.stroke();
+          g.closePath();
         }
+        g.fill(); g.stroke();
       }
     });
     // A tight contact line plus a wider soft falloff, stored at half size: it is
@@ -5564,7 +5580,7 @@ const RayLook = (() => {
   const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   function reflPass(cam) {
     renderer.getDrawingBufferSize(SZ);
-    const w = Math.max(1, SZ.x >> 1), h = Math.max(1, SZ.y >> 1);
+    const w = Math.max(1, SZ.x >> 2), h = Math.max(1, SZ.y >> 2);
     if (!rt || rt.width !== w || rt.height !== h) {
       if (rt) rt.dispose();
       rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RGBAFormat,
@@ -5574,7 +5590,7 @@ const RayLook = (() => {
     cam.updateMatrixWorld();
     P.setFromMatrixPosition(cam.matrixWorld); cam.getWorldDirection(D);
     UP.set(0, 1, 0).applyQuaternion(cam.quaternion);
-    mcam.fov = cam.fov; mcam.aspect = cam.aspect; mcam.near = cam.near; mcam.far = 32;
+    mcam.fov = cam.fov; mcam.aspect = cam.aspect; mcam.near = cam.near; mcam.far = 24;
     mcam.updateProjectionMatrix();
     mcam.position.set(P.x, -P.y, P.z); mcam.up.set(UP.x, -UP.y, UP.z);
     mcam.lookAt(P.x + D.x, -P.y - D.y, P.z + D.z);
@@ -5622,7 +5638,9 @@ const RayLook = (() => {
       const box = new THREE.Box3();
       for (const o of scene.children) {
         if (!o.isMesh || o.isInstancedMesh) continue;
-        box.setFromObject(o);
+        // from the geometry's cached box: setFromObject walks every vertex
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        o.updateMatrixWorld(); box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
         if (box.max.y < 0.12 && box.max.y - box.min.y < 0.1) flat.push(o);
       }
       reflOn = false;
@@ -5642,9 +5660,9 @@ const RayLook = (() => {
       U.uAOk.value = race && U.uAO.value ? AO_K : 0;
       if (!race) return;
       if (dirty) patchScene();
-      // every other frame: the floor reads the last one in between, which is
+      // every third frame: the floor reads the last one in between, which is
       // projected from where it was rendered, so it still lines up
-      if (reflOn && Post.enabled && (frame++ & 1) === 0) reflPass(cam);
+      if (reflOn && Post.enabled && (frame++ % 3) === 0) reflPass(cam);
     }
   };
 })();
