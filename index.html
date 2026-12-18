@@ -3745,6 +3745,9 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
     }
     const hair = hairMesh(hairGeo(cut, lod), cfg);
     hair.position.set(0, headY, headZ); hair.scale.setScalar(sc * full);
+    // Under a beanie the hair is pressed in to the cuff, so it shows below it
+    // without bulging out past it at the sides.
+    if (cfg.beanie) { hair.scale.x *= 0.9; hair.scale.z *= 0.93; }
     g.add(hair);
   }
   if (style === 'long') {
@@ -3791,9 +3794,11 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
     // the hair still showing underneath at the sides and back.
     const bm = clothP(cfg.beanie, 'knit');
     const dome = new THREE.Mesh(SphG(hr * 1.32, seg(8, 12, 18), seg(5, 7, 10), 0, Math.PI * 2, 0, Math.PI * 0.52), bm);
-    dome.scale.set(1, 1.02, 1.04); dome.rotation.x = -0.32;
+    dome.scale.set(1, 1.1, 1.04); dome.rotation.x = -0.32;
     dome.position.set(0, headY + 0.06 * sc, headZ - 0.03 * sc); g.add(dome);
-    const cuff = new THREE.Mesh(TorusG(hr * 1.3, 0.055 * sc, 6, seg(12, 16, 24)), bm);
+    // The cuff is a fold of the same knit, a finger's width proud of the dome,
+    // not a ring round it. (It was 5cm proud and read as a separate band.)
+    const cuff = new THREE.Mesh(TorusG(hr * 1.29, 0.042 * sc, 6, seg(12, 16, 24)), bm);
     cuff.rotation.x = Math.PI / 2 - 0.32; cuff.scale.set(1, 1.04, 1);
     cuff.position.set(0, headY + 0.03 * sc, headZ - 0.04 * sc); g.add(cuff);
   }
@@ -3943,6 +3948,146 @@ function outfitMats(cfg) {
 const neckG = (cfg, lod) => cfg.turtle ? CylG(0.16, 0.18, 0.26, lod ? 8 : 12) : CylG(0.13, 0.15, 0.22, lod ? 8 : 10);
 const shoeMesh = (geo, M, cfg) => { const m = new THREE.Mesh(geo, M.shoe); m.userData.shoe = cfg.shoes || 0x2a2420; return m; };
 
+// ---------- the body plan: one set of measurements every outfit is fitted to ----------
+// Everything worn on the torso (open jackets, a tie, a lanyard, a bag strap) is
+// built in the torso's own frame from these numbers, for both the seated and
+// the standing body, so a strap is laid on the cloth it crosses instead of
+// being a straight box placed by eye. Straps and cords are ribbons projected
+// onto the outermost layer's surface (see onShell), so they bend over the
+// shoulder and round the chest and can't float off it or sink into it.
+//
+//   torso      the top: shirt, tee, knit. Rounded box, centre at TORSO.y.
+//   layer      an open jacket / cardigan / blazer over it, worn open: two
+//              fronts with the top showing between them.
+//   vest       a sleeveless layer, a little shorter than the top.
+// Seated bodies are a touch deeper (the chair back pushes the jacket out) and
+// tipped back 0.14 rad.
+const TORSO = {
+  stand: { y: 2.12, z: 0, rx: 0, dd: 0 },
+  sit:   { y: 2.05, z: -0.12, rx: -0.14, dd: 0.02 },
+  top:   { w: 0.95, h: 1.05, d: 0.5, r: 0.2 },
+  layer: { w: 1.01, h: 1.06, d: 0.56, r: 0.2, gap: 0.05 },
+  vest:  { w: 1.03, h: 0.86, d: 0.56, r: 0.2, dy: -0.07 }
+};
+// The outermost surface at the chest, in the torso's frame (half sizes).
+function torsoShell(cfg, seated) {
+  const shW = cfg.fem ? 0.91 : 1, dd = seated ? TORSO.sit.dd : 0;
+  const L = cfg.vest ? TORSO.vest : cfg.cardigan ? TORSO.layer : TORSO.top;
+  return { hx: L.w / 2 * shW, hy: L.h / 2, hz: (L.d + dd) / 2, r: L.r, cy: L.dy || 0 };
+}
+// The point on a rounded-box shell nearest p, pushed out by off; n gets the normal.
+function onShell(sh, p, off, n) {
+  const e = [sh.hx - sh.r, sh.hy - sh.r, sh.hz - sh.r];
+  const q = [p.x, p.y - sh.cy, p.z];
+  const c = q.map((v, i) => Math.max(-e[i], Math.min(e[i], v)));
+  let d = q.map((v, i) => v - c[i]), L = Math.hypot(d[0], d[1], d[2]);
+  if (L < 1e-6) {            // inside the core: leave by the nearest face
+    const h = [sh.hx, sh.hy, sh.hz], k = [0, 1, 2].reduce((a, i) => (h[i] - Math.abs(q[i])) < (h[a] - Math.abs(q[a])) ? i : a, 0);
+    d = [0, 0, 0]; d[k] = Math.sign(q[k]) || 1; L = 1;
+  }
+  n.set(d[0] / L, d[1] / L, d[2] / L);
+  return new THREE.Vector3(c[0], c[1] + sh.cy, c[2]).addScaledVector(n, sh.r + off);
+}
+// A flat strap of width w and thickness t laid along the shell through the
+// given waypoints (torso frame). Cached by shape, so a crowd shares one.
+const _ribbonCache = {};
+function ribbonG(sh, way, w, t, extra) {
+  const key = [sh.hx, sh.hy, sh.hz, sh.cy, w, t].concat(...way.map(v => [v.x, v.y, v.z])).concat(extra ? [...extra.map(v => [v.x, v.y, v.z])].flat() : []).map(v => Math.round(v * 1000)).join(',');
+  if (_ribbonCache[key]) return _ribbonCache[key];
+  const pts = [], nrm = [];
+  for (let i = 0; i < way.length - 1; i++) {
+    const a = way[i], b = way[i + 1], steps = Math.max(2, Math.ceil(a.distanceTo(b) / 0.05));
+    for (let s = 0; s < steps; s++) {
+      const n = new THREE.Vector3();
+      pts.push(onShell(sh, a.clone().lerp(b, s / steps), t / 2 + 0.004, n)); nrm.push(n);
+    }
+  }
+  { const n = new THREE.Vector3(); pts.push(onShell(sh, way[way.length - 1], t / 2 + 0.004, n)); nrm.push(n); }
+  // free-hanging tail (to a bag): straight on from the last surface point
+  if (extra) for (const p of extra) { pts.push(p.clone()); nrm.push(nrm[nrm.length - 1].clone()); }
+  const pos = [], uv = [], idx = [], side = new THREE.Vector3(), tan = new THREE.Vector3();
+  let len = 0;
+  for (let i = 0; i < pts.length; i++) {
+    tan.subVectors(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)]).normalize();
+    side.crossVectors(tan, nrm[i]).normalize().multiplyScalar(w / 2);
+    if (i) len += pts[i].distanceTo(pts[i - 1]);
+    const o = nrm[i].clone().multiplyScalar(t / 2);
+    for (const [sx, so] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
+      pos.push(pts[i].x + side.x * sx + o.x * so, pts[i].y + side.y * sx + o.y * so, pts[i].z + side.z * sx + o.z * so);
+      uv.push(sx > 0 ? 0 : 1, len * 4);
+    }
+  }
+  for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 4; k++) {
+    const a = i * 4 + k, b = i * 4 + (k + 1) % 4, c = a + 4, d = b + 4;
+    idx.push(a, c, b, b, c, d);
+  }
+  const n = pts.length - 1;
+  idx.push(0, 1, 2, 0, 2, 3, n * 4, n * 4 + 2, n * 4 + 1, n * 4, n * 4 + 3, n * 4 + 2);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+  return (_ribbonCache[key] = g);
+}
+const _v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+// The torso and everything worn on it, on one group in the torso's frame.
+// parent is the body (standing) or the upper body (seated, oy = -1.45).
+function dressTorso(parent, cfg, M, lod, seated, oy) {
+  const P = seated ? TORSO.sit : TORSO.stand, dd = P.dd, shW = cfg.fem ? 0.91 : 1;
+  const T = new THREE.Group();
+  T.position.set(0, P.y + (oy || 0), P.z); T.rotation.x = P.rx;
+  parent.add(T);
+  // userData.part names what each piece is, for the fit check (see FIT below)
+  const put = (geo, mat, x, y, z, part) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.userData.part = part || 'torso'; T.add(m); return m; };
+  const top = TORSO.top, fz = (top.d + dd) / 2;       // front of the top
+  put(partG(top.w, top.h, top.d + dd, top.r, lod), M.shirt, 0, 0, 0).scale.x = shW;
+  if (cfg.vest) {
+    const V = TORSO.vest;
+    put(partG(V.w, V.h, V.d + dd, V.r, lod), M.outer, 0, V.dy, 0).scale.x = shW;
+    // the zip runs down the flat of the front, not past the rounded hem and collar
+    put(BoxG(0.05, V.h - 2 * V.r + 0.08, 0.02), lam(0xb8bec4), 0, V.dy, (V.d + dd) / 2 + 0.005, 'trim');
+  } else if (cfg.cardigan) {
+    // Two fronts with a gap, the top showing between their rounded edges. (Used
+    // to be one block with a strip of shirt stuck on the front, which stood
+    // proud of the jacket as a flat slab at the hem and collar.)
+    const L = TORSO.layer, hw = (L.w - L.gap) / 2;
+    for (const s of [-1, 1]) {
+      const f = put(partG(hw, L.h, L.d + dd, L.r, lod), M.outer, s * (L.gap + hw) / 2 * shW, 0, 0);
+      f.scale.x = shW;
+    }
+    // and one back: a panel across the split behind, so it only opens at the front
+    put(partG(0.5, L.h - 0.02, (L.d + dd) / 2, 0.12, lod), M.outer, 0, 0, -(L.d + dd) / 4);
+  }
+  const sh = torsoShell(cfg, seated);
+  if (cfg.tie) {
+    // On the top, in the opening of the jacket, knot tucked under the collar.
+    put(BoxG(0.13, 0.6, 0.04), lam(cfg.tie), 0, 0.07, fz + 0.02, 'trim');
+  }
+  if (cfg.lanyard) {
+    // A cord from behind the neck, over the collarbones, down to the badge.
+    // On the top itself, so over an open jacket it goes in under the lapels at
+    // the collar and hangs in the opening, badge flat on the shirt.
+    const lm = lam(cfg.lanyard), by = -0.08, tsh = { hx: top.w / 2 * shW, hy: top.h / 2, hz: fz, r: top.r, cy: 0 }, fzz = fz;
+    for (const s of [-1, 1])
+      put(ribbonG(tsh, [_v3(s * 0.15, sh.hy, -0.05), _v3(s * 0.13, sh.hy, fzz), _v3(s * 0.05, by + 0.15, fzz)], 0.045, 0.014), lm, 0, 0, 0, 'strap');
+    put(BoxG(0.2, 0.26, 0.03), lam(0xf6f4ef), 0, by, fzz + 0.016, 'trim');
+    put(BoxG(0.16, 0.06, 0.035), lm, 0, by + 0.1, fzz + 0.02, 'trim');
+  }
+  T.userData.shell = sh;
+  return T;
+}
+// A cross-body bag strap: from the bag at the right hip, round the right side,
+// diagonally up the front, over the left shoulder and down the back to the
+// bag again. Seated, the bag lies on the right thigh and the strap leaves the
+// front of the hip to reach it (tail: free points in the torso frame).
+function crossStrap(T, mat, seated, tail) {
+  const sh = T.userData.shell, lo = -sh.hy + 0.22;
+  const way = seated
+    ? [_v3(sh.hx * 0.5, lo, -sh.hz), _v3(sh.hx, lo, 0), _v3(sh.hx - 0.1, lo, sh.hz), _v3(-0.05, 0.18, sh.hz), _v3(-sh.hx * 0.55, sh.hy, 0.02), _v3(-0.05, 0.18, -sh.hz), _v3(sh.hx * 0.5, lo, -sh.hz)]
+    : [_v3(0.5, lo, -sh.hz), _v3(sh.hx, lo, 0), _v3(sh.hx - 0.1, lo, sh.hz), _v3(-0.05, 0.18, sh.hz), _v3(-sh.hx * 0.55, sh.hy, 0.02), _v3(-0.05, 0.18, -sh.hz), _v3(0.02, lo, -sh.hz)];
+  const m = new THREE.Mesh(ribbonG(sh, way, 0.07, 0.025, tail), mat);
+  m.userData.part = 'strap'; T.add(m); return m;
+}
 // Seated: the racer, and (at lod 2) the people at their desks.
 function buildRider(cfg, lod) {
   lod = lod || 0;
@@ -3975,56 +4120,39 @@ function buildRider(cfg, lod) {
   upper.position.set(0, 1.45, 0);
   upper.userData.anim = true;
   const addU = (geo, mat, x, y, z, rx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y - 1.45, z); if (rx) m.rotation.x = rx; upper.add(m); return m; };
-  addU(partG(0.95, 1.05, 0.52, 0.2, lod), shirt, 0, 2.05, -0.12, -0.14).scale.x = shW;
-  if (cfg.vest) {
-    // Sits just proud of the torso and stops short of the collar, so the tee
-    // shows at the neck and the sleeves stay shirt-coloured.
-    addU(partG(1.03, 0.86, 0.58, 0.2, lod), M.outer, 0, 1.99, -0.13, -0.14).scale.x = shW;
-    addU(BoxG(0.05, 0.8, 0.03), lam(0xb8bec4), 0, 1.99, 0.17, -0.14);
-  } else if (cfg.cardigan) {
-    // The vest's shape with sleeves to match, worn open: a strip of the top
-    // underneath shows down the front.
-    addU(partG(1.01, 1.06, 0.58, 0.2, lod), M.outer, 0, 2.05, -0.13, -0.14).scale.x = shW;
-    addU(BoxG(0.2, 0.92, 0.03), shirt, 0, 2.05, 0.17, -0.14);
-  }
-  // Over an open jacket the tie sits on the strip of shirt, not behind it.
-  if (cfg.tie) addU(BoxG(0.14, 0.62, 0.05), lam(cfg.tie), 0, 2.08, cfg.cardigan ? 0.2 : 0.15, -0.14);
+  const torso = dressTorso(upper, cfg, M, lod, true, -1.45);
   addU(neckG(cfg, lod), M.neck, 0, 2.64, -0.05);
   if (cfg.coat) {
-    // A long coat sitting down: it falls over the seat either side of the
-    // thighs, so the coat reaches below the jacket line.
+    // A long coat sitting down: its skirts drape over the outside of each
+    // thigh onto the seat, leaning in on the leg rather than standing up
+    // beside it as a slab.
     for (const s of [-1, 1]) {
-      const tail = new THREE.Mesh(partG(0.12, 0.3, 0.95, 0.05, lod), M.outer);
-      tail.position.set(s * 0.43, 1.5, 0.42); g.add(tail);
+      const tail = new THREE.Mesh(partG(0.13, 0.24, 0.9, 0.06, lod), M.outer);
+      tail.position.set(s * 0.44, 1.39, 0.4); tail.rotation.z = -s * 0.45; g.add(tail);
     }
   }
-  if (cfg.lanyard) {
-    // Strap round the neck down to a badge on the chest.
-    const lm = lam(cfg.lanyard);
-    for (const s of [-1, 1]) addU(BoxG(0.045, 0.5, 0.02), lm, s * 0.1, 2.33, 0.17, -0.14).rotation.z = s * 0.28;
-    addU(BoxG(0.2, 0.26, 0.03), lam(0xf6f4ef), 0, 1.98, 0.21, -0.14);
-    addU(BoxG(0.16, 0.06, 0.035), lm, 0, 2.06, 0.215, -0.14);
-  }
   if (cfg.tote) {
-    // Strap across the body, bag at the hip beside the seat.
+    // The bag lies on the right thigh, where the strap leaves the hip: inside
+    // every chair's armrests, behind the laptop, ahead of the body when she
+    // leans forward. (It used to stand on the seat, half inside the armrest.)
     const tm = clothP(cfg.tote);
-    const strap = addU(BoxG(0.07, 1.2, 0.03), tm, -0.08, 2.05, 0.17, -0.14); strap.rotation.z = 0.62;
-    const bag = new THREE.Mesh(partG(0.14, 0.62, 0.56, 0.05, lod), tm);
-    bag.position.set(0.56, 1.45, 0.3); bag.rotation.z = -0.12; g.add(bag);
+    crossStrap(torso, tm, true);
+    const bag = new THREE.Mesh(partG(0.36, 0.12, 0.3, 0.05, lod), tm);
+    bag.position.set(0.3, 1.63, 0.44); g.add(bag);
   }
   if (cfg.tablet) {
     // On the lap, screen up.
     const tb = new THREE.Mesh(partG(0.62, 0.05, 0.46, 0.02, lod), lam(0x2b2d33));
-    tb.position.set(0, 1.62, 0.72); tb.rotation.x = 0.06; g.add(tb);
+    tb.position.set(0, 1.6, 0.74); g.add(tb);
     const sc = new THREE.Mesh(BoxG(0.54, 0.012, 0.38), new THREE.MeshBasicMaterial({ color: 0x8fd3cf }));
-    sc.position.set(0, 1.65, 0.72); sc.rotation.x = 0.06; g.add(sc);
+    sc.position.set(0, 1.626, 0.74); g.add(sc);
   }
   const arms = [];
   for (const s of [-1, 1]) {
     arms.push(limb(upper, new THREE.Vector3(s * shX, 2.42 - 1.45, -0.08),
                           new THREE.Vector3(s * (shX + 0.24), 1.66 - 1.45, 0.3), 0.22, sleeve, skin, lod));
   }
-  g.userData.arms = arms;
+  g.userData.arms = arms; g.userData.torso = torso;
   g.userData.head = personHead(upper, cfg, 2.9 - 1.45, -0.02, lod);
 
   g.add(upper);
@@ -4075,15 +4203,7 @@ function buildStanding(cfg, pose, lod) {
     // it when walking, and at a walk's stride they stay under the hem.
     add(CylG(0.45, 0.56, 0.66, lod === 2 ? 8 : lod ? 10 : 14), skirt, 0, 1.2, 0);
   }
-  add(partG(0.95, 1.05, 0.5, 0.2, lod), shirt, 0, 2.12, 0).scale.x = shW;
-  if (cfg.vest) {
-    add(partG(1.03, 0.86, 0.56, 0.2, lod), M.outer, 0, 2.05, 0).scale.x = shW;
-    add(BoxG(0.05, 0.8, 0.03), lam(0xb8bec4), 0, 2.05, 0.28);
-  } else if (cfg.cardigan) {
-    add(partG(1.01, 1.06, 0.56, 0.2, lod), M.outer, 0, 2.12, 0).scale.x = shW;
-    add(BoxG(0.2, 0.92, 0.03), shirt, 0, 2.12, 0.28);
-  }
-  if (cfg.tie) add(BoxG(0.14, 0.7, 0.05), lam(cfg.tie), 0, 2.2, cfg.cardigan ? 0.31 : 0.26);
+  const torso = dressTorso(g, cfg, M, lod, false);
   add(neckG(cfg, lod), M.neck, 0, 2.71, 0);
   if (cfg.coat) {
     // A long open coat: a gently flared skirt from under the jacket to below
@@ -4092,19 +4212,13 @@ function buildStanding(cfg, pose, lod) {
     const cs = add(CylG(0.5, 0.58, 1.12, lod ? 12 : 20, 1, true, open / 2, Math.PI * 2 - open), M.outer, 0, 1.12, 0);
     cs.scale.set(shW, 1, 0.66); cs.material = cs.material.clone(); cs.material.side = THREE.DoubleSide;
   }
-  if (cfg.lanyard) {
-    const lm = lam(cfg.lanyard);
-    for (const s of [-1, 1]) add(BoxG(0.045, 0.52, 0.02), lm, s * 0.1, 2.42, 0.27).rotation.z = s * 0.28;
-    add(BoxG(0.2, 0.26, 0.03), lam(0xf6f4ef), 0, 2.04, 0.3);
-    add(BoxG(0.16, 0.06, 0.035), lm, 0, 2.12, 0.31);
-  }
   if (cfg.tote) {
-    // Over the shoulder, bag hanging behind the hip.
+    // Cross-body: the strap over the left shoulder, the bag hanging flat
+    // against the back of the right hip. (It used to be two straight boxes,
+    // one standing off the shoulder blade, and a bag twisted half into the hip.)
     const tm = clothP(cfg.tote);
-    add(BoxG(0.07, 1.3, 0.03), tm, -0.06, 2.12, 0.27).rotation.z = 0.62;
-    add(BoxG(0.07, 1.3, 0.03), tm, -0.06, 2.12, -0.27).rotation.z = 0.62;
-    const bag = add(partG(0.6, 0.62, 0.16, 0.05, lod), tm, 0.42, 1.52, -0.3);
-    bag.rotation.y = 0.5;
+    crossStrap(torso, tm, false);
+    add(partG(0.6, 0.6, 0.14, 0.05, lod), tm, 0.26, 1.56, -(TORSO.layer.d / 2 + 0.065)).rotation.x = 0.12;
   }
   const arms = [];
   for (const s of [-1, 1]) {
@@ -4116,10 +4230,10 @@ function buildStanding(cfg, pose, lod) {
   if (cfg.tablet) {
     // In the left hand, held flat against the hip.
     const tb = new THREE.Mesh(partG(0.05, 0.62, 0.46, 0.02, lod), lam(0x2b2d33));
-    holdInHand(arms[0], tb, 0.08, 0.12); tb.position.x = -0.08;
+    holdInHand(arms[0], tb, 0.1, 0); tb.position.x = -0.15;   // pressed to the outside of the hand
   }
   const head = personHead(g, cfg, 2.98, 0, lod);
-  g.userData.legs = legs; g.userData.arms = arms; g.userData.head = head;
+  g.userData.legs = legs; g.userData.arms = arms; g.userData.head = head; g.userData.torso = torso;
   g.userData.pose = pose || 'stand';
   if (cfg.janitor) {
     // The mop hangs from a pivot in the right hand so it can be swung as a unit.
@@ -4828,7 +4942,8 @@ function buildChair(spec, riderCfg) {
   if (riderCfg) {
     const rider = buildRider(riderCfg); top.add(rider);
     ud.legs = rider.userData.legs; ud.upper = rider.userData.upper;
-    ud.arms = rider.userData.arms; ud.head = rider.userData.head;
+    ud.arms = rider.userData.arms; ud.head = rider.userData.head; ud.torso = rider.userData.torso;
+    ud.keepOut = chairKeepOut(top, rider);
   }
   ud.casters = []; ud.rollers = [];
   g.traverse(o => {
@@ -11829,8 +11944,9 @@ function makeLaptop() {
 // Made the first time somebody fidgets, so a race that never shows them costs nothing.
 function fidgetProps(fig, key, seated) {
   const ud = fig.userData, arms = ud.arms, pr = ud.props = {};
-  if (key === 'intern') { pr.cup = holdInHand(arms[1], makeCup(), -0.04, 0.1); pr.cup.rotation.x = Math.PI / 2; }
-  if (key === 'ceo') { pr.phone = holdInHand(arms[1], makePhone(), -0.02, 0.13); pr.phone.rotation.x = -Math.PI / 2; }
+  // Held things sit against the fist, gripped, not through the middle of it.
+  if (key === 'intern') { pr.cup = holdInHand(arms[1], makeCup(), -0.04, 0.18); pr.cup.rotation.x = Math.PI / 2; }
+  if (key === 'ceo') { pr.phone = holdInHand(arms[1], makePhone(), -0.13, 0.1); pr.phone.rotation.x = -Math.PI / 2; }
   if (key === 'freelancer') { pr.laptop = makeLaptop(); pr.laptop.position.set(0, seated ? 1.66 : 1.78, seated ? 0.8 : 0.66); fig.add(pr.laptop); }
   for (const k in pr) pr[k].visible = false;
 }
@@ -11901,11 +12017,16 @@ const FIDGETS = {
 
 // The winner's pose, one per character.
 const PODIUM_POSE = {
-  manager:    () => pose(-0.12, 0.12, -0.05, -0.12, -1.95, -2.05, Object.assign(TW(1.1, -1.1), { hx: -0.18, lean: -0.1, face: 'smug' })),            // arms folded
-  ceo:        () => pose(-0.12, 0.12, -0.05, -0.12, -1.95, -2.05, Object.assign(TW(1.1, -1.1), { hx: -0.3, hy: 0.25, lean: -0.16, face: 'smug' })),  // folded, chin up
+  // Arms folded: forearms level across the chest, right over left, each hand
+  // at the other elbow. Solved for those hand and elbow spots on the rig, so
+  // the forearms sit in front of the jacket rather than in it.
+  manager:    () => pose(0.14, -0.42, 0.01, 0.43, -1.37, -1.33, Object.assign(TW(1.07, -1.08), { hx: -0.18, lean: -0.1, face: 'smug' })),
+  ceo:        () => pose(0.14, -0.42, 0.01, 0.43, -1.37, -1.33, Object.assign(TW(1.07, -1.08), { hx: -0.3, hy: 0.25, lean: -0.16, face: 'smug' })),  // chin up
   intern:     t => { const p0 = Math.abs(Math.sin(t * 7)), p1 = Math.abs(Math.sin(t * 7 + 1));
                      return pose(-0.5, -2.3 - 0.3 * p0, -0.5, 2.3 + 0.3 * p1, -0.9 + 0.6 * p0, -0.9 + 0.6 * p1, { hx: -0.3, lean: -0.1, face: 'win', bounce: true }); },
-  freelancer: () => pose(0.3, -2.4, 0.3, 2.4, -2.3, -2.3, Object.assign(TW(1.57, -1.57), { hx: -0.22, lean: -0.32, face: 'smug' })),          // hands behind head
+  // Hands behind head: elbows up and out, hands cupping the back of the head.
+  // Leans back only a little, so her head stays off the chair back.
+  freelancer: () => pose(-2.16, -1.07, -2.16, 1.07, -1.59, -1.59, Object.assign(TW(0.76, -0.76), { hx: -0.22, lean: -0.12, face: 'smug' })),
   itguy:      t => { const g = _win(t % 3, 0.3, 1.3, 0.3); return pose(null, null, -0.55 * g, -0.3 * g, null, -2.45 * g, { hx: -0.15, lean: -0.08, face: g > 0.5 ? 'smug' : 'win' }); },
   consultant: t => pose(-1.0, 0.2, -0.45 + Math.sin(t * 3) * 0.08, -0.5, -0.6, -1.1, { hx: -0.15, hy: -0.35, lean: -0.05, face: 'smug' }), // shows the slide
   mover:      t => { const f = Math.abs(Math.sin(t * 6)); return pose(-0.2, -2.5, -0.2, 2.5, -1.3 + 0.8 * f, -1.3 + 0.8 * f, Object.assign(TW(-0.4, 0.4), { hx: -0.25, lean: -0.08, face: 'grit' })); }, // raising the roof
@@ -11931,7 +12052,8 @@ function gesturePose(r, g) {
   }
   if (g.k === 'slump') {
     // Shoulders drop, head goes down and shakes.
-    return pose(0.3, 0.12, 0.3, -0.12, -0.2, -0.2, { hx: 0.5, hy: Math.sin(t * 5.5) * 0.3 * _sm((t - 0.3) / 0.4), lean: 0.42, face: 'lose' });
+    // hands drop limp into the lap (not out onto the armrests)
+    return pose(-0.25, 0.04, -0.25, -0.04, -0.35, -0.35, { hx: 0.5, hy: Math.sin(t * 5.5) * 0.3 * _sm((t - 0.3) / 0.4), lean: 0.42, face: 'lose' });
   }
   // glare: head snaps round to whoever did it, the near arm flings out, palm up.
   let yaw = g.side * 1.2;
@@ -11981,7 +12103,103 @@ function poseLayer(fig, P, dt, seated, baseE) {
   // a shrug lifts both shoulders
   const shrug = (P && P.shrug || 0) * w;
   for (const a of arms) { if (a.userData.y0 === undefined) a.userData.y0 = a.position.y; a.position.y = a.userData.y0 + shrug * 0.12; }
+  if (live) keepArmsOut(fig);
   return w;
+}
+
+
+// ---- arms stay outside the body ----
+// Whatever a pose asks for, a forearm or hand that would end up inside the
+// torso (or the head) is moved out along the shortest way: a couple of Newton
+// steps on the shoulder's swing, lift and the elbow, measured against the same
+// rounded-box shell the clothes are fitted to (TORSO). It runs only while a
+// pose layer is on and costs a few matrix multiplies when nothing is wrong.
+const _kM = new THREE.Matrix4(), _kP = new THREE.Vector3(), _kQ = new THREE.Vector3();
+var _kBox = null;
+const KEEP_R = { fore: 0.1, hand: 0.11 };
+function _armPts(arm, out) {
+  arm.updateMatrix(); const inner = arm.children[0]; inner.updateMatrix();
+  const e = arm.userData.elbow, H = arm.userData.len / 2;
+  if (!e) { out[0].set(0, -H, 0); out[1].set(0, -arm.userData.len + 0.02, 0); for (const v of out) v.applyMatrix4(inner.matrix).applyMatrix4(arm.matrix); return out; }
+  e.updateMatrix();
+  out[0].set(0, -H * 0.45, 0); out[1].set(0, -H + 0.02, 0);
+  for (const v of out) v.applyMatrix4(e.matrix).applyMatrix4(inner.matrix).applyMatrix4(arm.matrix);
+  return out;
+}
+const _kPts = [new THREE.Vector3(), new THREE.Vector3()];
+function _armPen(arm, Tinv, sh, head) {
+  _armPts(arm, _kPts);
+  let pen = 0;
+  for (let i = 0; i < 2; i++) {
+    const rad = i ? KEEP_R.hand : KEEP_R.fore;
+    _kP.copy(_kPts[i]).applyMatrix4(Tinv);
+    const qx = Math.abs(_kP.x) - (sh.hx - sh.r), qy = Math.abs(_kP.y - sh.cy) - (sh.hy - sh.r), qz = Math.abs(_kP.z) - (sh.hz - sh.r);
+    const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - sh.r;
+    pen = Math.max(pen, rad - d);
+    if (head) pen = Math.max(pen, 0.34 - _kQ.copy(_kPts[i]).distanceTo(head.position));   // into hair is fine, not into the skull
+    if (_kBox) {
+      _kQ.copy(_kPts[i]).applyMatrix4(_kU);
+      for (const B of _kBox) {
+        _kP.copy(_kQ).applyMatrix4(B.inv);
+        const bx = Math.abs(_kP.x) - B.h.x, by = Math.abs(_kP.y) - B.h.y, bz = Math.abs(_kP.z) - B.h.z;
+        const d = Math.hypot(Math.max(bx, 0), Math.max(by, 0), Math.max(bz, 0)) + Math.min(Math.max(bx, by, bz), 0);
+        pen = Math.max(pen, rad - 0.03 - d);     // resting on an armrest is fine, sinking into it is not
+      }
+    }
+  }
+  return pen;
+}
+// The parts of a chair an arm could go through (armrests, wings, control
+// panels): every chair mesh beside the rider's upper body, as a box in the
+// rider's frame. Found once when the chair is built, before it is merged.
+function chairKeepOut(top, rider) {
+  top.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(top.matrixWorld).invert(), out = [], c = new THREE.Vector3(), bb = new THREE.Box3();
+  top.traverse(o => {
+    if (!o.isMesh || !o.visible) return;
+    for (let q = o; q; q = q.parent) if (q === rider) return;
+    const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox();
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    bb.copy(g.boundingBox).applyMatrix4(m);
+    if (bb.max.y < 1.4 || bb.min.y > 3.3 || bb.max.z < -0.7 || bb.min.z > 1.2) return;   // below the seat, above the head, off the back or front
+    if (bb.min.x < -0.3 && bb.max.x > 0.3) return;                                        // seat and back run under/behind the body
+    if (Math.max(Math.abs(bb.min.x), Math.abs(bb.max.x)) < 0.42) return;
+    // an oriented box, so a tilted armrest stays a tilted box
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    m.decompose(p, q, sc);
+    const h = new THREE.Vector3(); g.boundingBox.getSize(h).multiplyScalar(0.5).multiply(sc);
+    h.set(Math.abs(h.x), Math.abs(h.y), Math.abs(h.z));
+    g.boundingBox.getCenter(c).applyMatrix4(m);
+    out.push({ inv: new THREE.Matrix4().compose(c, q, new THREE.Vector3(1, 1, 1)).invert(), h });
+  });
+  return out;
+}
+const _kU = new THREE.Matrix4();
+function keepArmsOut(fig) {
+  const ud = fig.userData, T = ud.torso;
+  if (!T || !ud.arms) return;
+  T.updateMatrix(); _kM.copy(T.matrix).invert();
+  _kBox = ud.keepOut && ud.keepOut.length && ud.upper === T.parent ? ud.keepOut : null;
+  if (_kBox) { ud.upper.updateMatrix(); _kU.copy(ud.upper.matrix); if (ud.upper.parent) { ud.upper.parent.updateMatrix(); _kU.premultiply(ud.upper.parent.matrix); } }
+  const sh = T.userData.shell, head = ud.head && ud.head.parent === T.parent ? ud.head : null;
+  for (const arm of ud.arms) {
+    const e = arm.userData.elbow, r = arm.rotation;
+    let pen = _armPen(arm, _kM, sh, head);
+    for (let it = 0; it < 3 && pen > 0.004; it++) {
+      // gradient of the penetration over shoulder x, shoulder z and elbow
+      const g = [0, 0, 0], eps = 0.04;
+      r.x += eps; g[0] = (_armPen(arm, _kM, sh, head) - pen) / eps; r.x -= eps;
+      r.z += eps; g[1] = (_armPen(arm, _kM, sh, head) - pen) / eps; r.z -= eps;
+      if (e) { e.rotation.x += eps; g[2] = (e.rotation.x > 0 ? 1e3 : (_armPen(arm, _kM, sh, head) - pen) / eps); e.rotation.x -= eps; }
+      if (g[2] > 100) g[2] = 0;
+      const gg = g[0] * g[0] + g[1] * g[1] + g[2] * g[2];
+      if (gg < 1e-6) break;
+      const k = Math.min(0.35 / Math.sqrt(gg), (pen + 0.01) / gg);
+      r.x -= g[0] * k; r.z -= g[1] * k;
+      if (e) e.rotation.x = Math.min(0, e.rotation.x - g[2] * k);
+      pen = _armPen(arm, _kM, sh, head);
+    }
+  }
 }
 
 // Runs after animateRider has posed the body for the race.
@@ -12009,6 +12227,8 @@ function riderPersonality(r, dt, T, spd) {
   } else if (r._gest) r._gest = null;
   if (P && P.bounce && r.finished && ud.top) ud.top.position.y += Math.abs(Math.sin(T * 7)) * 0.1;
   poseLayer(r.mesh, P, dt, true, baseE);
+  // Seated, arms also meet the chair: racing grips and slumps can't sink into it.
+  if (!(ud._lay && ud._lay.w > 0.002)) keepArmsOut(r.mesh);
   // Last across the line: shaking it off.
   if (r.finished && r.place > 1 && racers && r.place === racers.length && ud.head) ud.head.rotation.y = Math.sin(T * 3.2) * 0.35;
 }
