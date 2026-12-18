@@ -6036,6 +6036,163 @@ function refreshEotm() {
   }).catch(() => {}).then(() => { eotmBusy = false; });
 }
 
+// ---------- December desk ----------
+// A small tree with fairy lights, a Secret Santa pile and tinsel on the board,
+// on the empty left of your desk. Seasonal: on through December, off the rest
+// of the year. ?xmas=1 / ?xmas=0 forces it either way for testing.
+const XMAS = (() => {
+  const q = new URLSearchParams(location.search).get('xmas');
+  if (q !== null) return q !== '0';
+  return new Date().getMonth() === 11;
+})();
+let xmasLights = null;   // [{mat, base, mult, speed, phase}] while the decor exists
+
+function buildXmasDesk(root) {
+  const DESK_Y = 1.66;               // top of the desk top
+  const g = new THREE.Group();
+
+  // --- the tree: a little potted pine in the back corner, left of the monitor ---
+  const tree = new THREE.Group();
+  tree.position.set(-4.4, DESK_Y, -2.5); tree.scale.setScalar(1.3);
+  const pot = new THREE.Mesh(CylG(0.2, 0.16, 0.26, 10), clay(0xb5502a));
+  pot.position.y = 0.13; tree.add(pot);
+  const rim = new THREE.Mesh(CylG(0.225, 0.22, 0.05, 10), clay(0xb5502a));
+  rim.position.y = 0.26; tree.add(rim);
+  const soil = new THREE.Mesh(CylG(0.19, 0.19, 0.02, 10), lam(0x4a3626));
+  soil.position.y = 0.27; tree.add(soil);
+  const trunk = new THREE.Mesh(CylG(0.04, 0.05, 0.2, 6), lam(0x6b4a30));
+  trunk.position.y = 0.36; tree.add(trunk);
+  // Three tiers, each a touch darker at the bottom, so it reads as a pine and
+  // not a green cone.
+  const tiers = [[0.42, 0.5, 0.62, 0x3d7350], [0.33, 0.44, 0.9, 0x45805a], [0.22, 0.38, 1.14, 0x4f8c63]];
+  for (const [r, h, y, c] of tiers) {
+    const t = new THREE.Mesh(ConeG(r, h, 9), lam(c));
+    t.position.y = y; t.castShadow = true; tree.add(t);
+  }
+  // A flat paper star, lit from inside like the lights.
+  const starS = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.04 : 0.095, a = Math.PI / 2 + i * Math.PI / 5;
+    i ? starS.lineTo(Math.cos(a) * r, Math.sin(a) * r) : starS.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const star = new THREE.Mesh(new THREE.ShapeGeometry(starS), new THREE.MeshBasicMaterial({ color: 0xffd27a, side: THREE.DoubleSide }));
+  star.material.color.multiplyScalar(1.6);
+  star.position.set(0, 1.42, 0); tree.add(star);
+  // Baubles: a few, not many. Matte, in the office's own warm colours.
+  const baubleCols = [0xc0503c, 0xe3a14a, 0xc0503c, 0xe8dcc6, 0xe3a14a];
+  [[0.3, 0.55, 0.4], [-0.25, 0.52, 1.9], [0.2, 0.82, 3.4], [-0.18, 0.86, 5.0], [0.12, 1.07, 0.9]].forEach(([r, y, a], i) => {
+    const b = new THREE.Mesh(SphG(0.04, 8, 6), lam(baubleCols[i]));
+    const rr = Math.abs(r) + 0.02;
+    b.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr); tree.add(b);
+  });
+
+  // Fairy lights: a spiral wound down the tiers. Three strands on three
+  // materials, each twinkling slowly on its own phase, as three instanced draws.
+  const lightCols = [0xffe2a6, 0xffb556, 0xffcf80];
+  const strands = lightCols.map(() => []);
+  const N = 34;
+  for (let i = 0; i < N; i++) {
+    const f = i / (N - 1);                        // 0 at the top, 1 at the bottom
+    const y = 1.3 - f * 0.92;
+    // Radius of the tree silhouette at this height, plus a hair so bulbs sit on it.
+    let r = 0;
+    for (const [tr, th, ty] of tiers) {
+      const top = ty + th / 2, bot = ty - th / 2;
+      if (y <= top && y >= bot) r = Math.max(r, tr * (top - y) / th);
+    }
+    const a = f * Math.PI * 2 * 3.2;
+    strands[i % 3].push([Math.cos(a) * (r + 0.02), y, Math.sin(a) * (r + 0.02)]);
+  }
+  xmasLights = [];
+  const m4 = new THREE.Matrix4();
+  strands.forEach((pts, k) => {
+    const mat = new THREE.MeshBasicMaterial({ color: lightCols[k] });
+    const im = new THREE.InstancedMesh(SphG(0.026, 6, 4), mat, pts.length);
+    pts.forEach((p, i) => { m4.makeTranslation(p[0], p[1], p[2]); im.setMatrixAt(i, m4); });
+    tree.add(im);
+    xmasLights.push({ mat, base: new THREE.Color(lightCols[k]), speed: 1.1 + k * 0.37, phase: k * 2.1 });
+  });
+  g.add(tree);
+
+  // A warm glow the lights throw on the wall and the desk. Two soft additive
+  // patches instead of a real light, so no material in the room recompiles.
+  const gc = document.createElement('canvas'); gc.width = gc.height = 64;
+  const gx = gc.getContext('2d');
+  const grd = gx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,190,110,0.55)'); grd.addColorStop(0.5, 'rgba(255,170,90,0.18)'); grd.addColorStop(1, 'rgba(255,160,80,0)');
+  gx.fillStyle = grd; gx.fillRect(0, 0, 64, 64);
+  const glowM = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const wallGlow = new THREE.Mesh(PlaneG(2.4, 2.4), glowM);
+  wallGlow.position.set(-4.4, DESK_Y + 0.95, -3.41); g.add(wallGlow);
+  const deskGlow = new THREE.Mesh(PlaneG(1.4, 1.4), glowM);
+  deskGlow.rotation.x = -Math.PI / 2; deskGlow.position.set(-4.4, DESK_Y + 0.005, -2.4); g.add(deskGlow);
+  xmasLights.glow = glowM;
+
+  // --- Secret Santa: two neat parcels and one wrapped in printer paper ---
+  const gift = (w, h, d, paper, ribbon) => {
+    const p = new THREE.Group();
+    const box = new THREE.Mesh(BoxG(w, h, d), lam(paper)); box.position.y = h / 2; box.castShadow = true; p.add(box);
+    const rb = lam(ribbon);
+    const r1 = new THREE.Mesh(BoxG(w + 0.01, h + 0.01, 0.04), rb); r1.position.y = h / 2; p.add(r1);
+    const r2 = new THREE.Mesh(BoxG(0.04, h + 0.01, d + 0.01), rb); r2.position.y = h / 2; p.add(r2);
+    for (const s of [-1, 1]) {
+      const loop = new THREE.Mesh(TorusG(0.04, 0.014, 5, 10), rb);
+      loop.position.set(s * 0.035, h + 0.03, 0); loop.rotation.set(0, Math.PI / 2, s * 0.6); p.add(loop);
+    }
+    return p;
+  };
+  const g1 = gift(0.34, 0.24, 0.3, 0xb8433a, 0xe3b25a); g1.position.set(-4.25, DESK_Y, 0.15); g1.rotation.y = 0.35; g.add(g1);
+  const g2 = gift(0.24, 0.17, 0.22, 0x4f7a5a, 0xf0e6d2); g2.position.set(-4.22, DESK_Y + 0.24, 0.13); g2.rotation.y = -0.2; g.add(g2);
+  // The bad one: printer paper, a lump where the corner would not fold, and far
+  // too much tape, none of it straight.
+  const bad = new THREE.Group();
+  const pm = lam(0xf3f1ea);
+  const body = new THREE.Mesh(BoxG(0.3, 0.2, 0.26), pm); body.position.y = 0.1; body.rotation.z = 0.04; body.castShadow = true; bad.add(body);
+  const lump = new THREE.Mesh(BoxG(0.12, 0.1, 0.12), pm); lump.position.set(0.13, 0.17, 0.08); lump.rotation.set(0.4, 0.5, 0.3); bad.add(lump);
+  const flap = new THREE.Mesh(BoxG(0.16, 0.012, 0.12), pm); flap.position.set(-0.06, 0.205, -0.07); flap.rotation.set(0.15, 0.3, -0.12); bad.add(flap);
+  const tapeM = new THREE.MeshLambertMaterial({ color: 0xe9eee6, transparent: true, opacity: 0.75 });
+  [[0, 0.206, 0, 0.36, 0.05, 0.4], [0.02, 0.207, 0.04, 0.3, 0.05, -0.9], [-0.1, 0.205, 0.06, 0.2, 0.045, 1.3]].forEach(([x, y, z, l, w, a]) => {
+    const t = new THREE.Mesh(BoxG(l, 0.006, w), tapeM); t.position.set(x, y, z); t.rotation.y = a; bad.add(t);
+  });
+  const sideTape = new THREE.Mesh(BoxG(0.006, 0.16, 0.05), tapeM); sideTape.position.set(0.153, 0.1, -0.03); sideTape.rotation.x = 0.5; bad.add(sideTape);
+  bad.position.set(-4.6, DESK_Y, 0.6); bad.rotation.y = -0.45; g.add(bad);
+
+  // --- tinsel swagged along the top of the corkboard ---
+  // Two twisted strands (gold and red) so it reads as tinsel and not a rope.
+  const top = 4.62, zc = -3.28, x0 = -2.68, x1 = 2.68, swags = 4;
+  const mkStrand = (twist, rad, col) => {
+    const pts = [];
+    const S = 96;
+    for (let i = 0; i <= S; i++) {
+      const f = i / S, x = x0 + (x1 - x0) * f;
+      const sw = Math.abs(Math.sin(f * Math.PI * swags));
+      const y = top - 0.22 * sw;
+      const tw = f * Math.PI * 2 * 22 + twist;
+      pts.push(new THREE.Vector3(x, y + Math.sin(tw) * 0.022, zc + 0.03 + Math.cos(tw) * 0.022));
+    }
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 220, rad, 5, false);
+    const m = new THREE.MeshPhongMaterial({ color: col, specular: 0xfff0c0, shininess: 70, flatShading: true });
+    return new THREE.Mesh(geo, m);
+  };
+  g.add(mkStrand(0, 0.03, 0xd9a441));
+  g.add(mkStrand(Math.PI, 0.026, 0xb8433a));
+  // Pins at the top of each swag, like it was put up with whatever was in the drawer.
+  for (let i = 0; i <= swags; i++) {
+    const pin = new THREE.Mesh(SphG(0.035, 8, 6), lam(i % 2 ? 0xd94f4f : 0x3f6fb0));
+    pin.position.set(x0 + (x1 - x0) * i / swags, top + 0.01, zc + 0.07); g.add(pin);
+  }
+  root.add(g);
+}
+// Slow, out-of-step twinkle: each strand breathes between 55% and full.
+function updateXmas(t) {
+  if (!xmasLights) return;
+  for (const L of xmasLights) {
+    const k = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * L.speed + L.phase));
+    L.mat.color.copy(L.base).multiplyScalar(2.2 * k);
+  }
+  if (xmasLights.glow) xmasLights.glow.opacity = 0.85 + 0.15 * Math.sin(t * 1.3);
+}
+
 function buildMenuScene() {
   mScene = new THREE.Scene();
   mScene.background = new THREE.Color(0xd8d2c4);
@@ -6149,6 +6306,8 @@ function buildMenuScene() {
     b.position.set(2.6 + i * 0.26, 2.7, -2.3); b.rotation.z = 0.04 * i;
     mScene.add(b);
   }
+
+  if (XMAS) buildXmasDesk(mScene);
 
   glowRing = new THREE.Mesh(RingG(1.15, 1.5, 40),
     new THREE.MeshBasicMaterial({ color: 0xffb35c, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -13697,6 +13856,7 @@ function animate() {
     }
     if (showcase) { showcase.rotation.y += dt * (mode === 'title' ? 0.5 : 0.7); idleFigure(showcase, dt); }
     if (glowRing) glowRing.material.opacity = 0.5 + Math.sin(elapsed * 4) * 0.25;
+    if (xmasLights) updateXmas(elapsed);
     // pan the scene right on the title so the hero clears the text column; centered in menu
     const targetPan = (mode === 'title' && innerWidth > 760) ? -3.1 : 0;
     mCam.position.x += (targetPan - mCam.position.x) * Math.min(dt * 4, 1);
