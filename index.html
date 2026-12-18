@@ -2752,6 +2752,114 @@ function boxM(w, h, d, mat) {
 const _sharedMats = {};
 function _sharedMat(key, make) { return _sharedMats[key] || (_sharedMats[key] = make()); }
 
+// ---------- art style system ----------
+// Chair Chase is drawn as chunky, soft-edged desk toys in a warm office. STYLE.md
+// in the repo is the written guide; these are its numbers, and the builders below
+// apply them so a new prop is on-style by default. tools/style-check.js fails a
+// prop that drifts (sharp trackside boxes, loose colours, odd side counts, spindly
+// rods, wrong scale).
+const STYLE = {
+  // 1 metre in world units. People are 3.33 units tall, so the world is a touch toy-like.
+  unitsPerM: 1.9,
+  // Soft box bevel: this share of the box's smallest side, clamped to [min, max].
+  bevel: { k: 0.14, min: 0.012, max: 0.16 },
+  // Round parts get one of three smoothness tiers by radius, so a cup and a water
+  // tower beside each other look equally smooth.
+  sides(r) { return r < 0.15 ? 8 : r < 0.6 ? 12 : 16; },
+  // Nothing thinner than this: thin lines read as wireframe next to chunky figures.
+  minRod: 0.07
+};
+// The named world palette. Props ask for PAL.oak, never a raw hex, so every colour
+// in the world comes from one list: the wardrobe plus a few materials and accents.
+// Teal is reserved for AI things (Copilot chair, Data Centre, pickups).
+const PAL = Object.assign({}, WARDROBE, {
+  paper: 0xf4f0e6, linen: 0xe8dcc6, putty: 0xd8d3c6, stone: 0xbdb8ae,
+  oak: 0xc9a26e, walnut: 0x6b4a2f, cork: 0xa87b52,
+  steel: 0x8c8f94, graphite: 0x3a3d45, soot: 0x1c1e24,
+  leaf: 0x6f8f58, leafDark: 0x4f7444, moss: 0x5c8f42,
+  terracotta: 0xd9764a, honey: 0xe0a84a, coral: 0xc8664f, water: 0x8fc4c8,
+  teal: 0x3f9fa6
+});
+// A soft (bevelled) box that instances like a plain one. The geometry is a unit
+// cube whose vertices carry the bevel normal; the vertex shader reads the box's
+// size off its matrix and puts the rounded edges back at a fixed world radius.
+// So every size of soft box shares one geometry, and the batcher draws all of a
+// material's soft boxes on a map in one call, exactly as it does for boxM.
+// Shadow and depth passes don't run the patch, so they see the plain unit cube,
+// which is the cheap shadow proxy for free.
+const SoftBoxG = (() => {
+  const g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3);
+  const P = g.attributes.position, N = g.attributes.normal, n = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    const a = [P.getX(i), P.getY(i), P.getZ(i)];
+    // grid -.5,-1/6,1/6,.5: the outer values are on the bevel, the inner ones on the flat
+    n.set(...a.map(v => Math.abs(Math.abs(v) - 0.5) < 1e-4 ? Math.sign(v) : 0)).normalize();
+    P.setXYZ(i, Math.sign(a[0]) * 0.5, Math.sign(a[1]) * 0.5, Math.sign(a[2]) * 0.5);
+    N.setXYZ(i, n.x, n.y, n.z);
+  }
+  g.userData.soft = true;
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  return g;
+})();
+const SOFT_VERT = `
+  #ifdef USE_INSTANCING
+    mat4 sbM = modelMatrix * instanceMatrix;
+  #else
+    mat4 sbM = modelMatrix;
+  #endif
+  vec3 sbS = max(vec3(length(sbM[0].xyz), length(sbM[1].xyz), length(sbM[2].xyz)), vec3(1e-4));
+  float sbMin = min(sbS.x, min(sbS.y, sbS.z));
+  float sbR = min(clamp(sbMin * ${STYLE.bevel.k.toFixed(3)}, ${STYLE.bevel.min.toFixed(3)}, ${STYLE.bevel.max.toFixed(3)}), sbMin * 0.45);
+  vec3 sbP = (sign(position) * (0.5 * sbS - sbR) + normal * sbR) / sbS;`;
+// Normals need no help: three already divides out the instance scale and the
+// normal matrix handles the mesh's own, so the bevel normal comes out right.
+// The soft twin of a material: same everything, plus the bevel patch. Chains onto
+// any patch the material already has (grit, sway) and keys its own program.
+const _softMats = new Map();
+function softMat(m) {
+  if (!m || (m.userData && m.userData.softOf)) return m;
+  let s = _softMats.get(m);
+  if (s) return s;
+  s = m.clone();
+  s.userData = Object.assign({}, m.userData, { softOf: m });
+  const prev = m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ? m.onBeforeCompile : null;
+  const prevKey = m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey.call(m) : '';
+  s.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(s, sh, r);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + SOFT_VERT)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = sbP;');
+  };
+  s.customProgramCacheKey = () => prevKey + '|soft';
+  _softMats.set(m, s);
+  return s;
+}
+// The real geometry a soft box stands for, for code that merges meshes on the CPU
+// (bakeStatic): same bevel rule as the shader.
+function softRadius(w, h, d) {
+  const mn = Math.min(w, h, d);
+  return Math.min(Math.max(STYLE.bevel.min, Math.min(STYLE.bevel.max, mn * STYLE.bevel.k)), mn * 0.45);
+}
+// Prop builders. Use these instead of hand-made geometry so the style rules come
+// for free: part.box is the soft box, part.flat a plain box for decals, panels,
+// screens and markings, part.cyl picks the side count from the radius, and
+// part.rod is a cylinder that is never thinner than STYLE.minRod.
+const part = {
+  box(w, h, d, mat) {
+    const m = new THREE.Mesh(SoftBoxG, softMat(mat));
+    m.scale.set(Math.max(w, 1e-3), Math.max(h, 1e-3), Math.max(d, 1e-3));
+    return m;
+  },
+  flat(w, h, d, mat) { return boxM(w, h, d, mat); },
+  cyl(rt, rb, h, mat, sides) {
+    return new THREE.Mesh(CylG(rt, rb, h, sides || STYLE.sides(Math.max(rt, rb))), mat);
+  },
+  rod(r, h, mat) {
+    r = Math.max(r, STYLE.minRod / 2);
+    return new THREE.Mesh(CylG(r, r, h, STYLE.sides(r)), mat);
+  }
+};
+
 function checkerTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d');
@@ -4987,6 +5095,20 @@ function mergeParts(parts, low) {
   g.computeBoundingSphere();
   return g;
 }
+// A merged mesh has no per-box matrix for the soft box shader to read, so before
+// merging, a soft box becomes the real bevelled geometry at its size (BevG, cached
+// per size) with the scale taken off the mesh. Assumes no shear above the mesh,
+// which holds for everything the game builds.
+const _sbS = new THREE.Vector3(), _sbQ = new THREE.Quaternion(), _sbP = new THREE.Vector3(), _sbM = new THREE.Matrix4();
+function softToReal(mesh, root) {
+  _sbM.copy(root.matrixWorld).invert().multiply(mesh.matrixWorld).decompose(_sbP, _sbQ, _sbS);
+  const kx = _sbS.x / mesh.scale.x, ky = _sbS.y / mesh.scale.y, kz = _sbS.z / mesh.scale.z;   // scale from the parents
+  const w = Math.abs(_sbS.x), h = Math.abs(_sbS.y), d = Math.abs(_sbS.z);
+  mesh.geometry = BevG(w, h, d, softRadius(w, h, d));
+  mesh.scale.set(Math.sign(mesh.scale.x) / Math.abs(kx), Math.sign(mesh.scale.y) / Math.abs(ky), Math.sign(mesh.scale.z) / Math.abs(kz));
+  if (mesh.material.userData.softOf) mesh.material = mesh.material.userData.softOf;
+  mesh.updateMatrixWorld(true);
+}
 function bakeStatic(root) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
@@ -4995,6 +5117,7 @@ function bakeStatic(root) {
     for (const c of o.children) {
       if (c.userData.anim) { anims.push(c); continue; }
       if (c.isMesh && !Array.isArray(c.material) && c.geometry.attributes.position) {
+        if (c.geometry.userData.soft) softToReal(c, root);
         const key = c.material.uuid + '|' + (c.castShadow ? 1 : 0);
         let b = buckets.get(key);
         if (!b) { b = { mat: c.material, cast: c.castShadow, recv: c.receiveShadow, parts: [] }; buckets.set(key, b); }
@@ -5378,7 +5501,9 @@ function makeBatcher() {
       if (!c) { c = new Map(); chunks.set(chunkId, c); }
       obj.traverse(o => {
         if (!o.isMesh) return;
-        const tint = o.userData.tint, mat = tint ? tint.mat : o.material;
+        const tint = o.userData.tint;
+        let mat = tint ? tint.mat : o.material;
+        if (o.geometry.userData.soft) mat = softMat(mat);   // a tint's plain material needs the bevel patch too
         const key = o.geometry.uuid + '|' + mat.uuid + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0);
         let b = c.get(key);
         if (!b) { b = { geo: o.geometry, mat, cast: o.castShadow, recv: o.receiveShadow, mats: [], cols: [] }; c.set(key, b); }
@@ -10808,7 +10933,9 @@ function buildScene(mapKey) {
       ch.box.expandByPoint(new THREE.Vector3(px, 0, pz));
       const slots = [];
       for (const o of bodyParts) {
-        const tint = o.userData.tint, mat = tint ? tint.mat : o.material;
+        const tint = o.userData.tint;
+        let mat = tint ? tint.mat : o.material;
+        if (o.geometry.userData.soft) mat = softMat(mat);   // a tint's plain material needs the bevel patch too
         const key = o.geometry.uuid + '|' + mat.uuid;
         let b = ch.batches.get(key);
         if (!b) { b = { geo: o.geometry, mat, locals: [], cols: [] }; ch.batches.set(key, b); }
