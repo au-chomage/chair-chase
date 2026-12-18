@@ -313,42 +313,47 @@
   /* Every card is one size, like a chat ping: the width is taken once from the
      longest thing a card can say (AbilNotes.fit), so a short "Nap" and a long
      "Mandatory Meeting" sit in the same frame. Narrow screens truncate. */
-  .abNote { --edge:var(--honey); display:flex; align-items:center; gap:10px; box-sizing:border-box;
-    width:var(--noteW,400px); max-width:calc(100vw - 32px);
-    padding:5px 16px 5px 5px; border-radius:var(--r-l); background:rgba(var(--ink-rgb),.9); color:var(--text);
-    box-shadow:inset 3px 0 0 var(--edge), inset 0 1px 0 rgba(var(--white-rgb),.08), 0 var(--card-depth) 0 rgba(var(--soot-rgb),.9), 0 8px 18px rgba(0,0,0,.35);
-    font-family:var(--f-body); font-stretch:100%; line-height:1.15; white-space:nowrap;
+  /* Layout: face | who → whom over the ability | the ability's badge. The badge
+     balances the face, so the fixed width reads as a frame rather than a gap,
+     and a thin bar along the bottom runs down with the card's time. */
+  .abNote { --edge:var(--honey); position:relative; display:flex; align-items:center; gap:12px; box-sizing:border-box;
+    width:var(--noteW,380px); max-width:calc(100vw - 32px);
+    padding:9px 12px 9px 10px; border-radius:var(--r-l); overflow:hidden;
+    background:linear-gradient(180deg, rgba(var(--ink-2-rgb),.95), rgba(var(--ink-rgb),.95)); color:var(--text);
+    box-shadow:inset 0 1px 0 rgba(var(--white-rgb),.09), inset 0 0 0 1px rgba(var(--white-rgb),.05), 0 var(--card-depth) 0 rgba(var(--soot-rgb),.9), 0 10px 22px rgba(0,0,0,.32);
+    font-family:var(--f-body); font-stretch:100%; line-height:1.2; white-space:nowrap;
     opacity:0; transform:translateY(calc(-100% - 24px - var(--sat))); transition:opacity .18s ease, transform .4s cubic-bezier(.2,.9,.3,1.08); }
   .abNote.rival { --edge:var(--alert); }
   .abNote.in { opacity:1; transform:none; }
   .abNote.out { opacity:0; transform:translateY(-8px) scale(.96); transition:opacity .28s ease, transform .28s ease; }
   @media (prefers-reduced-motion:reduce) { .abNote, .abNote.out { transform:none !important; } }
-  .abNote .pf { flex:none; width:40px; height:40px; border-radius:50%; background:var(--ink-3) center/cover no-repeat;
-    box-shadow:0 0 0 2px var(--edge); display:flex; align-items:center; justify-content:center; }
-  .abNote .tx { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
-  .abNote .nm { font-weight:800; font-size:14px; overflow:hidden; text-overflow:ellipsis; }
-  .abNote .ab { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted-hi); min-width:0; overflow:hidden; }
-  .abNote .ab b { flex:none; max-width:100%; overflow:hidden; text-overflow:ellipsis; color:var(--ac); font-weight:700; }
-  .abNote .ab i { flex:none; width:9px; height:9px; border-radius:var(--r-xs); background:var(--ac); transform:rotate(45deg); box-shadow:0 0 6px var(--ac); }
-  /* The ability is never cut for the name after the arrow: that name gives way. */
-  .abNote .ab .to { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--text); font-weight:700; }
-  .abNote .ab .to:empty { display:none; }
-  .abNote.rival .ab .to { color:var(--alert-hi); }
-  body.touchui .abNote { gap:7px; padding:3px 12px 3px 3px; border-radius:var(--r-l); max-width:none; }
-  body.touchui .abNote .pf { width:22px; height:22px; }
-  body.touchui .abNote .tx { flex-direction:row; align-items:center; gap:6px; }
-  /* Squeezed, the name gives way first: the ability is the news. */
-  body.touchui .abNote .nm { font-size:11px; flex:0 100 auto; min-width:2em; }
-  body.touchui .abNote .ab { flex:0 1 auto; font-size:11px; gap:5px; }
-  body.touchui .abNote .ab::before { content:'\00b7'; color:var(--faint); font-weight:400; margin-right:1px; }
-  body.touchui .abNote .ab i { width:7px; height:7px; }
-  /* A small phone has too little room up top for the one-line card, so it
-     stacks name over ability instead, still one fixed size. */
-  body.touchui #abilNotes.two .abNote { gap:7px; padding:4px 12px 4px 4px; }
-  body.touchui #abilNotes.two .abNote .pf { width:28px; height:28px; }
-  body.touchui #abilNotes.two .abNote .tx { flex-direction:column; align-items:stretch; gap:1px; }
-  body.touchui #abilNotes.two .abNote .nm { flex:none; min-width:0; }
-  body.touchui #abilNotes.two .abNote .ab::before { content:none; }
+  /* The face sits in a ring of the card's colour with a hairline of card between. */
+  .abNote .pf { flex:none; width:38px; height:38px; margin:3px; border-radius:50%; background:var(--ink-3) center/cover no-repeat;
+    box-shadow:0 0 0 2px var(--ink), 0 0 0 4px var(--edge); display:flex; align-items:center; justify-content:center; }
+  .abNote .tx { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .abNote .nm { display:flex; align-items:baseline; gap:6px; min-width:0; font-weight:800; font-size:14px; }
+  /* Squeezed, the name gives way first, then whoever it is aimed at. */
+  .abNote .who { display:block; flex:0 100 auto; min-width:2em; overflow:hidden; text-overflow:ellipsis; }
+  .abNote .to { display:block; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--muted-hi); font-weight:700; font-size:13px; }
+  .abNote .to:empty { display:none; }
+  .abNote .to.you { flex:none; }
+  .abNote.rival .to { color:var(--alert-hi); }
+  .abNote .ab { display:flex; min-width:0; overflow:hidden; font-size:13px; }
+  .abNote .ab b { min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--ac); font-weight:700; }
+  .abNote .ic { flex:none; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background:color-mix(in srgb, var(--ac) 16%, transparent); box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--ac) 45%, transparent); }
+  .abNote .ic i { width:10px; height:10px; border-radius:var(--r-xs); background:var(--ac); transform:rotate(45deg); box-shadow:0 0 8px var(--ac); }
+  .abNote .tm { position:absolute; left:14px; right:14px; bottom:0; height:2px; border-radius:var(--r-xs) var(--r-xs) 0 0;
+    background:var(--edge); opacity:.8; transform-origin:left; }
+  /* Touch: the same card, smaller, so it stays clear of the road ahead. */
+  body.touchui .abNote { gap:9px; padding:6px 9px 6px 6px; max-width:none; }
+  body.touchui .abNote .pf { width:26px; height:26px; margin:2px; box-shadow:0 0 0 1.5px var(--ink), 0 0 0 3px var(--edge); }
+  body.touchui .abNote .tx { gap:2px; }
+  body.touchui .abNote .nm { font-size:11px; gap:5px; }
+  body.touchui .abNote .to, body.touchui .abNote .ab { font-size:11px; }
+  body.touchui .abNote .ic { width:22px; height:22px; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ac) 45%, transparent); }
+  body.touchui .abNote .ic i { width:7px; height:7px; box-shadow:0 0 5px var(--ac); }
+  body.touchui .abNote .tm { left:10px; right:10px; height:1.5px; }
   #hud.glitch { animation:hudGlitch .28s steps(2) 3; }
   @keyframes hudGlitch { 0%,100% { filter:none; transform:none; } 50% { filter:hue-rotate(95deg) saturate(2.4); transform:translateX(3px); } }
   #boostwrap { width:min(220px,44vw); text-align:center; }
@@ -13456,8 +13461,8 @@ const AbilNotes = (() => {
     const toEl = el.querySelector('.to');
     const pf = el.querySelector('.pf');
     if (o.icon === 'copilot') { pf.innerHTML = COPILOT_ICON; pf.style.background = '#1d3a3d'; }
-    const n = { el, key: o.key, life: LIFE, out: 0, who: o.who, pf, to: '',
-      setTo(t) { if (t && t !== n.to) { n.to = t; toEl.textContent = '\u2192 ' + t; } } };
+    const n = { el, key: o.key, life: LIFE, out: 0, who: o.who, pf, to: '', tm: el.querySelector('.tm'),
+      setTo(t) { if (t && t !== n.to) { n.to = t; toEl.textContent = '\u2192 ' + t; toEl.classList.toggle('you', t === 'you'); } } };
     n.setTo(o.to);
     if (n.who) {
       // A face already taken goes straight on. A new one is taken after this
@@ -13473,9 +13478,9 @@ const AbilNotes = (() => {
   function card(o) {
     const el = document.createElement('div');
     el.className = 'abNote' + (o.rival ? ' rival' : '');
-    el.innerHTML = '<div class="pf"></div><div class="tx"><div class="nm"></div><div class="ab"><i></i><b></b><span class="to"></span></div></div>';
+    el.innerHTML = '<div class="pf"></div><div class="tx"><div class="nm"><span class="who"></span><span class="to"></span></div><div class="ab"><b></b></div></div><div class="ic"><i></i></div><div class="tm"></div>';
     el.style.setProperty('--ac', o.css || UI.honey);
-    el.querySelector('.nm').textContent = o.name;
+    el.querySelector('.who').textContent = o.name;
     el.querySelector('b').textContent = o.label;
     return el;
   }
@@ -13484,7 +13489,7 @@ const AbilNotes = (() => {
   // the widest rival name with the longest ability on you, and your takeover
   // naming that rival. Then the cards are centred in the free strip between the
   // top-left and top-right HUD, and only shrink (and truncate) if that is narrower.
-  let fitFor = null, noteW = 0, noteW2 = 0;
+  let fitFor = null, noteW = 0;
   function fit() {
     const touch = document.body.classList.contains('touchui');
     if (fitFor !== touch) {
@@ -13497,13 +13502,8 @@ const AbilNotes = (() => {
         const el = card(o); el.querySelector('.to').textContent = '\u2192 ' + o.to;
         el.style.cssText = 'position:absolute;visibility:hidden;width:max-content;max-width:none'; return el;
       });
-      const two = box.classList.contains('two');
       for (const el of probes) box.appendChild(el);
-      const widest2 = () => Math.ceil(Math.max(...probes.map(el => el.scrollWidth))) + 2;
-      box.classList.remove('two'); noteW = widest2();
-      // Touch also has the stacked card for small phones.
-      if (touch) { box.classList.add('two'); noteW2 = widest2(); }
-      box.classList.toggle('two', two);
+      noteW = Math.ceil(Math.max(...probes.map(el => el.scrollWidth))) + 2;
       for (const el of probes) el.remove();
       // Measured before the web font is in would be the fallback's width: try again next card.
       if (document.fonts.status === 'loaded') fitFor = touch;
@@ -13516,10 +13516,7 @@ const AbilNotes = (() => {
     }
     const st = document.getElementById('statusRow'), sb = st && st.getBoundingClientRect();
     if (sb && sb.width && sb.top < top) r = Math.min(r, sb.left);
-    const pad = 10, room = r - l - pad * 2;
-    const two = fitFor && room < noteW;   // fitFor is true on touch once measured
-    box.classList.toggle('two', !!two);
-    const want = two ? noteW2 : noteW, w = want ? Math.min(want, room) : 0;
+    const pad = 10, room = r - l - pad * 2, w = noteW ? Math.min(noteW, room) : 0;
     // Centre on the screen when the card fits there; otherwise in the free strip.
     const mid = innerWidth / 2, cx = (mid - w / 2 >= l + pad && mid + w / 2 <= r - pad) ? mid : (l + r) / 2;
     box.style.left = Math.round(cx) + 'px';
@@ -13544,7 +13541,7 @@ const AbilNotes = (() => {
 
   function tick(dt) {
     for (const n of notes) {
-      if (!n.out) { n.life -= dt; if (n.life <= 0) drop(n); }
+      if (!n.out) { n.life -= dt; n.tm.style.transform = 'scaleX(' + Math.max(0, n.life / LIFE).toFixed(3) + ')'; if (n.life <= 0) drop(n); }
       else if ((n.out -= dt) <= 0) { n.gone = true; glide(() => n.el.remove()); }
     }
     if (notes.some(n => n.gone)) notes = notes.filter(n => !n.gone);
