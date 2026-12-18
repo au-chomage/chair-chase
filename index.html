@@ -5388,7 +5388,7 @@ function buildBoardroomChair(g, color, base) {
 }
 
 // ChairGPT (key 'copilot'): the AI hover chair. A chunky desk-toy pod: the
-// backrest is a big soft speech bubble with an orange rim, and three teal
+// backrest is a big soft rounded panel with an orange rim, and three teal
 // "typing" dots on its back that bounce while it thinks. It sits in a round
 // tub on a pebble-shaped hover puck with a glowing teal band and two stubby
 // thrusters, no wheels at all. The teal parts share one material per chair,
@@ -5406,18 +5406,14 @@ function extrudeG(key, makeShape, depth, bevel) {
   g.computeVertexNormals();
   return (_rboxCache[k] = g);
 }
-// A speech bubble standing on its bottom edge: a rounded rectangle w x h with
-// corner radius r, and a little tail sweeping out of one bottom corner (side
-// +1 or -1). Seen from the chase camera, side +1 puts the tail bottom left.
-function bubbleShape(w, h, r, side, tail) {
-  const s = new THREE.Shape(), hw = w / 2, x = v => v * side;
-  s.moveTo(x(-hw + r), 0);
-  s.lineTo(x(hw - tail * 1.3), 0);
-  s.quadraticCurveTo(x(hw - tail * 0.5), -tail * 0.05, x(hw + tail * 0.55), -tail * 0.5);
-  s.quadraticCurveTo(x(hw + tail * 0.05), tail * 0.45, x(hw), tail * 1.25);
-  s.lineTo(x(hw), h - r); s.quadraticCurveTo(x(hw), h, x(hw - r), h);
-  s.lineTo(x(-hw + r), h); s.quadraticCurveTo(x(-hw), h, x(-hw), h - r);
-  s.lineTo(x(-hw), r); s.quadraticCurveTo(x(-hw), 0, x(-hw + r), 0);
+// A rounded rectangle w x h with corner radius r, standing on its bottom edge.
+function softPanelShape(w, h, r) {
+  const s = new THREE.Shape(), hw = w / 2;
+  s.moveTo(-hw + r, 0);
+  s.lineTo(hw - r, 0); s.quadraticCurveTo(hw, 0, hw, r);
+  s.lineTo(hw, h - r); s.quadraticCurveTo(hw, h, hw - r, h);
+  s.lineTo(-hw + r, h); s.quadraticCurveTo(-hw, h, -hw, h - r);
+  s.lineTo(-hw, r); s.quadraticCurveTo(-hw, 0, -hw + r, 0);
   return s;
 }
 function buildCopilotChair(g, color, base) {
@@ -5433,17 +5429,17 @@ function buildCopilotChair(g, color, base) {
   const tub = new THREE.Mesh(RBoxG(1.5, 0.36, 1.36, 0.16), shell); tub.position.set(0, 1.03, 0.04); g.add(tub);
   const cushion = new THREE.Mesh(RBoxG(1.18, 0.1, 1.1, 0.05), shade); cushion.position.set(0, 1.21, 0.07); g.add(cushion);
 
-  // the backrest: a speech bubble, built in its own group so the rim, pad and
+  // the backrest: a big soft rounded panel, built in its own group so the rim, pad and
   // dots all follow the rake
   const back = new THREE.Group(); back.position.set(0, 1.17, -0.68); back.rotation.x = -0.12; g.add(back);
-  const BW = 1.58, BH = 1.66, BR = 0.5, BT = 0.3;
-  const bubble = new THREE.Mesh(extrudeG('gptBubble', () => bubbleShape(BW, BH, BR, 1, BT), 0.2, 0.08), shell); back.add(bubble);
-  // the orange rim: a slightly bigger, thinner bubble through the middle, so a
+  const BW = 1.58, BH = 1.66, BR = 0.5;
+  const panel = new THREE.Mesh(extrudeG('gptBack', () => softPanelShape(BW, BH, BR), 0.2, 0.08), shell); back.add(panel);
+  // the orange rim: a slightly bigger, thinner panel through the middle, so a
   // band of orange runs round the whole edge
-  const rim = new THREE.Mesh(extrudeG('gptRim', () => bubbleShape(BW + 0.24, BH + 0.24, BR + 0.12, 1, BT + 0.08), 0.1, 0.03), orange);
+  const rim = new THREE.Mesh(extrudeG('gptRim', () => softPanelShape(BW + 0.24, BH + 0.24, BR + 0.12), 0.1, 0.03), orange);
   rim.position.y = -0.12; back.add(rim);
   // a soft pad where the rider leans
-  const pad = new THREE.Mesh(extrudeG('gptPad', () => bubbleShape(BW - 0.42, BH - 0.5, BR - 0.18, 1, 0.001), 0.06, 0.04), shade);
+  const pad = new THREE.Mesh(extrudeG('gptPad', () => softPanelShape(BW - 0.42, BH - 0.5, BR - 0.18), 0.06, 0.04), shade);
   pad.position.set(0, 0.2, 0.15); back.add(pad);
   // the typing dots, on a dark pill on the back face the chase camera sees
   const zB = -0.18;
