@@ -22,6 +22,29 @@ and `tools/style-check.js` checks them.
 Standing decisions: the logo stays blue; no new on-screen text pop-ups (prefer
 in-world or audio cues); no god rays unless asked.
 
+## The interface
+
+Menus, HUD and cards are part of the same world: charcoal panels, terracotta for
+actions, honey for highlights, the cream label-tape titles.
+
+- **Colours come from `PAL`.** `UI_TOKENS` in `index.html` names every UI colour
+  as a `PAL` colour, or one stepped toward paper (`'linen+50'`, N% lighter) or soot
+  (`'charcoal-30'`) for the lighter text and darker panels a dark screen needs.
+  In CSS use `var(--clay)`, or `rgba(var(--clay-rgb), .4)` when it must be
+  see-through. In script use `UI.clay` (`'#rrggbb'`), `UIHEX.clay` (number) or
+  `uiRgba('clay', .4)`. The only raw colours allowed are see-through black for
+  shadows and `#000` inside a mask.
+- **The `:root` copy is generated.** The stylesheet keeps a first-paint copy of the
+  tokens between the `ui-palette` markers; `applyUIPalette` writes the real values
+  over it on load. After changing `UI_TOKENS` or `PAL`, run
+  `node tools/style-check.js --fix-ui`.
+- **Corners** are `var(--r-xs)` 2px, `var(--r-s)` 4px, `var(--r-m)` 7px or
+  `var(--r-l)` 10px, or `50%` for round things.
+- **Teal is for AI things** in the UI too (the Copilot's card and icon). Your own
+  ability card has a honey edge, a rival's a red one. Only a token named `ai*` may
+  be teal. Character ability colours are effect glows and keep their own tints.
+- The logo stays as it is.
+
 ## How to build a prop
 
 Every world prop is listed in `STYLED_PROPS` in `index.html`. Its builder is
@@ -52,14 +75,16 @@ The builders are there when you want to be explicit:
 
 ## Checks
 
-Run before every PR that touches art (needs Playwright):
+Run before every PR that touches art or the interface (needs Playwright):
 
 ```
 node tools/style-check.js                      # fails on new drift
 node tools/style-check.js --gallery out.png    # every asset on one board, drift outlined
 node tools/style-check.js --update-baseline    # after fixing drift, lock it in
+node tools/style-check.js --fix-ui             # regenerate the UI palette copy in :root
 ```
 
 `tools/style-baseline.json` lists drift that already existed. The check fails only
 on problems that are not in it, so drift can only go down. A new `make*()` prop
-must be added to `PROPS` in the script.
+must be added to `PROPS` in the script. The interface has no baseline: any raw
+colour, off-token corner, stale palette copy or non-AI teal in the UI fails.

@@ -6,6 +6,12 @@
 //   sides   - a round part whose side count is not STYLE.sides(radius) (use part.cyl/part.rod)
 //   rod     - a leg, rod or frame thinner than STYLE.minRod
 //   scale   - height outside the range listed for that asset in SCALE below
+// and the interface (index.html's stylesheet and markup):
+//   ui-palette - the :root first-paint copy of UI_TOKENS is out of step with PAL
+//   ui-colour  - a raw colour in the CSS or markup (use var(--name) or rgba(var(--name-rgb),a))
+//   ui-radius  - a corner radius that is not var(--r-xs|s|m|l), 50% or 0
+//   ui-teal    - a UI token in the teal/cyan range (teal is for AI things only)
+// UI problems have no baseline: the interface is clean, so any of them fails.
 // Known drift lives in tools/style-baseline.json. The check fails only on problems
 // that are not in the baseline, so drift can only go down. After fixing drift, run
 // with --update-baseline to lock the gain in.
@@ -14,6 +20,7 @@
 //   node tools/style-check.js --update-baseline   rewrite the baseline
 //   node tools/style-check.js --gallery out.png   also render every asset on one board
 //   node tools/style-check.js --only makeDesk     just these assets (comma list)
+//   node tools/style-check.js --fix-ui            rewrite the :root UI palette copy from UI_TOKENS
 // Needs Playwright (require('playwright') must resolve; in a cloud container run
 // with NODE_PATH=$(npm root -g)). Serves the repo itself on a free port.
 const { chromium } = require('playwright');
@@ -132,7 +139,9 @@ const server = http.createServer((q, r) => {
     await p.waitForTimeout(500);
     await p.screenshot({ path: opt('--gallery'), fullPage: true });
   }
+  const ui = await p.evaluate(() => ({ UI, UI_TOKENS, PAL }));
   await b.close(); server.close();
+  const uiProblems = checkUI(ui);
 
   const cur = {};
   for (const r of res.out) for (const pr of r.problems) (cur[r.n] = cur[r.n] || []).push(pr.split(' ')[0]);
@@ -156,6 +165,62 @@ const server = http.createServer((q, r) => {
   if (errs.length) console.log('Page errors:\n  ' + errs.join('\n  '));
   console.log(`\n${res.out.length} assets checked, ${res.out.filter(r => r.problems.length).length} with drift, ${Object.keys(base).length} in the baseline.`);
   if (fixed.length) console.log(`Now clean, drop from the baseline with --update-baseline: ${fixed.join(', ')}`);
+  if (uiProblems.length) console.log('\nInterface problems:\n' + uiProblems.map(x => '  ' + x).join('\n'));
+  else console.log('Interface: palette, colours, radii and teal all on-style.');
   if (fresh.length) { console.log('\nNew style problems:\n' + fresh.join('\n')); process.exit(1); }
+  if (uiProblems.length) process.exit(1);
   console.log('No new style problems.');
 })().catch(e => { console.error(e); process.exit(2); });
+
+// The interface: every colour comes from UI_TOKENS (PAL colours), every corner
+// from the radius tokens, and only AI things are teal. See STYLE.md.
+function checkUI({ UI, UI_TOKENS, PAL }) {
+  const file = path.join(ROOT, 'index.html');
+  let src = fs.readFileSync(file, 'utf8');
+  const out = [];
+  const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const line = (s, i) => s.slice(0, i).split('\n').length;
+  // 1. The first-paint copy between the ui-palette markers.
+  const A = src.indexOf('/* ui-palette:start'), B = src.indexOf('/* ui-palette:end */');
+  if (A < 0 || B < 0) return ['ui-palette markers missing from :root in index.html'];
+  const want = Object.keys(UI).map(k => `--${k}:${UI[k]}; --${k}-rgb:${rgbOf(UI[k]).join(',')};`);
+  if (flag('--fix-ui')) {
+    const head = src.slice(A, src.indexOf('*/', A) + 2), rows = [];
+    for (let i = 0; i < want.length; i += 3) rows.push(want.slice(i, i + 3).join(' '));
+    src = src.slice(0, A) + head + '\n          ' + rows.join('\n          ') + '\n          ' + src.slice(B);
+    fs.writeFileSync(file, src); console.log('UI palette copy rewritten from UI_TOKENS.');
+  } else {
+    const block = src.slice(A, B);
+    for (const w of want) if (!block.includes(w)) out.push(`ui-palette ${w.split(':')[0]} should be ${w} (run --fix-ui)`);
+    for (const m of block.matchAll(/--([\w-]+?):#/g)) if (!(m[1] in UI)) out.push(`ui-palette --${m[1]} is not in UI_TOKENS`);
+  }
+  for (const [k, r] of Object.entries(UI_TOKENS)) if (!(r.split(/[+-]/)[0] in PAL)) out.push(`ui-palette ${k}: '${r}' is not a PAL colour`);
+  // 2. Raw colours in the stylesheet (outside the copy) and in the page markup.
+  const s0 = src.indexOf('<style>'), s1 = src.indexOf('</style>');
+  const css = src.slice(s0, A) + ' '.repeat(src.indexOf('/* ui-palette:end */') - A) + src.slice(src.indexOf('/* ui-palette:end */'), s1);
+  const markup = src.slice(s1).replace(/<script[\s\S]*?<\/script>/g, m => m.replace(/[^\n]/g, ' '));
+  const RAW = /#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+[^)]*\)/g;
+  for (const [txt, off] of [[css, s0], [markup, s1]]) {
+    for (const m of txt.matchAll(RAW)) {
+      const ln = txt.slice(txt.lastIndexOf('\n', m.index), txt.indexOf('\n', m.index));
+      if (/^rgba\(\s*0\s*,\s*0\s*,\s*0\s*,/.test(m[0])) continue;      // shadows: see-through black is fine
+      if (/^#000(000)?$/.test(m[0]) && /mask/.test(ln)) continue;          // mask alpha, not a colour
+      if (txt === markup && !/(fill|stroke|style|color)\s*[=:]/.test(ln)) continue;
+      out.push(`ui-colour ${m[0]} at index.html:${line(src, off + m.index)} (use var(--name))`);
+    }
+  }
+  // 3. Corner radii.
+  for (const m of css.matchAll(/border(?:-[a-z]+)*-radius\s*:\s*([^;}]+)/g)) {
+    const bad = m[1].replace(/var\(--r-(xs|s|m|l)\)|\b0\b|50%|!important/g, '').trim();
+    if (bad) out.push(`ui-radius '${m[1].trim()}' at index.html:${line(src, s0 + m.index)} (use var(--r-xs|s|m|l), 50% or 0)`);
+  }
+  // 4. Teal is for AI things: only a token named ai* may be teal or cyan.
+  for (const [k, h] of Object.entries(UI)) {
+    const [r, g, b] = rgbOf(h).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx - mn < 0.12 || !mx || /^ai/.test(k)) continue;   // tokens for AI things (ai, ai-hi...) may be teal
+    let hue = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4;
+    hue = (hue * 60 + 360) % 360;
+    if (hue > 150 && hue < 205) out.push(`ui-teal --${k} ${h} is teal/cyan; that colour belongs to AI things`);
+  }
+  return out;
+}
