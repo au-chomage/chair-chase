@@ -11,6 +11,8 @@
 //   ui-colour  - a raw colour in the CSS or markup (use var(--name) or rgba(var(--name-rgb),a))
 //   ui-radius  - a corner radius that is not var(--r-xs|s|m|l), 50% or 0
 //   ui-teal    - a UI token in the teal/cyan range (teal is for AI things only)
+//   ui-depth   - a hard-edged shadow (0 Npx 0) not built from the depth tokens
+//   ui-icon    - an icon with square or mitred ends/corners (icons are round, see --icon-stroke)
 // UI problems have no baseline: the interface is clean, so any of them fails.
 // Known drift lives in tools/style-baseline.json. The check fails only on problems
 // that are not in the baseline, so drift can only go down. After fixing drift, run
@@ -166,7 +168,7 @@ const server = http.createServer((q, r) => {
   console.log(`\n${res.out.length} assets checked, ${res.out.filter(r => r.problems.length).length} with drift, ${Object.keys(base).length} in the baseline.`);
   if (fixed.length) console.log(`Now clean, drop from the baseline with --update-baseline: ${fixed.join(', ')}`);
   if (uiProblems.length) console.log('\nInterface problems:\n' + uiProblems.map(x => '  ' + x).join('\n'));
-  else console.log('Interface: palette, colours, radii and teal all on-style.');
+  else console.log('Interface: palette, colours, radii, depth, icons and teal all on-style.');
   if (fresh.length) { console.log('\nNew style problems:\n' + fresh.join('\n')); process.exit(1); }
   if (uiProblems.length) process.exit(1);
   console.log('No new style problems.');
@@ -214,6 +216,16 @@ function checkUI({ UI, UI_TOKENS, PAL }) {
     const bad = m[1].replace(/var\(--r-(xs|s|m|l)\)|\b0\b|50%|!important/g, '').trim();
     if (bad) out.push(`ui-radius '${m[1].trim()}' at index.html:${line(src, s0 + m.index)} (use var(--r-xs|s|m|l), 50% or 0)`);
   }
+  // 3b. Toy depth: a hard-edged shadow is the edge of a chunky piece, so its
+  // height comes from --depth / --depth-hover / --depth-press / --card-depth.
+  for (const t of ['--depth', '--depth-hover', '--depth-press', '--card-depth', '--icon-stroke', '--icon-round'])
+    if (!new RegExp(t + '\\s*:').test(css)) out.push(`ui-depth token ${t} missing from :root`);
+  for (const m of css.matchAll(/box-shadow\s*:\s*([^;}]+)/g))
+    for (const part of m[1].split(/,(?![^(]*\))/))
+      if (/^\s*(inset\s+)?0\s+\d+(\.\d+)?px\s+0(\s|$)/.test(part) && !/^\s*inset/.test(part))
+        out.push(`ui-depth '${part.trim()}' at index.html:${line(src, s0 + m.index)} (use 0 var(--depth) 0 <edge colour>)`);
+  // 3c. Icons: round ends and corners only.
+  for (const m of markup.matchAll(/stroke-line(cap|join)="(?!round")[^"]*"/g)) out.push(`ui-icon ${m[0]} at index.html:${line(src, s1 + m.index)} (icons are round)`);
   // 4. Teal is for AI things: only a token named ai* may be teal or cyan.
   for (const [k, h] of Object.entries(UI)) {
     const [r, g, b] = rgbOf(h).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b);
