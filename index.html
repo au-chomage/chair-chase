@@ -1657,7 +1657,7 @@ const Sound = (() => {
   let master, chords, bass, hat, lead, blip, click, noise, thud, crowdGain, knock, squeak, clang;
   let roll, rollFilt, rollGain, rollVerb, rollAm, rollLfo, rollLfo2;
   let rollLvl = 0, rollCut = 0, rollRate = 0, surf = null, floorScale = 1;
-  let verb, verbSend, chorus, kick, brush;
+  let verb, verbSend, chorus, kick, brush, mel, echo, melEcho, bassEcho, chordEcho;
   // The room itself: a quiet bed per map, the odd distant sound, and whatever
   // machine you are driving past. See AMB below.
   let crowdFilt, amb = null, ambMap = null, ambScale = 1.5, ambT = 2, ambLvl = 0, ambSwell = 0, ambBusy = 0;
@@ -1671,6 +1671,215 @@ const Sound = (() => {
     { bass: 'C2', chord: ['E3','G3','B3','D4'],  walk: ['C3','B2','G2','Bb2'] },
     { bass: 'A2', chord: ['E3','G3','Db4','G4'], walk: ['A2','G2','E2','Eb2'] }
   ];
+  // ---------- race music per track ----------
+  // The Open Office keeps the band above exactly as it was, and so does the
+  // menu: the lounge walking-bass groove is the game's own tune. Every other
+  // track gets its own key, tempo, swing, instrument colours and drum pattern,
+  // built from the same small band (chords, bass, brushes, kick, ride) plus one
+  // melody voice of its own (mel), so a race on each map is recognisably that
+  // map with your eyes shut. All synthesised; nothing to download.
+  //
+  // Each theme's play() is called on every eighth note, like the office loop,
+  // with s the step in the 4-bar phrase, e the eighth in the bar, and p the bar
+  // of its progression. sx is a sixteenth in seconds, for arps and shakers.
+  // Only local audio: nothing here touches the world, so online races stay in
+  // step whatever each player hears.
+  const N = (n, k) => Tone.Frequency(n).transpose(k).toNote();
+  const THEMES = {
+    // The original: ii-V-I-VI in C, walking bass, swung ride. Not used by
+    // play() (the office loop is the code above), only for its settings.
+    office: {
+      bpm: 142, swing: 0.32,
+      chords: { osc: 'triangle', env: { attack: 0.03, decay: 0.4, sustain: 0.15, release: 0.9 }, vol: -18 },
+      bass: { osc: 'sine', base: 120, oct: 2.2, vol: -15 },
+      mel: { osc: 'triangle', env: { attack: 0.01, decay: 0.12, sustain: 0.1, release: 0.2 }, vol: -40 },
+      echo: { mel: 0, bass: 0, chords: 0, fb: 0.25 }
+    },
+    // Warehouse: forklift funk. E minor, tight and dry, a popping octave bass,
+    // short chord stabs on the off-beats, a kick that skips, and a call-and-
+    // answer riff every other bar like someone whistling on the loading dock.
+    warehouse: {
+      bpm: 126, swing: 0.14, trim: 6,
+      prog: [
+        { chord: ['E3','G3','B3','D4'],   line: ['E2','E2','E3','E2','D3','E2','B2','G2'] },
+        { chord: ['G3','A3','C#4','E4'],  line: ['A1','A1','A2','A1','G2','A1','E2','C#2'] },
+        { chord: ['E3','G3','B3','C4'],   line: ['C2','C2','C3','C2','B2','C2','G2','E2'] },
+        { chord: ['D#3','F#3','A3','B3'], line: ['B1','B1','B2','B1','A2','B1','F#2','D#2'] }
+      ],
+      chords: { osc: 'sawtooth', env: { attack: 0.005, decay: 0.14, sustain: 0, release: 0.12 }, vol: -27 },
+      bass: { osc: 'square', base: 90, oct: 2.8, vol: -21 },
+      mel: { osc: 'square', env: { attack: 0.004, decay: 0.09, sustain: 0.2, release: 0.08 }, vol: -27 },
+      echo: { mel: 0.18, bass: 0, chords: 0, fb: 0.2 },
+      riff: [['E5','G5','A5'], ['B4','D5','E5']],
+      play(s, e, time, p, bar) {
+        if (e !== 1 && e !== 5) bass.triggerAttackRelease(p.line[e], '16n', time, hum(e === 0 ? 0.95 : 0.7, 0.1));
+        if (e === 1 || e === 4) chords.triggerAttackRelease(p.chord, '16n', time, hum(0.45, 0.08));
+        if (e === 0 || e === 3 || e === 4) kick.triggerAttackRelease('C1', '8n', time, e === 3 ? 0.4 : 0.6);
+        if (e === 2 || e === 6) brush.triggerAttackRelease('8n', time, hum(0.85, 0.1));
+        hat.triggerAttackRelease('32n', time, hum(e % 2 ? 0.34 : 0.18, 0.06));
+        if (bar % 2 === 0 && e >= 5) mel.triggerAttackRelease(this.riff[(bar / 2) % 2][e - 5], '16n', time, hum(0.6, 0.1));
+      }
+    },
+    // The Startup: lo-fi hustle. F major, lazy and very swung, a woozy
+    // electric piano pushed a beat early, boom-bap drums, and a little
+    // pentatonic pluck that never quite finishes its sentence.
+    startup: {
+      bpm: 116, swing: 0.5, trim: -3,
+      prog: [
+        { chord: ['F3','A3','C4','E4'], walk: ['F2', 'C3', 'F2'], mel: [[0,'C5'],[3,'A4'],[4,'G4'],[6,'F4']] },
+        { chord: ['E3','G3','B3','D4'], walk: ['E2', 'B2', 'E2'], mel: [[1,'G4'],[2,'A4'],[4,'C5']] },
+        { chord: ['D3','F3','A3','C4'], walk: ['D2', 'A2', 'D2'], mel: [[0,'D5'],[3,'C5'],[4,'A4'],[6,'G4'],[7,'F4']] },
+        { chord: ['E3','G3','A#3','C4'], walk: ['C2', 'G2', 'C2'], mel: [[2,'G4'],[4,'E4'],[5,'G4']] }
+      ],
+      chords: { osc: 'sine', env: { attack: 0.01, decay: 0.9, sustain: 0.3, release: 1.4 }, vol: -13 },
+      bass: { osc: 'sine', base: 100, oct: 1.6, vol: -14 },
+      mel: { osc: 'triangle', env: { attack: 0.004, decay: 0.25, sustain: 0, release: 0.2 }, vol: -21 },
+      echo: { mel: 0.3, bass: 0, chords: 0.12, fb: 0.3 },
+      play(s, e, time, p) {
+        if (e === 0 || e === 3) chords.triggerAttackRelease(p.chord, e ? '4n' : '8n', time, hum(0.4, 0.08));
+        if (e === 0) bass.triggerAttackRelease(p.walk[0], '4n', time, hum(0.9, 0.08));
+        if (e === 3) bass.triggerAttackRelease(p.walk[1], '8n', time, hum(0.7, 0.08));
+        if (e === 4) bass.triggerAttackRelease(p.walk[2], '4n', time, hum(0.8, 0.08));
+        if (e === 0 || e === 5) kick.triggerAttackRelease('C1', '8n', time, e ? 0.45 : 0.65);
+        if (e === 2 || e === 6) brush.triggerAttackRelease('8n', time, hum(0.95, 0.06));
+        hat.triggerAttackRelease('32n', time, hum(e % 2 ? 0.16 : 0.26, 0.06));
+        for (const m of p.mel) if (m[0] === e) mel.triggerAttackRelease(m[1], '8n', time, hum(0.55, 0.12));
+      }
+    },
+    // Level -2: dub in the car park. G minor, half-time one-drop, a deep round
+    // bass that bounces off the concrete, offbeat chord skanks with a long echo
+    // tail, and a lonely melodica line answered by its own repeats.
+    carpark: {
+      bpm: 136, swing: 0.06, trim: -7,
+      prog: [
+        { chord: ['G3','A#3','D4'],  bass: ['G1','G1','D2','F2'],   mel: 'D5' },
+        { chord: ['G3','A#3','D4'],  bass: ['G1','G1','A#1','A1'],  mel: null },
+        { chord: ['D#3','G3','A#3'], bass: ['D#2','D#2','A#1','D2'], mel: 'A#4' },
+        { chord: ['D3','F#3','A3'],  bass: ['D2','D2','A1','C2'],   mel: 'A4' }
+      ],
+      chords: { osc: 'square', env: { attack: 0.004, decay: 0.1, sustain: 0, release: 0.08 }, vol: -29 },
+      bass: { osc: 'sine', base: 70, oct: 1.4, vol: -11 },
+      mel: { osc: 'triangle', env: { attack: 0.06, decay: 0.3, sustain: 0.5, release: 0.6 }, vol: -22 },
+      echo: { mel: 0.55, bass: 0.22, chords: 0.6, fb: 0.46 },
+      play(s, e, time, p) {
+        if (e === 0) bass.triggerAttackRelease(p.bass[0], '4n', time, hum(0.95, 0.06));
+        if (e === 3) bass.triggerAttackRelease(p.bass[1], '8n', time, hum(0.7, 0.06));
+        if (e === 5) bass.triggerAttackRelease(p.bass[2], '8n', time, hum(0.8, 0.06));
+        if (e === 6) bass.triggerAttackRelease(p.bass[3], '8n', time, hum(0.75, 0.06));
+        if (e === 2 || e === 6) chords.triggerAttackRelease(p.chord, '16n', time, hum(0.5, 0.08));
+        if (e === 4) { kick.triggerAttackRelease('C1', '8n', time, 0.7); brush.triggerAttackRelease('8n', time, hum(1, 0.04)); }
+        if (e % 2) hat.triggerAttackRelease('32n', time, hum(0.2, 0.05));
+        if (e === 0 && p.mel) mel.triggerAttackRelease(p.mel, '4n', time, hum(0.5, 0.08));
+      }
+    },
+    // Headquarters: glass-atrium bossa. A major, light and expensive, nylon-
+    // ish comping on the bossa rhythm, a clave on the rim, and a soft
+    // flute-like line drifting down through each chord.
+    hq: {
+      bpm: 134, swing: 0.1, trim: -4.5,
+      prog: [
+        { chord: ['A3','C#4','E4','G#4'], root: 'A1', fifth: 'E2' },
+        { chord: ['F#3','A3','C#4','E4'], root: 'F#1', fifth: 'C#2' },
+        { chord: ['A3','B3','D4','F#4'],  root: 'B1', fifth: 'F#2' },
+        { chord: ['G#3','B3','D4','E4'],  root: 'E2', fifth: 'B1' }
+      ],
+      clave: [[0, 3, 6], [2, 4]],
+      chords: { osc: 'triangle', env: { attack: 0.008, decay: 0.3, sustain: 0.08, release: 0.5 }, vol: -18 },
+      bass: { osc: 'sine', base: 110, oct: 1.8, vol: -14 },
+      mel: { osc: 'sine', env: { attack: 0.03, decay: 0.3, sustain: 0.35, release: 0.5 }, vol: -19 },
+      echo: { mel: 0.2, bass: 0, chords: 0, fb: 0.25 },
+      play(s, e, time, p, bar) {
+        if (e === 0 || e === 4) bass.triggerAttackRelease(p.root, '4n', time, hum(0.9, 0.06));
+        if (e === 3 || e === 7) bass.triggerAttackRelease(p.fifth, '8n', time, hum(0.7, 0.06));
+        if (e === 0 || e === 3 || e === 6) chords.triggerAttackRelease(p.chord, '8n', time, hum(e ? 0.3 : 0.38, 0.06));
+        if (this.clave[bar % 2].indexOf(e) >= 0) brush.triggerAttackRelease('32n', time, hum(0.6, 0.08));
+        hat.triggerAttackRelease('32n', time, hum(e % 2 ? 0.2 : 0.3, 0.05));
+        if (e === 0) kick.triggerAttackRelease('C1', '8n', time, 0.4);
+        // the line: top of the chord, stepping down
+        if (e === 0) mel.triggerAttackRelease(N(p.chord[3], 12), '4n', time, hum(0.5, 0.08));
+        if (e === 3) mel.triggerAttackRelease(N(p.chord[2], 12), '8n', time, hum(0.42, 0.08));
+        if (e === 5 && bar % 2) mel.triggerAttackRelease(N(p.chord[1], 12), '4n', time, hum(0.4, 0.08));
+      }
+    },
+    // Rooftop Terrace: sunset breeze. D major, bright and open, a bouncing
+    // octave bass, a shaker on every sixteenth, and a whistled hook you will
+    // have stuck in your head by lap two.
+    rooftop: {
+      bpm: 138, swing: 0.22, trim: 0.5,
+      prog: [
+        { chord: ['D3','F#3','A3','C#4'], b: ['D2','A2','D3','A2'] },
+        { chord: ['D3','F#3','A3','B3'],  b: ['B1','F#2','B2','F#2'] },
+        { chord: ['D3','G3','B3','F#4'],  b: ['G1','D2','G2','D2'] },
+        { chord: ['C#3','E3','A3','E4'],  b: ['A1','E2','A2','G2'] }
+      ],
+      hook: [[[0,'F#5','8n'],[1,'A5','8n'],[2,'B5','4n'],[5,'A5','8n'],[6,'F#5','8n'],[7,'E5','8n']],
+             [[0,'D5','4n'],[3,'E5','8n'],[4,'F#5','4n'],[6,'E5','8n']],
+             [[0,'B4','8n'],[1,'D5','8n'],[2,'G5','4n'],[5,'F#5','8n'],[6,'D5','8n'],[7,'B4','8n']],
+             [[0,'C#5','4n'],[3,'E5','8n'],[4,'A4','4n']]],
+      chords: { osc: 'triangle', env: { attack: 0.04, decay: 0.5, sustain: 0.35, release: 1.0 }, vol: -20 },
+      bass: { osc: 'triangle', base: 140, oct: 2.0, vol: -15 },
+      mel: { osc: 'sine', env: { attack: 0.02, decay: 0.2, sustain: 0.45, release: 0.25 }, vol: -18 },
+      echo: { mel: 0.16, bass: 0, chords: 0, fb: 0.2 },
+      play(s, e, time, p, bar, sx) {
+        if (e % 2 === 0) bass.triggerAttackRelease(p.b[e / 2], '8n', time, hum(e === 0 ? 0.9 : 0.72, 0.08));
+        if (e === 0 || e === 4) chords.triggerAttackRelease(p.chord, '4n', time, hum(0.32, 0.06));
+        if (e === 0 || e === 4) kick.triggerAttackRelease('C1', '8n', time, 0.6);
+        if (e === 2 || e === 6) brush.triggerAttackRelease('8n', time, hum(0.75, 0.08));
+        hat.triggerAttackRelease('32n', time, hum(0.24, 0.05));
+        hat.triggerAttackRelease('32n', time + sx, hum(0.12, 0.04));
+        for (const h of this.hook[bar]) if (h[0] === e) mel.triggerAttackRelease(h[1], h[2], time, hum(0.55, 0.08));
+      }
+    },
+    // The AI Data Centre: cold synth arps. C minor, dead straight, four on the
+    // floor, a pulsing octave bass, a slow pad, and a square-wave arpeggio
+    // running sixteenths through a dotted-eighth echo like a model training.
+    servers: {
+      bpm: 140, swing: 0, trim: 7.5,
+      prog: [
+        { chord: ['C3','D#3','G3','A#3'], root: 'C2', arp: ['C4','D#4','G4','A#4'] },
+        { chord: ['C3','D#3','G#3','G3'], root: 'G#1', arp: ['G#3','C4','D#4','G4'] },
+        { chord: ['D#3','G3','A#3','D4'], root: 'D#2', arp: ['D#4','G4','A#4','D5'] },
+        { chord: ['D3','F3','A#3','C4'],  root: 'A#1', arp: ['A#3','D4','F4','C5'] }
+      ],
+      order: [0, 1, 2, 3, 2, 1, 3, 2, 0, 1, 2, 3, 1, 2, 3, 1],
+      chords: { osc: 'sawtooth', env: { attack: 0.5, decay: 0.6, sustain: 0.6, release: 1.6 }, vol: -30 },
+      bass: { osc: 'sawtooth', base: 80, oct: 2.4, vol: -21 },
+      mel: { osc: 'square', env: { attack: 0.002, decay: 0.08, sustain: 0, release: 0.05 }, vol: -27 },
+      echo: { mel: 0.4, bass: 0, chords: 0.15, fb: 0.38 },
+      play(s, e, time, p, bar, sx) {
+        if (e === 0) chords.triggerAttackRelease(p.chord, '1m', time, 0.4);
+        bass.triggerAttackRelease(e % 2 ? N(p.root, 12) : p.root, '16n', time, hum(e % 2 ? 0.6 : 0.9, 0.06));
+        if (e % 2 === 0) kick.triggerAttackRelease('C1', '8n', time, 0.6);
+        if (e % 2) hat.triggerAttackRelease('32n', time, hum(0.3, 0.05));
+        if (e === 2 || e === 6) brush.triggerAttackRelease('16n', time, hum(0.6, 0.08));
+        const i = (s % 8) * 2, up = bar === 3 && e >= 4 ? 12 : 0;
+        mel.triggerAttackRelease(N(p.arp[this.order[i % 16]], up), '32n', time, hum(0.5, 0.1));
+        mel.triggerAttackRelease(N(p.arp[this.order[(i + 1) % 16]], up), '32n', time + sx, hum(0.38, 0.1));
+      }
+    }
+  };
+  let theme = THEMES.office, musicKey = 'office', playErr = false;
+  // Swap the band's instruments and the groove over to a theme. The menu and
+  // the Open Office always get THEMES.office, which is the original sound.
+  function applyTheme(th) {
+    theme = th;
+    if (!ready) return;
+    try {
+      chords.set({ oscillator: { type: th.chords.osc }, envelope: th.chords.env });
+      // trim evens out loudness across tracks (measured against the office mix)
+      const tr = th.trim || 0;
+      chords.volume.value = th.chords.vol + tr;
+      kick.volume.value = -20 + tr; hat.volume.value = -29 + tr; brush.volume.value = -25 + tr;
+      bass.set({ oscillator: { type: th.bass.osc }, filterEnvelope: { baseFrequency: th.bass.base, octaves: th.bass.oct } });
+      bass.volume.value = th.bass.vol + tr;
+      mel.set({ oscillator: { type: th.mel.osc }, envelope: th.mel.env });
+      mel.volume.value = th.mel.vol + tr;
+      melEcho.gain.value = th.echo.mel; bassEcho.gain.value = th.echo.bass; chordEcho.gain.value = th.echo.chords;
+      echo.feedback.value = th.echo.fb;
+      echo.delayTime.value = 60 / (raceMode ? th.bpm : 104) * 0.75;   // a dotted eighth
+      Tone.Transport.swing = th.swing;
+    } catch (e) {}
+  }
   // What the floor sounds like under a set of castors.
   //
   // Four surfaces, all built from the same noise source with a different colour,
@@ -1936,6 +2145,16 @@ const Sound = (() => {
     brush.volume.value = -25;
     kick = new Tone.MembraneSynth({ octaves: 3, pitchDecay: 0.04, envelope: { attack: 0.001, decay: 0.24, sustain: 0 } }).connect(master);
     kick.volume.value = -20;
+    // Each track's own melody voice, and a dotted-eighth echo that the car park
+    // and the data centre lean on. Silent in the office and the menu.
+    echo = new Tone.FeedbackDelay({ delayTime: 0.32, feedback: 0.25, maxDelay: 1 });
+    echo.connect(master); echo.connect(verbSend);
+    melEcho = new Tone.Gain(0).connect(echo);
+    bassEcho = new Tone.Gain(0).connect(echo);
+    chordEcho = new Tone.Gain(0).connect(echo);
+    mel = new Tone.Synth({ oscillator: { type: 'triangle' } }).connect(master);
+    mel.connect(verbSend); mel.connect(melEcho);
+    bass.connect(bassEcho); chords.connect(chordEcho);
 
     const cn = new Tone.Noise('pink'), cf = new Tone.Filter(700, 'bandpass');
     cf.Q.value = 1.2; crowdFilt = cf;
@@ -1955,6 +2174,12 @@ const Sound = (() => {
 
     Tone.Transport.scheduleRepeat((time) => {
       const s = step % 32, barI = ((s / 8) | 0) % 4, e = s % 8, p = prog[barI];
+      if (raceMode && theme.play) {
+        try { theme.play(s, e, time, theme.prog[barI], barI, Tone.Time('16n').toSeconds()); }
+        catch (err) { if (!playErr) { playErr = true; console.warn('race music', err); } }
+        step++;
+        return;
+      }
 
       if (e === 0) chords.triggerAttackRelease(p.chord, '2n', time, hum(0.30, 0.06));
 
@@ -1975,6 +2200,7 @@ const Sound = (() => {
       step++;
     }, '8n');
     ready = true;
+    applyTheme(theme);
   }
   const api = {
     unlock() {
@@ -1998,7 +2224,9 @@ const Sound = (() => {
     setMode(m) {
       if (!ready) return;
       raceMode = (m === 'race');
-      try { Tone.Transport.bpm.rampTo(raceMode ? 142 : 104, 0.6); crowdGain.gain.rampTo(raceMode ? 0.03 : 0, 0.8); } catch (e) {}
+      const th = raceMode ? (THEMES[musicKey] || THEMES.office) : THEMES.office;
+      applyTheme(th);
+      try { Tone.Transport.bpm.rampTo(raceMode ? th.bpm : 104, 0.6); crowdGain.gain.rampTo(raceMode ? 0.03 : 0, 0.8); } catch (e) {}
       // Leaving the track takes the floor with it. Without this the carpet keeps
       // hissing quietly over the results screen.
       if (!raceMode) api.rollOff();
@@ -2175,6 +2403,7 @@ const Sound = (() => {
 
     // Called once when a track is built.
     ambience(mapKey) {
+      musicKey = THEMES[mapKey] ? mapKey : 'office';   // picked up by setMode('race')
       ambMap = AMB[mapKey] || AMB.office;
       ambT = rnd(1.5, 3); ambLvl = 0; ambSwell = 0;
       if (!ready || !amb) return;
