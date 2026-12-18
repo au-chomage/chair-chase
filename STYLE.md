@@ -10,7 +10,7 @@ and `tools/style-check.js` checks them.
 | Rule | What it means | Number |
 | --- | --- | --- |
 | Shape | Few big simple forms, silhouette first. No wireframe-thin lines. | Thinnest rod or leg `STYLE.minRod` = 0.07 units (about 4 cm) |
-| Edges | Every visible box has a soft bevel. Plain boxes only for decals, screens, floor markings, panels under 2 cm and far scenery. | Bevel radius 14% of the smallest side, clamped 0.012 to 0.16 |
+| Edges | Every visible box has a soft bevel. Plain boxes only for plates and decals (thinnest side under 0.06), small trim (no side over 0.3), screens and floor markings. | Bevel radius 14% of the smallest side, clamped 0.012 to 0.16 |
 | Round parts | Side count comes from the radius, so equal-size round things look equally smooth. | `STYLE.sides(r)`: 8 under 0.15, 12 under 0.6, 16 above |
 | Scale | One slightly toy-like scale. People are 3.33 units tall. | `STYLE.unitsPerM` = 1.9 units per metre. Size things to the real object |
 | Detail | Detail where the camera is. Trackside props get bevels and small parts; far props stay plain silhouettes. | |
@@ -24,24 +24,29 @@ in-world or audio cues); no god rays unless asked.
 
 ## How to build a prop
 
-```js
-function makeThing() {
-  const g = new THREE.Group();
-  const top = part.box(1.6, 0.08, 0.8, wood(PAL.oak));   // soft box, batches like boxM
-  top.position.y = 1.4; g.add(top);
-  const leg = part.rod(0.04, 1.4, metal(PAL.graphite));  // never thinner than STYLE.minRod
-  leg.position.set(0.7, 0.7, 0.3); g.add(leg);
-  const screen = part.flat(0.9, 0.5, 0.01, screenMat()); // plain: a flat panel
-  ...
-  return g;
-}
-```
+Every world prop is listed in `STYLED_PROPS` in `index.html`. Its builder is
+wrapped so that whatever it returns goes through `styleProp`, which applies the
+rules for you:
 
-- `part.box(w, h, d, mat)` is the soft box: one shared geometry, bevel put back by
-  the vertex shader from the box's size, so any size batches in one draw call and
-  shadows use the plain cube. `bakeStatic` turns it into real geometry when it
-  merges a chair or figure.
-- `part.flat` is `boxM`, for things that should stay sharp.
+- plain boxes become **soft boxes** (bevelled, see below), except plates and decals
+  (thinnest side under 0.06), small trim (no side over 0.3), glow and glass, and
+  anything marked `userData.flat = true`
+- bars thinner than `STYLE.minRod` are thickened to it, and so are thin cylinders
+- cylinders get `STYLE.sides(radius)`
+- every colour, plain or textured (`wood`, `metal`, `felt`...), is snapped to the
+  nearest `PAL` colour by eye (CIE Lab). People inside props are left alone
+
+So a new prop is: write `makeThing()` the usual way, add `'makeThing'` to
+`STYLED_PROPS` and to `PROPS` in `tools/style-check.js`, and run the check. Still
+name colours from `PAL` so you get the colour you meant rather than the nearest.
+
+The builders are there when you want to be explicit:
+
+- `part.box(w, h, d, mat)` is the soft box: one shared 44-triangle chamfer box whose
+  bevel the vertex shader puts back from the box's size, so every size batches in
+  one draw call like `boxM`, and shadows see the plain cube. `bakeStatic` turns it
+  into real geometry when it merges a chair or figure.
+- `part.flat` is `boxM`, for things that must stay sharp.
 - `part.cyl(rt, rb, h, mat)` and `part.rod(r, h, mat)` pick the side count.
 - Varying colours go in `userData.tint = { mat: lam(0xffffff), color: PAL.x }`.
 

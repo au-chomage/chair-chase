@@ -6,6 +6,7 @@ Serve the repo root with any static server to play it.
 ## Art
 
 Read `STYLE.md` before adding or changing any 3D asset, track, colour or light.
-Build props with `part.box`, `part.flat`, `part.cyl` and `part.rod`, take colours
-from `PAL`, and run `node tools/style-check.js` before opening the PR. A new
-`make*()` prop goes into `PROPS` in that script.
+A new world prop goes into `STYLED_PROPS` in `index.html` (it is then bevelled,
+thickened and snapped to the palette automatically) and into `PROPS` in
+`tools/style-check.js`. Take colours from `PAL`, and run `node tools/style-check.js`
+before opening the PR.

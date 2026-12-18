@@ -2778,8 +2778,30 @@ const PAL = Object.assign({}, WARDROBE, {
   steel: 0x8c8f94, graphite: 0x3a3d45, soot: 0x1c1e24,
   leaf: 0x6f8f58, leafDark: 0x4f7444, moss: 0x5c8f42,
   terracotta: 0xd9764a, honey: 0xe0a84a, coral: 0xc8664f, water: 0x8fc4c8,
-  teal: 0x3f9fa6
+  teal: 0x3f9fa6, safety: 0xe8b830, signal: 0xef7428
 });
+// Nearest palette colour by eye (CIE Lab distance), so greys stay grey and an
+// orange finds an orange. styleProp puts every prop colour through this, so a
+// loose hex in a prop still lands on the palette.
+function _lab(hex) {
+  const f = v => { v /= 255; v = v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; return v; };
+  const r = f(hex >> 16 & 255), g = f(hex >> 8 & 255), b = f(hex & 255);
+  const x = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047, y = r * 0.2126 + g * 0.7152 + b * 0.0722, z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;
+  const t = v => v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116;
+  return [116 * t(y) - 16, 500 * (t(x) - t(y)), 200 * (t(y) - t(z))];
+}
+const _palList = Object.values(PAL).map(h => [h, _lab(h)]), _palSnap = new Map();
+function palSnap(hex) {
+  if (hex === 0xffffff || hex === 0x000000) return hex;   // white means "colour comes from a texture or tint"
+  if (_palSnap.has(hex)) return _palSnap.get(hex);
+  const c = _lab(hex); let best = hex, bd = Infinity;
+  for (const [h, p] of _palList) {
+    const d = (c[0] - p[0]) ** 2 * 0.5 + (c[1] - p[1]) ** 2 + (c[2] - p[2]) ** 2;
+    if (d < bd) { bd = d; best = h; }
+  }
+  _palSnap.set(hex, best);
+  return best;
+}
 // A soft (bevelled) box that instances like a plain one. The geometry is a unit
 // cube whose vertices carry the bevel normal; the vertex shader reads the box's
 // size off its matrix and puts the rounded edges back at a fixed world radius.
@@ -2788,15 +2810,50 @@ const PAL = Object.assign({}, WARDROBE, {
 // Shadow and depth passes don't run the patch, so they see the plain unit cube,
 // which is the cheap shadow proxy for free.
 const SoftBoxG = (() => {
-  const g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3);
-  const P = g.attributes.position, N = g.attributes.normal, n = new THREE.Vector3();
-  for (let i = 0; i < P.count; i++) {
-    const a = [P.getX(i), P.getY(i), P.getZ(i)];
-    // grid -.5,-1/6,1/6,.5: the outer values are on the bevel, the inner ones on the flat
-    n.set(...a.map(v => Math.abs(Math.abs(v) - 0.5) < 1e-4 ? Math.sign(v) : 0)).normalize();
-    P.setXYZ(i, Math.sign(a[0]) * 0.5, Math.sign(a[1]) * 0.5, Math.sign(a[2]) * 0.5);
-    N.setXYZ(i, n.x, n.y, n.z);
+  // A chamfer box: 24 vertices, one per face per corner, each carrying its face's
+  // normal. Faces are quads, the 12 edges are thin strips between two faces and the
+  // 8 corners are triangles. The shader pulls each vertex in from the edge along the
+  // two other axes, and smooth normals across the strips make the bevel catch light
+  // like a rounded edge. 44 triangles against BevG's 108.
+  const pos = [], nor = [], uv = [], idx = [], id = {};
+  const vid = (a, d, sg) => id[a + '|' + d + '|' + sg.join(',')];
+  for (let a = 0; a < 3; a++) for (const d of [-1, 1]) {
+    const b = (a + 1) % 3, c = (a + 2) % 3;
+    for (const sb of [-1, 1]) for (const sc of [-1, 1]) {
+      const sg = [0, 0, 0]; sg[a] = d; sg[b] = sb; sg[c] = sc;
+      id[a + '|' + d + '|' + sg.join(',')] = pos.length / 3;
+      pos.push(sg[0] * 0.5, sg[1] * 0.5, sg[2] * 0.5);
+      const n = [0, 0, 0]; n[a] = d; nor.push(...n);
+      uv.push((sb + 1) / 2, (sc + 1) / 2);
+    }
   }
+  // where a vertex lands on a 1x1x1 box with a 0.2 bevel, to fix winding
+  const at = i => { const v = [0, 1, 2].map(k => Math.sign(pos[i * 3 + k]) * 0.3 + nor[i * 3 + k] * 0.2); return v; };
+  const tri = (i, j, k) => {
+    const A = at(i), B = at(j), C = at(k);
+    const u = A.map((v, n) => B[n] - v), w = A.map((v, n) => C[n] - v);
+    const cr = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    const out = [0, 1, 2].map(n => (A[n] + B[n] + C[n]));
+    if (cr[0] * out[0] + cr[1] * out[1] + cr[2] * out[2] < 0) idx.push(i, k, j); else idx.push(i, j, k);
+  };
+  const quad = (i, j, k, l) => { tri(i, j, k); tri(i, k, l); };
+  for (let a = 0; a < 3; a++) for (const d of [-1, 1]) {          // faces
+    const b = (a + 1) % 3, c = (a + 2) % 3, v = (sb, sc) => { const sg = [0, 0, 0]; sg[a] = d; sg[b] = sb; sg[c] = sc; return vid(a, d, sg); };
+    quad(v(-1, -1), v(1, -1), v(1, 1), v(-1, 1));
+  }
+  for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) for (const da of [-1, 1]) for (const db of [-1, 1]) {   // edges
+    const c = 3 - a - b, sg = sc => { const g = [0, 0, 0]; g[a] = da; g[b] = db; g[c] = sc; return g; };
+    quad(vid(a, da, sg(-1)), vid(a, da, sg(1)), vid(b, db, sg(1)), vid(b, db, sg(-1)));
+  }
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {   // corners
+    const sg = [x, y, z];
+    tri(vid(0, x, sg), vid(1, y, sg), vid(2, z, sg));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
   g.userData.soft = true;
   g.computeBoundingBox(); g.computeBoundingSphere();
   return g;
@@ -2818,6 +2875,9 @@ const SOFT_VERT = `
 const _softMats = new Map();
 function softMat(m) {
   if (!m || (m.userData && m.userData.softOf)) return m;
+  // Only lit materials have the normal chunk the patch hooks into. Anything else
+  // (glow, basic) just draws the unit cube at its scale: a plain box.
+  if (!(m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial)) return m;
   let s = _softMats.get(m);
   if (s) return s;
   s = m.clone();
@@ -2839,6 +2899,106 @@ function softMat(m) {
 function softRadius(w, h, d) {
   const mn = Math.min(w, h, d);
   return Math.min(Math.max(STYLE.bevel.min, Math.min(STYLE.bevel.max, mn * STYLE.bevel.k)), mn * 0.45);
+}
+// The same chamfer box with the bevel done on the CPU, cached per size, for
+// merged meshes. The plain box is its shadow proxy.
+const _softReal = {};
+function softBoxReal(w, h, d) {
+  const key = [w, h, d].map(v => Math.round(v * 100) / 100).join(',');
+  if (_softReal[key]) return _softReal[key];
+  const g = SoftBoxG.clone(), P = g.attributes.position, N = g.attributes.normal, r = softRadius(w, h, d), S = [w, h, d];
+  for (let i = 0; i < P.count; i++) {
+    const v = [P.getX(i), P.getY(i), P.getZ(i)], n = [N.getX(i), N.getY(i), N.getZ(i)];
+    P.setXYZ(i, ...[0, 1, 2].map(k => Math.sign(v[k]) * (S[k] / 2 - r) + n[k] * r));
+  }
+  g.userData = { lowPoly: BoxG(w, h, d) };
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  return (_softReal[key] = g);
+}
+// The palette twin of a material. A plain colour is snapped; a textured surface
+// (wood, metal, felt...) is rebuilt from its maker with the snapped colour, so it
+// stays cached and shared like any other.
+const _palMats = new Map();
+function palMat(m) {
+  if (_palMats.has(m)) return _palMats.get(m);
+  let out = m;
+  const key = Object.keys(_mat).find(k => _mat[k] === m), mk = key && key.match(/^(wd|met|flt|clo|lea|msh|cly)(\d+)$/);
+  if (mk) {
+    const h = +mk[2], sh = palSnap(h);
+    if (sh !== h) out = ({ wd: wood, met: metal, flt: felt, clo: cloth, lea: leather, msh: meshMat, cly: clay })[mk[1]](sh);
+  } else if (!m.map && m.color && !m.userData.clothHex) {
+    const h = m.color.getHex(), sh = palSnap(h);
+    if (sh !== h) out = m === _lamCache[h] ? lam(sh) : (() => { const c = m.clone(); c.color.setHex(sh); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; })();
+  }
+  _palMats.set(m, out);
+  return out;
+}
+// Every prop goes through styleProp once it is built (see STYLED_PROPS), so the
+// style rules hold even where a prop was written with plain boxM/BoxG and hand-
+// picked side counts:
+//   - plain boxes become soft boxes, unless marked userData.flat, a plate or decal
+//     (thinnest side under 0.06), small trim (no side over 0.3) or not lit (glow)
+//   - cylinders get the side count for their radius
+//   - legs and rods thinner than STYLE.minRod are thickened to it
+// It draws no random numbers, so seeded online worlds still match.
+const _stS = new THREE.Vector3(), _stQ = new THREE.Quaternion(), _stP = new THREE.Vector3();
+function styleProp(root) {
+  if (!root || !root.isObject3D || root.userData.styled) return root;
+  root.userData.styled = true;
+  root.updateMatrixWorld(true);
+  const list = [];
+  const walk = o => {
+    if (o.userData.person) return;   // seated workers, crowds: people set the look, not the props pass
+    if (o.isMesh && !Array.isArray(o.material) && !o.isInstancedMesh) list.push(o);
+    for (const c of o.children) walk(c);
+  };
+  walk(root);
+  for (const m of list) {
+    const g = m.geometry, mat = m.material;
+    const lit = mat.isMeshLambertMaterial || mat.isMeshPhongMaterial || mat.isMeshStandardMaterial;
+    if (!lit || mat.transparent) continue;
+    m.material = palMat(mat);
+    const tint = m.userData.tint;
+    if (tint && typeof tint.color === 'number') tint.color = palSnap(tint.color);
+    if (m.userData.flat || g.userData.soft) continue;
+    m.matrixWorld.decompose(_stP, _stQ, _stS);
+    const k = [Math.abs(_stS.x), Math.abs(_stS.y), Math.abs(_stS.z)];
+    if (g.type === 'BoxGeometry' && !g.userData.lowPoly) {
+      const P = g.parameters;
+      if (P.widthSegments > 1 || P.heightSegments > 1 || P.depthSegments > 1) continue;
+      // a bar (two sides under STYLE.minRod, long on the third) is thickened to it
+      const wd = [P.width * k[0], P.height * k[1], P.depth * k[2]], sm = wd.filter(v => v < STYLE.minRod).length;
+      const grow = sm === 2 && Math.max(...wd) > STYLE.minRod * 4 ? wd.map(v => v < STYLE.minRod ? STYLE.minRod / v : 1) : [1, 1, 1];
+      const dims = wd.map((v, n) => v * grow[n]);
+      if (grow.some(v => v !== 1)) m.scale.set(m.scale.x * grow[0], m.scale.y * grow[1], m.scale.z * grow[2]);
+      // plates and decals (thinnest side under 0.06, about 3 cm) and small trim
+      // (nothing over 0.3) stay plain: a bevel there is invisible at racing distance
+      // but still costs triangles, and racks are covered in them
+      if (Math.min(...dims) < 0.06 || Math.max(...dims) < 0.3) continue;
+      m.geometry = SoftBoxG;
+      m.scale.set(m.scale.x * P.width, m.scale.y * P.height, m.scale.z * P.depth);
+      m.material = softMat(m.material);
+    } else if (g.type === 'CylinderGeometry') {
+      const P = g.parameters, kr = Math.max(k[0], k[2]);
+      let rt = P.radiusTop, rb = P.radiusBottom;
+      const minR = STYLE.minRod / 2 / kr;
+      if (rt > 0 && rb > 0 && Math.max(rt, rb) < minR && P.height * k[1] > STYLE.minRod * 4) { const f = minR / Math.max(rt, rb); rt *= f; rb *= f; }
+      const sides = STYLE.sides(Math.max(rt, rb) * kr);
+      if (sides !== P.radialSegments || rt !== P.radiusTop || rb !== P.radiusBottom)
+        // through the shared cache, so equal cylinders still batch into one call
+        m.geometry = (P.heightSegments === 1 && !P.openEnded && P.thetaStart === 0 && P.thetaLength === Math.PI * 2)
+          ? CylG(rt, rb, P.height, sides) : CylG(rt, rb, P.height, sides, P.heightSegments, P.openEnded, P.thetaStart, P.thetaLength);
+    }
+  }
+  return root;
+}
+// The props that styleProp runs on: every world prop. Wrapping the builders here
+// (function declarations are hoisted, so this runs before anything is built)
+// means callers need no change and a new prop only needs adding to this list.
+const STYLED_PROPS = ['makeDesk', 'makePlant', 'makeCrate', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCeilingFan', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makeRGBDesk', 'makePhoneBooth', 'makeReceptionDesk', 'makeSolarPanel', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makeCampusBuilding', 'makePavilion', 'makeSculpture', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeCanopy', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBoomGate', 'makeBankerBoxes', 'makeEvictedDesk', 'makeCityTower', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeStockStack', 'makeMezzanine', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makeStartupDesks', 'makePhoneBooths', 'makeBreakout', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
+for (const n of STYLED_PROPS) {
+  const f = window[n];
+  window[n] = function () { return styleProp(f.apply(this, arguments)); };
 }
 // Prop builders. Use these instead of hand-made geometry so the style rules come
 // for free: part.box is the soft box, part.flat a plain box for decals, panels,
@@ -3699,6 +3859,7 @@ function faceOver(x, cfg, expr, cx) {
 // a per-instance colour (InstancedMesh.instanceColor), so a stand of mixed
 // people still costs one draw per body part.
 function tagSkin(g, cfg) {
+  g.userData.person = true;   // styleProp leaves people alone: they are the reference look
   const skin = cfg.skin || DEFAULT_SKIN, sm = lam(skin), fm = faceMat(cfg);
   g.traverse(o => {
     if (!o.isMesh) return;
@@ -4266,6 +4427,7 @@ function buildRider(cfg, lod) {
   g.add(upper);
   g.userData.upper = upper;
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.userData.person = true;
   if (lod) tagSkin(g, cfg);
   return g;
 }
@@ -5104,7 +5266,7 @@ function softToReal(mesh, root) {
   _sbM.copy(root.matrixWorld).invert().multiply(mesh.matrixWorld).decompose(_sbP, _sbQ, _sbS);
   const kx = _sbS.x / mesh.scale.x, ky = _sbS.y / mesh.scale.y, kz = _sbS.z / mesh.scale.z;   // scale from the parents
   const w = Math.abs(_sbS.x), h = Math.abs(_sbS.y), d = Math.abs(_sbS.z);
-  mesh.geometry = BevG(w, h, d, softRadius(w, h, d));
+  mesh.geometry = softBoxReal(w, h, d);
   mesh.scale.set(Math.sign(mesh.scale.x) / Math.abs(kx), Math.sign(mesh.scale.y) / Math.abs(ky), Math.sign(mesh.scale.z) / Math.abs(kz));
   if (mesh.material.userData.softOf) mesh.material = mesh.material.userData.softOf;
   mesh.updateMatrixWorld(true);
@@ -7379,11 +7541,13 @@ function makePoster(lines) {
 }
 function makePingPong() {
   const g = new THREE.Group();
-  const top = new THREE.Mesh(BoxG(2.8, 0.12, 1.5), lam(0x1f6f4a)); top.position.y = 0.9; g.add(top);
-  const mid = new THREE.Mesh(BoxG(2.8, 0.02, 0.04), lam(0xffffff)); mid.position.y = 0.97; g.add(mid);
-  const net = new THREE.Mesh(BoxG(0.04, 0.24, 1.5), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 })); net.position.y = 1.05; g.add(net);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const leg = new THREE.Mesh(BoxG(0.1, 0.9, 0.1), metal(0x2b2e34)); leg.position.set(sx * 1.3, 0.45, sz * 0.65); g.add(leg); }
-  for (const sx of [-1, 1]) { const pad = new THREE.Mesh(CylG(0.22, 0.22, 0.04, 12), lam(0xb03030)); pad.rotation.x = Math.PI / 2; pad.position.set(sx * 1.1, 0.98, 0.5 * sx); g.add(pad); }
+  // Top at 0.76 m, the regulation height, at STYLE.unitsPerM.
+  const T = 1.38;
+  const top = new THREE.Mesh(BoxG(2.8, 0.12, 1.5), lam(0x1f6f4a)); top.position.y = T; g.add(top);
+  const mid = new THREE.Mesh(BoxG(2.8, 0.02, 0.04), lam(0xffffff)); mid.position.y = T + 0.07; g.add(mid);
+  const net = new THREE.Mesh(BoxG(0.04, 0.24, 1.5), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 })); net.position.y = T + 0.15; g.add(net);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const leg = new THREE.Mesh(BoxG(0.1, T, 0.1), metal(0x2b2e34)); leg.position.set(sx * 1.3, T / 2, sz * 0.65); g.add(leg); }
+  for (const sx of [-1, 1]) { const pad = new THREE.Mesh(CylG(0.22, 0.22, 0.04, 12), lam(0xb03030)); pad.rotation.x = Math.PI / 2; pad.position.set(sx * 1.1, T + 0.08, 0.5 * sx); g.add(pad); }
   g.userData.radius = 1.8; return g;
 }
 function makeArcade() {
@@ -7405,7 +7569,9 @@ function makeArcade() {
   });
   const marquee = boxM(1.04, 0.36, 0.24, glowMat(0xff4fa3, 1)); marquee.position.set(0, 2.28, 0.25); g.add(marquee);
   const coin = boxM(0.3, 0.2, 0.03, lam(0x111114)); coin.position.set(0, 0.6, 0.46); g.add(coin);
-  g.userData.radius = 0.8;
+  // Built at 1.3 m; a real cabinet stands about 1.75 m (STYLE.unitsPerM).
+  g.scale.setScalar(1.35);
+  g.userData.radius = 1.05;
   return g;
 }
 function makeBeanBag(hex) {
@@ -7663,11 +7829,12 @@ function makeBench() {
   const g = new THREE.Group();
   for (let k = 0; k < 4; k++) {
     const slat = new THREE.Mesh(BoxG(2.6, 0.09, 0.24), wood(0xb2854e));
-    slat.position.set(0, 0.62, -0.36 + k * 0.24); g.add(slat);
+    slat.position.set(0, 0.84, -0.36 + k * 0.24); g.add(slat);
   }
+  // Seat about 0.47 m up, a real bench height at STYLE.unitsPerM.
   for (const sx of [-1, 1]) {
-    const leg = new THREE.Mesh(BoxG(0.14, 0.6, 1.0), lam(0xbdb8ae));
-    leg.position.set(sx * 1.1, 0.3, 0); g.add(leg);
+    const leg = new THREE.Mesh(BoxG(0.14, 0.82, 1.0), lam(0xbdb8ae));
+    leg.position.set(sx * 1.1, 0.41, 0); g.add(leg);
   }
   g.userData.radius = 1.4; return g;
 }

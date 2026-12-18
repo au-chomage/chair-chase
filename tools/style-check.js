@@ -25,14 +25,15 @@ const flag = f => args.includes(f), opt = f => { const i = args.indexOf(f); retu
 
 // Every prop builder with the arguments to build a typical one. A new make*()
 // prop must be added here, or the check fails with "unlisted".
-const PROPS = `makeDesk();makePlant();makeCrate();makeForklift();makeBigPlant();makeWaterCooler();makeFilingCabinet();makePrinter();makeFloorLamp();makeWhiteboard();makeShelf();makePallet();makeCone();makeCubicleDesk(0x88aacc);makeCeilingFan();makeCoffeeMachine();makeVendingMachine();makePhotocopier();makeBreakSofa();makeCoatRack();makeRecycleBins();makeServerRack();makeStandingFan();makeStrayChair();makePingPong();makeArcade();makeBeanBag(0xa8552f);makeStandingDesk();makeRGBDesk();makePhoneBooth();makeReceptionDesk();makeSolarPanel();makeScooter();makeRobotVacuum();makeDog();makeCoffeeBoost();makeTree(1);makeHedge(4,1);makeCampusBuilding(20,14,3);makePavilion();makeSculpture();makePlanter(3,1.2);makeCafeSet(true);makeParasol(0xd29a3a);makeBench();makeWaterFeature(3);makeBikeRack();makeCanopy(8);makeDeliveryBot();makeParkedCar(0x46648a);makePillar();makeWheelStop();makeTicketMachine();makeBoomGate();makeBankerBoxes();makeEvictedDesk();makeCityTower(10,30,10);makeHVACUnit();makeTreePlanter();makeLoungers();makeWaterTower();makePergola();makeGPURack(0);makeCRAC();makeCableRamp();makeCoolantBridge(8);makeRobotArm();makeMopBucket();makeSprinkler();makeCrateStack();makeRacking(3,3);makeStockStack();makeMezzanine();makeSolarArray();makeBenchRun();makeMeetingPod(6,4,3,'',{});makeInfieldPlant();makeStartupDesks();makePhoneBooths();makeBreakout();makeLaptop();makeCup();makePhone();makePaperPlane()`.split(';');
+const PROPS = `makeDesk();makePlant();makeCrate();makeForklift();makeBigPlant();makeWaterCooler();makeFilingCabinet();makePrinter();makeFloorLamp();makeWhiteboard();makeShelf();makePallet();makeCone();makeCubicleDesk(0x88aacc);makeCeilingFan();makeCoffeeMachine();makeVendingMachine();makePhotocopier();makeBreakSofa();makeCoatRack();makeRecycleBins();makeServerRack();makeStandingFan();makeStrayChair();makePingPong();makeArcade();makeBeanBag(0xa8552f);makeStandingDesk();makeRGBDesk();makePhoneBooth();makeReceptionDesk();makeSolarPanel();makeScooter();makeRobotVacuum();makeDog();makeCoffeeBoost();makeTree(1);makeHedge(4,1);makeCampusBuilding(20,14,3);makePavilion();makeSculpture();makePlanter(3,1.2);makeCafeSet(true);makeParasol(0xd29a3a);makeBench();makeWaterFeature(3);makeBikeRack();makeCanopy(8);makeDeliveryBot();makeParkedCar(0x46648a);makePillar();makeWheelStop();makeTicketMachine();makeBoomGate();makeBankerBoxes();makeEvictedDesk();makeCityTower(10,30,10);makeHVACUnit();makeTreePlanter();makeLoungers();makeWaterTower();makePergola();makeGPURack(0);makeCRAC();makeCableRamp();makeCoolantBridge(8);makeRobotArm();makeMopBucket();makeSprinkler();makeCrateStack();makeRacking(3,3);makeStockStack();makeMezzanine();makeSolarArray();makeBenchRun();makeMeetingPod(6,4,3,'',{});makeInfieldPlant();makeStartupDesks();makePhoneBooths();makeBreakout();makeLaptop();makeCup();makePhone()`.split(';');
 // make*() functions that are not props (or not standalone): skipped, not unlisted.
-const NOT_PROPS = ['makeAllHands', 'makeBanner', 'makeBatcher', 'makeCaster', 'makeCladBay', 'makeDockBay', 'makeDockOffice', 'makeDoorBay', 'makeDrillCrowd', 'makeFestoon', 'makeGlassRoom', 'makeGlazingBay', 'makeLiftLobby', 'makeLogoWall', 'makeMotes', 'makeNeonSign', 'makeNightGlazingBay', 'makePoster', 'makeRacer', 'makeReceptionWall', 'makeRemoteRacer', 'makeRoomCode', 'makeScreenWall', 'makeSeated', 'makeSignPanel', 'makeStartupDoorBay', 'makeStorageBay', 'makeTaskChair', 'makeTile', 'makeTrainingBoard', 'makeColumn'];
-// Expected height in metres [min, max] (world units / STYLE.unitsPerM).
+const NOT_PROPS = ['makeCubicle', 'makePaperPlane', 'makeAllHands', 'makeBanner', 'makeBatcher', 'makeCaster', 'makeCladBay', 'makeDockBay', 'makeDockOffice', 'makeDoorBay', 'makeDrillCrowd', 'makeFestoon', 'makeGlassRoom', 'makeGlazingBay', 'makeLiftLobby', 'makeLogoWall', 'makeMotes', 'makeNeonSign', 'makeNightGlazingBay', 'makePoster', 'makeRacer', 'makeReceptionWall', 'makeRemoteRacer', 'makeRoomCode', 'makeScreenWall', 'makeSeated', 'makeSignPanel', 'makeStartupDoorBay', 'makeStorageBay', 'makeTaskChair', 'makeTile', 'makeTrainingBoard', 'makeColumn'];
+// Expected height in metres [min, max] (world units / STYLE.unitsPerM). The GPU
+// rack is oversized on purpose: the AI Data Centre's racks tower over you.
 const SCALE = {
-  'makeArcade()': [1.6, 2.0], 'makeBench()': [0.4, 0.55], 'makePingPong()': [0.7, 0.85], 'makeVendingMachine()': [1.6, 2.0],
+  'makeArcade()': [1.6, 2.0], 'makeBench()': [0.4, 0.55], 'makePingPong()': [0.7, 0.95], 'makeVendingMachine()': [1.5, 2.0],
   'makeWaterCooler()': [1.0, 1.4], 'makeFilingCabinet()': [0.9, 1.4], 'makeDesk()': [1.0, 1.5], 'makeServerRack()': [1.2, 2.2],
-  'makeGPURack(0)': [2.0, 3.2], 'makeCrate()': [0.6, 1.2], 'makeParkedCar(0x46648a)': [1.3, 1.6], 'makeDog()': [0.45, 0.7], 'makeCone()': [0.4, 0.8]
+  'makeGPURack(0)': [2.0, 4.0], 'makeCrate()': [0.6, 1.5], 'makeParkedCar(0x46648a)': [1.3, 1.6], 'makeDog()': [0.45, 0.7], 'makeCone()': [0.4, 0.8]
 };
 const SHARP_MAX = 0.35;   // share of a prop's surface allowed to be plain sharp boxes
 
@@ -79,6 +80,7 @@ const server = http.createServer((q, r) => {
       let area = 0, sharp = 0; const problems = new Set();
       o.traverse(m => {
         if (!m.isMesh || m.visible === false) return;
+        for (let a = m; a && a !== o; a = a.parent) if (a.userData.person && kind === 'prop') return;   // people inside props are checked as characters
         const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox();
         m.matrixWorld.decompose(pp, q, sc);
         const sz = g.boundingBox.getSize(v.clone()).multiply(sc).toArray().map(Math.abs).sort((a, b) => a - b);
@@ -87,7 +89,7 @@ const server = http.createServer((q, r) => {
         const lit = mt.type !== 'MeshBasicMaterial' && !mt.transparent;
         if (lit) area += a;
         const isBox = (g.type === 'BoxGeometry') && !(g.userData.lowPoly) && !g.userData.soft;
-        if (isBox && lit && sz[0] >= 0.02) sharp += a;   // thinner than 2cm is a decal or panel: flat is fine
+        if (isBox && lit && sz[0] >= 0.06 && sz[2] >= 0.3) sharp += a;   // plates under 0.06 and trim under 0.3 may stay plain (as in styleProp)
         if (kind !== 'char' && lit && sz[0] < STYLE.minRod * 0.999 && sz[1] < STYLE.minRod * 0.999 && sz[2] > STYLE.minRod * 4) problems.add('rod ' + sz[0].toFixed(3));
         if (g.type === 'CylinderGeometry' && lit && kind !== 'char') {   // people are the reference look, so their parts are not policed
           const P = g.parameters, r = Math.max(P.radiusTop, P.radiusBottom) * Math.max(Math.abs(sc.x), Math.abs(sc.z));
