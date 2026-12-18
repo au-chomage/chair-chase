@@ -40,6 +40,19 @@ actions, honey for highlights, the cream label-tape titles.
   `node tools/style-check.js --fix-ui`.
 - **Corners** are `var(--r-xs)` 2px, `var(--r-s)` 4px, `var(--r-m)` 7px or
   `var(--r-l)` 10px, or `50%` for round things.
+- **Toy depth.** Buttons and cards are chunky pieces: a light top lip, an edge
+  of their own darker colour underneath (`--clay-deep` under terracotta, `--soot`
+  under charcoal) and a soft drop below that. The edge is `var(--depth)` 5px,
+  `--depth-hover` 7px when lifted, `--depth-press` 2px when pressed, and
+  `--card-depth` 4px under cards and sheets. A new button gets it by being a
+  `button.go` (`.alt` for the charcoal one). Any hard-edged shadow (`0 Npx 0`) must
+  use these tokens.
+- **Icons** are 24-unit SVGs drawn in `currentColor` with one stroke,
+  `--icon-stroke` (2.6), and round caps and joins. Filled glyphs get a thin
+  `--icon-round` outline so their corners are soft; filled bars get rounded
+  corners instead. The stylesheet applies all of this, so a new icon only needs
+  `viewBox="0 0 24 24"` and `currentColor`. Never square or mitred ends. The share
+  sheet's app logos are other companies' marks and are left as drawn.
 - **Teal is for AI things** in the UI too (the Copilot's card and icon). Your own
   ability card has a honey edge, a rival's a red one. Only a token named `ai*` may
   be teal. Character ability colours are effect glows and keep their own tints.
@@ -90,4 +103,5 @@ node tools/style-check.js --fix-ui             # regenerate the UI palette copy 
 `tools/style-baseline.json` lists drift that already existed. The check fails only
 on problems that are not in it, so drift can only go down. A new `make*()` prop
 must be added to `PROPS` in the script. The interface has no baseline: any raw
-colour, off-token corner, stale palette copy or non-AI teal in the UI fails.
+colour, off-token corner or shadow edge, square icon end, stale palette copy or
+non-AI teal in the UI fails.
