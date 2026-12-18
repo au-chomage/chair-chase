@@ -11816,6 +11816,11 @@ function warmUpScene() {
     spawnDust(at.x, at.z, false); spawnDust(at.x, at.z, true); spawnDust(at.x, at.z, false, 0xffd34d);
     spawnBit(dustGeo, 0xffffff, at.x, 1, at.z, new THREE.Vector3(), 0.1);
     spawnShock(at.x, at.z, 0xffffff);
+    // The ability rigs' own shaders: the founder's shield and the ribbons
+    // (the takeover stream and the light trails share one).
+    const shell = makeShell(0xffd34d); shell.visible = true; shell.material.uniforms.uOp.value = 0.01;
+    shell.position.set(at.x, 0, at.z); scene.add(shell); zoo.push(shell);
+    const rib = takeRibbon(); rib.visible = true; scene.add(rib); zoo.push(rib);
     // Nothing has placed the camera yet, so none of them may be culled either.
     for (const p of particles.slice(nParticles)) zoo.push(p.m);
     for (const o of zoo) o.traverse(c => { c.frustumCulled = false; });
@@ -11828,11 +11833,10 @@ function warmUpScene() {
     for (let i = 0; i < saved.length; i += 3) { saved[i].visible = saved[i + 1]; saved[i].frustumCulled = saved[i + 2]; }
     for (const o of zoo) if (o.parent === scene) scene.remove(o);
     RayLook.markDirty();   // re-list the scene on the first real frame, without the stand-ins
-    // Removed but deliberately not disposed. three throws a shader away once no
-    // live material uses it, and particles dispose theirs as they die, so a gap
-    // between two bursts of dust meant compiling the dust shader again. These
-    // few stay alive and hold every effect shader for the whole session.
-    for (const p of particles.splice(nParticles)) scene.remove(p.m);
+    // Removed but deliberately not disposed: they go back to the effect pool,
+    // so their materials (and every effect shader) stay alive for the session
+    // and the first real burst of dust never waits on a compile.
+    for (const p of particles.splice(nParticles)) fxRelease(p.m);
   }
 }
 
@@ -11931,18 +11935,45 @@ function buildRaceNow() {
 }
 
 // ---------- particles ----------
+// Effect meshes come from a small pool instead of a fresh mesh and material per
+// puff: a busy pack was making and binning a few hundred materials a second,
+// and the collector catching up showed as a hitch right when an ability fired.
+// Released meshes keep their material (and so its shader) for the session.
+const fxPool = [[], []];               // [front-sided, double-sided]
+function fxMesh(geo, color, opacity, double) {
+  const pool = fxPool[double ? 1 : 0];
+  let m = pool.pop();
+  if (!m) m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    transparent: true, depthWrite: false, side: double ? THREE.DoubleSide : THREE.FrontSide }));
+  else { m.geometry = geo; m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); }
+  if (color && color.isColor) m.material.color.copy(color); else m.material.color.setHex(color);
+  m.material.opacity = opacity;
+  return m;
+}
+function fxRelease(m) {
+  scene.remove(m);
+  const pool = fxPool[m.material.side === THREE.DoubleSide ? 1 : 0];
+  if (pool.length < 400) pool.push(m); else m.material.dispose();
+}
+// Easing for effects: things arrive fast and settle, and fade out on a curve
+// rather than a straight line, so nothing pops or snaps off.
+const easeOut = k => 1 - (1 - k) * (1 - k) * (1 - k);
+const easeOutBack = k => { const c = 1.9, u = k - 1; return 1 + (c + 1) * u * u * u + c * u * u; };
+const clamp01 = k => k < 0 ? 0 : k > 1 ? 1 : k;
+
 const dustGeo = SphG(0.22, 6, 6);
-function spawnDust(x, z, cyan, tint) {
-  const m = new THREE.Mesh(dustGeo, new THREE.MeshBasicMaterial({
-    // boost trail is a deliberate emitter and blooms; kicked-up dust is not
-    color: tint ? new THREE.Color(tint).multiplyScalar(2.2)
-         : cyan ? new THREE.Color(0x7de8f0).multiplyScalar(2.6) : new THREE.Color(0xcfcac0),
-    transparent: true, opacity: 0.55, depthWrite: false
-  }));
-  m.position.set(x + (Math.random()-0.5)*1.1, 0.25, z + (Math.random()-0.5)*1.1);
-  m.scale.setScalar(0.75 + Math.random() * (cyan ? 0.9 : 0.55));
+const _dustCol = new THREE.Color();
+function spawnDust(x, z, cyan, tint, size, y) {
+  // boost trail is a deliberate emitter and blooms; kicked-up dust is not
+  const col = tint ? _dustCol.setHex(tint).multiplyScalar(2.2)
+            : cyan ? _dustCol.setHex(0x7de8f0).multiplyScalar(2.6) : _dustCol.setHex(0xcfcac0);
+  const m = fxMesh(dustGeo, col, 0, false);
+  const y0 = y == null ? 0.25 : y, j = y == null ? 1.1 : 0.2;
+  m.position.set(x + (Math.random()-0.5)*j, y0, z + (Math.random()-0.5)*j);
+  const s0 = (0.75 + Math.random() * (cyan ? 0.9 : 0.55)) * (size || 1);
+  m.scale.setScalar(s0);
   scene.add(m);
-  particles.push({ m, t: 0, life: 0.55 });
+  particles.push({ m, t: 0, life: 0.55, s0, y0 });
 }
 function updateParticles(dt) {
   for (let i = particles.length - 1; i >= 0; i--) {
@@ -11950,22 +11981,33 @@ function updateParticles(dt) {
     p.t += dt;
     const k = p.t / p.life;
     if (k >= 1) {
-      scene.remove(p.m); p.m.material.dispose();
+      fxRelease(p.m);
       particles.splice(i, 1); continue;
     }
-    if (p.shock) {                       // expanding ground ring
-      const sc = 1 + k * 5;
+    const u = 1 - k;
+    if (p.follow) p.m.position.set(p.follow.pos.x, 0.07, p.follow.pos.z);
+    if (p.shock) {                       // expanding ground ring: fast out, then drifts
+      const sc = 1 + easeOut(k) * (p.grow || 5);
       p.m.scale.set(sc, sc, sc);
-      p.m.material.opacity = 0.75 * (1 - k);
+      p.m.material.opacity = (p.op || 0.75) * u * u;
+    } else if (p.flash) {                // the soft glow a burst starts from
+      p.m.scale.setScalar(p.s0 * (0.6 + easeOut(k) * 2.4));
+      p.m.material.opacity = p.op * u * u;
     } else if (p.v) {                    // directional debris: pixels, sparks, splash
+      // Air drag, so a burst flies out hard and then hangs, instead of coasting
+      // at one speed until it vanishes.
+      if (p.drag) p.v.multiplyScalar(Math.exp(-p.drag * dt));
       p.m.position.addScaledVector(p.v, dt);
       if (p.grav) p.v.y -= p.grav * dt;
       if (p.spin) { p.m.rotation.x += p.spin * dt; p.m.rotation.y += p.spin * 1.4 * dt; }
-      p.m.material.opacity = 0.95 * (1 - k);
-    } else {                             // the original rising puff
-      p.m.scale.setScalar(1 + k * 2.6);
-      p.m.position.y += dt * 1.4;
-      p.m.material.opacity = 0.55 * (1 - k);
+      const fin = clamp01(k * 14);       // a few frames to arrive, not a pop
+      p.m.scale.setScalar(p.s0 * (0.4 + 0.6 * fin) * (1 - 0.65 * k * k));
+      p.m.material.opacity = 0.95 * fin * (1 - k * k);
+    } else {                             // the original rising puff, eased
+      const e = 1 - u * u;
+      p.m.scale.setScalar((p.s0 || 1) * (1 + e * 2.6));
+      p.m.position.y = (p.y0 || 0.25) + e * 0.8;
+      p.m.material.opacity = 0.55 * clamp01(k * 9) * Math.pow(u, 1.5);
     }
   }
 }
@@ -13166,6 +13208,7 @@ function bpKick(r) {
   r.bpKicks = (r.bpKicks || 0) + 1;
   // Slides peeling off behind her and a ring on the floor: a corner signed off.
   spawnShock(r.pos.x, r.pos.z, tint);
+  spawnFlash(r.pos.x, 1.2, r.pos.z, tint, 2);
   const bx = -Math.sin(r.dir), bz = -Math.cos(r.dir);
   for (let k = 0; k < 6; k++) {
     spawnBit(pixGeo(), k & 1 ? tint : 0xf4f2ea, r.pos.x + bx, 1.2 + Math.random() * 0.8, r.pos.z + bz,
@@ -13599,15 +13642,30 @@ function calTex() {                        // the Mandatory Meeting invite
   return (_calTex = new THREE.CanvasTexture(c));
 }
 
-function spawnBit(geo, color, x, y, z, vel, life, grav, spin) {
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false }));
-  m.position.set(x, y, z); scene.add(m);
-  particles.push({ m, t: 0, life, v: vel, grav: grav || 0, spin: spin || 0 });
+function spawnBit(geo, color, x, y, z, vel, life, grav, spin, drag) {
+  const m = fxMesh(geo, color, 0, false);
+  m.position.set(x, y, z); m.scale.setScalar(0.4); scene.add(m);
+  particles.push({ m, t: 0, life, v: vel, grav: grav || 0, spin: spin || 0, drag: drag == null ? 1.4 : drag, s0: 1 });
 }
-function spawnShock(x, z, color) {
-  const m = new THREE.Mesh(shockGeo(), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+function spawnShock(x, z, color, op, grow, life) {
+  const m = fxMesh(shockGeo(), color, op || 0.75, true);
   m.rotation.x = -Math.PI / 2; m.position.set(x, 0.08, z); scene.add(m);
-  particles.push({ m, t: 0, life: 0.5, shock: true });
+  particles.push({ m, t: 0, life: life || 0.5, shock: true, op: op || 0.75, grow: grow || 5 });
+}
+// An aura's reach: a thin ring that sweeps out from the racer to the edge of
+// what the ability touches, riding along with them.
+let _pingGeo;
+function spawnPing(r, color, radius, op) {
+  const m = fxMesh(_pingGeo || (_pingGeo = new THREE.RingGeometry(0.94, 1.0, 72)), color, op, true);
+  m.rotation.x = -Math.PI / 2; m.position.set(r.pos.x, 0.07, r.pos.z); scene.add(m);
+  particles.push({ m, t: 0, life: 0.95, shock: true, op, grow: radius - 1, follow: r });
+}
+// A soft glow where an ability goes off. It blooms in the post pass, so the
+// burst reads as light rather than a handful of cubes.
+function spawnFlash(x, y, z, color, size) {
+  const m = fxMesh(dustGeo, _dustCol.setHex(color).multiplyScalar(2.4), 0.5, false);
+  m.position.set(x, y, z); m.scale.setScalar(size || 3); scene.add(m);
+  particles.push({ m, t: 0, life: 0.32, flash: true, s0: size || 3, op: 0.5 });
 }
 
 // ---------- the Chair of Thrones ----------
@@ -13642,6 +13700,13 @@ function abilityRig(r) {
   rig.ring = new THREE.Mesh(auraGeo(), new THREE.MeshBasicMaterial({
     color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
   rig.ring.rotation.x = -Math.PI / 2; rig.ring.visible = false; scene.add(rig.ring);
+  // A second ring that keeps rippling outwards off the first while it lasts.
+  rig.pulse = new THREE.Mesh(auraGeo(), new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  rig.pulse.rotation.x = -Math.PI / 2; rig.pulse.visible = false; scene.add(rig.pulse);
+  // k eases 0 -> 1 when the ability starts and back to 0 after it ends; every
+  // part of the rig grows, fades and settles off it, so nothing pops.
+  rig.k = 0; rig.on = false; rig.props = [];
 
   rig.plate = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 0.62), new THREE.MeshBasicMaterial({
     transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
@@ -13650,21 +13715,42 @@ function abilityRig(r) {
 
   if (r.charKey === 'intern') {
     const cup = makeCup(); cup.scale.setScalar(1.4); cup.position.set(0.6, 1.95, 0.3);
-    cup.visible = false; r.mesh.add(cup); rig.cup = cup;
+    cup.visible = false; r.mesh.add(cup); rig.cup = cup; rig.props.push([cup, 1.4, 0]);
+    // Two light trails off the back casters, coffee-hot.
+    rig.trails = [makeTrail(0xe0913f, 'streak', 0.32, 0.16, -0.62, 0.38, 0.75),
+                  makeTrail(0xe0913f, 'streak', 0.32, 0.16, 0.62, 0.38, 0.75)];
+    rig.steamT = 0;
   } else if (r.charKey === 'founder') {
     const w = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.075, 8, 26),
       new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.9, depthWrite: false }));
-    w.rotation.x = Math.PI / 2; w.position.y = 0.4; w.visible = false; r.mesh.add(w); rig.wheelRing = w;
+    w.rotation.x = Math.PI / 2; w.position.y = 0.4; w.visible = false; r.mesh.add(w); rig.wheelRing = w; rig.props.push([w, 1, 0.05]);
+    rig.shell = makeShell(0xffd34d); r.mesh.add(rig.shell); rig.props.push([rig.shell, 1, 0.12]);
+    // Three coins in orbit round the shield.
+    rig.coins = [];
+    const cg = new THREE.CylinderGeometry(0.2, 0.2, 0.05, 14), cm = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0xffd34d).multiplyScalar(1.5), transparent: true, depthWrite: false });
+    for (let q = 0; q < 3; q++) {
+      const c = new THREE.Mesh(cg, cm); c.visible = false; r.mesh.add(c); rig.coins.push(c); rig.props.push([c, 1, 0.2 + q * 0.12]);
+    }
   } else if (r.charKey === 'manager') {
     const card = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9),
       new THREE.MeshBasicMaterial({ map: calTex(), transparent: true, depthWrite: false }));
-    card.position.set(0, 3.35, 0); card.visible = false; r.mesh.add(card); rig.card = card;
+    card.position.set(0, 3.35, 0); card.visible = false; r.mesh.add(card); rig.card = card; rig.props.push([card, 1, 0.1]);
   } else if (r.charKey === 'ceo') {
-    // A gold line from her to whoever she is taking over.
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 1), new THREE.MeshBasicMaterial({
-      color: 0xffcf3f, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
-    beam.renderOrder = 7;
-    beam.visible = false; scene.add(beam); rig.beam = beam;
+    // A stream of gold arcing from whoever she is taking over back to her: a
+    // camera-facing ribbon rebuilt along a curve each frame, its streaks
+    // flowing towards her, with a few beads of stolen speed riding it home.
+    rig.beam = takeRibbon(); scene.add(rig.beam);
+    rig.beads = [];
+    for (let q = 0; q < 4; q++) {
+      const bd = new THREE.Mesh(dustGeo, new THREE.MeshBasicMaterial({
+        color: new THREE.Color(0xffe08a).multiplyScalar(2.4), transparent: true, opacity: 0, depthWrite: false, fog: false }));
+      bd.renderOrder = 7; bd.visible = false; bd.frustumCulled = false; scene.add(bd); rig.beads.push(bd);
+    }
+    rig.beamL = 0; rig.beamEnd = new THREE.Vector3(); rig.beamHad = false;
+  } else if (r.charKey === 'freelancer') {
+    // An afterimage: a mint curtain left hanging where she just was.
+    rig.trails = [makeTrail(0x7fd1a8, 'wall', 0.1, 2.7, 0, 0.5, 0.4)];
   } else if (r.charKey === 'consultant') {
     // The racing line, dotted on the floor ahead of her.
     const dg = new THREE.CircleGeometry(0.62, 16), dm = new THREE.MeshBasicMaterial({
@@ -13674,6 +13760,7 @@ function abilityRig(r) {
       const d = new THREE.Mesh(dg, dm); d.rotation.x = -Math.PI / 2; d.visible = false;
       d.renderOrder = 2; scene.add(d); rig.dots.push(d);
     }
+    rig.lineOn = 0;
   }
   r.rig = rig; return rig;
 }
@@ -13684,17 +13771,28 @@ function abilityRig(r) {
 function setGhost(r, on) {
   if (!r.mesh || !!r.ghosted === on) return;
   r.ghosted = on;
+  if (on) r.ghostMats = [];
   r.mesh.traverse(o => {
     if (!o.isMesh) return;
     if (on) {
       const m = o.material;
       if (!m.userData._ghost) {
-        const g = m.clone(); g.transparent = true; g.opacity = 0.35; g.depthWrite = false;
+        const g = m.clone(); g.transparent = true; g.opacity = 1; g.depthWrite = false;
         g.userData = {}; m.userData._ghost = g;
       }
       o.userData._solid = m; o.material = m.userData._ghost;
+      if (!r.ghostMats.includes(m.userData._ghost)) r.ghostMats.push(m.userData._ghost);
     } else if (o.userData._solid) { o.material = o.userData._solid; o.userData._solid = null; }
   });
+  if (!on) r.ghostMats = null;
+}
+// She fades out of the room and back in rather than flicking: the see-through
+// copies follow the rig's ease, and the solid materials go back only once
+// she is fully there again.
+function fadeGhost(r, k) {
+  if (!r.ghostMats) return;
+  const op = 1 - 0.65 * k;
+  for (const g of r.ghostMats) g.opacity = op;
 }
 
 // Each character throws something different, not the same puff recoloured.
@@ -13749,6 +13847,8 @@ function abilityBurst(r, a) {
     }
   }
   for (let k = 0; k < 7; k++) spawnDust(p.x, p.z, false, a.tint);
+  spawnFlash(p.x, 1.3, p.z, a.tint, 2.6);
+  spawnShock(p.x, p.z, a.tint, 0.5, 7, 0.7);
 }
 
 // ---------- ability feedback ----------
@@ -14008,12 +14108,13 @@ function useAbility(r) {
   r.abilityT = a.dur;
   r.abilityCd = ABILITY_CD;
   r.bpKicks = 0;
+  r._trX = null; r._trAcc = 0.9; r._pxAcc = 0; r._tkAcc = 0;
   const rig = abilityRig(r);
   rig.ring.material.color.setHex(a.tint);
-  rig.ring.visible = true;
-  if (rig.cup) rig.cup.visible = true;
-  if (rig.wheelRing) rig.wheelRing.visible = true;
-  if (rig.card) rig.card.visible = true;
+  rig.pulse.material.color.setHex(a.tint);
+  rig.ring.visible = rig.pulse.visible = true;
+  for (const [o] of rig.props) o.visible = true;
+  rig.on = true;
   if (a.ghost) setGhost(r, true);
   abilityBurst(r, a);
   if (r.isPlayer) {
@@ -14024,72 +14125,331 @@ function useAbility(r) {
     rig.plate.material.map = plateTex(a);
     rig.plate.material.needsUpdate = true;
     rig.plate.visible = true;
-    rig.plateT = 2.0;
+    rig.plateT = PLATE_T;
   }
 }
 
 const _beamA = new THREE.Vector3(), _beamB = new THREE.Vector3();
+const _dotOn = new THREE.Color(0xc58ad6), _dotFlash = new THREE.Color(0xf4f2ea);
+// ---------- Hostile Takeover's stream ----------
+const TAKE_SEG = 28;
+let _takeTex = null;
+function takeTex() {
+  if (_takeTex) return _takeTex;
+  // Across the ribbon: a hot core and a soft halo. Along it: brighter streaks
+  // that the scrolling turns into a current.
+  const W = 256, H = 64, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), img = x.createImageData(W, H), d = img.data;
+  for (let py = 0; py < H; py++) {
+    const v = Math.abs((py + 0.5) / H - 0.5) * 2;                    // 0 middle -> 1 edge
+    const core = Math.exp(-((v / 0.16) ** 2)), halo = Math.exp(-((v / 0.55) ** 2));
+    for (let px = 0; px < W; px++) {
+      const u = px / W;
+      // two streaks a tile, soft-headed and long-tailed, pointing at her
+      const s1 = (u * 2) % 1, streak = Math.pow(1 - s1, 3) * Math.exp(-((v / 0.32) ** 2));
+      const a = Math.min(1, core * 0.85 + halo * 0.32 + streak * 0.9);
+      const o = (py * W + px) * 4, w = Math.min(1, core + streak * 0.6);
+      d[o] = 255; d[o + 1] = 210 + 45 * w; d[o + 2] = 120 + 135 * w; d[o + 3] = a * 255;
+    }
+  }
+  x.putImageData(img, 0, 0);
+  _takeTex = new THREE.CanvasTexture(c);
+  _takeTex.wrapS = THREE.RepeatWrapping;
+  return _takeTex;
+}
+function takeRibbon() {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((TAKE_SEG + 1) * 2 * 3), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((TAKE_SEG + 1) * 2 * 2), 2));
+  const idx = [];
+  for (let k = 0; k < TAKE_SEG; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+    map: takeTex(), color: new THREE.Color(0xffcf3f).multiplyScalar(1.7), transparent: true,
+    depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  m.renderOrder = 7; m.visible = false; m.frustumCulled = false;
+  return m;
+}
+// The arc: up and over from her to the mark, the bow growing with distance
+// and swaying a little, so it reads as something alive rather than a rod.
+const _tc = new THREE.Vector3(), _tp = new THREE.Vector3(), _tq = new THREE.Vector3(), _tv = new THREE.Vector3();
+function takeCurve(A, B, u, out, sway) {
+  const len = Math.hypot(B.x - A.x, B.z - A.z);
+  _tc.set((A.x + B.x) / 2, (A.y + B.y) / 2 + 1.2 + len * 0.12, (A.z + B.z) / 2);
+  if (sway) { _tc.x += Math.sin(elapsed * 2.3) * 0.5; _tc.y += Math.sin(elapsed * 3.1) * 0.35; }
+  const iu = 1 - u;
+  out.set(iu * iu * A.x + 2 * iu * u * _tc.x + u * u * B.x,
+          iu * iu * A.y + 2 * iu * u * _tc.y + u * u * B.y,
+          iu * iu * A.z + 2 * iu * u * _tc.z + u * u * B.z);
+  return out;
+}
+function updateTakeRibbon(m, A, B, reach, op) {
+  const pos = m.geometry.attributes.position.array, uv = m.geometry.attributes.uv.array;
+  const len = A.distanceTo(B), tile = 3.2;
+  for (let k = 0; k <= TAKE_SEG; k++) {
+    const s = k / TAKE_SEG, u = s * reach;
+    takeCurve(A, B, u, _tp, true);
+    takeCurve(A, B, Math.min(1, u + 0.01), _tq, true).sub(_tp);      // tangent
+    _tv.subVectors(camera.position, _tp);
+    _tq.cross(_tv).normalize();                                       // across, facing the camera
+    // Thicker at her end, tapering to the mark, soft caps, and a swell that
+    // runs along it towards her.
+    const cap = Math.min(1, s / 0.08, (1 - s) / 0.1 + 0.25);
+    const w = (0.55 + 0.4 * (1 - s)) * cap * (1 + 0.18 * Math.sin(elapsed * 9 + s * 12));
+    const o = k * 6;
+    pos[o] = _tp.x + _tq.x * w; pos[o + 1] = _tp.y + _tq.y * w; pos[o + 2] = _tp.z + _tq.z * w;
+    pos[o + 3] = _tp.x - _tq.x * w; pos[o + 4] = _tp.y - _tq.y * w; pos[o + 5] = _tp.z - _tq.z * w;
+    const tu = u * len / tile;
+    uv[k * 4] = tu; uv[k * 4 + 1] = 0; uv[k * 4 + 2] = tu; uv[k * 4 + 3] = 1;
+  }
+  m.geometry.attributes.position.needsUpdate = true;
+  m.geometry.attributes.uv.needsUpdate = true;
+  m.material.map.offset.x = (elapsed * 1.6) % 1;   // the current runs towards her
+  m.material.opacity = op;
+}
+
+// ---------- ribbon trails ----------
+// A strip that follows a racer: each frame adds a point at the chair and every
+// point ages out over `life` seconds, so when the ability ends the trail
+// drains away behind them instead of vanishing. 'wall' stands up from the
+// floor (an afterimage), 'streak' lies flat at a height (a light trail).
+const TRAIL_N = 30;
+let _trailTex = null;
+function trailTex() {
+  if (_trailTex) return _trailTex;
+  const W = 128, H = 32, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), img = x.createImageData(W, H), d = img.data;
+  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+    const u = px / (W - 1), v = (py + 0.5) / H;
+    const along = Math.pow(1 - u, 1.6) * Math.min(1, u * 14 + 0.35);   // bright just behind, fading to the tail
+    const across = Math.sin(v * Math.PI);                               // soft edges
+    const o = (py * W + px) * 4;
+    d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = along * across * 255;
+  }
+  x.putImageData(img, 0, 0);
+  return (_trailTex = new THREE.CanvasTexture(c));
+}
+function makeTrail(color, kind, a, b, off, life, op) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 6), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 4), 2));
+  const idx = [];
+  for (let k = 0; k < TRAIL_N - 1; k++) { const q = k * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+  g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: trailTex(),
+    color: new THREE.Color(color).multiplyScalar(1.8), transparent: true, opacity: 0,
+    depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  m.frustumCulled = false; m.visible = false; m.renderOrder = 3; scene.add(m);
+  return { mesh: m, pts: [], kind, a, b, off: off || 0, life, op };
+}
+function updateTrail(tr, r, emit, dt) {
+  const pts = tr.pts;
+  for (const q of pts) q.age += dt;
+  while (pts.length && pts[pts.length - 1].age > tr.life) pts.pop();
+  if (emit) {
+    const sx = Math.cos(r.heading) * tr.off, sz = -Math.sin(r.heading) * tr.off;
+    const bx = r.pos.x - Math.sin(r.heading) * 0.6 + sx, bz = r.pos.z - Math.cos(r.heading) * 0.6 + sz;
+    pts.unshift({ x: bx, z: bz, age: 0 });
+    if (pts.length > TRAIL_N) pts.length = TRAIL_N;
+  }
+  const n = pts.length;
+  tr.mesh.visible = n >= 2;
+  if (n < 2) return;
+  const pos = tr.mesh.geometry.attributes.position.array, uv = tr.mesh.geometry.attributes.uv.array;
+  for (let k = 0; k < n; k++) {
+    const q = pts[k], o = k * 6, u = Math.min(1, q.age / tr.life);
+    if (tr.kind === 'wall') {
+      pos[o] = q.x; pos[o + 1] = tr.a; pos[o + 2] = q.z;
+      pos[o + 3] = q.x; pos[o + 4] = tr.b * (1 - 0.35 * u); pos[o + 5] = q.z;
+    } else {
+      const p0 = pts[Math.max(0, k - 1)], p1 = pts[Math.min(n - 1, k + 1)];
+      let dx = p1.x - p0.x, dz = p1.z - p0.z; const l = Math.hypot(dx, dz) || 1;
+      const w = tr.b * (1 - 0.6 * u);
+      dx = -dz / l * w; dz = (p1.x - p0.x) / l * w;
+      pos[o] = q.x + dx; pos[o + 1] = tr.a; pos[o + 2] = q.z + dz;
+      pos[o + 3] = q.x - dx; pos[o + 4] = tr.a; pos[o + 5] = q.z - dz;
+    }
+    uv[k * 4] = u; uv[k * 4 + 1] = 0; uv[k * 4 + 2] = u; uv[k * 4 + 3] = 1;
+  }
+  tr.mesh.geometry.setDrawRange(0, (n - 1) * 6);
+  tr.mesh.geometry.attributes.position.needsUpdate = true;
+  tr.mesh.geometry.attributes.uv.needsUpdate = true;
+  tr.mesh.material.opacity = tr.op;
+}
+
+// ---------- Series A Energy's shield ----------
+// A dome over the founder that is clear in the middle and glows at the rim
+// (brighter where you see it edge-on), so it reads as a force field, not a
+// tinted bowl. It flares when something hits it.
+function makeShell(tint) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(2.3, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.ShaderMaterial({
+      uniforms: { uCol: { value: new THREE.Color(tint).multiplyScalar(1.6) }, uOp: { value: 0 }, uT: { value: 0 } },
+      vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vY;\n' +
+        'void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vY = position.y; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 uCol; uniform float uOp; uniform float uT; varying vec3 vN; varying vec3 vV; varying float vY;\n' +
+        'void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);\n' +
+        ' float band = smoothstep(0.82, 1.0, sin(vY * 5.0 - uT * 4.0) * 0.5 + 0.5) * 0.35;\n' +
+        ' gl_FragColor = vec4(uCol, (f * 0.85 + band * f + 0.05) * uOp); }',
+      transparent: true, depthWrite: false, side: THREE.DoubleSide
+    }));
+  m.renderOrder = 6; m.visible = false; m.frustumCulled = false;
+  return m;
+}
+
+const PLATE_T = 2.0;                 // seconds a rival's name plate stays up
+const RIG_IN = 0.22, RIG_OUT = 0.38; // seconds the rig takes to grow in and fade out
+const _beamT = new THREE.Vector3();
 function updateRig(r, rig, dt) {
-  if (r.abilityT > 0) {
+  const live = r.abilityT > 0;
+  if (!live && rig.on) {
+    // Ending: a soft ripple goes out as the aura lets go.
+    rig.on = false;
+    const a = ABILITIES[r.charKey];
+    if (a && rig.ring.visible) spawnShock(r.pos.x, r.pos.z, a.tint, 0.32, 3.2, 0.45);
+  }
+  rig.k = clamp01(rig.k + (live ? dt / RIG_IN : -dt / RIG_OUT));
+  const k = rig.k;
+  if (rig.trails) for (const tr of rig.trails) updateTrail(tr, r, live, dt);
+  if (live) {
+    const a = ABILITIES[r.charKey];
+    // Aura abilities sweep a ring out to the edge of their reach, so you can
+    // see who is inside it.
+    if (a.aura && (rig.pingT = (rig.pingT || 0) - dt) <= 0) { rig.pingT = 0.85; spawnPing(r, a.tint, a.radius, 0.32); }
+    // Heavy Lifting: every few strides a thud of dust off the floor.
+    if (r.charKey === 'mover' && (rig.stompT = (rig.stompT || 0) - dt) <= 0) {
+      rig.stompT = 0.5;
+      spawnShock(r.pos.x, r.pos.z, 0xd8cfc0, 0.42, 3, 0.45);
+      for (let q = 0; q < 3; q++) spawnDust(r.pos.x, r.pos.z, false, null, 0.9);
+    }
+    // Coffee Run: steam curling off the cup.
+    if (rig.cup && (rig.steamT -= dt) <= 0) {
+      rig.steamT = 0.08;
+      rig.cup.getWorldPosition(_beamT);
+      spawnDust(_beamT.x, _beamT.z, false, null, 0.32, _beamT.y + 0.35);
+    }
+  } else rig.pingT = rig.stompT = 0;
+  if (k > 0) {
+    // Growing in, it springs a touch past full size; fading out it shrinks
+    // a little as it goes.
+    const kIn = live ? easeOutBack(k) : 0.85 + 0.15 * easeOut(k);
+    const fade = live ? clamp01(k * 1.6) : easeOut(k);
     rig.ring.position.set(r.pos.x, 0.06, r.pos.z);
-    rig.ring.material.opacity = 0.42 + Math.sin(elapsed * 9) * 0.18;
-    const sc = 1 + Math.sin(elapsed * 6) * 0.07;
+    // A slow, even breath rather than a fast flicker.
+    const br = Math.sin(elapsed * 4.2);
+    rig.ring.material.opacity = (0.46 + br * 0.08) * fade;
+    const sc = kIn * (1 + br * 0.04);
     rig.ring.scale.set(sc, sc, sc);
-    if (rig.card) rig.card.rotation.y = -r.mesh.rotation.y;   // keep the invite facing out
-    if (rig.wheelRing) rig.wheelRing.material.opacity = 0.5 + Math.sin(elapsed * 11) * 0.35;
-    if (rig.beam) {
-      const t = r.takeTarget;
-      rig.beam.visible = !!t;
-      if (t) {
-        // From above her head down to theirs, so it shows over her own chair
-        // from the chase camera.
-        _beamA.set(r.pos.x, 4.4, r.pos.z); _beamB.set(t.pos.x, 3.1, t.pos.z);
-        rig.beam.position.addVectors(_beamA, _beamB).multiplyScalar(0.5);
-        rig.beam.lookAt(_beamB);
-        rig.beam.scale.set(1 + Math.sin(elapsed * 14) * 0.3, 1, _beamA.distanceTo(_beamB));
+    // The ripple: leaves the ring every 0.7 s, widening and thinning out.
+    const ph = (elapsed / 0.7) % 1;
+    rig.pulse.position.set(r.pos.x, 0.05, r.pos.z);
+    const ps = kIn * (1 + easeOut(ph) * 1.5);
+    rig.pulse.scale.set(ps, ps, ps);
+    rig.pulse.material.opacity = 0.3 * (1 - ph) * (1 - ph) * fade;
+
+    // Props bolted to the chair pop in with a little overshoot, each a beat
+    // after the last, and shrink away at the end.
+    for (const [o, base, delay] of rig.props) {
+      const pk = live ? easeOutBack(clamp01((k - delay) / (1 - delay))) : easeOut(k);
+      o.scale.setScalar(base * Math.max(0.001, pk));
+    }
+    if (rig.card) {
+      rig.card.rotation.y = -r.mesh.rotation.y + Math.sin(elapsed * 2.4) * 0.12;   // keep the invite facing out, swaying
+      rig.card.position.y = 3.35 + Math.sin(elapsed * 3.1) * 0.08;
+    }
+    if (rig.wheelRing) {
+      rig.wheelRing.material.opacity = (0.62 + Math.sin(elapsed * 5) * 0.2) * fade;
+      rig.wheelRing.rotation.z += dt * 1.6;
+    }
+    if (r.ghostMats) fadeGhost(r, easeOut(k));
+    if (rig.shell) {
+      // Flares when something hits it, then settles.
+      const hit = Math.exp(-Math.max(0, elapsed - (r._fxHit || -9)) * 6);
+      rig.shell.material.uniforms.uOp.value = fade * (0.55 + 0.1 * Math.sin(elapsed * 3) + hit * 1.4);
+      rig.shell.material.uniforms.uT.value = elapsed;
+      for (let q = 0; q < rig.coins.length; q++) {
+        const c = rig.coins[q], an = elapsed * 2.2 + q * 2.094;
+        c.position.set(Math.cos(an) * 1.8, 1.3 + Math.sin(elapsed * 3 + q * 2) * 0.3, Math.sin(an) * 1.8);
+        c.rotation.set(Math.PI / 2, 0, an * 2);
       }
+    }
+
+    if (rig.beam) {
+      const t = live ? r.takeTarget : null;
+      // It shoots out from her to the mark, and its far end glides when the
+      // mark changes instead of jumping.
+      rig.beamL = clamp01(rig.beamL + (t ? dt / 0.24 : -dt / 0.22));
+      _beamA.set(r.pos.x, 3.3, r.pos.z);
+      if (t) {
+        _beamT.set(t.pos.x, 2.5, t.pos.z);
+        if (!rig.beamHad) rig.beamEnd.copy(_beamT);
+        else rig.beamEnd.lerp(_beamT, 1 - Math.exp(-dt * 14));
+        rig.beamHad = true;
+      } else if (rig.beamL <= 0) rig.beamHad = false;
+      const show = rig.beamL > 0 && rig.beamHad;
+      rig.beam.visible = show;
+      if (show) {
+        const L = easeOut(rig.beamL), op = L * fade;
+        updateTakeRibbon(rig.beam, _beamA, rig.beamEnd, t ? L : 1, op);
+        // Beads ride from the mark to her, speeding up as they arrive.
+        for (let q = 0; q < rig.beads.length; q++) {
+          const bd = rig.beads[q], ph = (elapsed * 0.9 + q / rig.beads.length) % 1;
+          const u = 1 - ph * ph;                              // 1 at the mark -> 0 at her
+          bd.visible = u <= L;
+          takeCurve(_beamA, rig.beamEnd, u, bd.position, true);
+          bd.scale.setScalar(0.55 + 0.5 * Math.sin(ph * Math.PI));
+          bd.material.opacity = op * Math.sin(ph * Math.PI) * 0.95;
+        }
+      } else for (const bd of rig.beads) bd.visible = false;
     }
     if (rig.dots) {
       // Spaced along the track ahead, drifting towards her so the line flows.
       // Every other waypoint from just under her chair, flowing towards her.
       const step = 2, off = (step - (elapsed * 6) % step);
-      for (let k = 0; k < rig.dots.length; k++) {
-        const f = r.nextWp - 1 + k * step + off, i0 = Math.floor(f), t = f - i0;
-        const a = waypoints[(i0 + WP_COUNT) % WP_COUNT], b = waypoints[(i0 + 1) % WP_COUNT];
-        rig.dots[k].position.set(a.x + (b.x - a.x) * t, 0.1, a.z + (b.z - a.z) * t);
-        rig.dots[k].visible = true;
-      }
       // The line answers her: bright and full while she holds it, faint when she
       // drifts off it, and a white flash when a clean corner pays out. Remote
       // riders don't run bestPractice here, so their line is read off position.
+      // Between the two it eases over instead of snapping.
       const on = r.isRemote ? lineOff(r.pos, nearestWp(r.pos)) < BEST_PRACTICE.lineW : r.bpLine;
+      rig.lineOn += ((live && on ? 1 : 0) - rig.lineOn) * (1 - Math.exp(-dt * 10));
+      const lo = rig.lineOn;
       const fl = Math.max(0, (r.bpFlashT || 0) / 0.45);
       const m = rig.dots[0].material;
-      m.color.setHex(fl > 0 ? 0xf4f2ea : on ? 0xc58ad6 : 0xa63fcf);
-      m.opacity = fl > 0 ? 0.95 : on ? 0.85 + Math.sin(elapsed * 8) * 0.12 : 0.4;
-      const ds = (on ? 1.15 : 0.8) + fl * 0.5;
-      for (const d of rig.dots) d.scale.set(ds, ds, ds);
+      m.color.setHex(0xa63fcf).lerp(_dotOn, lo).lerp(_dotFlash, fl);
+      m.opacity = ((0.4 + lo * (0.45 + Math.sin(elapsed * 8) * 0.12)) * (1 - fl) + 0.95 * fl) * fade;
+      const ds = 0.8 + lo * 0.35 + fl * 0.5;
+      // The dots roll out down the track one after another, nearest first.
+      const n = rig.dots.length;
+      for (let q = 0; q < n; q++) {
+        const f = r.nextWp - 1 + q * step + off, i0 = Math.floor(f), tt = f - i0;
+        const a = waypoints[(i0 + WP_COUNT) % WP_COUNT], b = waypoints[(i0 + 1) % WP_COUNT];
+        const d = rig.dots[q];
+        d.position.set(a.x + (b.x - a.x) * tt, 0.1, a.z + (b.z - a.z) * tt);
+        const dk = live ? easeOutBack(clamp01(k * 2.2 - q / n * 1.2)) : easeOut(k);
+        d.scale.setScalar(Math.max(0.001, ds * dk));
+        d.visible = true;
+      }
     }
   } else if (rig.ring.visible) {
-    rig.ring.visible = false;
-    if (rig.cup) rig.cup.visible = false;
-    if (rig.wheelRing) rig.wheelRing.visible = false;
-    if (rig.card) rig.card.visible = false;
-    if (rig.beam) rig.beam.visible = false;
+    rig.ring.visible = rig.pulse.visible = false;
+    for (const [o] of rig.props) o.visible = false;
+    if (rig.beam) { rig.beam.visible = false; rig.beamL = 0; rig.beamHad = false; for (const bd of rig.beads) bd.visible = false; }
     if (rig.dots) for (const d of rig.dots) d.visible = false;
     setGhost(r, false);
   }
   if (rig.plateT > 0) {
     rig.plateT -= dt;
-    rig.plate.position.set(r.pos.x, 4.3 + Math.sin(elapsed * 3) * 0.12, r.pos.z);
+    // In: rises into place and pops to size. Out: fades as before.
+    const pin = clamp01((PLATE_T - rig.plateT) / 0.25);
+    rig.plate.position.set(r.pos.x, 4.3 - (1 - easeOut(pin)) * 0.5 + Math.sin(elapsed * 3) * 0.12, r.pos.z);
     rig.plate.quaternion.copy(camera.quaternion);              // billboard
     // A fixed world size meant a rival right beside the camera filled half the
     // screen with its plate. Inside PLATE_NEAR it shrinks with distance, so it
     // never draws larger than it would from there, and fades out up close.
     const PLATE_NEAR = 14;
     const pd = camera.position.distanceTo(rig.plate.position);
-    rig.plate.scale.setScalar(Math.min(1, pd / PLATE_NEAR));
-    rig.plate.material.opacity = Math.min(1, rig.plateT * 1.8) * Math.min(1, Math.max(0, (pd - 3) / 4));
+    rig.plate.scale.setScalar(Math.min(1, pd / PLATE_NEAR) * Math.max(0.001, easeOutBack(pin)));
+    rig.plate.material.opacity = Math.min(1, rig.plateT * 1.8) * clamp01(pin * 2) * Math.min(1, Math.max(0, (pd - 3) / 4));
     if (rig.plateT <= 0) rig.plate.visible = false;
   }
 }
@@ -14166,8 +14526,10 @@ function updateAbilities(dt, active) {
         if (t.isPlayer) { noteHit(r, a); flashHit(a.css); Haptics.hit(); }
         // Yours: the card names who you are draining as soon as there is someone.
         if (r.isPlayer && r._note && !r._note.out && !r._note.to) r._note.setTo(t.name);
-        if ((frame & 3) === 0) spawnBit(sparkGeo(), 0xd9b44a, t.pos.x, 1.5, t.pos.z,
-          new THREE.Vector3((r.pos.x - t.pos.x) * 1.5, 0.6, (r.pos.z - t.pos.z) * 1.5), 0.6, 0, 3);
+        // Gold drawn off them towards her, on the clock so it streams evenly.
+        r._tkAcc = (r._tkAcc || 0) + dt * 16;
+        for (; r._tkAcc >= 1; r._tkAcc--) spawnBit(sparkGeo(), 0xd9b44a, t.pos.x, 1.5 + Math.random() * 0.6, t.pos.z,
+          new THREE.Vector3((r.pos.x - t.pos.x) * 1.5, 0.6, (r.pos.z - t.pos.z) * 1.5), 0.6, 0, 3, 0);
       }
     }
     if (a.aura) {
@@ -14181,17 +14543,34 @@ function updateAbilities(dt, active) {
         else if (a.aura === 'slow') { o.slowT = Math.max(o.slowT, 0.3); if (o.isPlayer) { noteHit(r, a); flashHit(a.css); Haptics.hit(); } }
       }
     }
-    // trail matched to the ability rather than the same puff recoloured
-    if ((frame & 3) === 0) {
-      const bx = r.pos.x - Math.sin(r.heading) * 1.15, bz = r.pos.z - Math.cos(r.heading) * 1.15;
-      if (r.charKey === 'intern') spawnDust(bx, bz, false, 0x6b4a2f);            // spilled espresso
-      else if (r.charKey === 'mover') { spawnDust(bx, bz, false, 0xd8cfc0); spawnDust(bx, bz, false, 0xcfc7ba); }
-      else spawnDust(bx, bz, false, a.tint);
-    }
-    if (r.charKey === 'itguy' && (frame & 7) === 0) {                            // shedding pixels
+    // trail matched to the ability rather than the same puff recoloured.
+    // Emitted on the clock, not every Nth frame, and each puff is placed where
+    // the chair was at its moment between this frame and the last, so the
+    // trail is an even ribbon at any frame rate or speed instead of clumps.
+    abilityTrail(r, a, dt);
+  }
+}
+const TRAIL_HZ = 18, PIX_HZ = 9;
+function abilityTrail(r, a, dt) {
+  const px = r._trX == null ? r.pos.x : r._trX, pz = r._trX == null ? r.pos.z : r._trZ;
+  r._trX = r.pos.x; r._trZ = r.pos.z;
+  const sh = Math.sin(r.heading) * 1.15, ch = Math.cos(r.heading) * 1.15;
+  r._trAcc = (r._trAcc || 0) + dt * TRAIL_HZ;
+  let n = Math.floor(r._trAcc); r._trAcc -= n;
+  for (let q = n; q > 0; q--) {
+    const f = dt > 0 ? 1 - (q - 1 + r._trAcc) / (dt * TRAIL_HZ) : 1, lf = clamp01(f);
+    const bx = px + (r.pos.x - px) * lf - sh, bz = pz + (r.pos.z - pz) * lf - ch;
+    // Smaller puffs, more often: a fine ribbon rather than a few big balls.
+    if (r.charKey === 'intern') spawnDust(bx, bz, false, 0x6b4a2f, 0.75);            // spilled espresso
+    else if (r.charKey === 'mover') { spawnDust(bx, bz, false, 0xd8cfc0, 0.8); if (q & 1) spawnDust(bx, bz, false, 0xcfc7ba, 0.8); }
+    else spawnDust(bx, bz, false, a.tint, 0.75);
+  }
+  if (r.charKey === 'itguy') {                                                // shedding pixels
+    r._pxAcc = (r._pxAcc || 0) + dt * PIX_HZ;
+    for (; r._pxAcc >= 1; r._pxAcc--) {
       const ang = Math.random() * 6.283;
       spawnBit(pixGeo(), ABILITIES.itguy.tint, r.pos.x, 1.4, r.pos.z,
-        new THREE.Vector3(Math.cos(ang) * 3, 1.6, Math.sin(ang) * 3), 0.5, 5, 4);
+        new THREE.Vector3(Math.cos(ang) * 3.6, 1.8, Math.sin(ang) * 3.6), 0.55, 5, 4);
     }
   }
 }
@@ -14271,7 +14650,7 @@ function racerCollisions() {
     // Already moving apart: they are alongside each other, not colliding. This
     // is the case that used to cost 8% a frame for as long as you stayed there.
     if (closing <= 0.5) continue;
-    if (closing > 4) { bumpReact(a, b); bumpReact(b, a); }
+    if (closing > 4) { bumpReact(a, b); bumpReact(b, a); a._fxHit = b._fxHit = elapsed; }
 
     const jImp = Math.min(closing, HIT_MAX) * (1 + HIT_RESTITUTION) / (1/ma + 1/mb);
     const aa = abilityOf(a), ab = abilityOf(b);
@@ -16790,7 +17169,7 @@ function dropRemote(id) {
   if (i < 0) return;
   const r = racers[i];
   if (r.tag) { r.mesh.remove(r.tag); r.tag.material.dispose(); }
-  if (r.rig) for (const o of [r.rig.ring, r.rig.plate, r.rig.beam].concat(r.rig.dots || [])) if (o) scene.remove(o);
+  if (r.rig) for (const o of [r.rig.ring, r.rig.pulse, r.rig.plate, r.rig.beam].concat(r.rig.dots || [], r.rig.beads || [], (r.rig.trails || []).map(t => t.mesh))) if (o) scene.remove(o);
   scene.remove(r.mesh);
   racers.splice(i, 1);
   if (netSpectate) {
