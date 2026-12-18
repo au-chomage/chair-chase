@@ -2237,9 +2237,11 @@ const CHAIRS = {
   boardroom:  { name:'Boardroom Chair', desc:'Slow to wind up, then unstoppable', color:0x7a4426, maxSpeed:48, accel:24, steer:2.2, grip:0.55 },
   // The AI hover chair. No wheels, so spilled coffee never touches it, and it
   // handles beautifully. The catch is the copilot: once a race it takes the
-  // wheel for 4 seconds (see COPILOT). Appended last on purpose: online kits
-  // send the chair as its index in this object, so never reorder it.
-  copilot:    { name:'AI Copilot Chair', desc:'Hovers. Once a race, it drives itself', color:0x3fd2dc, maxSpeed:44.5, accel:30, steer:2.5, grip:0.82, hover:true },
+  // wheel for 6 seconds (see COPILOT). Shown as ChairGPT; the key stays
+  // 'copilot' because saved leaderboard rows name the chair by key. Appended
+  // last on purpose: online kits send the chair as its index in this object,
+  // so never reorder it.
+  copilot:    { name:'ChairGPT', desc:'Hovers. Once a race, it drives itself', color:0x3fd2dc, maxSpeed:44.5, accel:30, steer:2.5, grip:0.82, hover:true, menuScale:0.9 },
   // The Chair of Thrones. A solid iron body down to the floor hides whatever it
   // rolls on, so it glides rather than rattles. Heaviest seat in the game: slowest off
   // the line and wide in the bends, but it holds a high top speed and mass makes
@@ -2257,7 +2259,7 @@ const CHAIR_MENU = ['gaming', 'copilot', 'ergo', 'folding', 'throne', 'wheelchai
 // warn is the few seconds before it, when the chair starts acting up (lights
 // stutter, the seat jitters, a ticking that speeds up) so you know something is
 // coming without being told what.
-const COPILOT = { dur: 4.0, warn: 3.0, goodSpeed: 1.07, badSpeed: 0.95 };
+const COPILOT = { dur: 6.0, warn: 3.0, goodSpeed: 1.07, badSpeed: 0.95 };
 // ---------- character abilities ----------
 // One entry per character. Physics reads these flags rather than special-casing
 // names, so a new character only needs a row here plus a sound. `what` and
@@ -2836,7 +2838,7 @@ const STYLE = {
 };
 // The named world palette. Props ask for PAL.oak, never a raw hex, so every colour
 // in the world comes from one list: the wardrobe plus a few materials and accents.
-// Teal is reserved for AI things (Copilot chair, Data Centre, pickups).
+// Teal is reserved for AI things (ChairGPT, Data Centre, pickups).
 const PAL = Object.assign({}, WARDROBE, {
   paper: 0xf4f0e6, linen: 0xe8dcc6, putty: 0xd8d3c6, stone: 0xbdb8ae,
   oak: 0xc9a26e, walnut: 0x6b4a2f, cork: 0xa87b52,
@@ -5080,27 +5082,16 @@ function buildBoardroomChair(g, color, base) {
   starBase(base || g);
 }
 
-// copilot: the AI hover chair. A glossy white shell with a pointed backrest,
-// a glowing teal "eye" up top, an orange chevron band, and two thruster pods
-// where the wheels would be. No wheels at all: the seat floats and bobs on its
-// glow. The teal parts share one material per chair, so the takeover can flash
-// this chair's lights without lighting up every other copilot on the grid.
+// ChairGPT (key 'copilot'): the AI hover chair. A chunky desk-toy pod: the
+// backrest is a big soft speech bubble with an orange rim, and three teal
+// "typing" dots on its back that bounce while it thinks. It sits in a round
+// tub on a pebble-shaped hover puck with a glowing teal band and two stubby
+// thrusters, no wheels at all. The teal parts share one material per chair,
+// so the takeover can flash this chair's lights without lighting up every
+// other ChairGPT on the grid.
 const _cpShell = {};
 function copilotShell(hex) {
   return _cpShell[hex] || (_cpShell[hex] = new THREE.MeshPhongMaterial({ color: hex, specular: 0x8a8a90, shininess: 70 }));
-}
-function shieldShape(w, hBody, hTip, r) {
-  // The backrest seen from behind: straight sides, then a long taper to a
-  // rounded point, like the nose of a rocket.
-  const s = new THREE.Shape(), hw = w / 2;
-  s.moveTo(-hw + r, 0);
-  s.lineTo(hw - r, 0); s.quadraticCurveTo(hw, 0, hw, r);
-  s.lineTo(hw, hBody);
-  s.quadraticCurveTo(hw * 0.62, hBody + hTip * 0.62, 0.14, hBody + hTip - 0.04);
-  s.quadraticCurveTo(0, hBody + hTip + 0.02, -0.14, hBody + hTip - 0.04);
-  s.quadraticCurveTo(-hw * 0.62, hBody + hTip * 0.62, -hw, hBody);
-  s.lineTo(-hw, r); s.quadraticCurveTo(-hw, 0, -hw + r, 0);
-  return s;
 }
 function extrudeG(key, makeShape, depth, bevel) {
   const k = 'ext|' + key;
@@ -5110,85 +5101,83 @@ function extrudeG(key, makeShape, depth, bevel) {
   g.computeVertexNormals();
   return (_rboxCache[k] = g);
 }
-function chevronShape(w, h, t) {
-  // A V pointing down, t thick.
-  const s = new THREE.Shape(), hw = w / 2;
-  s.moveTo(-hw, h); s.lineTo(-hw + t * 0.9, h); s.lineTo(0, t * 0.9); s.lineTo(hw - t * 0.9, h);
-  s.lineTo(hw, h); s.lineTo(hw, h - t); s.lineTo(0, -t * 0.1); s.lineTo(-hw, h - t);
-  s.lineTo(-hw, h);
-  return s;
-}
-function triShape(w, h, r) {
-  const s = new THREE.Shape();
-  s.moveTo(-w / 2 + r, 0); s.lineTo(w / 2 - r, 0);
-  s.quadraticCurveTo(w / 2, 0, w / 2 - r * 0.6, r);
-  s.lineTo(r * 0.6, h - r); s.quadraticCurveTo(0, h, -r * 0.6, h - r);
-  s.lineTo(-w / 2 + r * 0.6, r); s.quadraticCurveTo(-w / 2, 0, -w / 2 + r, 0);
+// A speech bubble standing on its bottom edge: a rounded rectangle w x h with
+// corner radius r, and a little tail sweeping out of one bottom corner (side
+// +1 or -1). Seen from the chase camera, side +1 puts the tail bottom left.
+function bubbleShape(w, h, r, side, tail) {
+  const s = new THREE.Shape(), hw = w / 2, x = v => v * side;
+  s.moveTo(x(-hw + r), 0);
+  s.lineTo(x(hw - tail * 1.3), 0);
+  s.quadraticCurveTo(x(hw - tail * 0.5), -tail * 0.05, x(hw + tail * 0.55), -tail * 0.5);
+  s.quadraticCurveTo(x(hw + tail * 0.05), tail * 0.45, x(hw), tail * 1.25);
+  s.lineTo(x(hw), h - r); s.quadraticCurveTo(x(hw), h, x(hw - r), h);
+  s.lineTo(x(-hw + r), h); s.quadraticCurveTo(x(-hw), h, x(-hw), h - r);
+  s.lineTo(x(-hw), r); s.quadraticCurveTo(x(-hw), 0, x(-hw + r), 0);
   return s;
 }
 function buildCopilotChair(g, color, base) {
-  const shell = copilotShell(0xf2eee8), shellShade = copilotShell(0xd9d6df);
-  const dark = lam(0x2a2b31), orange = copilotShell(0xef7a2c), cable = lam(0x7a2420);
-  const ringM = metal(0x8d939c);
+  const shell = copilotShell(PAL.paper), shade = copilotShell(PAL.putty);
+  const dark = lam(PAL.charcoal), orange = copilotShell(PAL.signal);
+  const ringM = metal(PAL.steel);
   // One glow material per chair: the takeover recolours it.
   const glow = new THREE.MeshBasicMaterial({ color: 0x5ce8f2 });
   glow.color.multiplyScalar(2.0); glow.userData.base = glow.color.clone();
   g.userData.cpGlow = glow;
 
-  // seat, slightly dished, with a soft grey pan on top
-  const seat = new THREE.Mesh(RBoxG(1.42, 0.24, 1.3, 0.1), shell); seat.position.set(0, 1.08, 0.04); g.add(seat);
-  const pan = new THREE.Mesh(RBoxG(1.22, 0.06, 1.1, 0.03), shellShade); pan.position.set(0, 1.21, 0.06); g.add(pan);
+  // the seat: a deep round-edged tub with a soft putty cushion in it
+  const tub = new THREE.Mesh(RBoxG(1.5, 0.36, 1.36, 0.16), shell); tub.position.set(0, 1.03, 0.04); g.add(tub);
+  const cushion = new THREE.Mesh(RBoxG(1.18, 0.1, 1.1, 0.05), shade); cushion.position.set(0, 1.21, 0.07); g.add(cushion);
 
-  // the backrest: a tall rocket-nose shield, built in its own group so every
-  // stripe and light follows the rake
-  const back = new THREE.Group(); back.position.set(0, 1.2, -0.66); back.rotation.x = -0.12; g.add(back);
-  const shieldG = extrudeG('cpShield', () => shieldShape(1.56, 0.95, 1.25, 0.16), 0.16, 0.06);
-  const shield = new THREE.Mesh(shieldG, shell); back.add(shield);
-  // dark seams and the orange chevron, on the back face the chase camera sees
-  const zB = -0.15;
-  const seam1 = new THREE.Mesh(extrudeG('cpChevD1', () => chevronShape(1.5, 0.34, 0.07), 0.03, 0), dark); seam1.position.set(0, 0.96, zB); back.add(seam1);
-  const chev = new THREE.Mesh(extrudeG('cpChevO', () => chevronShape(1.38, 0.38, 0.17), 0.035, 0), orange); chev.position.set(0, 1.22, zB - 0.005); back.add(chev);
-  // the same chevron on the front, above the rider's head
-  const chevF = new THREE.Mesh(chev.geometry, orange); chevF.position.set(0, 1.62, 0.155); chevF.scale.set(0.72, 0.72, 1); back.add(chevF);
-  const seam2 = new THREE.Mesh(extrudeG('cpChevD2', () => chevronShape(1.12, 0.28, 0.06), 0.03, 0), dark); seam2.position.set(0, 1.6, zB); back.add(seam2);
-  // the eye: a rounded triangle of light near the tip, front and back
-  const eyeG = extrudeG('cpEye', () => triShape(0.5, 0.46, 0.1), 0.04, 0);
-  for (const z of [zB - 0.01, 0.15]) { const eye = new THREE.Mesh(eyeG, glow); eye.position.set(0, 1.74, z); back.add(eye); }
-  // panel bolts
-  for (const [bx, by] of [[-0.58, 0.18], [0.58, 0.18], [-0.6, 0.9], [0.6, 0.9]]) {
-    const b = new THREE.Mesh(CylG(0.03, 0.03, 0.02, 6), dark); b.rotation.x = Math.PI / 2; b.position.set(bx, by, zB - 0.01); back.add(b);
+  // the backrest: a speech bubble, built in its own group so the rim, pad and
+  // dots all follow the rake
+  const back = new THREE.Group(); back.position.set(0, 1.17, -0.68); back.rotation.x = -0.12; g.add(back);
+  const BW = 1.58, BH = 1.66, BR = 0.5, BT = 0.3;
+  const bubble = new THREE.Mesh(extrudeG('gptBubble', () => bubbleShape(BW, BH, BR, 1, BT), 0.2, 0.08), shell); back.add(bubble);
+  // the orange rim: a slightly bigger, thinner bubble through the middle, so a
+  // band of orange runs round the whole edge
+  const rim = new THREE.Mesh(extrudeG('gptRim', () => bubbleShape(BW + 0.24, BH + 0.24, BR + 0.12, 1, BT + 0.08), 0.1, 0.03), orange);
+  rim.position.y = -0.12; back.add(rim);
+  // a soft pad where the rider leans
+  const pad = new THREE.Mesh(extrudeG('gptPad', () => bubbleShape(BW - 0.42, BH - 0.5, BR - 0.18, 1, 0.001), 0.06, 0.04), shade);
+  pad.position.set(0, 0.2, 0.15); back.add(pad);
+  // the typing dots, on a dark pill on the back face the chase camera sees
+  const zB = -0.18;
+  const pill = new THREE.Mesh(RBoxG(1.1, 0.44, 0.08, 0.2), dark); pill.position.set(0, 1.06, zB); back.add(pill);
+  const dotG = SphG(0.12, 10, 6), dots = [];
+  for (let i = 0; i < 3; i++) {
+    const d = new THREE.Mesh(dotG, glow); d.scale.z = 0.5;
+    d.position.set((1 - i) * 0.32, 1.06, zB - 0.045); d.userData.y0 = 1.06;
+    back.add(d); dots.push(d);
   }
-  // battery pack strapped to the back, with two orange straps
-  const pack = new THREE.Mesh(RBoxG(0.9, 0.5, 0.34, 0.07), lam(0x34363d)); pack.position.set(0, 0.28, -0.3); back.add(pack);
-  for (const sx of [-0.22, 0.22]) { const st = new THREE.Mesh(BoxG(0.08, 0.54, 0.38), orange); st.position.set(sx, 0.28, -0.3); back.add(st); }
-  const plug = new THREE.Mesh(RBoxG(0.18, 0.1, 0.03, 0.02), glow); plug.position.set(0.3, 0.36, -0.48); back.add(plug);
+  g.userData.cpDots = dots;
 
-  // swept armrests: the left carries three lit buttons, the right a little screen
+  // chunky armrest bolsters with an orange band: the left carries three lit
+  // buttons, the right a little screen
   for (const s of [-1, 1]) {
-    const arm = new THREE.Mesh(RBoxG(0.24, 0.13, 1.15, 0.06), shell); arm.position.set(s * 0.84, 1.62, 0.12); arm.rotation.x = 0.06; g.add(arm);
-    const strut = new THREE.Mesh(RBoxG(0.14, 0.5, 0.22, 0.05), shell); strut.position.set(s * 0.82, 1.36, -0.32); strut.rotation.x = 0.4; g.add(strut);
-    const stripe = new THREE.Mesh(BoxG(0.25, 0.02, 0.24), orange); stripe.position.set(s * 0.84, 1.69, -0.05); g.add(stripe);
+    const arm = new THREE.Mesh(RBoxG(0.32, 0.44, 1.22, 0.15), shell); arm.position.set(s * 0.82, 1.42, 0.08); g.add(arm);
+    const band = new THREE.Mesh(RBoxG(0.35, 0.46, 0.14, 0.06), orange); band.position.set(s * 0.82, 1.42, -0.18); g.add(band);
   }
-  for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(CylG(0.04 + i * 0.012, 0.04 + i * 0.012, 0.02, 10), glow); b.position.set(-0.84, 1.7, 0.36 + i * 0.13); g.add(b); }
-  const scr = new THREE.Mesh(BoxG(0.16, 0.02, 0.26), glow); scr.position.set(0.84, 1.7, 0.42); g.add(scr);
-  const scrRim = new THREE.Mesh(BoxG(0.2, 0.015, 0.3), dark); scrRim.position.set(0.84, 1.69, 0.42); g.add(scrRim);
+  for (let i = 0; i < 3; i++) { const r = 0.045 + i * 0.012; const b = new THREE.Mesh(CylG(r, r, 0.03, STYLE.sides(r)), glow); b.position.set(-0.82, 1.645, 0.22 + i * 0.15); g.add(b); }
+  const scr = new THREE.Mesh(BoxG(0.17, 0.02, 0.28), glow); scr.position.set(0.82, 1.65, 0.3); g.add(scr);
+  const scrRim = new THREE.Mesh(BoxG(0.22, 0.02, 0.34), dark); scrRim.position.set(0.82, 1.64, 0.3); g.add(scrRim);
 
-  // the drive pod under the seat: a rounded body with two thrusters facing back
-  const pod = new THREE.Mesh(RBoxG(1.0, 0.5, 0.9, 0.22), shell); pod.position.set(0, 0.68, -0.08); g.add(pod);
+  // the hover puck: a smooth pebble under the tub, a glowing band round its
+  // middle and two stubby thrusters facing back
+  const puck = new THREE.Mesh(SphG(0.74, 20, 10), shell); puck.scale.set(1, 0.44, 0.95); puck.position.set(0, 0.68, -0.04); g.add(puck);
+  const belt = new THREE.Mesh(TorusG(0.73, 0.05, 6, 32), glow); belt.rotation.x = Math.PI / 2; belt.scale.y = 0.95; belt.position.set(0, 0.68, -0.04); g.add(belt);
+  // The thrusters tilt down a little, so they read as jets pushing the chair
+  // up and along rather than as wheels.
   for (const s of [-1, 1]) {
-    const nac = new THREE.Mesh(CylG(0.3, 0.34, 0.6, 16), shell); nac.rotation.x = Math.PI / 2; nac.position.set(s * 0.5, 0.62, -0.28); g.add(nac);
-    const rim = new THREE.Mesh(TorusG(0.3, 0.06, 8, 18), ringM); rim.position.set(s * 0.5, 0.62, -0.59); g.add(rim);
-    const jet = new THREE.Mesh(CylG(0.27, 0.27, 0.04, 16), glow); jet.rotation.x = Math.PI / 2; jet.position.set(s * 0.5, 0.62, -0.58); g.add(jet);
+    const th = new THREE.Group(); th.position.set(s * 0.4, 0.84, -0.62); th.rotation.x = -0.4; g.add(th);
+    const nac = new THREE.Mesh(CylG(0.17, 0.21, 0.4, 12), shell); nac.rotation.x = Math.PI / 2; th.add(nac);
+    const ring = new THREE.Mesh(TorusG(0.17, 0.045, 8, 16), ringM); ring.position.z = -0.21; th.add(ring);
+    const jet = new THREE.Mesh(CylG(0.15, 0.15, 0.03, 8), glow); jet.rotation.x = Math.PI / 2; jet.position.z = -0.2; th.add(jet);
   }
-  // braided cables from under the arms down into the pod
-  for (const s of [-1, 1]) {
-    const c = new THREE.Mesh(TorusG(0.42, 0.04, 6, 12, Math.PI * 0.75), cable);
-    c.rotation.y = Math.PI / 2; c.rotation.x = 0.3; c.position.set(s * 0.66, 1.02, -0.32); g.add(c);
-  }
-  // footplate with two dark grip pads
-  const foot = new THREE.Mesh(RBoxG(1.05, 0.12, 0.62, 0.05), shell); foot.position.set(0, 0.46, 1.0); foot.rotation.x = 0.06; g.add(foot);
-  const stem = new THREE.Mesh(RBoxG(0.4, 0.12, 0.6, 0.05), shellShade); stem.position.set(0, 0.55, 0.55); stem.rotation.x = -0.35; g.add(stem);
-  for (const s of [-1, 1]) { const pad = new THREE.Mesh(RBoxG(0.42, 0.03, 0.48, 0.01), dark); pad.position.set(s * 0.25, 0.53, 1.02); pad.rotation.x = 0.06; g.add(pad); }
+  // footrest: a soft lip out front, with two dark grip pads and a lit edge
+  const bridge = new THREE.Mesh(RBoxG(0.5, 0.16, 0.6, 0.07), shade); bridge.position.set(0, 0.6, 0.62); bridge.rotation.x = -0.3; g.add(bridge);
+  const foot = new THREE.Mesh(RBoxG(1.04, 0.18, 0.6, 0.08), shell); foot.position.set(0, 0.47, 1.0); foot.rotation.x = 0.06; g.add(foot);
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(RBoxG(0.4, 0.03, 0.44, 0.01), dark); p.position.set(s * 0.24, 0.565, 1.0); p.rotation.x = 0.06; g.add(p); }
+  const lip = new THREE.Mesh(BoxG(0.62, 0.05, 0.03), glow); lip.position.set(0, 0.47, 1.31); g.add(lip);
 
   // The hover glow on the floor. It stays on the ground in the base group while
   // the seat bobs above it.
@@ -5310,7 +5299,7 @@ function buildChair(spec, riderCfg) {
   // The hover chair's base holds only its floor glow, which must not swivel.
   ud.swivel = base.children.length > 0 && key !== 'copilot';
   ud.hover = key === 'copilot';
-  if (ud.hover) { ud.cpGlow = top.userData.cpGlow; ud.cpPool = base.userData.cpPool; }
+  if (ud.hover) { ud.cpGlow = top.userData.cpGlow; ud.cpPool = base.userData.cpPool; ud.cpDots = top.userData.cpDots; }
   RayLook.glossChair(top);
   if (riderCfg) {
     const rider = buildRider(riderCfg); top.add(rider);
@@ -7315,7 +7304,7 @@ const menuSteps = [
     info: k => CHAIRS[k],
     // The hover chair and the throne stand a head taller than the rest, so they
     // are shown a little smaller to keep them inside the frame.
-    build: k => { const c = buildChair(k, null); const sc = k === 'copilot' ? 0.8 : CHAIRS[k].menuScale; if (!sc) return c; const w = new THREE.Group(); c.scale.setScalar(sc); w.add(c); return w; },
+    build: k => { const c = buildChair(k, null); const sc = CHAIRS[k].menuScale; if (!sc) return c; const w = new THREE.Group(); c.scale.setScalar(sc); w.add(c); return w; },
     scale: 1.25,
     get: () => selChair, set: k => selChair = k },
   { title: 'Choose a character', keys: CHARACTER_MENU,
@@ -12694,7 +12683,7 @@ function bumpReact(r, who) {
   startGesture(r, 'glare', { who, delay: 0.1 });
 }
 
-// ---------- the AI Copilot Chair ----------
+// ---------- ChairGPT, the AI hover chair ----------
 // Counts down to the takeover, then runs it. Every racer on the chair gets one,
 // rivals included, so you can watch a rival's chair lose the plot too.
 function copilotTick(r, dt, controlsOn) {
@@ -12757,6 +12746,16 @@ function copilotHover(r, ud, T, dt) {
     ud.top.position.x = Math.sin(T * 61) * 0.035 * (0.3 + k);
     ud.top.position.y += Math.sin(T * 47) * 0.03 * k;
   } else if (ud.top.position.x) ud.top.position.x = 0;
+  // The typing dots on the backrest: a lazy ripple while it idles, a quick
+  // "typing..." bounce while it thinks, and a frantic one while it drives.
+  if (ud.cpDots) {
+    const busy = r.cpT > 0 ? 1 : r.cpW > 0 ? 0.5 + 0.5 * (1 - r.cpW / COPILOT.warn) : 0;
+    const rate = 2.2 + busy * 9, amp = 0.025 + busy * 0.07;
+    for (let i = 0; i < ud.cpDots.length; i++) {
+      const d = ud.cpDots[i];
+      d.position.y = d.userData.y0 + Math.max(0, Math.sin(T * rate - i * 0.9)) * amp;
+    }
+  }
   const g = ud.cpGlow;
   if (!g) return;
   if (r.cpW > 0) {
@@ -13392,7 +13391,7 @@ const AbilNotes = (() => {
   let notes = [];
   let rt = null, cam = null, buf = null, cvs = null, cx = null, warmI = 0;
   const _h = new THREE.Vector3();
-  const COPILOT_ICON = '<svg viewBox="0 0 24 24" width="62%" height="62%" aria-hidden="true"><path d="M12 3 L21 19 H3 Z" fill="none" stroke="#5ce8f2" stroke-width="2.4" stroke-linejoin="round"/><circle cx="12" cy="14" r="2.3" fill="#5ce8f2"/></svg>';
+  const COPILOT_ICON = '<svg viewBox="0 0 24 24" width="62%" height="62%" aria-hidden="true"><path d="M6 4 H18 A3 3 0 0 1 21 7 V14 A3 3 0 0 1 18 17 H11 L6 21 V17 A3 3 0 0 1 3 14 V7 A3 3 0 0 1 6 4 Z" fill="none" stroke="#5ce8f2" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="8" cy="10.5" r="1.5" fill="#5ce8f2"/><circle cx="12" cy="10.5" r="1.5" fill="#5ce8f2"/><circle cx="16" cy="10.5" r="1.5" fill="#5ce8f2"/></svg>';
   const ACES = v => { const a = v * (v + 0.0245786) - 0.000090537, b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; };
 
   // A still headshot from the front, taken once per racer and kept. The far
@@ -13586,10 +13585,10 @@ function noteTrapHit(by, kind) {
   if (!by || by.isPlayer) return;
   AbilNotes.push({ who: by, rival: true, name: by.name || 'Rival', label: TRAP_NOTE[kind] || 'Trap', css: UI.honey, to: 'you', key: 'trap:' + (by.name || '') + kind });
 }
-// Everything the Copilot can say on its card (AbilNotes sizes cards from these).
+// Everything ChairGPT can say on its card (AbilNotes sizes cards from these).
 const COPILOT_SAYS = { takeover: "I'll take it from here!", sorry: "You're absolutely right!" };
 function noteCopilot(line) {
-  AbilNotes.push({ icon: 'copilot', name: 'AI Copilot', label: line, css: '#5ce8f2', key: 'copilot' });
+  AbilNotes.push({ icon: 'copilot', name: 'ChairGPT', label: line, css: '#5ce8f2', key: 'copilot' });
 }
 // The CEO's mark: the nearest racer ahead of her on the track and in range.
 // Out of Office and Series A Energy are out of reach.
