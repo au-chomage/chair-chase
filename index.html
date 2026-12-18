@@ -737,6 +737,25 @@
   .lobbyList .tag { font-size:10px; letter-spacing:0; color:var(--sticky); }
   .lobbyNote { font-family:var(--f-body); font-stretch:100%; font-size:13px; color:var(--muted); margin:10px 0 0; text-align:center; max-width:44ch; }
   .lobbyNote.warn { color:var(--warn); }
+  /* Seats the host has filled with AI rivals: quieter than the people. */
+  .lobbyList li.ai { background:rgba(var(--ink-2-rgb),.42); border-left-color:rgba(var(--white-rgb),.16); color:var(--muted-hi); }
+  .lobbyList li.ai .dot { background:transparent; box-shadow:inset 0 0 0 2px rgba(var(--white-rgb),.45); }
+  .lobbyList li.ai .tag { color:var(--muted); }
+  /* The host's switch. Reads as one more row of the list, with a switch on the end. */
+  .lobbyAi { display:flex; align-items:center; gap:14px; width:min(460px,92vw); margin:2px 0 0; padding:9px 14px;
+    font:inherit; color:var(--text); text-align:left; cursor:pointer; border:none; border-radius:var(--r-s);
+    background:rgba(var(--soot-rgb),.72); border-left:4px solid rgba(var(--clay-rgb),.4); }
+  .lobbyAi:hover { background:rgba(var(--ink-3-rgb),.8); }
+  .lobbyAi .txt { flex:1; display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .lobbyAi .t1 { font-size:15px; }
+  .lobbyAi .t2 { font-family:var(--f-body); font-stretch:100%; font-size:12px; color:var(--muted); }
+  .lobbyAi .sw { flex:none; position:relative; width:46px; height:26px; border-radius:var(--r-l);
+    background:rgba(var(--white-rgb),.16); box-shadow:inset 0 0 0 2px rgba(var(--white-rgb),.2); transition:background .18s; }
+  .lobbyAi .kn { position:absolute; top:4px; left:4px; width:18px; height:18px; border-radius:50%;
+    background:var(--muted-hi); transition:transform .18s, background .18s; }
+  .lobbyAi[aria-checked="true"] { border-left-color:var(--clay); }
+  .lobbyAi[aria-checked="true"] .sw { background:var(--clay); box-shadow:none; }
+  .lobbyAi[aria-checked="true"] .kn { transform:translateX(20px); background:var(--white); }
   .lobbyTrack { width:min(460px,92vw); display:flex; justify-content:center; margin:0 0 12px; }
   .lobbyTrack .trackStep { width:100%; }
   /* A guest sees which track, but only the host can change it. */
@@ -748,6 +767,14 @@
   /* Equal buttons: two across on a phone, four across where there is room. */
   #lobbyBtns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; width:min(460px,92vw); margin-top:18px; }
   @media (min-width:900px) { #lobbyBtns { grid-template-columns:repeat(4,minmax(0,1fr)); width:min(900px,92vw); } }
+  /* A landscape phone cannot fit a full room (five rows, the AI switch and the
+     buttons) in 390px of height. Rather than clipping the top and bottom off,
+     the lobby scrolls, starting from the top, and the rows tighten up. */
+  @media (max-height:560px) {
+    #lobby { justify-content:flex-start; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-top:calc(14px + var(--sat)); padding-bottom:calc(18px + var(--sab)); }
+    #lobby .brand { margin-bottom:10px; }
+    .lobbyList li, .lobbyAi { padding-top:6px; padding-bottom:6px; margin-bottom:4px; }
+  }
   #lobbyBtns .go { margin-top:0; width:100%; padding-left:12px; padding-right:12px; white-space:nowrap; }
   #lobbyBtns .go.hidden { display:none; }
   @media (max-width:620px) {
@@ -1595,6 +1622,11 @@ const Loader = (() => {
     </div>
   </div>
   <ol class="lobbyList" id="lobbyList"></ol>
+  <!-- Host only. Guests see the seats it fills as rows in the list above. -->
+  <button class="lobbyAi hidden" id="lobbyAiBtn" role="switch" aria-checked="false">
+    <span class="txt"><span class="t1">AI rivals</span><span class="t2" id="lobbyAiSub">Fill the empty seats on the grid</span></span>
+    <span class="sw" aria-hidden="true"><span class="kn"></span></span>
+  </button>
   <p class="lobbyNote" id="lobbyNote"></p>
   <div id="lobbyBtns">
     <button class="go hidden" id="lobbyWatchBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><path d="M1.6 12 C5 6.4 8.6 4.2 12 4.2 C15.4 4.2 19 6.4 22.4 12 C19 17.6 15.4 19.8 12 19.8 C8.6 19.8 5 17.6 1.6 12 Z" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="12" cy="12" r="3.3" fill="currentColor"/></svg></span>Watch race</button>
@@ -6003,12 +6035,14 @@ let selChair = 'gaming', selChar = 'manager', selMap = 'office';
 // this rather than being torn out.
 let freeDrive = false;
 // A networked race. Shares the shared-world machinery with free drive, but has a
-// countdown, laps, standings and a finish, and no AI rivals — three chairs
-// simulated independently on each machine would be in three different places
-// within seconds.
+// countdown, laps, standings and a finish. AI rivals are optional (the host's
+// "fill empty seats" switch) and are only ever simulated on one machine: three
+// copies of a rival worked out independently would be in three different places
+// within seconds. See NetBots.
 let netRace = false;
 let netGrid = [];        // player ids in grid order, decided by the server
-let netFinish = [];      // finishes as the server settles them
+let netFinish = [];      // finishes: people as the server settles them, rivals as the host reports them
+let netRaceInfo = null;  // the race as the server announced it; rivals' kits are derived from it
 // Watching rather than racing: arrived after the lights, so no chair of our own.
 let netSpectate = false;
 let spectateIdx = 0;
@@ -10305,6 +10339,8 @@ function updateTraps(dt) {
         r.speed *= 0.9;
         fireTrap(k, r);
         if (r.isPlayer && netSession()) { trapSeq++; trapLastIdx = k; }
+        // A rival the host drives reports its own, in the host's frame.
+        if (r.isBot && netSession()) { r.trapSeq = (r.trapSeq | 0) + 1; r.trapLastIdx = k; }
         break;
       }
     }
@@ -13610,6 +13646,10 @@ function updateRacer(r, dt, controlsOn) {
           // Place is not ours to decide. We only know when packets happened to
           // arrive; the server sees everyone.
           Net.sendFinish(r.totalTime, r.bestLap || 0);
+        } else if (netRace && r.isBot) {
+          // An AI rival the host drives. Its time goes out in the host's frame and
+          // every machine places it from that, the host included.
+          recordNetFinish({ id: r.netId, total: r.totalTime, bot: true });
         } else {
           finishOrder.push(r); r.place = finishOrder.length;
         }
@@ -17306,10 +17346,170 @@ function updateRemote(r, dt) {
   }
 }
 
+// ---------- AI rivals in online races ----------
+// The host can fill the empty seats on the grid with AI rivals. Everyone has to
+// see the same race, so a rival is only ever driven on one machine: the host's.
+// There it is an ordinary local AI chair, exactly as in a solo race. Its position
+// rides along on the end of the host's own position frame, and every other
+// machine draws it the same way it draws a colleague: from a buffer, with its
+// ability, its traps and its finish arriving in that frame.
+//
+// Who the rivals are (names, chairs, characters, looks) is worked out on every
+// machine from the race the server announced, so nothing about them has to be
+// sent. Only how many there are does, and that is the length of the frame.
+const NET_SEATS = RIVALS + 1;          // the same field as a solo race
+const NET_BOT_FIELDS = 11;             // x|y|z|ry|sp|flags|lap|progress|total|trapSeq|trapIdx
+let aiFill = (() => { try { return localStorage.getItem('chairchase.aifill') === '1'; } catch { return false; } })();
+
+const NetBots = {
+  // How many seats the host fills for this grid.
+  count(gridLen) { return Math.max(0, NET_SEATS - Math.max(1, gridLen)); },
+  id: i => '~ai' + i,
+  isId: id => typeof id === 'string' && id.startsWith('~ai'),
+  seed(race) {
+    return hashSeed('bots|' + (race && race.at) + '|' + ((race && race.grid) || []).join(','));
+  },
+  // Rival i of this race. Same answer on every machine.
+  kit(race, i) {
+    if (!race) return null;
+    if (race._bots === undefined) {
+      race._bots = withSeed(mulberry32(NetBots.seed(race)), () => {
+        const names = pickRivalNames(RIVALS);
+        const chairKeys = Object.keys(CHAIRS);
+        const pool = Object.keys(CHARACTERS);
+        for (let a = pool.length - 1; a > 0; a--) { const b = Math.floor(Math.random() * (a + 1)); [pool[a], pool[b]] = [pool[b], pool[a]]; }
+        return names.map(nm => {
+          // Same rule as solo: the women characters go to women's names.
+          const k = pool.findIndex(c => nm.fem || !CHARACTERS[c].fem);
+          const charKey = pool.splice(k < 0 ? 0 : k, 1)[0];
+          const chairKey = chairKeys[Math.floor(Math.random() * chairKeys.length)];
+          return { name: nm.name, fem: nm.fem, charKey, chairKey, cfg: rivalCfg(charKey, nm.fem) };
+        });
+      });
+    }
+    return race._bots[i] || null;
+  },
+  // The chair itself. Built under the rival's own seed so anything random in
+  // the build comes out the same everywhere.
+  make(race, i, slot, remote) {
+    const k = NetBots.kit(race, i);
+    if (!k) return null;
+    const r = withSeed(mulberry32(NetBots.seed(race) ^ (0x2545f491 * (i + 1))),
+      () => makeRacer(k.chairKey, k.cfg, false, slot, k.charKey));
+    r.name = k.name;
+    r.netId = NetBots.id(i);
+    r.isBot = true;
+    r.trapSeq = 0; r.trapLastIdx = 0;
+    // A remote rival learns its trap counter from its first frame, so one set off
+    // before we arrived is not replayed.
+    if (remote) { r.ai = null; r.isRemote = true; r.buf = []; r.trapSeq = undefined; }
+    return r;
+  },
+  // Host, at the start of a race: the rivals as local AI chairs behind the people.
+  spawn(race) {
+    const n = NetBots.count(netGrid.length);
+    for (let i = 0; i < n; i++) {
+      const r = NetBots.make(race, i, netGrid.length + i, false);
+      if (r) racers.push(r);
+    }
+  },
+  // Everyone else: a rival appears the first time the host's frame mentions it.
+  ensureRemote(i) {
+    const id = NetBots.id(i);
+    let r = racers.find(x => x.netId === id);
+    if (r) return r;
+    if (!netRaceInfo || startPending || (!netRace && !netSpectate)) return null;
+    r = NetBots.make(netRaceInfo, i, netGrid.length + i, true);
+    if (!r) return null;
+    racers.push(r);
+    buildLiveOrder();
+    if (netSpectate) updateSpectateBar();
+    return r;
+  },
+  // The host's frame tail: every local rival, in order.
+  tail() {
+    const bots = racers ? racers.filter(r => r.isBot && !r.isRemote) : [];
+    if (!bots.length) return '';
+    bots.sort((a, b) => a.netId.localeCompare(b.netId));
+    let s = '|' + bots.length;
+    for (const b of bots) {
+      const f = ((b.boostT > 0 || b.driftBoostT > 0) ? 1 : 0) | (b.driftActive ? 2 : 0)
+              | (b.abilityT > 0 ? 4 : 0) | (b.finished ? 8 : 0);
+      s += '|' + b.pos.x.toFixed(2) + '|' + b.mesh.position.y.toFixed(2) + '|' + b.pos.z.toFixed(2) +
+           '|' + b.heading.toFixed(3) + '|' + b.speed.toFixed(1) + '|' + f +
+           '|' + (b.lap | 0) + '|' + (b.progress || 0).toFixed(1) +
+           '|' + (b.finished ? (b.totalTime || 0).toFixed(3) : 0) +
+           '|' + (b.trapSeq | 0) + '|' + (b.trapLastIdx | 0);
+    }
+    return s;
+  },
+  // Reading that tail on everyone else's machine.
+  read(f, at) {
+    const n = +f[at] | 0;
+    if (n <= 0 || n > NET_SEATS) return;
+    const t = performance.now() / 1000;
+    for (let i = 0; i < n; i++) {
+      const o = at + 1 + i * NET_BOT_FIELDS;
+      if (f.length < o + NET_BOT_FIELDS) return;
+      const r = NetBots.ensureRemote(i);
+      if (!r) continue;
+      if (!r.isRemote) {
+        // Ours to drive, and we are the host: this is a stale frame from whoever
+        // was host before us, so it is ignored.
+        if (Net.isHost()) continue;
+        // We were driving it but are not the host any more (our connection
+        // dropped and came back as a guest). The host's copy is the real one.
+        r.ai = null; r.isRemote = true; r.buf = []; r.trapSeq = undefined;
+      }
+      const fl = +f[o + 5] | 0;
+      r.buf.push({ t, x: +f[o], y: +f[o + 1], z: +f[o + 2], ry: +f[o + 3], sp: +f[o + 4], f: fl });
+      if (r.buf.length > 20) r.buf.shift();
+      r.lap = +f[o + 6] | 0; r.progress = +f[o + 7] || 0;
+      const seq = +f[o + 9] | 0;
+      if (r.trapSeq !== undefined && seq > r.trapSeq) fireTrap(+f[o + 10] | 0, r);
+      r.trapSeq = seq;
+      const total = +f[o + 8] || 0;
+      if ((fl & 8) && total > 0 && !r.finished) recordNetFinish({ id: r.netId, total, bot: true });
+    }
+  },
+  // The host left mid-race and the room picked us. Their rivals would freeze
+  // where they stood, so we take them over from wherever they had got to.
+  adopt() {
+    if (!netRace || !racers) return;
+    let changed = false;
+    racers.forEach((old, idx) => {
+      if (!old.isBot || !old.isRemote) return;
+      const i = +old.netId.slice(3);
+      const r = NetBots.make(netRaceInfo, i, old.gridSlot, false);
+      if (!r) return;
+      r.pos.set(old.pos.x, 0, old.pos.z);
+      r.heading = r.dir = old.heading;
+      r.speed = old.speed;
+      r.lap = old.lap | 0;
+      r.progress = old.progress || 0;
+      const wp = Math.max(0, Math.floor(r.progress) - r.lap * WP_COUNT);
+      r.nextWp = (wp + 1) % WP_COUNT;
+      r.finished = old.finished; r.place = old.place; r.totalTime = old.totalTime;
+      r.trapSeq = old.trapSeq | 0;
+      r.mesh.position.set(old.pos.x, old.mesh.position.y, old.pos.z);
+      r.mesh.rotation.y = old.heading;
+      if (r.ai) { r.ai.refX = r.pos.x; r.ai.refZ = r.pos.z; }
+      if (old.rig) for (const o of [old.rig.ring, old.rig.pulse, old.rig.plate, old.rig.beam].concat(old.rig.dots || [], old.rig.beads || [], (old.rig.trails || []).map(t => t.mesh))) if (o) scene.remove(o);
+      scene.remove(old.mesh);
+      const fo = finishOrder.indexOf(old);
+      if (fo >= 0) finishOrder[fo] = r;
+      racers[idx] = r;
+      changed = true;
+    });
+    if (changed) { playerIdx = racers.findIndex(x => x.isPlayer); buildLiveOrder(); }
+  }
+};
+
 // ---------- the socket ----------
 const Net = (() => {
   let ws = null, code = '', myId = '', hostId = '', open = false;
   let peers = new Map();          // id -> {id,name,chair,char}
+  let hostAi = false;             // the host's AI switch, as a guest last heard it
   let liveRace = null;            // the running race, if there is one
   let sendAcc = 0, retries = 0, retryHandle = 0, netChipT = 0;
   // A backstop against connection churn. A logic bug that reconnects in a loop
@@ -17349,6 +17549,8 @@ const Net = (() => {
     // first and never go near JSON.
     if (msg.charCodeAt(0) === 83 /* S */ && msg.charCodeAt(1) === 124 /* | */) {
       const f = msg.split('|');
+      // The host's frame carries the AI rivals on its end.
+      if (f.length > 12 && racers && (netRace || netSpectate)) NetBots.read(f, 12);
       const r = racers && racers.find(x => x.netId === f[1]);
       if (!r || !r.buf) return;
       r.buf.push({
@@ -17397,11 +17599,17 @@ const Net = (() => {
       if (d.race && !netRace && !netSpectate) startSpectate(d.race);
     } else if (d.t === 'join') {
       peers.set(d.p.id, decodeKit(d.p));
+      // The welcome only says which track, so a newcomer hears the AI switch
+      // from the host.
+      if (isHost()) sendMap();
       if (freeDrive) addRemote(peers.get(d.p.id));
       emit('roster');
     } else if (d.t === 'leave') {
       peers.delete(d.id);
+      const wasHost = isHost();
       hostId = d.host || hostId;
+      // The host drove the AI rivals. If that is now us, we carry on driving them.
+      if (!wasHost && isHost()) { NetBots.adopt(); sendMap(); }
       // Their chair goes with them. Left in, it sits frozen on the track for the
       // rest of the race and still counts towards everyone finishing.
       if (freeDrive || netRace) dropRemote(d.id);
@@ -17426,6 +17634,7 @@ const Net = (() => {
       emit('roster');
     } else if (d.t === 'map') {
       const mapKey = Object.keys(MAPS)[d.map];
+      if (typeof d.ai === 'number' && !isHost()) hostAi = !!d.ai;
       if (mapKey && !isHost()) { selMap = mapKey; emit('map'); }
     } else if (d.t === 'sync') {
       applyClockSample(d.c, d.age);
@@ -17535,7 +17744,7 @@ const Net = (() => {
     // into the next one, so a brand new room offered a race to watch that had
     // finished in a different room minutes ago.
     liveRace = null;
-    peers = new Map(); myId = ''; hostId = '';
+    peers = new Map(); myId = ''; hostId = ''; hostAi = false;
     closeSocket();
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     emit('status');
@@ -17546,7 +17755,9 @@ const Net = (() => {
   const sendKit = () => send(JSON.stringify({
     t: 'kit', chair: Object.keys(CHAIRS).indexOf(selChair), char: Object.keys(CHARACTERS).indexOf(selChar)
   }));
-  const sendMap = () => { if (isHost()) send(JSON.stringify({ t: 'map', map: Object.keys(MAPS).indexOf(selMap) })); };
+  // The AI switch rides on the map message, so the guests' lobby can show the
+  // seats it will fill.
+  const sendMap = () => { if (isHost()) send(JSON.stringify({ t: 'map', map: Object.keys(MAPS).indexOf(selMap), ai: aiFill ? 1 : 0 })); };
   // A burst of samples rather than one: the fastest round trip of five is a far
   // better estimate than whichever single one happened to be taken.
   function syncClock(n) {
@@ -17591,12 +17802,17 @@ const Net = (() => {
          '|' + (p.lap | 0) + '|' + (p.progress || 0).toFixed(1) +
          // The last trap this chair set off, as a counter so a dropped frame
          // can't lose one and a repeated frame can't fire one twice.
-         '|' + trapSeq + '|' + trapLastIdx);
+         '|' + trapSeq + '|' + trapLastIdx +
+         // The host drives the AI rivals for everyone; their state rides along.
+         (netRace && isHost() ? NetBots.tail() : ''));
   }
 
   return {
     connect, leave, tick, sendKit, sendMap, sendRace, sendFinish, sendEndRace, isHost,
     get myId() { return myId; },
+    // Is the room filling empty seats with AI rivals? The host's own switch, or
+    // what a guest last heard from the host.
+    get aiFill() { return isHost() ? aiFill : hostAi; },
     retryNow: () => {
       retries = 0; connectTimes = []; wantOpen = true;
       if (!ws) connect(code);
@@ -17676,6 +17892,14 @@ document.getElementById('lsCur').onclick = () => {
 document.getElementById('lobbySheet').addEventListener('click', e => {
   if (e.target.id === 'lobbySheet') { Sound.click(); closeTrackSheet(); }
 });
+document.getElementById('lobbyAiBtn').onclick = () => {
+  if (!Net.isHost()) return;
+  Sound.click();
+  aiFill = !aiFill;
+  try { localStorage.setItem('chairchase.aifill', aiFill ? '1' : '0'); } catch {}
+  Net.sendMap();
+  renderLobby();
+};
 function renderLobby() {
   document.getElementById('lobbyCode').textContent = Net.code || '----';
   document.getElementById('lobbyLink').textContent = Net.code ? roomLink(Net.code) : '';
@@ -17707,6 +17931,9 @@ function renderLobby() {
   list.innerHTML = '';
   const rows = [{ id: 'me', name: ensureName(), chairKey: selChair, charKey: selChar, me: true }]
     .concat(Net.peers.map(p => ({ ...p, me: false })));
+  // Who the rivals are is only settled when the race starts, so for now they
+  // are just the seats they will take.
+  const bots = Net.aiFill && Net.open ? NetBots.count(Net.count) : 0;
   rows.forEach(p => {
     const li = document.createElement('li');
     if (p.me) li.className = 'you';
@@ -17718,6 +17945,20 @@ function renderLobby() {
     li.querySelector('.tag').textContent = p.me ? 'You' : '';
     list.appendChild(li);
   });
+  for (let i = 0; i < bots; i++) {
+    const li = document.createElement('li');
+    li.className = 'ai';
+    li.innerHTML = '<span class="dot"></span><span class="nm">AI rival</span><span class="kit">Fills an empty seat</span><span class="tag">AI</span>';
+    list.appendChild(li);
+  }
+  const aiBtn = document.getElementById('lobbyAiBtn');
+  aiBtn.classList.toggle('hidden', !host);
+  aiBtn.setAttribute('aria-checked', aiFill ? 'true' : 'false');
+  const free = NetBots.count(Net.count);
+  document.getElementById('lobbyAiSub').textContent = !aiFill
+    ? 'Off \u00b7 only the people in the room race'
+    : free ? 'On \u00b7 ' + free + (free === 1 ? ' rival fills' : ' rivals fill') + ' the empty seats'
+    : 'On \u00b7 the grid is full, so none this time';
 
   let note, warn = false;
   if (!RACE_URL.trim()) {
@@ -17778,8 +18019,8 @@ function updateNetChip() {
     !Net.open ? 'reconnecting\u2026'
     : netSpectate ? 'watching \u00b7 ' + racers.length + ' racing'
     : (netRace && mine && mine.finished)
-      ? 'finished \u00b7 waiting for ' + Math.max(1, Net.count - netFinish.length) + ' more'
-    : netRace ? Net.count + ' racing'
+      ? 'finished \u00b7 waiting for ' + Math.max(1, Net.count - netFinish.filter(x => !x.bot).length) + ' more'
+    : netRace ? racers.length + ' racing'
     : Net.count === 1 ? 'just you'
     : Net.count + ' driving';
 }
@@ -17887,6 +18128,7 @@ function buildNetRaceNow(race) {
   endFreeDrive(); endSpectate();
   netGrid = Array.isArray(race.grid) ? race.grid : [];
   netFinish = [];
+  netRaceInfo = race;
   netRace = true;
   lobbyEl.classList.add('hidden');
   menuUI.classList.add('hidden');
@@ -17919,6 +18161,9 @@ function buildNetRaceNow(race) {
   racers.push(me);
   playerIdx = 0;
   Net.peers.forEach(p => addRemote(p, slotOf(p.id)));
+  // The host drives the AI rivals for everybody. Guests' copies appear with the
+  // host's first frame, a moment into the countdown.
+  if (Net.isHost() && aiFill) NetBots.spawn(race);
   buildLiveOrder();
   if (me.upper) me.upper.visible = !povMode;
 
@@ -17945,6 +18190,18 @@ function buildNetRaceNow(race) {
 function recordNetFinish(f) {
   if (!f || netFinish.some(x => x.id === f.id)) return;
   netFinish.push(f);
+  // With AI rivals in the field the server only knows the people's order, so
+  // places are settled by race time, which every machine has the same copy of
+  // (the room clock lines the starts up). Without rivals this is the server's
+  // order anyway: it places people as their times arrive.
+  if (netFinish.some(x => x.bot)) {
+    netFinish.sort((a, b) => (+a.total || 0) - (+b.total || 0));
+    netFinish.forEach((x, i) => {
+      x.place = i + 1;
+      const o = racers && racers.find(y => (y.isPlayer ? Net.myId : y.netId) === x.id);
+      if (o) o.place = i + 1;
+    });
+  }
   const r = racers && racers.find(x => (x.isPlayer ? Net.myId : x.netId) === f.id);
   if (r) {
     r.finished = true;
@@ -17960,7 +18217,8 @@ function recordNetFinish(f) {
   }
   // The first person over the line starts a clock on everyone else. Without it,
   // one person wandering off mid-race leaves the rest staring at a HUD for ever.
-  if ((netRace || netSpectate) && !netResultTimer) {
+  // A rival finishing first starts nothing: nobody is waiting on it.
+  if ((netRace || netSpectate) && !netResultTimer && !f.bot) {
     netResultTimer = setTimeout(netRaceResults, STRAGGLER_WAIT * 1000);
   }
   checkNetRaceOver();
@@ -17988,7 +18246,7 @@ function checkNetRaceOver() {
     const mine = racers.find(x => x.isPlayer);
     if (!mine || !mine.finished) return;          // never end it before your own race
   }
-  if (netFinish.length >= expectedFinishers()) netRaceResults();
+  if (netFinish.filter(x => !x.bot).length >= expectedFinishers()) netRaceResults();
 }
 function netRaceResults() {
   if ((!netRace && !netSpectate) || raceOver) return;
@@ -18038,6 +18296,7 @@ function buildSpectateNow(race) {
   // Only now, once nothing else can clear it.
   netGrid = Array.isArray(race.grid) ? race.grid : [];
   netFinish = [];
+  netRaceInfo = race;
   netSpectate = true;
   lobbyEl.classList.add('hidden');
   menuUI.classList.add('hidden');
@@ -18125,13 +18384,13 @@ function endSpectate() {
   clearTimeout(netResultTimer); netResultTimer = 0;
   specBar.classList.add('hidden');
   for (const r of [...(racers || [])]) if (r.isRemote) dropRemote(r.netId);
-  netGrid = []; netFinish = [];
+  netGrid = []; netFinish = []; netRaceInfo = null;
 }
 
 function endNetRace() {
   netRace = false;
   clearTimeout(netResultTimer); netResultTimer = 0;
-  netGrid = []; netFinish = [];
+  netGrid = []; netFinish = []; netRaceInfo = null;
   for (const r of [...(racers || [])]) if (r.isRemote) dropRemote(r.netId);
 }
 
