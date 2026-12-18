@@ -13864,6 +13864,9 @@ const SHUNT = {
 const BUMP_VOICE = { gaming: 'plastic', ergo: 'squeak', folding: 'tin', wheelchair: 'squeak',
                      boardroom: 'squeak', copilot: 'hum', throne: 'iron' };
 const SPARK_COLS = [PAL.honey, PAL.safety, PAL.signal];
+// ChairGPT has no metal frame to scrape: its hover field crackles teal instead
+// (teal is fine here, it is the AI chair's own glow).
+const SPARK_COLS_AI = [PAL.teal, PAL.water, PAL.honey];
 let bumpSfxAt = 0;
 
 function racerCollisions() {
@@ -13979,9 +13982,10 @@ function racerCollisions() {
       a._sparkAt = b._sparkAt = elapsed + 0.15;
       const cx = a.pos.x + nx * 1.05, cz = a.pos.z + nz * 1.05;
       const n = Math.min(22, Math.round((4 + 10 * k) * Math.sqrt(Math.max(ma, mb))));
+      const cols = ((a.stats || {}).hover || (b.stats || {}).hover) ? SPARK_COLS_AI : SPARK_COLS;
       for (let s = 0; s < n; s++) {
         const side = Math.random() < 0.5 ? -1 : 1, v = 2.5 + Math.random() * (3 + 5 * k);
-        spawnBit(sparkGeo(), SPARK_COLS[s % 3], cx, 0.35 + Math.random() * 0.6, cz,
+        spawnBit(sparkGeo(), cols[s % 3], cx, 0.35 + Math.random() * 0.6, cz,
           new THREE.Vector3(-nz * side * v + nx * (Math.random() - 0.5) * 2, 1.5 + Math.random() * 3.5,
                             nx * side * v + nz * (Math.random() - 0.5) * 2),
           0.22 + Math.random() * 0.2, 15, 10);
