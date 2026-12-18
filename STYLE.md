@@ -19,7 +19,8 @@ and `tools/style-check.js` checks them.
 | Glow | Self-lit colour only for screens, lamps, pickups and ability effects. Teal and cyan belong to AI things (Copilot chair, Data Centre, robots). Neon signs, coves and other abilities use warm glows; IT Support's reboot is terminal green. | `glowMat` |
 | Light | Each map has its own hour, all warm-leaning and soft. Cool light is a fill, never a map's main colour. The Open Office keeps its PR 5 lighting. | `LIGHTING` |
 
-Standing decisions: the logo stays blue; no new on-screen text pop-ups (prefer
+Standing decisions: the logo stays blue (a soft denim blue since Dec 2026, not
+teal, so the logo is not mistaken for an AI thing); no new on-screen text pop-ups (prefer
 in-world or audio cues); no god rays unless asked.
 
 ## The interface
@@ -56,7 +57,8 @@ actions, honey for highlights, the cream label-tape titles.
 - **Teal is for AI things** in the UI too (the Copilot's card and icon). Your own
   ability card has a honey edge, a rival's a red one. Only a token named `ai*` may
   be teal. Character ability colours are effect glows and keep their own tints.
-- The logo stays as it is.
+- The logo is the denim-blue lettering on its dark outline; the favicons, the
+  iPhone icon and the social preview use the same blue. Don't hue-shift it again.
 
 ## How to build a prop
 
