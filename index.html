@@ -10199,6 +10199,62 @@ function fireTrap(idx, by) {
   if (near) Sound.crash();
 }
 
+// A rival aims a few waypoints up the road, which cuts the inside of every bend,
+// and the trackside plants, desks and rack rows sit right on that inside edge.
+// It used to clip one, get pushed back, back out, aim at the same point and clip
+// it again, for up to a minute. Now, when a prop sits across the straight line
+// to the aim point, it aims at a nearer point on the racing line instead (the
+// line itself is kept clear of props), and only if even that is blocked does it
+// aim past the prop, on the side nearer the line, keeping that side until the
+// prop is behind it so it doesn't dither.
+const _avoidPt = { x: 0, z: 0 };
+let _blk = null, _blkAlong = 0, _blkClear = 0, _blkSx = 0, _blkSz = 0;
+function _blocked(px, pz, t) {
+  let sx = t.x - px, sz = t.z - pz;
+  const L = Math.sqrt(sx * sx + sz * sz);
+  _blk = null;
+  if (L < 1) return false;
+  sx /= L; sz /= L; _blkSx = sx; _blkSz = sz;
+  let bestAlong = Infinity;
+  for (const o of obstacles) {
+    const ox = o.position.x - px, oz = o.position.z - pz;
+    const along = ox * sx + oz * sz;
+    if (along < -0.5 || along > L + 2 || along > bestAlong) continue;
+    const lat = ox * sz - oz * sx, clear = o.userData.radius + 2.0;
+    if (lat < clear && lat > -clear) { _blk = o; bestAlong = along; _blkClear = clear; }
+  }
+  _blkAlong = bestAlong;
+  return !!_blk;
+}
+function _nearLine(x, z, from) {
+  let min = Infinity;
+  for (let k = -6; k <= 30; k += 2) {
+    const w = waypoints[(from + k + WP_COUNT) % WP_COUNT], dx = x - w.x, dz = z - w.z;
+    const d = dx * dx + dz * dz;
+    if (d < min) min = d;
+  }
+  return min;
+}
+function aiSteerAround(r, t) {
+  const ai = r.ai, px = r.pos.x, pz = r.pos.z;
+  if (!_blocked(px, pz, t)) { ai.avoidO = null; return t; }
+  for (let k = ai.look - 1; k >= 1; k--) {
+    const w = waypoints[(r.nextWp + k) % WP_COUNT];
+    if (!_blocked(px, pz, w)) { ai.avoidO = null; return w; }
+  }
+  _blocked(px, pz, t);
+  const best = _blk, sx = _blkSx, sz = _blkSz, off = _blkClear + 0.8;
+  if (ai.avoidO !== best) {
+    const cx = best.position.x, cz = best.position.z;
+    const right = _nearLine(cx + sz * off, cz - sx * off, r.nextWp);
+    const left = _nearLine(cx - sz * off, cz + sx * off, r.nextWp);
+    ai.avoidO = best; ai.avoidSide = right < left ? 1 : -1;
+  }
+  _avoidPt.x = best.position.x + sz * off * ai.avoidSide;
+  _avoidPt.z = best.position.z - sx * off * ai.avoidSide;
+  return _avoidPt;
+}
+
 // Which trap, if any, a rival is steering for. Decided once per trap per lap,
 // and only worth it with somebody close behind to catch.
 function aiTrapTarget(r) {
@@ -11741,10 +11797,14 @@ function makeRacer(chairKey, charCfg, isPlayer, gridSlot, charKey) {
     driftMeter: 0, driftActive: false, driftBoostT: 0, driftGrace: 0,
     nextWp: 1, lap: 0, progress: 0, finished: false, place: 0,
     ai: isPlayer ? null : {
-      // Rivals run close to their chair's real pace. Deliberately set halfway
-      // between the cautious original (0.84-0.95) and a flat-out 0.97-1.08, which
-      // proved a shade too quick to race against.
-      skill: 0.91 + Math.random() * 0.11,
+      // Rivals used to run 0.91-1.02, but they were scraping trackside props on
+      // the inside of most bends, which quietly cost them several seconds a lap
+      // (and sometimes stranded one for a minute). With that fixed (see
+      // aiSteerAround) the same numbers lapped as fast as the best times on the
+      // leaderboard. 0.80-0.90 puts their clean laps back where their old laps
+      // were: about 28-29s on the Warehouse, against a median best human lap of
+      // 31s and a record of 24.7s.
+      skill: 0.80 + Math.random() * 0.10,
       look: 4 + Math.floor(Math.random() * 3),
       mistakeT: 2 + Math.random() * 4, braking: 0, driftT: 0,
       // stuck detection: where it was last checked, and the reverse-out timer
@@ -13326,7 +13386,7 @@ function updateRacer(r, dt, controlsOn) {
     ai.mistakeT -= dt;
     if (ai.mistakeT <= 0) { ai.braking = 0.5 + Math.random() * 0.4; ai.mistakeT = 5 + Math.random() * 10; }
     if (ai.braking > 0) ai.braking -= dt;
-    const target = aiTrapTarget(r) || waypoints[(r.nextWp + ai.look) % WP_COUNT];
+    const target = aiSteerAround(r, aiTrapTarget(r) || waypoints[(r.nextWp + ai.look) % WP_COUNT]);
     const desired = Math.atan2(target.x - r.pos.x, target.z - r.pos.z);
     const diff = normAngle(desired - r.dir);
     const maxTurn = S.steer * steerM * 1.15 * (slick && !gripAb ? 0.45 : 1) * dt;
