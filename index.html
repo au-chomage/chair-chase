@@ -1026,6 +1026,8 @@
   #boostwrap .blabel { transition:color .2s; }
   #boostwrap.ready .blabel { color:var(--honey); }
   #boostwrap.ready #boostbar { border-color:var(--honey); animation:boostPulse 1s ease-in-out infinite; }
+  #boostwrap.topup #boostbar { animation:boostTop .4s ease-out; }
+  @keyframes boostTop { 0%{box-shadow:0 0 16px rgba(var(--honey-rgb),.9);} 100%{box-shadow:0 0 0 rgba(var(--honey-rgb),0);} }
   @keyframes boostPulse { 0%,100%{box-shadow:0 0 5px rgba(var(--honey-rgb),.35);} 50%{box-shadow:0 0 14px rgba(var(--honey-rgb),.85);} }
 
   #controlsHint { position:fixed; left:50%; bottom:15vh; transform:translateX(-50%); z-index:8; display:flex; gap:16px; pointer-events:none; opacity:0; transition:opacity .4s; }
@@ -1647,7 +1649,7 @@ const LOGO_URI='/logo.webp?v=2';
 // ================= AUDIO: synthesized muzak + SFX (Tone.js) =================
 const Sound = (() => {
   let ready = false, unlocked = false, starting = false, raceMode = false, step = 0;
-  let master, chords, bass, hat, lead, blip, click, noise, thud, crowdGain;
+  let master, chords, bass, hat, lead, blip, click, noise, thud, crowdGain, knock, squeak, clang;
   let roll, rollFilt, rollGain, rollVerb, rollAm, rollLfo, rollLfo2;
   let rollLvl = 0, rollCut = 0, rollRate = 0, surf = null, floorScale = 1;
   let verb, verbSend, chorus, kick, brush;
@@ -1913,6 +1915,14 @@ const Sound = (() => {
     noise.volume.value = -18;
     thud = new Tone.MembraneSynth({ octaves: 2.5, pitchDecay: 0.05, envelope: { attack: 0.001, decay: 0.3, sustain: 0 } }).connect(master);
     thud.volume.value = -9;
+    // Chair-on-chair knocks: a short plastic knock, and the voice of the chair
+    // that took it (casters squeak, a folding frame rattles, iron clangs).
+    knock = new Tone.MembraneSynth({ octaves: 1.6, pitchDecay: 0.025, envelope: { attack: 0.001, decay: 0.12, sustain: 0 } }).connect(master);
+    knock.volume.value = -12;
+    squeak = new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.004, decay: 0.05, sustain: 0.4, release: 0.03 } }).connect(master);
+    squeak.volume.value = -27;
+    clang = new Tone.MetalSynth({ frequency: 190, harmonicity: 3.1, modulationIndex: 14, resonance: 2600, octaves: 1, envelope: { attack: 0.001, decay: 0.28, release: 0.08 } }).connect(master);
+    clang.volume.value = -30;
     // Brushes on 2 and 4, and a kick played lightly under beat one. Separate
     // instruments from thud/noise so collision SFX cannot cut the groove off.
     brush = new Tone.NoiseSynth({ noise: { type: 'pink' }, envelope: { attack: 0.004, decay: 0.16, sustain: 0 } });
@@ -1997,6 +2007,33 @@ const Sound = (() => {
     go() { if (ready) try { blip.triggerAttackRelease('A5', '4n'); lead.triggerAttackRelease('E5', '8n', '+0.02'); } catch (e) {} },
     crash() { if (ready) try { thud.triggerAttackRelease('C2', '8n'); noise.triggerAttackRelease('16n', '+0.01'); } catch (e) {} },
     paper() { if (ready) try { noise.triggerAttackRelease('32n'); } catch (e) {} },
+    // A chair-on-chair knock. k is 0..1 for how hard; voice is the chair that
+    // took it (BUMP_VOICE); heavy drops the knock's pitch. A hard hit also gets
+    // crash(), so the knock is skipped there and only the chair's voice is added.
+    bump(k, voice, heavy, hard) {
+      if (!ready) return;
+      try {
+        const t = Tone.now() + 0.005, v = 0.45 + 0.55 * k;
+        if (!hard) knock.triggerAttackRelease(heavy ? 'D2' : 'A2', '32n', t, v);
+        if (voice === 'squeak') {                      // casters skidding sideways
+          const f = 1500 + Math.random() * 500;
+          squeak.triggerAttack(f, t + 0.02, 0.5 + 0.5 * k);
+          squeak.frequency.exponentialRampToValueAtTime(f * 1.45, t + 0.11);
+          squeak.triggerRelease(t + 0.12);
+        } else if (voice === 'tin') {                   // a folding frame rattling
+          clang.triggerAttackRelease('C5', '64n', t + 0.01, 0.4 + 0.4 * k);
+          clang.triggerAttackRelease('D5', '64n', t + 0.06, 0.25 + 0.3 * k);
+        } else if (voice === 'iron') {                  // the throne
+          clang.triggerAttackRelease('C3', '16n', t + 0.01, 0.6 + 0.4 * k);
+        } else if (voice === 'hum') {                   // the hover chair's field wobbling
+          squeak.triggerAttack(420, t + 0.01, 0.6 + 0.4 * k);
+          squeak.frequency.exponentialRampToValueAtTime(230, t + 0.14);
+          squeak.triggerRelease(t + 0.15);
+        } else {                                        // a hollow plastic shell
+          click.triggerAttackRelease('E5', '64n', t + 0.012, 0.5 + 0.5 * k);
+        }
+      } catch (e) {}
+    },
     ability(kind) {
       if (!ready) return;
       try {
@@ -12963,6 +13000,14 @@ function updateRacer(r, dt, controlsOn) {
 
   // A shimmy, never a stun: you keep full control, the line just wanders.
   if (r.wobbleT > 0) r.dir += Math.sin(elapsed * 13 + (r.gridSlot || 0) * 2.1) * 0.85 * dt;
+  // Side-swiped (see racerCollisions): wrestling the chair back costs a bit of
+  // pace on top of the shimmy, and it fades out over the half second.
+  if (r.swipeT > 0) {
+    const w = Math.min(1, r.swipeT / SHUNT.wobble);
+    r.dir += Math.sin(elapsed * 11 + (r.gridSlot || 0) * 1.7) * 1.5 * w * dt;
+    r.speed -= r.speed * SHUNT.drag * w * dt;
+    r.swipeT -= dt;
+  }
   // A rival's copilot hallucinating: the same lurching weave the player gets.
   if (cp && !r.cpGood && !r.isPlayer) r.dir += (Math.sin(r.cpPh * 2.3) * 1.1 + r.cpBias * 0.5) * dt;
   if (r.boostT > 0) r.boostT -= dt;
@@ -13807,6 +13852,23 @@ function updateAbilities(dt, active) {
 const HIT_RESTITUTION = 0.28;   // a little bounce, not a snooker ball
 const HIT_SPIN = 0.020;         // radians of twist per unit of glancing impact
 const HIT_MAX = 55;             // clamp, so a head-on cannot fling anyone
+// Side-swipes. Steering into someone alongside (or T-boning them) is a move:
+// the chair that takes it on the flank wobbles for about half a second and
+// bleeds a little pace while its rider wrestles it back, and the one that
+// threw it gets a top-up of boost. Rear-enders and scrapes don't count.
+const SHUNT = {
+  closing: 3.5,   // closing speed that makes it a proper hit, not a rub
+  side: 0.55,     // how side-on the victim has to be taken (1 = square on the flank)
+  wobble: 0.5,    // seconds of wobble at an even weight match
+  drag: 0.14,     // share of speed lost per second while wobbling
+  boost: [8, 18], // boost points for the hitter, soft to hard
+  cd: 0.7         // seconds before the same hitter can score again
+};
+// What each chair sounds like when it takes a knock (Sound.bump).
+const BUMP_VOICE = { gaming: 'plastic', ergo: 'squeak', folding: 'tin', wheelchair: 'squeak',
+                     boardroom: 'squeak', copilot: 'hum', throne: 'iron' };
+const SPARK_COLS = [PAL.honey, PAL.safety, PAL.signal];
+let bumpSfxAt = 0;
 
 function racerCollisions() {
   for (let i = 0; i < racers.length; i++) for (let j = i+1; j < racers.length; j++) {
@@ -13880,8 +13942,60 @@ function racerCollisions() {
       b.dir += t; b.heading += t * 0.35;
     }
 
+    // --- side-swipes ---
+    // Whose own motion did the closing decides who threw it.
+    const pushA = (fax*nx + faz*nz) * a.speed, pushB = -(fbx*nx + fbz*nz) * b.speed;
+    const aHit = pushA >= pushB;
+    const hitter = aHit ? a : b, victim = aHit ? b : a;
+    const k = Math.min(1, Math.max(0, (closing - SHUNT.closing) / 16));
+    if (closing > SHUNT.closing && (aHit ? latB : latA) > SHUNT.side && (aHit ? pushA : pushB) > 1
+        && elapsed >= (hitter._shuntAt || 0)) {
+      hitter._shuntAt = elapsed + SHUNT.cd;
+      const mH = aHit ? ma : mb, mV = aHit ? mb : ma, armV = aHit ? armB : armA;
+      // Each machine only touches its own chair: the victim's browser runs this
+      // same check and wobbles its own, the hitter's tops up its own boost.
+      if (!victim.isRemote && !victim.finished) {
+        const w = SHUNT.wobble * (0.75 + 0.5 * k) * Math.max(0.35, Math.min(1.4, mH / mV)) * armV;
+        victim.swipeT = Math.max(victim.swipeT || 0, w);
+        victim.wobbleT = Math.max(victim.wobbleT || 0, w);
+      }
+      if (!hitter.isRemote && !hitter.finished) {
+        hitter.boost = Math.min(100, hitter.boost + SHUNT.boost[0] + (SHUNT.boost[1] - SHUNT.boost[0]) * k);
+        if (hitter.isPlayer) { const bw = boostWrapEl; bw.classList.remove('topup'); void bw.offsetWidth; bw.classList.add('topup'); }
+      }
+    }
+
     // --- feedback, scaled to the hit ---
     const mx = (a.pos.x + b.pos.x) / 2, mz = (a.pos.z + b.pos.z) / 2;
+    // Squash and spring back, and rock away from the side that was hit. These are
+    // only the chairs' looks, so relayed chairs get them too.
+    if (closing > 2) {
+      const sq = Math.min(1, (closing - 2) / 12);
+      for (const [r, m, o, cr] of [[a, ma, mb, crossA], [b, mb, ma, -crossB]]) {
+        const S = r._sp || (r._sp = {}), w = Math.max(0.4, Math.min(1.6, o / m));
+        S.sqV = (S.sqV || 0) - (1.4 + 3.2 * sq) * w;
+        S.crV = (S.crV || 0) + (Math.sign(cr) || 1) * (0.8 + 1.8 * sq) * w;
+      }
+    }
+    // Sparks off the contact point, more of them the heavier the pair. Throttled
+    // per pair so grinding along someone doesn't pour out particles.
+    if (closing > 2.5 && elapsed >= (a._sparkAt || 0) && elapsed >= (b._sparkAt || 0)) {
+      a._sparkAt = b._sparkAt = elapsed + 0.15;
+      const cx = a.pos.x + nx * 1.05, cz = a.pos.z + nz * 1.05;
+      const n = Math.min(22, Math.round((4 + 10 * k) * Math.sqrt(Math.max(ma, mb))));
+      for (let s = 0; s < n; s++) {
+        const side = Math.random() < 0.5 ? -1 : 1, v = 2.5 + Math.random() * (3 + 5 * k);
+        spawnBit(sparkGeo(), SPARK_COLS[s % 3], cx, 0.35 + Math.random() * 0.6, cz,
+          new THREE.Vector3(-nz * side * v + nx * (Math.random() - 0.5) * 2, 1.5 + Math.random() * 3.5,
+                            nx * side * v + nz * (Math.random() - 0.5) * 2),
+          0.22 + Math.random() * 0.2, 15, 10);
+      }
+      if ((a.isPlayer || b.isPlayer) && performance.now() >= bumpSfxAt) {
+        bumpSfxAt = performance.now() + 120;
+        const me = a.isPlayer ? a : b;
+        Sound.bump(k, BUMP_VOICE[me.chairKey] || 'plastic', Math.max(ma, mb) > 1.5, jImp > 18);
+      }
+    }
     const tint = (aa || ab || {}).tint;
     const heavy = ma > mb ? aa : ab;
     spawnDust(mx, mz, false, tint);
