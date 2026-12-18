@@ -2419,8 +2419,8 @@ const MAPS = {
             ceil:'#dfeef7', lightTile:'#ffffff', sky:0xf0b48c, fog:0xf0b48c,
             path:[[100,-112],[20,-114],[-60,-114],[-130,-110],[-165,-98],[-176,-74],[-160,-56],[-128,-22],[-100,-6],[-114,22],[-86,44],[-62,78],[-40,104],[-36,132],[-12,156],[20,156],[38,132],[32,106],[52,76],[76,52],[104,48],[98,24],[126,10],[148,-34],[166,-66],[164,-96],[140,-110]] },
   servers: { surface:'lino', name:'The AI Data Centre', desc:'Hairpins between the GPU racks. Mind the coolant.', theme:'servers',
-            floor:0x4a5059, wall:0x2c3138, road:0x30353d, floorKind:'raised',
-            ceil:'#20252d', lightTile:'#343c48', sky:0x0d1620, fog:0x0d1620,
+            floor:0x4d4f55, wall:0x2f3136, road:0x33343a, floorKind:'raised',
+            ceil:'#24262b', lightTile:'#3c3a38', sky:0x15181f, fog:0x15181f,
             path:[[-10,-100],[-21.7,-100],[-33.3,-100],[-45,-100],[-56.7,-100],[-68.3,-100],[-80,-100],[-87.5,-97.5],[-90,-90],[-90,-79],[-90,-68],[-88,-62],[-82,-60],[-70,-60],[-58,-60],[-52,-58],[-50,-52],[-50,-40.5],[-50,-29],[-52.2,-22.2],[-59,-20],[-71.2,-20],[-83.5,-20],[-95.7,-20],[-108,-20],[-114.7,-18.7],[-118.7,-14.7],[-120,-8],[-120,3.3],[-120,14.7],[-120,26],[-118.9,34.9],[-115.6,42.8],[-110.1,49.9],[-102.9,57.1],[-95.7,64.3],[-88.5,71.5],[-82.4,76.2],[-75.6,79.1],[-68,80],[-58,80],[-48,80],[-38,80],[-32.3,79.1],[-27.2,76.4],[-20.8,71.6],[-16,69.8],[-11.2,71.6],[-4.8,76.4],[0.3,79.1],[6,80],[17,80],[28,80],[34.7,78.7],[38.7,74.7],[40,68],[40,59],[40,50],[37.5,42.5],[30,40],[20,40],[10,40],[2.5,37.5],[0,30],[0,20],[0,10],[2.5,2.5],[10,0],[22,0],[34,0],[46,0],[58,0],[65.6,0.9],[72.4,3.8],[78.5,8.5],[86.2,16.2],[93.8,23.8],[101.5,31.5],[106.2,37.6],[109.1,44.4],[110,52],[110,66.5],[110,81],[111.6,88.8],[116.2,93.4],[124,95],[136,95],[143.8,93.4],[148.4,88.8],[150,81],[150,69.3],[150,57.5],[150,45.8],[150,34.1],[150,22.4],[150,10.6],[150,-1.1],[150,-12.8],[150,-24.5],[150,-36.3],[150,-48],[149.2,-55.7],[146.8,-62.9],[142.8,-69.6],[135,-80],[127.2,-90.4],[121.9,-95.7],[115.5,-98.9],[108,-100],[95.8,-100],[83.5,-100],[71.3,-100],[59,-100],[46.8,-100],[34.5,-100],[22.3,-100],[10,-100],[0,-100]] }
 };
 // Per-map lighting. Each map gets its own hour of the day and its own fixture
@@ -2489,13 +2489,15 @@ const LIGHTING = {
     outdoor: true
   },
   servers: {
-    // The coldest room in the building. Low blue-white strip lights over the
-    // aisles, everything else lit by the racks themselves.
-    fog:[26, 120], fogCol:0x0d1620, sky:0x0d1620, ceilDim:0.45,
-    hemi:[0x8fb4d8, 0x0a0d12, 0.28], amb:[0x9fc4e8, 0.06],
-    sun:[0xbcd4ff, 0.16], lamp:[0xa8d8ff, 1.25, 28], lampDiv:14, lightMax:10,
-    fill:0x7a6ad0, pool:0.7, strip:true,
-    grade:{ lift:[0.006, 0.008, 0.012], gain:[0.97, 1.0, 1.05], vig:0.3, sat:1.04 }
+    // The coldest room in the building, but still part of the same warm world
+    // (STYLE.md: cool light is a fill, never a map's main colour). The racks' cyan
+    // and violet keep it the AI room; the strip lights over the aisles run warm
+    // white and pool amber on the floor, and the grade no longer pushes blue.
+    fog:[26, 120], fogCol:0x15181f, sky:0x15181f, ceilDim:0.45,
+    hemi:[0x9fb0c4, 0x100e0c, 0.28], amb:[0xc8c4c0, 0.06],
+    sun:[0xd8d2cc, 0.16], lamp:[0xffd6a0, 1.2, 28], lampDiv:14, lightMax:10,
+    fill:0x7a6ad0, pool:0.85, strip:true,
+    grade:{ lift:[0.008, 0.007, 0.008], gain:[1.0, 0.995, 1.0], vig:0.3, sat:1.04 }
   }
 };
 const LAPS = 5;
@@ -3046,6 +3048,14 @@ function ceilingTexture(base, lit) {
   for (let i = 0; i <= 4; i++) {
     g.beginPath(); g.moveTo(i*64, 0); g.lineTo(i*64, 256); g.stroke();
     g.beginPath(); g.moveTo(0, i*64); g.lineTo(256, i*64); g.stroke();
+  }
+  // Each tile is shaded like a soft, slightly padded panel (lighter towards the
+  // middle, a gentle fall-off to its edges) so the ceiling reads as chunky tiles in
+  // the game's soft-edged style rather than one flat printed sheet (STYLE.md).
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const x0 = i * 64, y0 = j * 64, rg = g.createRadialGradient(x0 + 32, y0 + 32, 8, x0 + 32, y0 + 32, 46);
+    rg.addColorStop(0, 'rgba(255,255,255,0.07)'); rg.addColorStop(0.7, 'rgba(255,255,255,0)'); rg.addColorStop(1, 'rgba(60,50,40,0.10)');
+    g.fillStyle = rg; g.fillRect(x0, y0, 64, 64);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -7513,13 +7523,26 @@ function posterTexture(lines, bg, fg) {
   lines.forEach((ln, i) => x.fillText(ln, 128, 120 + i * 40));
   return new THREE.CanvasTexture(c);
 }
+// Painted brick in the game's chunky style: big bricks with soft rounded edges
+// and a gentle tone shift from brick to brick, no photo-fine speckle (STYLE.md).
+// No Math.random: a texture must never use up the seeded world's random numbers.
 function brickTexture(hex) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 128;
   const x = c.getContext('2d');
-  x.fillStyle = hex; x.fillRect(0, 0, 128, 128);
-  x.fillStyle = 'rgba(0,0,0,0.20)';
-  for (let ry = 0; ry < 128; ry += 20) { x.fillRect(0, ry, 128, 3); const off = (ry / 20) % 2 ? 16 : 0; for (let rx = off; rx < 128; rx += 32) x.fillRect(rx, ry, 3, 20); }
-  x.fillStyle = 'rgba(255,255,255,0.05)'; for (let i = 0; i < 50; i++) x.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
+  x.fillStyle = 'rgba(214,200,182,1)'; x.fillRect(0, 0, 128, 128);   // mortar
+  const H = 32, W = 64, m = 4;
+  for (let row = 0; row < 4; row++) {
+    const off = row % 2 ? W / 2 : 0;
+    for (let k = -1; k < 3; k++) {
+      const bx = k * W + off + m / 2, by = row * H + m / 2, bw = W - m, bh = H - m;
+      const v = ((row * 7 + k * 13 + 20) % 5 - 2) * 0.035;     // fixed tone shift per brick
+      x.fillStyle = hex; x.globalAlpha = 1;
+      x.beginPath(); if (x.roundRect) x.roundRect(bx, by, bw, bh, 5); else x.rect(bx, by, bw, bh); x.fill();
+      const gr = x.createLinearGradient(0, by, 0, by + bh);
+      gr.addColorStop(0, `rgba(255,240,225,${0.16 + v})`); gr.addColorStop(0.35, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(40,20,10,0.22)');
+      x.fillStyle = gr; x.beginPath(); if (x.roundRect) x.roundRect(bx, by, bw, bh, 5); else x.rect(bx, by, bw, bh); x.fill();
+    }
+  }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 function makeNeonSign(text, hex) {
@@ -7744,13 +7767,19 @@ function makeCampusBuilding(w, d, floors) {
   const h = floors * FLOOR_H;
   const plinth = new THREE.Mesh(BoxG(w + 1.2, 0.7, d + 1.2), lam(0xbdb8ae)); plinth.position.y = 0.35; g.add(plinth);
   const glass = new THREE.Mesh(BoxG(w, h, d), glassMat(0xa8c8d8, 0.62)); glass.position.y = 0.7 + h / 2; g.add(glass);
+  // Chunky frame (STYLE.md): deep floor slabs and solid corner columns, so the
+  // block reads as a built object in the game's toy style, not a wireframe sketch.
   for (let f = 1; f < floors; f++) {
-    const band = new THREE.Mesh(BoxG(w + 0.18, 0.32, d + 0.18), lam(0xf2f0ea));
+    const band = new THREE.Mesh(BoxG(w + 0.6, 0.7, d + 0.6), lam(PAL.paper));
     band.position.y = 0.7 + f * FLOOR_H; g.add(band);
   }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const col = new THREE.Mesh(BoxG(1.0, h, 1.0), lam(PAL.paper));
+    col.position.set(sx * (w / 2 - 0.2), 0.7 + h / 2, sz * (d / 2 - 0.2)); g.add(col);
+  }
   for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) {
-    const fin = new THREE.Mesh(BoxG(0.22, h, 0.22), wood(0xa9793f));
-    fin.position.set(sx * (w / 2 + 0.06), 0.7 + h / 2, -d / 2 + 0.6 + k * (d - 1.2) / 3); g.add(fin);
+    const fin = new THREE.Mesh(BoxG(0.45, h, 0.45), wood(PAL.oak));
+    fin.position.set(sx * (w / 2 + 0.12), 0.7 + h / 2, -d / 2 + 1.2 + k * (d - 2.4) / 3); g.add(fin);
   }
   const roof = new THREE.Mesh(BoxG(w + 1.0, 0.4, d + 1.0), lam(0xe8e5dd)); roof.position.y = 0.7 + h + 0.2; g.add(roof);
   g.userData.radius = Math.max(w, d) * 0.55; return g;
@@ -10795,7 +10824,7 @@ function buildScene(mapKey) {
       // A linear batten run along the aisle instead of a pendant: the server
       // room is lit like a plant room, not a lounge.
       const d = wpDir(i);
-      const tube = new THREE.Mesh(BoxG(0.35, 0.14, 7.5), glowMat(0xcfe8ff, 2.2));
+      const tube = new THREE.Mesh(BoxG(0.35, 0.14, 7.5), glowMat(0xffe6c4, 2.2));   // warm white, like every other map's lamps
       tube.position.set(p.x, 6.7, p.z); tube.rotation.y = Math.atan2(d.x, d.z); fixture.add(tube);
       const body = new THREE.Mesh(BoxG(0.6, 0.2, 7.7), lam(0x3a3d45));
       body.position.set(p.x, 6.86, p.z); body.rotation.y = tube.rotation.y; fixture.add(body);
