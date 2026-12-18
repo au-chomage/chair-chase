@@ -16,7 +16,7 @@ and `tools/style-check.js` checks them.
 | Detail | Detail where the camera is. Trackside props get bevels and small parts; far props stay plain silhouettes. | |
 | Materials | Matte (Lambert with grit). Gloss only on racers' chairs. Textures soft and large-scale, never photo-like. | Use the SURFACE-based `wood`, `metal`, `felt`, `cloth`, `clay` |
 | Palette | Wardrobe neutrals and autumn accents, terracotta as the signature colour. | Every colour is a `PAL` name. No raw hex in props |
-| Glow | Self-lit colour only for screens, lamps, pickups and ability effects. Teal and cyan belong to AI things (Copilot chair, Data Centre, robots). Neon signs, coves and other abilities use warm glows; IT Support's reboot is terminal green. | `glowMat` |
+| Glow | Self-lit colour only for screens, lamps, pickups and ability effects. Teal and cyan belong to AI things (ChairGPT, Data Centre, robots). Neon signs, coves and other abilities use warm glows; IT Support's reboot is terminal green. | `glowMat` |
 | Light | Each map has its own hour, all warm-leaning and soft. Cool light is a fill, never a map's main colour. The Open Office keeps its PR 5 lighting. | `LIGHTING` |
 
 Standing decisions: the logo stays blue (a soft denim blue since Dec 2026, not
@@ -54,7 +54,7 @@ actions, honey for highlights, the cream label-tape titles.
   corners instead. The stylesheet applies all of this, so a new icon only needs
   `viewBox="0 0 24 24"` and `currentColor`. Never square or mitred ends. The share
   sheet's app logos are other companies' marks and are left as drawn.
-- **Teal is for AI things** in the UI too (the Copilot's card and icon). Your own
+- **Teal is for AI things** in the UI too (ChairGPT's card and icon). Your own
   ability card has a honey edge, a rival's a red one. Only a token named `ai*` may
   be teal. Character ability colours are effect glows and keep their own tints.
 - The logo is the denim-blue lettering on its dark outline; the favicons, the
