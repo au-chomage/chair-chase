@@ -15576,6 +15576,16 @@ function updateCamera(dt) {
   }
 
   if (!camInit) { camPos.copy(target); camLook.copy(lookTarget); camInit = true; }
+  else if (povMode && finishFxT <= 0) {
+    // The seat view is bolted to the chair. Chasing a moving target with a lerp
+    // trails it by speed / rate, which at top speed was 2-3 units: the eye
+    // slipped back behind the backrest and the headrest filled the screen.
+    // Position is exact; only the gaze is smoothed, and relative to the eye,
+    // so going faster never drags it either.
+    camLook.sub(camPos);
+    camPos.copy(target);
+    camLook.lerp(lookTarget.sub(target), Math.min(dt * lerpLook, 1)).add(camPos);
+  }
   else { camPos.lerp(target, Math.min(dt * lerpPos, 1)); camLook.lerp(lookTarget, Math.min(dt * lerpLook, 1)); }
   camera.position.copy(camPos);
   // Landings and knocks drop the camera and nod it down, then it springs back.
