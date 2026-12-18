@@ -2307,6 +2307,16 @@ const Sound = (() => {
         }
       } catch (e) {}
     },
+    // Best Practice's corner kick: a slide clicking over and a bright note, one
+    // step higher for each clean corner in a row (n), so a good run climbs.
+    bpKick(n) {
+      if (!ready) return;
+      try {
+        const up = ['E6', 'G6', 'A6', 'C7', 'D7'][Math.min(4, Math.max(0, (n || 1) - 1))];
+        click.triggerAttackRelease('G5', '64n', undefined, 0.6);
+        lead.triggerAttackRelease(up, '16n', '+0.04', 0.55);
+      } catch (e) {}
+    },
     // Two tones, slow, repeating for as long as the drill runs. Fired from the
     // event rather than looped internally, so it stops when the event does even
     // if the race ends underneath it.
@@ -2565,15 +2575,27 @@ const ABILITIES = {
                 when:"Use it when you're boxed in or the road is busy.",
                 speed:1.10, ghost:true, steady:true, sfx:'ooo' },
   // Perfect cornering: sharper steering, a tighter slide, and walls and props
-  // cost her nothing while it lasts.
+  // cost her nothing while it lasts. On top of that it pays for driving well:
+  // a little extra pace while she holds the dotted line (line), and a short
+  // speed kick out of every bend she takes without touching anything (kick).
+  // See bestPractice().
   consultant: { name:'Best Practice',    dur:4.0, tint:0xc58ad6, css:'#c58ad6',
-                what:"Sharper steering, full grip, and walls don't slow you.",
-                when:"Use it just before a tight bend.",
-                steer:1.6, grip:true, impact:1, sfx:'deck' }
+                what:"Full grip, plus a speed kick out of every clean corner.",
+                when:"Use it before a run of bends and hold the dotted line.",
+                steer:1.6, grip:true, impact:1, line:1.07, kick:1.15, sfx:'deck' }
 };
+// Best Practice's two rewards. lineW is how far off the dotted line (the track's
+// middle) still counts as on it. A corner is a run of waypoints that turn; it
+// counts once it has turned minTurn radians, and pays on the way out if she hit
+// no wall, prop or furniture and never ran wide off the floor. The kick lifts her
+// ceiling by ABILITIES.consultant.kick for kickT seconds and adds kickAdd at once.
+// It runs off her own state and the track alone, no dice, so online every
+// machine works out its own racer the same way.
+const BEST_PRACTICE = { lineW: 3.0, minTurn: 0.35, kickT: 1.3, kickAdd: 4 };
 // Every speed ceiling goes through here, so the takeover and the meeting stack
 // the same way wherever the limit is worked out.
 const speedMod = r => ((abilityOf(r) || {}).speed || 1) * (r.slowT > 0 ? 0.86 : 1)
+  * (r.bpLine ? ABILITIES.consultant.line : 1) * (r.bpKickT > 0 ? ABILITIES.consultant.kick : 1)
   * (r.takeT > 0 ? 1 + ABILITIES.ceo.drain : 1) * (r.drainT > 0 ? 1 - ABILITIES.ceo.drain : 1)
   * (r.cpT > 0 ? (r.cpGood ? COPILOT.goodSpeed : COPILOT.badSpeed) : 1);
 const abilityOf = r => (r && r.abilityT > 0) ? ABILITIES[r.charKey] : null;
@@ -13056,6 +13078,69 @@ function medianProgress() {
   return (n % 2) ? _progBuf[(n - 1) / 2] : (_progBuf[n / 2 - 1] + _progBuf[n / 2]) / 2;
 }
 
+// Best Practice's rewards (see BEST_PRACTICE): on the dotted line, and a kick
+// out of each clean corner. Runs every frame for every local racer; it only
+// does anything while a Consultant's ability is live.
+// How far p sits sideways off the track's middle, measured square to the
+// segment from waypoint i to i+1. distToTrack() is to the nearest waypoint, so
+// it reads up to half a waypoint gap high even dead on the line.
+function lineOff(p, i) {
+  const a = waypoints[(i + WP_COUNT) % WP_COUNT], b = waypoints[(i + 1) % WP_COUNT];
+  const sx = b.x - a.x, sz = b.z - a.z, l = Math.sqrt(sx * sx + sz * sz) || 1;
+  return Math.abs(sx * (p.z - a.z) - sz * (p.x - a.x)) / l;
+}
+function nearestWp(p) {
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < WP_COUNT; i++) {
+    const dx = p.x - waypoints[i].x, dz = p.z - waypoints[i].z, d = dx * dx + dz * dz;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function bestPractice(r, dt, abil) {
+  if (r.bpKickT > 0) r.bpKickT -= dt;
+  if (r.bpFlashT > 0) r.bpFlashT -= dt;
+  if (!abil || !abil.kick) {
+    if (r.bpWp !== undefined && r.bpWp >= 0) { r.bpLine = false; r.bpTurn = 0; r.bpWp = -1; }
+    r.bpHit = false;
+    return;
+  }
+  const B = BEST_PRACTICE, off = lineOff(r.pos, r.nextWp - 1);
+  r.bpLine = off < B.lineW;
+  if (off > TRACK_HALF + 1 || r.bpHit) r.bpDirty = true;
+  r.bpHit = false;
+  const i = (r.nextWp - 1 + WP_COUNT) % WP_COUNT, prev = r.bpWp;
+  if (i === prev) return;
+  r.bpWp = i;
+  if (prev === undefined || prev < 0) { r.bpTurn = 0; r.bpDirty = false; return; }
+  // How far the track turned between the waypoint she left and this one.
+  const a = waypoints[prev], a1 = waypoints[(prev + 1) % WP_COUNT];
+  const b = waypoints[i], b1 = waypoints[(i + 1) % WP_COUNT];
+  const t = normAngle(Math.atan2(b1.x - b.x, b1.z - b.z) - Math.atan2(a1.x - a.x, a1.z - a.z));
+  const bend = isCorner(i);
+  // Still in the same bend: keep adding it up. A bend the other way (an S) ends
+  // this one, so each half of a chicane can pay.
+  if (bend && (r.bpTurn === 0 || Math.abs(t) < 0.01 || Math.sign(t) === Math.sign(r.bpTurn))) { r.bpTurn += t; return; }
+  if (Math.abs(r.bpTurn) >= B.minTurn && !r.bpDirty && r.speed > 10) bpKick(r);
+  r.bpTurn = bend ? t : 0;
+  r.bpDirty = false;
+}
+function bpKick(r) {
+  const B = BEST_PRACTICE, tint = ABILITIES.consultant.tint;
+  r.bpKickT = B.kickT;
+  r.bpFlashT = 0.45;
+  r.speed += B.kickAdd;
+  r.bpKicks = (r.bpKicks || 0) + 1;
+  // Slides peeling off behind her and a ring on the floor: a corner signed off.
+  spawnShock(r.pos.x, r.pos.z, tint);
+  const bx = -Math.sin(r.dir), bz = -Math.cos(r.dir);
+  for (let k = 0; k < 6; k++) {
+    spawnBit(pixGeo(), k & 1 ? tint : 0xf4f2ea, r.pos.x + bx, 1.2 + Math.random() * 0.8, r.pos.z + bz,
+      new THREE.Vector3(bx * (4 + Math.random() * 3) + (Math.random() - 0.5) * 3, 1 + Math.random() * 1.5, bz * (4 + Math.random() * 3) + (Math.random() - 0.5) * 3), 0.6, 3, 4);
+  }
+  if (r.isPlayer) { Sound.bpKick(r.bpKicks); camKick = Math.max(camKick, 0.03); Haptics.pickup(); }
+}
+
 function updateRacer(r, dt, controlsOn) {
   const S = r.stats;
   if (r.driftBoostT > 0) r.driftBoostT -= dt;
@@ -13276,12 +13361,13 @@ function updateRacer(r, dt, controlsOn) {
   // The building stops you. Clamped rather than treated as an obstacle, because a
   // long flat wall is a poor fit for the circle-based obstacle test.
   if (bounds) {
-    const lim = 1.4, wk = (abil && abil.impact === 1) ? 1 : 0.45;
+    const lim = 1.4, wk = (abil && abil.impact === 1) ? 1 : 0.45, wx = r.pos.x, wz = r.pos.z;
     if (S.glide && Math.abs(r.speed) > 12 && (Math.abs(r.pos.x) > bounds.x - lim || Math.abs(r.pos.z) > bounds.z - lim)) throneClang(r);
     if (r.pos.x >  bounds.x - lim) { r.pos.x =  bounds.x - lim; r.speed *= wk; }
     else if (r.pos.x < -bounds.x + lim) { r.pos.x = -bounds.x + lim; r.speed *= wk; }
     if (r.pos.z >  bounds.z - lim) { r.pos.z =  bounds.z - lim; r.speed *= wk; }
     else if (r.pos.z < -bounds.z + lim) { r.pos.z = -bounds.z + lim; r.speed *= wk; }
+    if (r.pos.x !== wx || r.pos.z !== wz) r.bpHit = true;
   }
 
   // rooftop wind gusts push racers sideways
@@ -13308,6 +13394,7 @@ function updateRacer(r, dt, controlsOn) {
           r.pos.x = ox + dx / d * hit;
           r.pos.z = oz + dz / d * hit;
           r.speed *= (abil && abil.impact === 1) ? 1 : 0.45;
+          r.bpHit = true;
         }
       }
     }
@@ -13322,6 +13409,7 @@ function updateRacer(r, dt, controlsOn) {
       r.pos.x = o.position.x + dx / d * rad;
       r.pos.z = o.position.z + dz / d * rad;
       const wasFast = Math.abs(r.speed) > 12;
+      r.bpHit = true;
       if (o.userData.hr && r.hrCd <= 0) { r.hr++; r.hrCd = 0.7; }
       const keep = o.userData.soft ? 0.8 : 0.45;
       if (S.glide && wasFast) throneClang(r);
@@ -13404,6 +13492,7 @@ function updateRacer(r, dt, controlsOn) {
     r.nextWp = (r.nextWp + 1) % WP_COUNT;
   }
   r.progress = r.lap * WP_COUNT + ((r.nextWp - 1 + WP_COUNT) % WP_COUNT) + Math.max(0, 1 - distNext / 10);
+  bestPractice(r, dt, abil);
 
   const sliding = Math.abs(r.slip) > 0.14 && Math.abs(r.speed) > 10;
   if (Math.abs(r.speed) > 16 || sliding) {
@@ -13885,6 +13974,7 @@ function useAbility(r) {
   if (!a) return;
   r.abilityT = a.dur;
   r.abilityCd = ABILITY_CD;
+  r.bpKicks = 0;
   const rig = abilityRig(r);
   rig.ring.material.color.setHex(a.tint);
   rig.ring.visible = true;
@@ -13936,7 +14026,16 @@ function updateRig(r, rig, dt) {
         rig.dots[k].position.set(a.x + (b.x - a.x) * t, 0.1, a.z + (b.z - a.z) * t);
         rig.dots[k].visible = true;
       }
-      rig.dots[0].material.opacity = 0.8 + Math.sin(elapsed * 8) * 0.15;
+      // The line answers her: bright and full while she holds it, faint when she
+      // drifts off it, and a white flash when a clean corner pays out. Remote
+      // riders don't run bestPractice here, so their line is read off position.
+      const on = r.isRemote ? lineOff(r.pos, nearestWp(r.pos)) < BEST_PRACTICE.lineW : r.bpLine;
+      const fl = Math.max(0, (r.bpFlashT || 0) / 0.45);
+      const m = rig.dots[0].material;
+      m.color.setHex(fl > 0 ? 0xf4f2ea : on ? 0xc58ad6 : 0xa63fcf);
+      m.opacity = fl > 0 ? 0.95 : on ? 0.85 + Math.sin(elapsed * 8) * 0.12 : 0.4;
+      const ds = (on ? 1.15 : 0.8) + fl * 0.5;
+      for (const d of rig.dots) d.scale.set(ds, ds, ds);
     }
   } else if (rig.ring.visible) {
     rig.ring.visible = false;
