@@ -310,7 +310,11 @@
   /* Touch: pause/POV move beside the map, so the cards get the top edge to
      themselves and shrink to one line each, keeping the road ahead clear. */
   body.touchui #abilNotes { top:calc(var(--tEdge) + var(--sat)); gap:4px; }
-  .abNote { --edge:var(--honey); display:flex; align-items:center; gap:10px; min-width:200px; max-width:min(440px,70vw);
+  /* Every card is one size, like a chat ping: the width is taken once from the
+     longest thing a card can say (AbilNotes.fit), so a short "Nap" and a long
+     "Mandatory Meeting" sit in the same frame. Narrow screens truncate. */
+  .abNote { --edge:var(--honey); display:flex; align-items:center; gap:10px; box-sizing:border-box;
+    width:var(--noteW,400px); max-width:calc(100vw - 32px);
     padding:5px 16px 5px 5px; border-radius:var(--r-l); background:rgba(var(--ink-rgb),.9); color:var(--text);
     box-shadow:inset 3px 0 0 var(--edge), inset 0 1px 0 rgba(var(--white-rgb),.08), 0 var(--card-depth) 0 rgba(var(--soot-rgb),.9), 0 8px 18px rgba(0,0,0,.35);
     font-family:var(--f-body); font-stretch:100%; line-height:1.15; white-space:nowrap;
@@ -321,20 +325,30 @@
   @media (prefers-reduced-motion:reduce) { .abNote, .abNote.out { transform:none !important; } }
   .abNote .pf { flex:none; width:40px; height:40px; border-radius:50%; background:var(--ink-3) center/cover no-repeat;
     box-shadow:0 0 0 2px var(--edge); display:flex; align-items:center; justify-content:center; }
-  .abNote .tx { min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .abNote .tx { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
   .abNote .nm { font-weight:800; font-size:14px; overflow:hidden; text-overflow:ellipsis; }
-  .abNote .ab { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted-hi); overflow:hidden; }
-  .abNote .ab b { color:var(--ac); font-weight:700; }
+  .abNote .ab { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted-hi); min-width:0; overflow:hidden; }
+  .abNote .ab b { flex:none; max-width:100%; overflow:hidden; text-overflow:ellipsis; color:var(--ac); font-weight:700; }
   .abNote .ab i { flex:none; width:9px; height:9px; border-radius:var(--r-xs); background:var(--ac); transform:rotate(45deg); box-shadow:0 0 6px var(--ac); }
-  .abNote .ab .to { color:var(--text); font-weight:700; }
+  /* The ability is never cut for the name after the arrow: that name gives way. */
+  .abNote .ab .to { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--text); font-weight:700; }
+  .abNote .ab .to:empty { display:none; }
   .abNote.rival .ab .to { color:var(--alert-hi); }
-  body.touchui .abNote { gap:7px; min-width:0; padding:3px 12px 3px 3px; border-radius:var(--r-l); }
+  body.touchui .abNote { gap:7px; padding:3px 12px 3px 3px; border-radius:var(--r-l); max-width:none; }
   body.touchui .abNote .pf { width:22px; height:22px; }
   body.touchui .abNote .tx { flex-direction:row; align-items:center; gap:6px; }
-  body.touchui .abNote .nm { font-size:11px; flex:none; max-width:14ch; }
-  body.touchui .abNote .nm::after { content:' \00b7'; color:var(--faint); font-weight:400; }
-  body.touchui .abNote .ab { font-size:11px; gap:5px; }
+  /* Squeezed, the name gives way first: the ability is the news. */
+  body.touchui .abNote .nm { font-size:11px; flex:0 100 auto; min-width:2em; }
+  body.touchui .abNote .ab { flex:0 1 auto; font-size:11px; gap:5px; }
+  body.touchui .abNote .ab::before { content:'\00b7'; color:var(--faint); font-weight:400; margin-right:1px; }
   body.touchui .abNote .ab i { width:7px; height:7px; }
+  /* A small phone has too little room up top for the one-line card, so it
+     stacks name over ability instead, still one fixed size. */
+  body.touchui #abilNotes.two .abNote { gap:7px; padding:4px 12px 4px 4px; }
+  body.touchui #abilNotes.two .abNote .pf { width:28px; height:28px; }
+  body.touchui #abilNotes.two .abNote .tx { flex-direction:column; align-items:stretch; gap:1px; }
+  body.touchui #abilNotes.two .abNote .nm { flex:none; min-width:0; }
+  body.touchui #abilNotes.two .abNote .ab::before { content:none; }
   #hud.glitch { animation:hudGlitch .28s steps(2) 3; }
   @keyframes hudGlitch { 0%,100% { filter:none; transform:none; } 50% { filter:hue-rotate(95deg) saturate(2.4); transform:translateX(3px); } }
   #boostwrap { width:min(220px,44vw); text-align:center; }
@@ -12710,7 +12724,7 @@ function copilotTakeover(r) {
   r.cpGood = Math.random() < 0.5;
   r.cpBias = Math.random() < 0.5 ? -1 : 1;
   if (r.isPlayer) {
-    noteCopilot("I'll take it from here!");
+    noteCopilot(COPILOT_SAYS.takeover);
     Sound.ability('reboot');
     hudGlitch();
   }
@@ -13040,7 +13054,7 @@ function updateRacer(r, dt, controlsOn) {
         r.dir += (Math.random() - 0.5) * 0.5;
         r.slip *= 0.3;
         if (r.isPlayer) { Sound.crash(); camKick = 0.06; crowdFlinch(r.pos.x, r.pos.z); Haptics.crash(1); }
-        if (r.isPlayer && cp && !r.cpSorry) { r.cpSorry = true; noteCopilot("You're absolutely right!"); }
+        if (r.isPlayer && cp && !r.cpSorry) { r.cpSorry = true; noteCopilot(COPILOT_SAYS.sorry); }
       } else if (o.userData.paper && wasFast && r.crashCd <= 0) {
         spawnPapers(o.position.x, 1.8, o.position.z, 7);
         r.crashCd = 0.8;
@@ -13436,13 +13450,9 @@ const AbilNotes = (() => {
     // The same thing again while its card is still up just keeps it up.
     const same = o.key && live.find(n => n.key === o.key);
     if (same) { same.life = LIFE; if (o.to) same.setTo(o.to); return same; }
+    fit();
     while (live.length >= MAX) { const old = live.shift(); old.life = 0; drop(old); }
-    const el = document.createElement('div');
-    el.className = 'abNote' + (o.rival ? ' rival' : '');
-    el.innerHTML = '<div class="pf"></div><div class="tx"><div class="nm"></div><div class="ab"><i></i><b></b><span class="to"></span></div></div>';
-    el.style.setProperty('--ac', o.css || UI.honey);
-    el.querySelector('.nm').textContent = o.name;
-    el.querySelector('b').textContent = o.label;
+    const el = card(o);
     const toEl = el.querySelector('.to');
     const pf = el.querySelector('.pf');
     if (o.icon === 'copilot') { pf.innerHTML = COPILOT_ICON; pf.style.background = '#1d3a3d'; }
@@ -13459,6 +13469,61 @@ const AbilNotes = (() => {
     void el.offsetWidth; el.classList.add('in');
     notes.push(n);
     return n;
+  }
+  function card(o) {
+    const el = document.createElement('div');
+    el.className = 'abNote' + (o.rival ? ' rival' : '');
+    el.innerHTML = '<div class="pf"></div><div class="tx"><div class="nm"></div><div class="ab"><i></i><b></b><span class="to"></span></div></div>';
+    el.style.setProperty('--ac', o.css || UI.honey);
+    el.querySelector('.nm').textContent = o.name;
+    el.querySelector('b').textContent = o.label;
+    return el;
+  }
+  // One size for every card. The width comes from the longest thing a card can
+  // ever say, measured in the real font once per layout (desktop or touch):
+  // the widest rival name with the longest ability on you, and your takeover
+  // naming that rival. Then the cards are centred in the free strip between the
+  // top-left and top-right HUD, and only shrink (and truncate) if that is narrower.
+  let fitFor = null, noteW = 0, noteW2 = 0;
+  function fit() {
+    const touch = document.body.classList.contains('touchui');
+    if (fitFor !== touch) {
+      const c = document.createElement('canvas').getContext('2d'), f = getComputedStyle(box).fontFamily || 'sans-serif';
+      const widest = (list, font) => { c.font = font + ' ' + f; let w = -1, best = ''; for (const t of list) { const m = c.measureText(t).width; if (m > w) { w = m; best = t; } } return best; };
+      const names = []; for (const n of AI_NAMES) for (const d of AI_DEPTS) names.push(n + ' from ' + d);
+      const name = widest(names, '800 14px');
+      const label = widest(Object.values(ABILITIES).map(a => a.name).concat(Object.values(TRAP_NOTE), Object.values(COPILOT_SAYS)), '700 13px');
+      const probes = [{ rival: true, name, label, to: 'you' }, { name: 'You', label: ABILITIES.ceo.name, to: name }].map(o => {
+        const el = card(o); el.querySelector('.to').textContent = '\u2192 ' + o.to;
+        el.style.cssText = 'position:absolute;visibility:hidden;width:max-content;max-width:none'; return el;
+      });
+      const two = box.classList.contains('two');
+      for (const el of probes) box.appendChild(el);
+      const widest2 = () => Math.ceil(Math.max(...probes.map(el => el.scrollWidth))) + 2;
+      box.classList.remove('two'); noteW = widest2();
+      // Touch also has the stacked card for small phones.
+      if (touch) { box.classList.add('two'); noteW2 = widest2(); }
+      box.classList.toggle('two', two);
+      for (const el of probes) el.remove();
+      // Measured before the web font is in would be the fallback's width: try again next card.
+      if (document.fonts.status === 'loaded') fitFor = touch;
+    }
+    let l = 0, r = innerWidth;
+    const top = box.getBoundingClientRect().top + 60;
+    for (const id of ['liveOrder', 'minimap', 'pauseBtn', 'tPov']) {
+      const e = document.getElementById(id), b = e && e.getBoundingClientRect();
+      if (b && b.width && b.top < top) l = Math.max(l, b.right);
+    }
+    const st = document.getElementById('statusRow'), sb = st && st.getBoundingClientRect();
+    if (sb && sb.width && sb.top < top) r = Math.min(r, sb.left);
+    const pad = 10, room = r - l - pad * 2;
+    const two = fitFor && room < noteW;   // fitFor is true on touch once measured
+    box.classList.toggle('two', !!two);
+    const want = two ? noteW2 : noteW, w = want ? Math.min(want, room) : 0;
+    // Centre on the screen when the card fits there; otherwise in the free strip.
+    const mid = innerWidth / 2, cx = (mid - w / 2 >= l + pad && mid + w / 2 <= r - pad) ? mid : (l + r) / 2;
+    box.style.left = Math.round(cx) + 'px';
+    if (w > 0) box.style.setProperty('--noteW', Math.floor(w) + 'px');
   }
   // Cards already up glide to their new place instead of jumping when one is
   // added above them or one between them goes (first/last/invert/play).
@@ -13499,7 +13564,8 @@ const AbilNotes = (() => {
     }
   }
   function clear() { for (const n of notes) n.el.remove(); notes = []; }
-  return { push, tick, draw, clear, faceOf };
+  addEventListener('resize', () => { if (notes.length) fit(); });
+  return { push, tick, draw, clear, faceOf, fit };
 })();
 
 // Your own ability going off.
@@ -13523,6 +13589,8 @@ function noteTrapHit(by, kind) {
   if (!by || by.isPlayer) return;
   AbilNotes.push({ who: by, rival: true, name: by.name || 'Rival', label: TRAP_NOTE[kind] || 'Trap', css: UI.honey, to: 'you', key: 'trap:' + (by.name || '') + kind });
 }
+// Everything the Copilot can say on its card (AbilNotes sizes cards from these).
+const COPILOT_SAYS = { takeover: "I'll take it from here!", sorry: "You're absolutely right!" };
 function noteCopilot(line) {
   AbilNotes.push({ icon: 'copilot', name: 'AI Copilot', label: line, css: '#5ce8f2', key: 'copilot' });
 }
