@@ -1,0 +1,34 @@
+# Runs the art style check (STYLE.md) on every pull request and every push to
+# main, so off-style props, colours or UI can't slip in unnoticed. It builds
+# every asset in headless Chromium and fails on drift not in
+# tools/style-baseline.json, and on any interface problem.
+name: Style check
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  style:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Style check
+        run: node tools/style-check.js
+      - name: Gallery of every asset (on failure)
+        if: failure()
+        run: node tools/style-check.js --gallery style-gallery.png || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: style-gallery
+          path: style-gallery.png
+          if-no-files-found: ignore

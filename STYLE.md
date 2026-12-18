@@ -16,7 +16,7 @@ and `tools/style-check.js` checks them.
 | Detail | Detail where the camera is. Trackside props get bevels and small parts; far props stay plain silhouettes. | |
 | Materials | Matte (Lambert with grit). Gloss only on racers' chairs. Textures soft and large-scale, never photo-like. | Use the SURFACE-based `wood`, `metal`, `felt`, `cloth`, `clay` |
 | Palette | Wardrobe neutrals and autumn accents, terracotta as the signature colour. | Every colour is a `PAL` name. No raw hex in props |
-| Glow | Self-lit colour only for screens, lamps, pickups and ability effects. Teal and cyan belong to AI things (Copilot chair, Data Centre, pickups). | `glowMat` |
+| Glow | Self-lit colour only for screens, lamps, pickups and ability effects. Teal and cyan belong to AI things (Copilot chair, Data Centre, robots). Neon signs, coves and other abilities use warm glows; IT Support's reboot is terminal green. | `glowMat` |
 | Light | Each map has its own hour, all warm-leaning and soft. Cool light is a fill, never a map's main colour. The Open Office keeps its PR 5 lighting. | `LIGHTING` |
 
 Standing decisions: the logo stays blue; no new on-screen text pop-ups (prefer
@@ -75,7 +75,10 @@ The builders are there when you want to be explicit:
 
 ## Checks
 
-Run before every PR that touches art or the interface (needs Playwright):
+Run before every PR that touches art or the interface (needs Playwright). GitHub
+Actions also runs it on every pull request and push to `main`
+(`.github/workflows/style-check.yml`); a red check means drift, and the failed run
+uploads a gallery of every asset with the drifting ones outlined.
 
 ```
 node tools/style-check.js                      # fails on new drift
