@@ -6043,6 +6043,15 @@ let netRace = false;
 let netGrid = [];        // player ids in grid order, decided by the server
 let netFinish = [];      // finishes: people as the server settles them, rivals as the host reports them
 let netRaceInfo = null;  // the race as the server announced it; rivals' kits are derived from it
+// Online races start together. Everyone sits on the loading screen until every
+// person on the grid has finished building the track, and then one countdown
+// runs for all of them. Each machine says when it was ready (room clock) in its
+// position frame; the last of those times decides the start, so every machine
+// works out the same one. Null when there is nothing to wait for.
+let netHold = null;      // { deadline, goAt, lifted }
+let netReadyAt = 0;      // when this machine finished loading the race, room clock
+const NET_COUNT = 3.6;   // the countdown, as in a solo race
+const NET_HOLD_MAX = 20; // seconds past the server's start before nobody is waited for
 // Watching rather than racing: arrived after the lights, so no chair of our own.
 let netSpectate = false;
 let spectateIdx = 0;
@@ -15971,7 +15980,11 @@ function animate() {
     if (resumeT <= 0) hideCount();
    } else {
     let controlsOn = true;
-    if (countdownT > 0) {
+    if (netHold) {
+      // Still waiting for somebody to load. Nothing moves and nothing counts.
+      controlsOn = false;
+      updateNetHold();
+    } else if (countdownT > 0) {
       countdownT -= dt;
       controlsOn = countdownT <= 0.6;
       const shown = countdownT > 0.6 ? Math.ceil(countdownT - 0.6) : 0;
@@ -17550,7 +17563,7 @@ const Net = (() => {
     if (msg.charCodeAt(0) === 83 /* S */ && msg.charCodeAt(1) === 124 /* | */) {
       const f = msg.split('|');
       // The host's frame carries the AI rivals on its end.
-      if (f.length > 12 && racers && (netRace || netSpectate)) NetBots.read(f, 12);
+      if (f.length > 13 && racers && (netRace || netSpectate)) NetBots.read(f, 13);
       const r = racers && racers.find(x => x.netId === f[1]);
       if (!r || !r.buf) return;
       r.buf.push({
@@ -17560,6 +17573,7 @@ const Net = (() => {
       // Standings read these directly rather than through the position buffer:
       // being a tenth of a second behind on a lap counter would show.
       if (f.length > 8) { r.lap = +f[8] | 0; r.progress = +f[9] || 0; }
+      if (f.length > 12) r.readyAt = +f[12] || 0;
       if (f.length > 11) {
         const seq = +f[10] | 0;
         if (r.trapSeq !== undefined && seq > r.trapSeq) fireTrap(+f[11] | 0, r);
@@ -17803,6 +17817,9 @@ const Net = (() => {
          // The last trap this chair set off, as a counter so a dropped frame
          // can't lose one and a repeated frame can't fire one twice.
          '|' + trapSeq + '|' + trapLastIdx +
+         // When this machine finished loading the race (room clock), so the
+         // others know when to start the countdown.
+         '|' + (netRace && netReadyAt ? netReadyAt.toFixed(3) : 0) +
          // The host drives the AI rivals for everyone; their state rides along.
          (netRace && isHost() ? NetBots.tail() : ''));
   }
@@ -18104,6 +18121,40 @@ function buildFreeDriveNow() {
 // ---------- networked races ----------
 // The same track and the same chairs as free drive, but with a start everyone
 // counts down to, laps that mean something, and a finish settled by the server.
+// Waiting on the loading screen for the rest of the grid. Once every person still
+// in the room has said when they were ready, the countdown starts half a second
+// after the last of them, on the room clock, so it runs at the same moment
+// everywhere. Somebody who never loads is stopped waiting for at the deadline,
+// which every machine also agrees on.
+function updateNetHold() {
+  const h = netHold;
+  if (!h) return;
+  const now = roomClock();
+  if (!h.goAt) {
+    const people = racers.filter(r => r.isPlayer || (r.isRemote && !r.isBot && netGrid.indexOf(r.netId) >= 0));
+    // A time from before this race was called is left over from the last one.
+    const called = netRaceInfo ? netRaceInfo.at / 1000 - 7 : 0;
+    let last = netReadyAt, all = true;
+    for (const r of people) {
+      const t = r.isPlayer ? netReadyAt : r.readyAt;
+      if (!t || t < called) { all = false; break; }
+      last = Math.max(last, t);
+    }
+    if (all) h.goAt = last + 0.5 + NET_COUNT;
+    else if (now >= h.deadline) h.goAt = h.deadline + NET_COUNT;
+  }
+  if (!h.goAt) return;
+  // Lift the loading screen a moment before the first number, so the fade is
+  // over by the time it shows.
+  if (!h.lifted && now >= h.goAt - NET_COUNT - 0.4) { h.lifted = true; Loader.after(); }
+  if (now >= h.goAt - NET_COUNT) {
+    netHold = null;
+    if (!h.lifted) Loader.after();
+    countdownT = Math.max(0, h.goAt - now);
+    lastCountShown = -1;
+  }
+}
+
 function startNetRace(race) {
   if (startPending) return;
   // Same rule as spectating: nothing that a teardown will clear gets set until
@@ -18117,7 +18168,8 @@ function startNetRace(race) {
     if (!startPending) { Loader.hide(); return; }
     try { buildNetRaceNow(race); } finally {
       startPending = false;
-      Loader.after();
+      // The loading screen stays up until everybody has loaded (updateNetHold).
+      if (!netHold) Loader.after();
     }
   }));
 }
@@ -18179,7 +18231,9 @@ function buildNetRaceNow(race) {
   // Everyone counts down to the same instant on the room clock, so a slower
   // machine loses build time rather than start time.
   warmUpScene();
-  countdownT = Math.max(0.6, race.at / 1000 - roomClock());
+  netReadyAt = roomClock();
+  netHold = { deadline: race.at / 1000 + NET_HOLD_MAX, goAt: 0 };
+  countdownT = 99;                 // held: updateNetHold sets the real value
   hintShown = true;
   running = true;
   clock.getDelta();
@@ -18389,6 +18443,8 @@ function endSpectate() {
 
 function endNetRace() {
   netRace = false;
+  netReadyAt = 0;
+  if (netHold) { netHold = null; Loader.hide(); }
   clearTimeout(netResultTimer); netResultTimer = 0;
   netGrid = []; netFinish = []; netRaceInfo = null;
   for (const r of [...(racers || [])]) if (r.isRemote) dropRemote(r.netId);
