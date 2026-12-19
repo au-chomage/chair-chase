@@ -15462,6 +15462,9 @@ function refreshCamBtn() {
 
 // ---------- camera ----------
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+// Where the camera and its aim sat relative to the chair last frame. The chase
+// view smooths these offsets, not world positions, so speed alone never drags it.
+const camRel = new THREE.Vector3(), camLookRel = new THREE.Vector3();
 let camBank = 0, camInit = false, camKick = 0;
 
 // ---------- speed lines ----------
@@ -15586,7 +15589,20 @@ function updateCamera(dt) {
     camPos.copy(target);
     camLook.lerp(lookTarget.sub(target), Math.min(dt * lerpLook, 1)).add(camPos);
   }
+  else if (finishFxT <= 0) {
+    // Chase view. Lerping the world position trails a moving chair by
+    // speed / rate: about 7 units at top speed and 10 on a boost, which more
+    // than doubled the follow distance and left the chair a speck on a phone.
+    // Smoothing the offset from the chair keeps the swing through corners and
+    // drifts but holds the distance the numbers above actually ask for.
+    camRel.lerp(target.sub(p.pos), Math.min(dt * lerpPos, 1));
+    camLookRel.lerp(lookTarget.sub(p.pos), Math.min(dt * lerpLook, 1));
+    camPos.copy(p.pos).add(camRel);
+    camLook.copy(p.pos).add(camLookRel);
+  }
   else { camPos.lerp(target, Math.min(dt * lerpPos, 1)); camLook.lerp(lookTarget, Math.min(dt * lerpLook, 1)); }
+  camRel.copy(camPos).sub(p.pos);
+  camLookRel.copy(camLook).sub(p.pos);
   camera.position.copy(camPos);
   // Landings and knocks drop the camera and nod it down, then it springs back.
   const dipY = springTo(camSpr, 'y', 0, 2.4, 0.42, dt);
