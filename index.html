@@ -13410,14 +13410,6 @@ function lineOff(p, i) {
   const sx = b.x - a.x, sz = b.z - a.z, l = Math.sqrt(sx * sx + sz * sz) || 1;
   return Math.abs(sx * (p.z - a.z) - sz * (p.x - a.x)) / l;
 }
-function nearestWp(p) {
-  let best = 0, bd = Infinity;
-  for (let i = 0; i < WP_COUNT; i++) {
-    const dx = p.x - waypoints[i].x, dz = p.z - waypoints[i].z, d = dx * dx + dz * dz;
-    if (d < bd) { bd = d; best = i; }
-  }
-  return best;
-}
 function bestPractice(r, dt, abil) {
   if (r.bpKickT > 0) r.bpKickT -= dt;
   if (r.bpFlashT > 0) r.bpFlashT -= dt;
@@ -14001,8 +13993,10 @@ function abilityRig(r) {
   } else if (r.charKey === 'freelancer') {
     // An afterimage: a mint curtain left hanging where she just was.
     rig.trails = [fxTrail(0x7fd1a8, 'wall', 0.1, 2.7, 0, 0.5, 0.4)];
-  } else if (r.charKey === 'consultant') {
-    // The racing line, dotted on the floor ahead of her.
+  } else if (r.charKey === 'consultant' && r.isPlayer) {
+    // The racing line, dotted on the floor ahead of her. Only the person
+    // playing her sees it: it is her inside knowledge, so rivals (AI or online)
+    // get the usual ring and burst but no free line to follow.
     const dg = new THREE.CircleGeometry(0.62, 16), dm = new THREE.MeshBasicMaterial({
       color: 0xa63fcf, transparent: true, opacity: 0.9, depthWrite: false, fog: false });
     rig.dots = [];
@@ -14665,10 +14659,9 @@ function updateRig(r, rig, dt) {
       // Every other waypoint from just under her chair, flowing towards her.
       const step = 2, off = (step - (elapsed * 6) % step);
       // The line answers her: bright and full while she holds it, faint when she
-      // drifts off it, and a white flash when a clean corner pays out. Remote
-      // riders don't run bestPractice here, so their line is read off position.
+      // drifts off it, and a white flash when a clean corner pays out.
       // Between the two it eases over instead of snapping.
-      const on = r.isRemote ? lineOff(r.pos, nearestWp(r.pos)) < BEST_PRACTICE.lineW : r.bpLine;
+      const on = r.bpLine;
       rig.lineOn += ((live && on ? 1 : 0) - rig.lineOn) * (1 - Math.exp(-dt * 10));
       const lo = rig.lineOn;
       const fl = Math.max(0, (r.bpFlashT || 0) / 0.45);
