@@ -1003,7 +1003,18 @@
     color:var(--text); background:rgba(var(--clay-rgb),.16); border:1px solid rgba(var(--clay-rgb),.4);
     border-radius:var(--r-s); padding:3px 6px; }
   .keyList span { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; color:var(--text-2); }
-  .ctlTabs { margin:2px 0 14px; }
+  /* Three separate device cards rather than one joined strip: the picked one
+     is a terracotta piece, the others sit back as charcoal cards. */
+  .ctlTabs { display:grid; grid-template-columns:repeat(3,minmax(0,128px)); gap:12px; margin:4px 0 18px; }
+  .ctlCard { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 8px 10px;
+    font:inherit; font-size:13px; letter-spacing:0; color:var(--text-2); cursor:pointer;
+    background:var(--ink-2); border:2px solid var(--line); border-radius:var(--r-l);
+    box-shadow:inset 0 1px 0 rgba(var(--white-rgb),.07), 0 var(--card-depth) 0 rgba(var(--soot-rgb),.85), 0 calc(var(--card-depth) + 6px) 14px rgba(0,0,0,.22);
+    transition:transform .1s, background .15s, color .15s, border-color .15s; }
+  .ctlCard:hover { border-color:rgba(var(--clay-rgb),.7); color:var(--text); }
+  .ctlCard:active { transform:translateY(2px); }
+  .ctlCard.on { background:var(--clay); border-color:var(--clay); color:var(--ink);
+    box-shadow:inset 0 2px 0 rgba(var(--white-rgb),.22), 0 var(--card-depth) 0 var(--clay-deep), 0 calc(var(--card-depth) + 6px) 14px rgba(0,0,0,.22); }
   .ctlPanel { display:none; }
   .ctlPanel.on { display:block; }
   .aboutSec.support { border-top:1px solid rgba(var(--faint-rgb),.28); padding-top:18px; margin-bottom:6px; }
@@ -1539,10 +1550,10 @@ const Loader = (() => {
     <section class="aboutSec">
       <h3>Controls</h3>
       <p>Race on a keyboard, a phone or a controller. Pick yours to see how it plays.</p>
-      <div class="segmented ctlTabs" role="tablist" aria-label="Controls for">
-        <button class="boardTab" role="tab" data-ctl="keys">Keyboard</button>
-        <button class="boardTab" role="tab" data-ctl="phone">Phone</button>
-        <button class="boardTab" role="tab" data-ctl="pad">Gamepad</button>
+      <div class="ctlTabs" role="tablist" aria-label="Controls for">
+        <button class="ctlCard" role="tab" data-ctl="keys"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14.2h8"/></svg>Keyboard</button>
+        <button class="ctlCard" role="tab" data-ctl="phone"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="7" width="19" height="10" rx="2.5"/><path d="M18.6 12h.01"/></svg>Phone</button>
+        <button class="ctlCard" role="tab" data-ctl="pad"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.5 2.2L15.6 15H8.4l-1.7 2.4a2.6 2.6 0 0 1-4.5-2.2l.9-4.6A4.5 4.5 0 0 1 7.5 7Z"/><path d="M7.5 9.6v3M6 11.1h3M15.6 11.1h.01M17.6 11.1h.01"/></svg>Gamepad</button>
       </div>
       <div class="ctlPanel" data-ctl="keys">
         <ul class="keyList">
