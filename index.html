@@ -5659,6 +5659,7 @@ function buildChair(spec, riderCfg) {
     ud.legs = rider.userData.legs; ud.upper = rider.userData.upper;
     ud.arms = rider.userData.arms; ud.head = rider.userData.head; ud.torso = rider.userData.torso;
     ud.keepOut = chairKeepOut(top, rider);
+    ud.backLim = chairBackLimit(top, rider);
   }
   ud.casters = []; ud.rollers = [];
   g.traverse(o => {
@@ -13047,6 +13048,107 @@ function chairKeepOut(top, rider) {
   });
   return out;
 }
+// How far this rider can lean back in this chair before the torso or the back
+// of the head sinks into the backrest or headrest (a boost recline plus the
+// launch throws the torso back about 0.46 rad, which went straight through
+// every high-backed chair). Found once at build, before the chair is merged:
+// the backrest's front face as a height map over x/y in the rider's frame,
+// then the deepest torso pitch that keeps every body point in front of it,
+// and for each torso pitch the deepest head nod back that keeps the head and
+// hair clear too. The ponytail swings on its own and is left out.
+const BACK_STEP = 0.02, BACK_GAP = 0.02;
+function chairBackLimit(top, rider) {
+  const ud = rider.userData, upper = ud.upper, head = ud.head;
+  if (!upper) return null;
+  top.updateMatrixWorld(true);
+  const toR = new THREE.Matrix4().copy(rider.matrixWorld).invert(), m = new THREE.Matrix4(), v = new THREE.Vector3();
+  const cell = (x, y) => Math.round(x / 0.08) * 1000 + Math.round(y / 0.08);
+  const front = new Map(), rear = new Map();
+  top.traverse(o => {
+    if (!o.isMesh || !o.visible) return;
+    for (let q = o; q; q = q.parent) if (q === rider) return;
+    m.multiplyMatrices(toR, o.matrixWorld);
+    const pa = o.geometry.attributes.position;
+    for (let i = 0; i < pa.count; i++) {
+      v.fromBufferAttribute(pa, i).applyMatrix4(m);
+      // the back and headrest only: armrests are the arm guard's job, the seat is below
+      if (Math.abs(v.x) > 0.45 || v.y < 1.75 || v.y > 3.8 || v.z > 0.2) continue;
+      const k = cell(v.x, v.y);
+      if (!front.has(k) || v.z > front.get(k)) front.set(k, v.z);
+      if (!rear.has(k) || v.z < rear.get(k)) rear.set(k, v.z);
+    }
+  });
+  if (!front.size) return null;
+  // body points in the upper body's frame, head points in the head's frame
+  const pony = head && head.userData.pony, body = [], hp = [];
+  const inv = new THREE.Matrix4();
+  const under = (o, g) => { for (let q = o; q; q = q.parent) if (q === g) return true; return false; };
+  upper.updateMatrixWorld(true);
+  upper.traverse(o => {
+    if (!o.isMesh || !o.visible) return;
+    if (ud.arms && ud.arms.some(a => under(o, a))) return;
+    if (pony && under(o, pony)) return;
+    const inHead = head && under(o, head), frame = inHead ? head : upper;
+    m.multiplyMatrices(inv.copy(frame.matrixWorld).invert(), o.matrixWorld);
+    const pa = o.geometry.attributes.position, out = inHead ? hp : body;
+    for (let i = 0; i < pa.count; i++) {
+      v.fromBufferAttribute(pa, i).applyMatrix4(m);
+      if (inHead || Math.abs(v.x) < 0.45) out.push(v.x, v.y, v.z);
+    }
+  });
+  const U = upper.position, H = head ? head.position : null;
+  // Does a point (in the upper body's frame, at torso pitch a) sit in the back?
+  const hit = (x, y, z, a) => {
+    const c = Math.cos(a), s = Math.sin(a);
+    const ry = U.y + y * c - z * s, rz = U.z + y * s + z * c;
+    if (Math.abs(x) > 0.45) return false;
+    const k = cell(U.x + x, ry), f = front.get(k);
+    return f !== undefined && rz < f + BACK_GAP && rz > rear.get(k) - 0.25;
+  };
+  const bodyClear = a => {
+    for (let i = 0; i < body.length; i += 3) if (hit(body[i], body[i + 1], body[i + 2], a)) return false;
+    return true;
+  };
+  const headClear = (a, h) => {
+    if (!H) return true;
+    const c = Math.cos(h), s = Math.sin(h);
+    for (let i = 0; i < hp.length; i += 3) {
+      const y = hp[i + 1], z = hp[i + 2];
+      if (hit(H.x + hp[i], H.y + y * c - z * s, H.z + y * s + z * c, a)) return false;
+    }
+    return true;
+  };
+  // the most steps back (0..30) for which ok(steps) still holds; ok(0) is true
+  const deepest = ok => { let lo = 0, hi = 31; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ok(mid)) lo = mid; else hi = mid; } return lo; };
+  // Whatever already touches at rest (a head against a headrest) is the chair's
+  // own fit, so the search only stops on new contact.
+  if (!bodyClear(0) || !headClear(0, 0)) return null;
+  const n = deepest(k => bodyClear(-k * BACK_STEP) && headClear(-k * BACK_STEP, 0));
+  const headMin = [];
+  for (let i = 0; i <= n; i++) {
+    const j = deepest(k => headClear(-i * BACK_STEP, -k * BACK_STEP));
+    headMin.push(j >= 30 ? -9 : -j * BACK_STEP);
+  }
+  return n >= 30 ? null : { upper: -n * BACK_STEP, headMin };
+}
+// Holds a seated rider off the backrest: the torso stops where it meets the
+// back and rests there, and the head stops at the headrest. Springs are pinned
+// too, so the body settles against the chair instead of winding up behind it.
+function keepOffBack(r) {
+  const ud = r.mesh.userData, L = ud.backLim, upper = ud.upper, head = ud.head;
+  if (!L || !upper) return;
+  const S = r._sp;
+  if (upper.rotation.x < L.upper) {
+    upper.rotation.x = L.upper;
+    if (S && S.tp < L.upper) { S.tp = L.upper; S.tpV = Math.max(0, S.tpV || 0); }
+  }
+  if (!head) return;
+  const hm = L.headMin[Math.min(L.headMin.length - 1, Math.max(0, Math.ceil(-upper.rotation.x / BACK_STEP - 1e-6)))];
+  if (head.rotation.x < hm) {
+    head.rotation.x = hm;
+    if (S && S.hx < hm) { S.hx = hm; S.hxV = Math.max(0, S.hxV || 0); }
+  }
+}
 const _kU = new THREE.Matrix4();
 function keepArmsOut(fig) {
   const ud = fig.userData, T = ud.torso;
@@ -13100,6 +13202,7 @@ function riderPersonality(r, dt, T, spd) {
   } else if (r._gest) r._gest = null;
   if (P && P.bounce && r.finished && ud.top) ud.top.position.y += Math.abs(Math.sin(T * 7)) * 0.1;
   poseLayer(r.mesh, P, dt, true, baseE);
+  keepOffBack(r);
   // Seated, arms also meet the chair: racing grips and slumps can't sink into it.
   if (!(ud._lay && ud._lay.w > 0.002)) keepArmsOut(r.mesh);
   // Last across the line: shaking it off.
