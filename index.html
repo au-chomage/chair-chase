@@ -6074,14 +6074,22 @@ function shellMat(map, key, opts) {
   m.userData.shellPatch = shellPatch;
   return (_shellMats[key] = m);
 }
+// The same for props and scenery, which stay matte (STYLE.md: gloss only on
+// racers' chairs).
+function shellMatte(map, key) {
+  key = 'matte|' + (key || 'grain');
+  if (_shellMats[key]) return _shellMats[key];
+  return (_shellMats[key] = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, map: map || shellGrainTex() }));
+}
 // Mesh a shell description { f, paint, lo, hi, cell, keepOut } once per key.
 // paint(x, y, z) gives [colour, gloss] for a point on the surface.
-// lod 1 (rivals) is meshed coarser: the same smooth shape, its seams only painted.
-const _shellGeo = {};
+// lod 1 (rivals) is meshed coarser: the same smooth shape, its seams only
+// painted. 2 and 3 are for desk chairs in the scenery, near and far.
+const _shellGeo = {}, SHELL_CELL = [0, 0.085, 0.11, 0.2];
 function shellGeometry(key, make, lod) {
-  key += '|' + (lod ? 1 : 0);
+  lod = lod || 0; key += '|' + lod;
   if (_shellGeo[key]) return _shellGeo[key];
-  const S = make(), m = meshSDF(S.f, S.lo, S.hi, lod ? 0.085 : S.cell || 0.05);
+  const S = make(), m = meshSDF(S.f, S.lo, S.hi, lod ? SHELL_CELL[lod] : S.cell || 0.05);
   const n = m.pos.length / 3, ao = bodyAO(S.f, m.pos, m.nrm);
   const col = new Float32Array(n * 3), gl = new Float32Array(n), uv = new Float32Array(n * 2), c = new THREE.Color();
   const uvK = S.uvScale || 0.7;
@@ -6105,7 +6113,7 @@ function shellGeometry(key, make, lod) {
   g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(m.idx, 1) : new THREE.Uint16BufferAttribute(m.idx, 1));
   g.computeBoundingBox(); g.computeBoundingSphere();
   // the shadow sees a coarse copy
-  const lo = meshSDF(S.f, S.lo, S.hi, 0.13), lg = new THREE.BufferGeometry();
+  const lo = lod >= 2 ? m : meshSDF(S.f, S.lo, S.hi, 0.13), lg = new THREE.BufferGeometry();
   lg.setAttribute('position', new THREE.BufferAttribute(lo.pos, 3)); lg.setIndex(lo.idx);
   g.userData.lowPoly = lg;
   g.userData.keepOut = S.keepOut || [];
@@ -6193,35 +6201,13 @@ function buildGamingChair(g, color, base) {
   }
   starBase(base || g);
 }
-// The ergonomic chair as blocks, for desk chairs in the scenery (cubicles,
-// meeting rooms), which are batched and seen from afar.
-function buildErgoChairFar(g, color, base, lod) {
-  lod = lod || 0;
-  // Far away, the frame, arms and base share one plain material, so a chair
-  // costs three draws in a batch instead of six.
-  const seatMat = cloth(color), backMat = meshMat(0x3a3d45), frame = lod === 2 ? lam(0x2b2d34) : metal(0x2b2d34);
-  const trim = lod === 2 ? frame : lam(0x1c1c22);
-  const seat = new THREE.Mesh(partG(1.5, 0.28, 1.5, 0.12, lod), seatMat); seat.position.y = 1.16; g.add(seat);
-  const back = new THREE.Mesh(BoxG(1.32, 1.6, 0.1), backMat); back.position.set(0, 2.05, -0.68); back.rotation.x = -0.05; g.add(back);
-  for (const s of [-1, 1]) { const post = new THREE.Mesh(partG(0.1, 1.72, 0.13, 0.04, lod), frame); post.position.set(s*0.72, 2.05, -0.7); post.rotation.x = -0.05; g.add(post); }
-  const top = new THREE.Mesh(partG(1.5, 0.12, 0.14, 0.05, lod), frame); top.position.set(0, 2.86, -0.74); g.add(top);
-  const lum = new THREE.Mesh(partG(1.28, 0.16, 0.16, 0.06, lod), frame); lum.position.set(0, 1.56, -0.6); g.add(lum);
-  // the spine that carries the back, visible from behind, and its tilt knob
-  // It runs from under the back of the seat up behind the backrest. It used
-  // to be tipped the other way, so it hung off the back in mid-air.
-  const spine = new THREE.Mesh(partG(0.22, 0.7, 0.1, 0.04, lod), frame); spine.position.set(0, 1.24, -0.62); spine.rotation.x = -0.57; g.add(spine);
-  if (lod !== 2) { const knob = new THREE.Mesh(CylG(0.09, 0.09, 0.1, lod ? 6 : 10), trim); knob.rotation.z = Math.PI / 2; knob.position.set(0.3, 1.0, -0.2); g.add(knob); }
-  for (const s of [-1, 1]) {
-    const ar = new THREE.Mesh(partG(0.16, 0.1, 0.7, 0.04, lod), trim); ar.position.set(s*0.8, 1.5, 0.02); g.add(ar);
-    const arp = new THREE.Mesh(BoxG(0.12, 0.34, 0.12), frame); arp.position.set(s*0.8, 1.33, 0.2); g.add(arp);
-  }
-  starBase(base || g, lod);
-}
 // ergonomic: a padded cloth seat with a waterfall front and a stitched contour
 // seam, on a dark pan; the mesh back held in one moulded frame that runs down
 // into the spine; a soft lumbar pad; padded armrests on metal posts.
 function ergoShell(color, lod) {
   const FR = 0x2b2d34, PAD = 0x1c1c22, A = -0.05;
+  // scenery chairs are meshed coarse, so their thin parts are a little thicker
+  const T = lod >= 2 ? 1 : 0;
   return shellGeometry('ergo|' + color, () => {
     const part = new Float32Array(5);
     // 0 seat cushion, 1 pan, 2 frame + spine, 3 lumbar, 4 arm pads
@@ -6232,14 +6218,14 @@ function ergoShell(color, lod) {
       const pan = SDF.rbox(x, y, z, 0, 1.0, -0.02, 0.66, 0.06, 0.64, 0.05);
       // the back frame: a rounded ring, its sides the old posts and its top the bar
       const [by, bz] = SH.tilt(y, z, 2.05, -0.71, A);
-      const ring = Math.max(SH.rrect(x, by, 0.78, 0.88, 0.2), -SH.rrect(x, by, 0.65, 0.76, 0.12));
-      let frame = SH.slab(ring, bz, 0.07, 0.04);
+      const ring = Math.max(SH.rrect(x, by, 0.78 + 0.03 * T, 0.88 + 0.03 * T, 0.2), -SH.rrect(x, by, 0.65 - 0.03 * T, 0.76 - 0.03 * T, 0.12));
+      let frame = SH.slab(ring, bz, 0.07 + 0.04 * T, 0.04);
       // the spine from under the seat up behind the back
       const [sy, sz] = SH.tilt(y, z, 1.24, -0.62, -0.57);
-      frame = SDF.smin(frame, SDF.rbox(x, sy, sz, 0, 0, 0, 0.11, 0.36, 0.05, 0.045), 0.08);
+      frame = SDF.smin(frame, SDF.rbox(x, sy, sz, 0, 0, 0, 0.11 + 0.03 * T, 0.36, 0.05 + 0.04 * T, 0.045), 0.08);
       const [ly, lz] = SH.tilt(y, z, 1.56, -0.62, A);
-      const lum = SH.pillow(x, lz, ly, 0.62, 0.06, 0.09, 0.06, 0.03);
-      const arm = SH.pillow(ax - 0.8, y - 1.5, z - 0.02, 0.085, 0.05, 0.35, 0.045, 0.015);
+      const lum = T ? 9 : SH.pillow(x, lz, ly, 0.62, 0.06, 0.09, 0.06, 0.03);
+      const arm = SH.pillow(ax - 0.8, y - 1.5, z - 0.02, 0.085 + 0.03 * T, 0.05 + 0.04 * T, 0.35, 0.045, 0.015);
       if (out) { out[0] = seat; out[1] = pan; out[2] = frame; out[3] = lum; out[4] = arm; }
       return Math.min(SDF.smin(seat, pan, 0.04), SDF.smin(frame, lum, 0.03), arm);
     };
@@ -6253,13 +6239,15 @@ function ergoShell(color, lod) {
         { c: [-0.72, 2.05, -0.71], h: [0.07, 0.88, 0.07], a: A }, { c: [0.72, 2.05, -0.71], h: [0.07, 0.88, 0.07], a: A }] };
   }, lod);
 }
+// Desk chairs in the scenery (lod 1 near, 2 far and batched by the hundred)
+// are the same chair: a coarser, matte shell, and far ones skip the knob and
+// share one plain frame material, so a chair costs a few draws in a batch.
 function buildErgoChair(g, color, base, lod) {
-  // desk chairs in the scenery (lod 1, 2) keep the light block build
-  if (lod) return buildErgoChairFar(g, color, base, lod);
-  const frame = metal(0x2b2d34);
-  g.add(shellMesh(ergoShell(color, g.userData.shellLod)));
+  lod = lod || 0;
+  const frame = lod === 2 ? lam(0x2b2d34) : metal(0x2b2d34);
+  g.add(lod ? shellMesh(ergoShell(color, lod + 1), shellMatte()) : shellMesh(ergoShell(color, g.userData.shellLod)));
   const back = new THREE.Mesh(BoxG(1.32, 1.56, 0.06), meshMat(0x3a3d45)); back.position.set(0, 2.05, -0.71); back.rotation.x = -0.05; g.add(back);
-  const knob = new THREE.Mesh(CylG(0.09, 0.09, 0.1, 8), lam(0x1c1c22)); knob.rotation.z = Math.PI / 2; knob.position.set(0.3, 1.0, -0.2); g.add(knob);
+  if (lod !== 2) { const knob = new THREE.Mesh(CylG(0.09, 0.09, 0.1, 8), lam(0x1c1c22)); knob.rotation.z = Math.PI / 2; knob.position.set(0.3, 1.0, -0.2); g.add(knob); }
   for (const s of [-1, 1]) {
     const arp = new THREE.Mesh(BoxG(0.12, 0.34, 0.12), frame); arp.position.set(s*0.8, 1.31, 0.2); g.add(arp);
   }
@@ -8934,19 +8922,30 @@ function makePhotocopier() {
   g.userData.radius = 1.2;
   return g;
 }
+// The break-room sofa: base, back and rolled arms as one upholstered piece,
+// two seat cushions and two back cushions that swell and crease where they meet.
 function makeBreakSofa() {
   const g = new THREE.Group();
   const col = [0x3f6f8f, 0x7f5f8f, 0x6f7f4f][Math.floor(Math.random() * 3)];
-  const c = cloth(col), legM = wood(0x5a3c22);
+  const legM = wood(0x5a3c22);
   // It used to hover 0.3 off the floor with nothing under it.
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const leg = new THREE.Mesh(CylG(0.06, 0.045, 0.26, 6), legM); leg.position.set(sx * 1.3, 0.13, sz * 0.42); g.add(leg);
   }
-  const base = new THREE.Mesh(BevG(2.9, 0.34, 1.1, 0.08), c); base.position.y = 0.43; g.add(base);
-  for (const x of [-0.62, 0.62]) { const s = new THREE.Mesh(BevG(1.2, 0.22, 0.86, 0.09), c); s.position.set(x, 0.7, 0.1); g.add(s); }
-  const back = new THREE.Mesh(BevG(2.9, 0.88, 0.3, 0.1), c); back.position.set(0, 0.96, -0.42); g.add(back);
-  for (const x of [-0.62, 0.62]) { const s = new THREE.Mesh(BevG(1.16, 0.56, 0.2, 0.09), c); s.position.set(x, 1.03, -0.2); s.rotation.x = -0.12; g.add(s); }
-  for (const s of [-1, 1]) { const arm = new THREE.Mesh(BevG(0.3, 0.62, 1.1, 0.1), c); arm.position.set(s * 1.32, 0.85, 0); g.add(arm); }
+  const hex = palSnap(col);
+  g.add(shellMesh(shellGeometry('sofa|' + hex, () => {
+    const f = (x, y, z) => {
+      const ax = Math.abs(x);
+      let frame = SDF.rbox(x, y, z, 0, 0.43, 0, 1.45, 0.17, 0.55, 0.08);
+      frame = SDF.smin(frame, SDF.rbox(x, y, z, 0, 0.96, -0.42, 1.45, 0.44, 0.15, 0.1), 0.06);
+      frame = SDF.smin(frame, SDF.rbox(ax, y, z, 1.32, 0.85, 0, 0.15, 0.31, 0.55, 0.13), 0.06);
+      const seat = SH.pillow(ax - 0.62, y - 0.69, z - 0.1, 0.59, 0.1, 0.43, 0.09, 0.045);
+      const [by, bz] = SH.tilt(y, z, 1.03, -0.2, -0.12);
+      const back = SH.pillow(ax - 0.62, bz, by, 0.57, 0.09, 0.28, 0.09, 0.045);
+      return Math.min(frame, seat, back);
+    };
+    return { f, paint: () => [hex, 0], lo: [-1.65, 0.2, -0.75], hi: [1.65, 1.5, 0.75], cell: 0.1 };
+  }), shellMatte(clothTexture(0xffffff), 'cloth')));
   g.userData.radius = 1.5;
   return g;
 }
@@ -9100,10 +9099,26 @@ function makeArcade() {
   g.userData.radius = 1.05;
   return g;
 }
+// A slouched bean bag: a soft blob pressed in where you sit, propped up
+// behind, flat where it meets the floor, with seams between its panels.
 function makeBeanBag(hex) {
-  const g = new THREE.Group();
-  const bag = new THREE.Mesh(SphG(0.7, 10, 8), cloth(hex || 0xd98a3a));
-  bag.scale.set(1.1, 0.62, 1.1); bag.position.y = 0.42; g.add(bag);
+  const g = new THREE.Group(), h = palSnap(hex || 0xd98a3a);
+  g.add(shellMesh(shellGeometry('beanbag|' + h, () => {
+    const f = (x, y, z) => {
+      let d = (Math.hypot(x / 0.77, (y - 0.42) / 0.45, z / 0.77) - 1) * 0.45;
+      d = SDF.smin(d, Math.hypot(x, (y - 0.62) * 1.2, (z + 0.32) * 1.1) - 0.42, 0.2);    // the back it props up
+      d = SH.smax(d, -(Math.hypot(x, y - 1.02, z - 0.12) - 0.42), 0.16);                  // the hollow you sit in
+      d = SH.smax(d, 0.02 - y, 0.06);                                                       // settled on the floor
+      const a = Math.atan2(x, z), k = Math.PI / 3, u = ((a % k) + k) % k - k / 2;
+      return d;
+    };
+    // the seams between its panels, painted: a soft darker line
+    const paint = (x, y, z) => {
+      const a = Math.atan2(x, z), k = Math.PI / 3, u = ((a % k) + k) % k - k / 2;
+      return [_mixHex(h, 0x000000, 0.28 * _smoothstep(0.04, 0, Math.abs(u) * Math.hypot(x, z)) * _smoothstep(0.1, 0.2, y)), 0];
+    };
+    return { f, paint, lo: [-0.9, -0.05, -0.9], hi: [0.9, 1.0, 0.9], cell: 0.1 };
+  }), shellMatte(clothTexture(0xffffff), 'cloth')));
   g.userData.radius = 0.8; return g;
 }
 function makeStandingDesk() {
