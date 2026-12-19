@@ -869,16 +869,20 @@
   .boardTab.on { background:var(--clay); border-color:var(--clay); color:var(--ink); }
   /* Two different kinds of choice, so they get two different weights:
      the track is the primary pick and stays a row of chunky skewed tabs;
-     the ranking is secondary and reads as one joined segmented control. */
+     the ranking is secondary: a row of small separate chips, the same family
+     as the device cards on About. */
   .boardRow { display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
   .rowLab { font-size:11px; letter-spacing:0; color:var(--muted); min-width:62px; text-align:right; }
   .boardTabs { margin:0; }
-  .segmented { display:inline-flex; border-radius:var(--r-m); border:2px solid rgba(var(--clay-rgb),.35); overflow:hidden; }
-  .segmented .boardTab { transform:none; border:none; border-right:2px solid rgba(var(--clay-rgb),.25);
-    font-size:12px; padding:7px 18px; background:transparent; }
-  .segmented .boardTab:last-child { border-right:none; }
-  #boardMetric .boardTab { white-space:nowrap; }
-  .segmented .boardTab.on { background:var(--clay); color:var(--ink); }
+  .chipRow { display:inline-flex; gap:8px; padding-bottom:5px; }
+  .chipRow .boardTab { white-space:nowrap; font-size:12px; padding:7px 16px;
+    background:var(--ink-2); border:2px solid var(--line); border-radius:var(--r-m);
+    box-shadow:inset 0 1px 0 rgba(var(--white-rgb),.07), 0 var(--card-depth) 0 rgba(var(--soot-rgb),.85);
+    transition:transform .1s, background .15s, color .15s, border-color .15s; }
+  .chipRow .boardTab:hover { border-color:rgba(var(--clay-rgb),.7); color:var(--text); }
+  .chipRow .boardTab:active { transform:translateY(2px); }
+  .chipRow .boardTab.on { background:var(--clay); border-color:var(--clay); color:var(--ink);
+    box-shadow:inset 0 2px 0 rgba(var(--white-rgb),.22), 0 var(--card-depth) 0 var(--clay-deep); }
 
   /* Seven tracks outgrew a row of chips (two to four rows of them on a phone,
      pushing the times off screen). The board is now a body that shrinks to fit:
@@ -961,7 +965,7 @@
     .boardList .ch { font-size:11px; }
     .boardHead .ch { display:none; }
     .boardList li { padding:7px 12px; }
-    .segmented .boardTab { padding:7px 12px; }
+    .chipRow .boardTab { padding:7px 12px; }
   }
   /* Short landscape phones: the title strip goes, and the stepper and ranking
      share one line, so the list keeps more than a single row. */
@@ -972,7 +976,7 @@
     .tsIco { width:30px; height:30px; }
     .tsName { font-size:14px; }
     .tsCount { display:none; }
-    .segmented .boardTab { white-space:nowrap; padding:7px 12px; }
+    .chipRow .boardTab { padding:7px 12px; }
     #board .boardNote { margin:8px 0 2px; }
     #board .resultBtns { margin-top:4px; }
     #board .resultBtns .go { padding-top:8px; padding-bottom:8px; }
@@ -1636,7 +1640,7 @@ const Loader = (() => {
           </button>
           <button class="tsArrow" id="tsNext" aria-label="Next track">&rsaquo;</button>
         </div>
-        <div id="boardMetric" class="segmented" role="tablist" aria-label="Rank by"></div>
+        <div id="boardMetric" class="chipRow" role="tablist" aria-label="Rank by"></div>
       </div>
       <div id="boardHead" class="boardHead hidden"></div>
       <ol id="boardList" class="boardList"></ol>
