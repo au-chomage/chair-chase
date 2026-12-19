@@ -1003,6 +1003,20 @@
     color:var(--text); background:rgba(var(--clay-rgb),.16); border:1px solid rgba(var(--clay-rgb),.4);
     border-radius:var(--r-s); padding:3px 6px; }
   .keyList span { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; color:var(--text-2); }
+  /* Three separate device cards rather than one joined strip: the picked one
+     is a terracotta piece, the others sit back as charcoal cards. */
+  .ctlTabs { display:grid; grid-template-columns:repeat(3,minmax(0,128px)); gap:12px; margin:4px 0 18px; }
+  .ctlCard { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 8px 10px;
+    font:inherit; font-size:13px; letter-spacing:0; color:var(--text-2); cursor:pointer;
+    background:var(--ink-2); border:2px solid var(--line); border-radius:var(--r-l);
+    box-shadow:inset 0 1px 0 rgba(var(--white-rgb),.07), 0 var(--card-depth) 0 rgba(var(--soot-rgb),.85), 0 calc(var(--card-depth) + 6px) 14px rgba(0,0,0,.22);
+    transition:transform .1s, background .15s, color .15s, border-color .15s; }
+  .ctlCard:hover { border-color:rgba(var(--clay-rgb),.7); color:var(--text); }
+  .ctlCard:active { transform:translateY(2px); }
+  .ctlCard.on { background:var(--clay); border-color:var(--clay); color:var(--ink);
+    box-shadow:inset 0 2px 0 rgba(var(--white-rgb),.22), 0 var(--card-depth) 0 var(--clay-deep), 0 calc(var(--card-depth) + 6px) 14px rgba(0,0,0,.22); }
+  .ctlPanel { display:none; }
+  .ctlPanel.on { display:block; }
   .aboutSec.support { border-top:1px solid rgba(var(--faint-rgb),.28); padding-top:18px; margin-bottom:6px; }
   .coffeeBtn { display:inline-flex; align-items:center; justify-content:center; gap:11px;
     margin-top:6px; font:inherit; font-size:17px; letter-spacing:0;
@@ -1535,23 +1549,58 @@ const Loader = (() => {
 
     <section class="aboutSec">
       <h3>Controls</h3>
-      <ul class="keyList">
-        <li><b>&#9664; &#9654;</b><span>Steer</span></li>
-        <li><b>&#9650;</b><span>Accelerate</span></li>
-        <li><b>&#9660;</b><span>Brake and reverse</span></li>
-        <li><b>Space</b><span>Boost, once the bar is full</span></li>
-        <li><b>V</b><span>Hold through a corner to drift</span></li>
-        <li><b>X</b><span>Your character&rsquo;s special ability</span></li>
-        <li><b>F</b><span>Switch to the first-person view</span></li>
-        <li><b>Esc</b><span>Pause</span></li>
-      </ul>
-      <p class="aboutFine">On a phone, steer with the stick and use the buttons on the right.
-      Turn the handset sideways to race.</p>
+      <p>Race on a keyboard, a phone or a controller. Pick yours to see how it plays.</p>
+      <div class="ctlTabs" role="tablist" aria-label="Controls for">
+        <button class="ctlCard" role="tab" data-ctl="keys"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14.2h8"/></svg>Keyboard</button>
+        <button class="ctlCard" role="tab" data-ctl="phone"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="7" width="19" height="10" rx="2.5"/><path d="M18.6 12h.01"/></svg>Phone</button>
+        <button class="ctlCard" role="tab" data-ctl="pad"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.5 2.2L15.6 15H8.4l-1.7 2.4a2.6 2.6 0 0 1-4.5-2.2l.9-4.6A4.5 4.5 0 0 1 7.5 7Z"/><path d="M7.5 9.6v3M6 11.1h3M15.6 11.1h.01M17.6 11.1h.01"/></svg>Gamepad</button>
+      </div>
+      <div class="ctlPanel" data-ctl="keys">
+        <ul class="keyList">
+          <li><b>&#9664; &#9654;</b><span>Steer</span></li>
+          <li><b>&#9650;</b><span>Accelerate</span></li>
+          <li><b>&#9660;</b><span>Brake and reverse</span></li>
+          <li><b>Space</b><span>Boost, once the bar is full</span></li>
+          <li><b>V</b><span>Hold through a corner to drift</span></li>
+          <li><b>X</b><span>Your character&rsquo;s special ability</span></li>
+          <li><b>F</b><span>Switch to the first-person view</span></li>
+          <li><b>Esc</b><span>Pause</span></li>
+        </ul>
+        <p class="aboutFine">WASD steers too.</p>
+      </div>
+      <div class="ctlPanel" data-ctl="phone">
+        <ul class="keyList">
+          <li><b>Stick</b><span>Steer, and pull back to brake</span></li>
+          <li><b>&#9650;</b><span>Accelerate</span></li>
+          <li><b>&#9889;</b><span>Boost, once the bar is full</span></li>
+          <li><b>&#8623;</b><span>Hold through a corner to drift</span></li>
+          <li><b>X</b><span>Your character&rsquo;s special ability</span></li>
+          <li><b>POV</b><span>Switch to the first-person view</span></li>
+          <li><b>&#10074;&#10074;</b><span>Pause</span></li>
+        </ul>
+        <p class="aboutFine">Turn the handset sideways to race. The stick appears wherever
+        your thumb lands in the lower left.</p>
+      </div>
+      <div class="ctlPanel" data-ctl="pad">
+        <ul class="keyList">
+          <li><b>L stick</b><span>Steer</span></li>
+          <li><b>RT / R2</b><span>Accelerate, harder the further you press</span></li>
+          <li><b>LT / L2</b><span>Brake and reverse</span></li>
+          <li><b>A / &#10005;</b><span>Boost, once the bar is full</span></li>
+          <li><b>B / &#9675;</b><span>Hold to drift (the bumpers work too)</span></li>
+          <li><b>X / &#9633;</b><span>Your character&rsquo;s special ability</span></li>
+          <li><b>Y / &#9651;</b><span>Switch to the first-person view</span></li>
+          <li><b>Start</b><span>Pause</span></li>
+        </ul>
+        <p class="aboutFine">Xbox, PlayStation, Switch Pro and most other controllers work over USB
+        or Bluetooth. Connect one and press any button. Menus follow the stick or d-pad, with
+        A to pick and B to go back. Rumble can be switched off in the pause menu.</p>
+      </div>
     </section>
 
     <section class="aboutSec">
       <h3>Drifting is worth learning</h3>
-      <p>Hold <b>V</b> through a corner and the chair steps out sideways. The longer you hold a
+      <p>Hold drift (<b>V</b>, the drift button, or <b>B</b> on a pad) through a corner and the chair steps out sideways. The longer you hold a
       clean slide, the bigger the payout when you let go: a burst of speed, and a large
       chunk of your boost bar refilled. Boost otherwise takes eight seconds to recharge on its
       own, so drifting well is the difference between three boosts a lap and five.</p>
@@ -16983,8 +17032,27 @@ document.getElementById('aboutBtn').onclick = () => {
   document.getElementById('start').classList.add('hidden');
   document.getElementById('about').classList.remove('hidden');
   document.querySelector('.aboutScroll').scrollTop = 0;   // always open at the top
+  showControls(likelyDevice());
   loadCoffeeButton();
 };
+// Controls tabs on the About screen. Opens on the device you're most likely
+// holding: a connected pad, else a touch screen, else the keyboard.
+function showControls(which) {
+  for (const el of document.querySelectorAll('#about [data-ctl]')) {
+    const on = el.dataset.ctl === which;
+    el.classList.toggle('on', on);
+    if (el.tagName === 'BUTTON') el.setAttribute('aria-selected', on);
+  }
+}
+function likelyDevice() {
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()] : [];
+  if (pads.some(g => g && g.connected)) return 'pad';
+  return isTouch ? 'phone' : 'keys';
+}
+for (const b of document.querySelectorAll('.ctlTabs button')) {
+  b.onclick = () => { Sound.click(); showControls(b.dataset.ctl); };
+}
+showControls('keys');
 document.getElementById('aboutBackBtn').onclick = () => {
   Sound.click();
   document.getElementById('about').classList.add('hidden');
