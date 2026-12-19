@@ -15465,7 +15465,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 // Where the camera and its aim sat relative to the chair last frame. The chase
 // view smooths these offsets, not world positions, so speed alone never drags it.
 const camRel = new THREE.Vector3(), camLookRel = new THREE.Vector3();
-let camBank = 0, camInit = false, camKick = 0;
+let camBank = 0, camInit = false, camKick = 0, camPull = 0;
 
 // ---------- speed lines ----------
 // Streaks rushing out from where the camera is looking, at top speed and on
@@ -15568,10 +15568,15 @@ function updateCamera(dt) {
     // sideways instead of the camera rotating with it and hiding the drift.
     const camDir = p.dir + p.slip * 0.28;
     const fwd = new THREE.Vector3(Math.sin(camDir), 0, Math.cos(camDir));
-    // raised chase cam, angled down over the chair so the head-top shows; dips/pulls in with speed
-    const dist = 6.2 - speedK * 0.8;
+    // raised chase cam, angled down over the chair so the head-top shows. It
+    // drops back a little as speed builds and a lot more on a boost, so you can
+    // feel which you're in. The boost pull-back surges out quickly and settles
+    // back in slowly, which is what makes the kick read.
+    const pullTo = boosting ? 1 : 0;
+    camPull += (pullTo - camPull) * Math.min(dt * (pullTo > camPull ? 3.2 : 1.4), 1);
+    const dist = 5.8 + speedK * 1.4 + camPull * 1.5;
     // A tall chair (the throne) lifts the camera a little so its back doesn't fill the view.
-    const height = 3.9 - speedK * 0.45 + (p.stats.camLift || 0);
+    const height = 3.9 - speedK * 0.35 - camPull * 0.25 + (p.stats.camLift || 0);
     target = p.pos.clone().addScaledVector(fwd, -dist).add(new THREE.Vector3(0, height, 0));
     lookTarget = p.pos.clone().addScaledVector(fwd, 6).add(new THREE.Vector3(0, 2.35, 0));
     targetFov = 72 + speedK * 15 + (boosting ? 9 : 0);
