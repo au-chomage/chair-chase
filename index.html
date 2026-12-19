@@ -5225,12 +5225,15 @@ vec4 pal(float k) { return texture2D(uPal, vec2((k + 0.5) / ${'16.0'}, (vRow + 0
 vec4 palB(float k) { return floor(pal(k) * 255.0 + 0.5); }
 // a pattern from the cloth atlas, wrapped round the body: front and back from
 // x, the sides from z, shoulders and the lap from above
-vec3 atlasAt(float t, vec2 uv) {
+// Every screen-space derivative is taken once, at the top of bodyPaint, before
+// any branch: inside a branch (or after an early return) they are undefined on
+// real GPUs, which read the atlas as black with a few bright specks.
+vec3 gPx, gPy; float gPix; vec4 gWPart; float gWVest;
+vec3 atlasAt(float t, vec2 uv, vec2 dx, vec2 dy) {
   vec2 cell = vec2(mod(t, 4.0), floor(t / 4.0));
   vec2 f = fract(uv), q = (cell + 0.03 + f * 0.94) / 4.0;
 #if __VERSION__ >= 300
-  vec2 g = uv * 0.94 / 4.0;
-  return textureGrad(uAtlas, q, dFdx(g), dFdy(g)).rgb;
+  return textureGrad(uAtlas, q, dx * (0.94 / 4.0), dy * (0.94 / 4.0)).rgb;
 #else
   return texture2D(uAtlas, q).rgb;
 #endif
@@ -5238,14 +5241,19 @@ vec3 atlasAt(float t, vec2 uv) {
 vec3 cloth(float t, vec3 col) {
   vec3 n = abs(normalize(vRestN.xyz)); float wz = n.z * n.z, wx = n.x * n.x, wy = n.y * n.y;
   vec3 P = vRest.xyz * 1.15;
-  vec3 c = atlasAt(t, P.xy) * wz + atlasAt(t, P.zy) * wx + atlasAt(t, P.xz) * wy;
+  vec3 c = atlasAt(t, P.xy, gPx.xy, gPy.xy) * wz + atlasAt(t, P.zy, gPx.zy, gPy.zy) * wx + atlasAt(t, P.xz, gPx.xz, gPy.xz) * wy;
   return col * c / (wz + wx + wy + 1e-4);
 }
-float edge(float d) { float w = max(fwidth(d), 1e-4); return smoothstep(-w, w, d); }
-float seam(float d) { float w = max(fwidth(d), 1e-4); return 1.0 - 0.22 * (1.0 - smoothstep(0.0, w * 1.5 + 0.006, abs(d))); }
+// d is a distance on the standing body; gPix is how much of it one pixel covers
+float edge(float d) { return smoothstep(-gPix, gPix, d); }
+float edgeW(float d, float w) { w = max(w, 1e-4); return smoothstep(-w, w, d); }
+float seam(float d) { float w = gPix; return 1.0 - 0.22 * (1.0 - smoothstep(0.0, w * 1.5 + 0.006, abs(d))); }
 float tieW(float y) { return y > 2.46 ? 0.058 : 0.036 + 0.032 * smoothstep(2.4, 1.86, y); }
 vec3 bodyPaint() {
   vec3 P = vRest.xyz; float ax = abs(P.x);
+  gPx = dFdx(P * 1.15); gPy = dFdy(P * 1.15);
+  gPix = max(max(length(gPx), length(gPy)) / 1.15, 1e-4);
+  gWPart = fwidth(vPart); gWVest = fwidth(vRest.w);
   vec3 uSkin = pal(0.0).rgb, uShirt = pal(1.0).rgb, uOuter = pal(2.0).rgb, uSleeve = pal(3.0).rgb, uPants = pal(4.0).rgb,
        uSkirt = pal(5.0).rgb, uLegs = pal(6.0).rgb, uTie = pal(7.0).rgb, uShoe = pal(8.0).rgb;
   vec4 tiles = palB(9.0), kind = palB(10.0), kind2 = palB(11.0), op = palB(12.0);
@@ -5287,15 +5295,15 @@ vec3 bodyPaint() {
   }
   float rn = length(vec2(P.x, P.z + 0.01));
   if (turtle < 0.5 && P.y > 2.5) col = mix(col, shirt * 1.04, edge(0.25 - rn) * edge(P.y - 2.52));
-  col = mix(col, outer, edge(vest - 0.5));
+  col = mix(col, outer, edgeW(vest - 0.5, gWVest));
   vec3 sleeve = cloth(tiles.w, uSleeve);
   if (layer > 0.5 && layer < 1.5) sleeve = mix(sleeve, shirt, edge(1.78 - P.y));
-  col = mix(col, sleeve, edge(arm - 0.5));
-  col = mix(col, skirt > 0.5 ? uLegs : pants, edge(leg - 0.5));
+  col = mix(col, sleeve, edgeW(arm - 0.5, gWPart.x));
+  col = mix(col, skirt > 0.5 ? uLegs : pants, edgeW(leg - 0.5, gWPart.y));
   vec3 sh = coat > 0.5 ? outer : cloth(tiles.z, uSkirt);
   float inner = coat > 0.5 ? step(dot(normalize(vRestN.xz), normalize(P.xz + vec2(0.0001))), 0.0) : 0.0;
-  col = mix(col, sh * mix(1.0, 0.72, inner), edge(shell - 0.5));
-  col = mix(col, turtle > 0.5 ? shirt : uSkin, edge(neck - 0.5));
+  col = mix(col, sh * mix(1.0, 0.72, inner), edgeW(shell - 0.5, gWPart.z));
+  col = mix(col, turtle > 0.5 ? shirt : uSkin, edgeW(neck - 0.5, gWPart.w));
   return col * shade * vRestN.w;
 }
 `;
