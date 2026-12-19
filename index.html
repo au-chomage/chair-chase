@@ -1003,6 +1003,9 @@
     color:var(--text); background:rgba(var(--clay-rgb),.16); border:1px solid rgba(var(--clay-rgb),.4);
     border-radius:var(--r-s); padding:3px 6px; }
   .keyList span { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; color:var(--text-2); }
+  .ctlTabs { margin:2px 0 14px; }
+  .ctlPanel { display:none; }
+  .ctlPanel.on { display:block; }
   .aboutSec.support { border-top:1px solid rgba(var(--faint-rgb),.28); padding-top:18px; margin-bottom:6px; }
   .coffeeBtn { display:inline-flex; align-items:center; justify-content:center; gap:11px;
     margin-top:6px; font:inherit; font-size:17px; letter-spacing:0;
@@ -1535,23 +1538,58 @@ const Loader = (() => {
 
     <section class="aboutSec">
       <h3>Controls</h3>
-      <ul class="keyList">
-        <li><b>&#9664; &#9654;</b><span>Steer</span></li>
-        <li><b>&#9650;</b><span>Accelerate</span></li>
-        <li><b>&#9660;</b><span>Brake and reverse</span></li>
-        <li><b>Space</b><span>Boost, once the bar is full</span></li>
-        <li><b>V</b><span>Hold through a corner to drift</span></li>
-        <li><b>X</b><span>Your character&rsquo;s special ability</span></li>
-        <li><b>F</b><span>Switch to the first-person view</span></li>
-        <li><b>Esc</b><span>Pause</span></li>
-      </ul>
-      <p class="aboutFine">On a phone, steer with the stick and use the buttons on the right.
-      Turn the handset sideways to race.</p>
+      <p>Race on a keyboard, a phone or a controller. Pick yours to see how it plays.</p>
+      <div class="segmented ctlTabs" role="tablist" aria-label="Controls for">
+        <button class="boardTab" role="tab" data-ctl="keys">Keyboard</button>
+        <button class="boardTab" role="tab" data-ctl="phone">Phone</button>
+        <button class="boardTab" role="tab" data-ctl="pad">Gamepad</button>
+      </div>
+      <div class="ctlPanel" data-ctl="keys">
+        <ul class="keyList">
+          <li><b>&#9664; &#9654;</b><span>Steer</span></li>
+          <li><b>&#9650;</b><span>Accelerate</span></li>
+          <li><b>&#9660;</b><span>Brake and reverse</span></li>
+          <li><b>Space</b><span>Boost, once the bar is full</span></li>
+          <li><b>V</b><span>Hold through a corner to drift</span></li>
+          <li><b>X</b><span>Your character&rsquo;s special ability</span></li>
+          <li><b>F</b><span>Switch to the first-person view</span></li>
+          <li><b>Esc</b><span>Pause</span></li>
+        </ul>
+        <p class="aboutFine">WASD steers too.</p>
+      </div>
+      <div class="ctlPanel" data-ctl="phone">
+        <ul class="keyList">
+          <li><b>Stick</b><span>Steer, and pull back to brake</span></li>
+          <li><b>&#9650;</b><span>Accelerate</span></li>
+          <li><b>&#9889;</b><span>Boost, once the bar is full</span></li>
+          <li><b>&#8623;</b><span>Hold through a corner to drift</span></li>
+          <li><b>X</b><span>Your character&rsquo;s special ability</span></li>
+          <li><b>POV</b><span>Switch to the first-person view</span></li>
+          <li><b>&#10074;&#10074;</b><span>Pause</span></li>
+        </ul>
+        <p class="aboutFine">Turn the handset sideways to race. The stick appears wherever
+        your thumb lands in the lower left.</p>
+      </div>
+      <div class="ctlPanel" data-ctl="pad">
+        <ul class="keyList">
+          <li><b>L stick</b><span>Steer</span></li>
+          <li><b>RT / R2</b><span>Accelerate, harder the further you press</span></li>
+          <li><b>LT / L2</b><span>Brake and reverse</span></li>
+          <li><b>A / &#10005;</b><span>Boost, once the bar is full</span></li>
+          <li><b>B / &#9675;</b><span>Hold to drift (the bumpers work too)</span></li>
+          <li><b>X / &#9633;</b><span>Your character&rsquo;s special ability</span></li>
+          <li><b>Y / &#9651;</b><span>Switch to the first-person view</span></li>
+          <li><b>Start</b><span>Pause</span></li>
+        </ul>
+        <p class="aboutFine">Xbox, PlayStation, Switch Pro and most other controllers work over USB
+        or Bluetooth. Connect one and press any button. Menus follow the stick or d-pad, with
+        A to pick and B to go back. Rumble can be switched off in the pause menu.</p>
+      </div>
     </section>
 
     <section class="aboutSec">
       <h3>Drifting is worth learning</h3>
-      <p>Hold <b>V</b> through a corner and the chair steps out sideways. The longer you hold a
+      <p>Hold drift (<b>V</b>, the drift button, or <b>B</b> on a pad) through a corner and the chair steps out sideways. The longer you hold a
       clean slide, the bigger the payout when you let go: a burst of speed, and a large
       chunk of your boost bar refilled. Boost otherwise takes eight seconds to recharge on its
       own, so drifting well is the difference between three boosts a lap and five.</p>
@@ -16983,8 +17021,27 @@ document.getElementById('aboutBtn').onclick = () => {
   document.getElementById('start').classList.add('hidden');
   document.getElementById('about').classList.remove('hidden');
   document.querySelector('.aboutScroll').scrollTop = 0;   // always open at the top
+  showControls(likelyDevice());
   loadCoffeeButton();
 };
+// Controls tabs on the About screen. Opens on the device you're most likely
+// holding: a connected pad, else a touch screen, else the keyboard.
+function showControls(which) {
+  for (const el of document.querySelectorAll('#about [data-ctl]')) {
+    const on = el.dataset.ctl === which;
+    el.classList.toggle('on', on);
+    if (el.tagName === 'BUTTON') el.setAttribute('aria-selected', on);
+  }
+}
+function likelyDevice() {
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()] : [];
+  if (pads.some(g => g && g.connected)) return 'pad';
+  return isTouch ? 'phone' : 'keys';
+}
+for (const b of document.querySelectorAll('.ctlTabs button')) {
+  b.onclick = () => { Sound.click(); showControls(b.dataset.ctl); };
+}
+showControls('keys');
 document.getElementById('aboutBackBtn').onclick = () => {
   Sound.click();
   document.getElementById('about').classList.add('hidden');
