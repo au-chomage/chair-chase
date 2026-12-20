@@ -6016,18 +6016,9 @@ const SH = {
   },
   // A seam: the surface pressed in by depth along a line (dist is the distance to it).
   seam(d, dist, w, depth) { return dist < w ? d + depth * _smoothstep(w, 0, dist) : d; },
-  // The paint where parts meet: each part's [distance, colour, gloss], mixed by
-  // how near the point is to each, so a colour edge is soft rather than stepped.
-  blend(list, sig) {
-    sig = sig || 0.012;
-    let m = Infinity; for (const p of list) if (p[0] < m) m = p[0];
-    let r = 0, g = 0, b = 0, gl = 0, t = 0;
-    for (const p of list) {
-      const w = Math.exp(-(p[0] - m) / sig); t += w; gl += p[2] * w;
-      r += (p[1] >> 16 & 255) * w; g += (p[1] >> 8 & 255) * w; b += (p[1] & 255) * w;
-    }
-    return [(Math.round(r / t) << 16) | (Math.round(g / t) << 8) | Math.round(b / t), gl / t];
-  },
+  // zones for shellGeometry's paint: [-distance, colour, gloss] per part, so
+  // each point takes the colour of the part it is nearest
+  zones(list) { return list; },
   // 2D rounded rectangle (half sizes hx, hy, corner radius r), centred on the origin
   rrect(x, y, hx, hy, r) {
     const qx = Math.abs(x) - hx + r, qy = Math.abs(y) - hy + r;
@@ -6046,7 +6037,7 @@ const SH = {
 // A neutral grain the vertex colours tint: soft leather pores and a faint weave.
 function shellGrainTex() {
   if (shellGrainTex.t) return shellGrainTex.t;
-  const n = 128, [c, g] = _canvas(n), f = _fbm(n, [[16, 0.6], [32, 1], [64, 1]], 'shellGrain');
+  const n = 256, [c, g] = _canvas(n), f = _fbm(n, [[32, 0.6], [64, 1], [128, 1]], 'shellGrain');
   const im = g.createImageData(n, n), d = im.data;
   for (let i = 0; i < n * n; i++) {
     const k = 236 + Math.abs(Math.sin(f[i] * 34)) * 19;
@@ -6089,28 +6080,74 @@ const _shellGeo = {}, SHELL_CELL = [0, 0.085, 0.11, 0.2];
 function shellGeometry(key, make, lod) {
   lod = lod || 0; key += '|' + lod;
   if (_shellGeo[key]) return _shellGeo[key];
-  const S = make(), m = meshSDF(S.f, S.lo, S.hi, lod ? SHELL_CELL[lod] : S.cell || 0.05);
-  const n = m.pos.length / 3, ao = bodyAO(S.f, m.pos, m.nrm);
+  // cell1: a thin-parted shell (slats, a narrow rim) can ask rivals for a finer mesh
+  const S = make(), m = meshSDF(S.f, S.lo, S.hi, lod === 1 && S.cell1 ? S.cell1 : lod ? SHELL_CELL[lod] : S.cell || 0.05);
+  const ao = bodyAO(S.f, m.pos, m.nrm), uvK = S.uvScale || 1.5;   // grain fine enough to stay crisp up close
+  // Paint. paint(x, y, z) gives either one [colour, gloss], or zones as
+  // [score, colour, gloss] each: a point belongs to the zone that scores
+  // highest. Where a triangle spans two zones it is cut along the line where
+  // their scores meet, so a stripe, band or panel edge is a sharp line rather
+  // than a colour smeared across a triangle.
+  const n0 = m.pos.length / 3, zone = new Int16Array(n0), sc = [], cols = [], glo = [];
+  const zid = new Map();
+  const zoneOf = (hex, g) => { const k = hex + '|' + g; if (!zid.has(k)) { zid.set(k, cols.length); cols.push(hex); glo.push(g); } return zid.get(k); };
+  for (let v = 0; v < n0; v++) {
+    const p = S.paint ? S.paint(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]) : [0xffffff, 1];
+    const list = Array.isArray(p[0]) ? p : [[0, p[0], p[1]]], sv = new Map();
+    let best = -Infinity, bz = 0;
+    for (const [score, hex, g] of list) {
+      const id = zoneOf(hex, g);
+      if (!sv.has(id) || score > sv.get(id)) sv.set(id, score);
+      if (score > best) { best = score; bz = id; }
+    }
+    zone[v] = bz; sc.push(sv);
+  }
+  const P = Array.from(m.pos), N = Array.from(m.nrm), A = Array.from(ao), Z = Array.from(zone), idx = [];
+  const sOf = (v, id) => { const t = sc[v].get(id); return t === undefined ? -1e9 : t; };
+  // a new vertex on the edge v-w where zones a and b score the same
+  const cut = (v, w, a, b) => {
+    const dv = sOf(v, a) - sOf(v, b), dw = sOf(w, a) - sOf(w, b);
+    const t = Math.abs(dv - dw) > 1e-9 ? Math.max(0, Math.min(1, dv / (dv - dw))) : 0.5;
+    const out = [];
+    for (const zz of [a, b]) {
+      const k = P.length / 3;
+      for (let j = 0; j < 3; j++) { P.push(P[v * 3 + j] + (P[w * 3 + j] - P[v * 3 + j]) * t); N.push(N[v * 3 + j] + (N[w * 3 + j] - N[v * 3 + j]) * t); }
+      A.push(A[v] + (A[w] - A[v]) * t); Z.push(zz); out.push(k);
+    }
+    return out;   // [index painted a, index painted b]
+  };
+  for (let i = 0; i < m.idx.length; i += 3) {
+    const t = [m.idx[i], m.idx[i + 1], m.idx[i + 2]], z = t.map(v => zone[v]);
+    if (z[0] === z[1] && z[1] === z[2]) { idx.push(t[0], t[1], t[2]); continue; }
+    // the odd one out (with three zones, the first vertex)
+    const o = z[0] !== z[1] && z[0] !== z[2] ? 0 : z[1] !== z[0] && z[1] !== z[2] ? 1 : 2;
+    const L = t[o], Pp = t[(o + 1) % 3], Q = t[(o + 2) % 3], a = zone[L], b = zone[Pp];
+    if (zone[Q] !== b) { idx.push(t[0], t[1], t[2]); continue; }   // three zones in one triangle: rare, left whole
+    const [la, lb] = cut(L, Pp, a, b), [ma, mb] = cut(L, Q, a, b);
+    idx.push(L, la, ma);                    // the lone vertex's corner
+    idx.push(lb, Pp, Q, lb, Q, mb);         // the rest
+  }
+  const n = P.length / 3, pos = new Float32Array(P), nrm = new Float32Array(N);
   const col = new Float32Array(n * 3), gl = new Float32Array(n), uv = new Float32Array(n * 2), c = new THREE.Color();
-  const uvK = S.uvScale || 0.7;
   for (let v = 0; v < n; v++) {
-    const x = m.pos[v * 3], y = m.pos[v * 3 + 1], z = m.pos[v * 3 + 2];
-    const p = S.paint ? S.paint(x, y, z) : [0xffffff, 1];
-    c.setHex(p[0]).multiplyScalar(ao[v]);
-    col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b; gl[v] = p[1];
+    const L = Math.hypot(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]) || 1;
+    nrm[v * 3] /= L; nrm[v * 3 + 1] /= L; nrm[v * 3 + 2] /= L;
+    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+    c.setHex(cols[Z[v]]).multiplyScalar(A[v]);
+    col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b; gl[v] = glo[Z[v]];
     // box projection: the grain is soft and small, so its seams don't show
-    const ax = Math.abs(m.nrm[v * 3]), ay = Math.abs(m.nrm[v * 3 + 1]), az = Math.abs(m.nrm[v * 3 + 2]);
+    const ax = Math.abs(nrm[v * 3]), ay = Math.abs(nrm[v * 3 + 1]), az = Math.abs(nrm[v * 3 + 2]);
     if (ax >= ay && ax >= az) { uv[v * 2] = z * uvK; uv[v * 2 + 1] = y * uvK; }
     else if (ay >= az) { uv[v * 2] = x * uvK; uv[v * 2 + 1] = z * uvK; }
     else { uv[v * 2] = x * uvK; uv[v * 2 + 1] = y * uvK; }
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(m.nrm, 3));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('aGloss', new THREE.BufferAttribute(gl, 1));
-  g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(m.idx, 1) : new THREE.Uint16BufferAttribute(m.idx, 1));
+  g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
   g.computeBoundingBox(); g.computeBoundingSphere();
   // the shadow sees a coarse copy
   const lo = lod >= 2 ? m : meshSDF(S.f, S.lo, S.hi, 0.13), lg = new THREE.BufferGeometry();
@@ -6172,18 +6209,15 @@ function gamingShell(color, lod) {
     const paint = (x, y, z) => {
       ev(x, y, z, part);
       const ax = Math.abs(x), near = Math.min(part[0], part[1], part[2], part[3]);
-      if (part[4] < near || part[5] < near) return [BLK, 0.35];
+      // black: the headrest and arm pads, the stripe down the front of the
+      // back and the seat, and the panel on the back. Scores are distances to
+      // each edge, so the cut between red and black runs where the edge is.
+      let k = near - Math.min(part[4], part[5]);
       const [by, bz] = SH.tilt(y, z, 2.2, -0.72, A);
-      // how black: the stripe down the front of the back and the seat, and the
-      // panel on the back, each blended over its seam so the edge stays clean
-      const stripe = _smoothstep(0.27, 0.23, ax);
-      let k = 0;
-      if (part[2] <= part[3] && part[2] <= part[1]) {
-        k = Math.max(stripe * _smoothstep(-0.02, 0.03, bz),
-          _smoothstep(0.025, -0.025, Math.max(ax - 0.56, Math.abs(by - 0.05) - 0.71)) * _smoothstep(-0.03, -0.08, bz));
-      }
-      if (part[0] < part[1] - 0.01 && part[0] < part[2]) k = Math.max(k, stripe * _smoothstep(1.2, 1.26, y) * _smoothstep(-0.62, -0.56, z));
-      return [_mixHex(color, BLK, k), 0.6 - 0.25 * k];
+      if (part[2] <= part[3] && part[2] <= part[1])
+        k = Math.max(k, Math.min(0.25 - ax, bz), Math.min(0.56 - ax, 0.71 - Math.abs(by - 0.05), -0.06 - bz));
+      if (part[0] < part[1] - 0.01 && part[0] < part[2]) k = Math.max(k, Math.min(0.25 - ax, y - 1.22, z + 0.58));
+      return [[0, color, 0.6], [k, BLK, 0.35]];
     };
     return { f, paint, lo: [-1.0, 0.92, -1.05], hi: [1.0, 3.45, 0.85],
       keepOut: [
@@ -6232,7 +6266,7 @@ function ergoShell(color, lod) {
     const f = (x, y, z) => ev(x, y, z, null);
     const paint = (x, y, z) => {
       ev(x, y, z, part);
-      return SH.blend([[part[0], color, 0.06], [part[1], FR, 0.35], [part[2], FR, 0.7], [part[3], PAD, 0.2], [part[4], PAD, 0.2]]);
+      return SH.zones([[-part[0], color, 0.06], [-part[1], FR, 0.35], [-part[2], FR, 0.7], [-part[3], PAD, 0.2], [-part[4], PAD, 0.2]]);
     };
     return { f, paint, lo: [-0.98, 0.88, -1.0], hi: [0.98, 3.05, 0.95],
       keepOut: [{ c: [-0.8, 1.5, 0.02], h: [0.085, 0.06, 0.35], a: 0 }, { c: [0.8, 1.5, 0.02], h: [0.085, 0.06, 0.35], a: 0 },
@@ -6281,8 +6315,8 @@ function foldingShell(color, lod) {
       return SDF.smin(SDF.smin(seat, slats, 0.02), tube, 0.04);
     };
     const f = (x, y, z) => ev(x, y, z, null);
-    const paint = (x, y, z) => { ev(x, y, z, part); return SH.blend([[part[0], color, 0.6], [part[1], TUBE, 0.8]]); };
-    return { f, paint, lo: [-0.8, 1.05, -1.1], hi: [0.8, 2.6, 0.8] };
+    const paint = (x, y, z) => { ev(x, y, z, part); return SH.zones([[-part[0], color, 0.6], [-part[1], TUBE, 0.8]]); };
+    return { f, paint, lo: [-0.8, 1.05, -1.1], hi: [0.8, 2.6, 0.8], cell: 0.04, cell1: 0.055 };
   }, lod);
 }
 function buildFoldingChair(g, color) {
@@ -6326,7 +6360,7 @@ function wheelchairShell(color, lod) {
     const f = (x, y, z) => ev(x, y, z, null);
     const paint = (x, y, z) => {
       ev(x, y, z, part);
-      return SH.blend([[part[0], color, 0.08], [part[1], color, 0.08], [part[2], POUCH, 0.12], [part[3], FLAP, 0.12], [part[4], PAD, 0.2]]);
+      return SH.zones([[-part[0], color, 0.08], [-part[1], color, 0.08], [-part[2], POUCH, 0.12], [-part[3], FLAP, 0.12], [-part[4], PAD, 0.2]]);
     };
     return { f, paint, lo: [-0.9, 0.95, -1.0], hi: [0.9, 2.75, 0.8],
       keepOut: [{ c: [-0.72, 1.42, 0.05], h: [0.075, 0.06, 0.4], a: 0 }, { c: [0.72, 1.42, 0.05], h: [0.075, 0.06, 0.4], a: 0 }] };
@@ -6408,8 +6442,7 @@ function boardroomShells(color, lod) {
     const f = (x, y, z) => ev(x, y, z, null);
     const paint = (x, y, z) => {
       ev(x, y, z, part);
-      const k = _smoothstep(0.015, -0.015, part[1]), t = 1 - 0.5 * _smoothstep(0.16, 0.05, part[1]);   // less shine down in the dimple
-      return [_mixHex(HIDE, BTN, k), 0.45 * t];
+      return [[0, HIDE, 0.45], [-part[1], BTN, 0.25]];
     };
     return { f, paint, lo: [-1.05, 1.03, -1.3], hi: [1.05, 3.0, 0.9],
       keepOut: [{ c: [-0.88, 1.52, -0.05], h: [0.12, 0.09, 0.52], a: 0 }, { c: [0.88, 1.52, -0.05], h: [0.12, 0.09, 0.52], a: 0 }] };
@@ -6488,9 +6521,9 @@ function copilotShellGeo(lod) {
     const f = (x, y, z) => ev(x, y, z, null);
     const paint = (x, y, z) => {
       ev(x, y, z, part);
-      return SH.blend([[part[0], PAPER, 1], [part[1], PUTTY, 0.35], [part[2], ORANGE, 0.9]]);
+      return SH.zones([[-part[0], PAPER, 1], [-part[1], PUTTY, 0.35], [0.03 - part[2], ORANGE, 0.9]]);
     };
-    return { f, paint, lo: [-1.1, 0.3, -1.15], hi: [1.1, 3.2, 0.85],
+    return { f, paint, lo: [-1.1, 0.3, -1.15], hi: [1.1, 3.2, 0.85], cell1: 0.07,
       keepOut: [{ c: [-0.82, 1.42, 0.08], h: [0.17, 0.23, 0.61], a: 0 }, { c: [0.82, 1.42, 0.08], h: [0.17, 0.23, 0.61], a: 0 }] };
   }, lod);
 }
@@ -6611,7 +6644,7 @@ function throneShell(lod) {
     const f = (x, y, z) => ev(x, y, z, null);
     const paint = (x, y, z) => {
       ev(x, y, z, part);
-      return SH.blend([[part[0], IRON, 0.7], [part[1], DARK, 0.6], [part[2], RED, 0.1]]);
+      return SH.zones([[-part[0], IRON, 0.7], [-part[1], DARK, 0.6], [-part[2], RED, 0.1]]);
     };
     return { f, paint, lo: [-1.12, -0.02, -1.12], hi: [1.12, 2.4, 1.12],
       keepOut: [{ c: [-0.86, 1.6, 0], h: [0.15, 0.33, 0.93], a: 0 }, { c: [0.86, 1.6, 0], h: [0.15, 0.33, 0.93], a: 0 }] };
@@ -8944,7 +8977,7 @@ function makeBreakSofa() {
       const back = SH.pillow(ax - 0.62, bz, by, 0.57, 0.09, 0.28, 0.09, 0.045);
       return Math.min(frame, seat, back);
     };
-    return { f, paint: () => [hex, 0], lo: [-1.65, 0.2, -0.75], hi: [1.65, 1.5, 0.75], cell: 0.1 };
+    return { f, paint: () => [hex, 0], lo: [-1.65, 0.2, -0.75], hi: [1.65, 1.5, 0.75], cell: 0.075 };
   }), shellMatte(clothTexture(0xffffff), 'cloth')));
   g.userData.radius = 1.5;
   return g;
@@ -9112,12 +9145,13 @@ function makeBeanBag(hex) {
       const a = Math.atan2(x, z), k = Math.PI / 3, u = ((a % k) + k) % k - k / 2;
       return d;
     };
-    // the seams between its panels, painted: a soft darker line
+    // the seams between its panels, painted as a crisp darker line
+    const SEAM = _mixHex(h, 0x000000, 0.22);
     const paint = (x, y, z) => {
-      const a = Math.atan2(x, z), k = Math.PI / 3, u = ((a % k) + k) % k - k / 2;
-      return [_mixHex(h, 0x000000, 0.28 * _smoothstep(0.04, 0, Math.abs(u) * Math.hypot(x, z)) * _smoothstep(0.1, 0.2, y)), 0];
+      const a = Math.atan2(x, z), k = Math.PI / 3, u = ((a % k) + k) % k - k / 2, r = Math.hypot(x, z);
+      return SH.zones([[0, h, 0], [Math.min(0.016 - Math.abs(u) * r, r - 0.3, y - 0.15), SEAM, 0]]);
     };
-    return { f, paint, lo: [-0.9, -0.05, -0.9], hi: [0.9, 1.0, 0.9], cell: 0.1 };
+    return { f, paint, lo: [-0.9, -0.05, -0.9], hi: [0.9, 1.0, 0.9], cell: 0.08 };
   }), shellMatte(clothTexture(0xffffff), 'cloth')));
   g.userData.radius = 0.8; return g;
 }
