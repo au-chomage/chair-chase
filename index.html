@@ -7346,7 +7346,7 @@ function cullBatches(cam) {
       roomCast(ch); if (cam === camera) chunkDetail(ch);
       // Batches all sit at the origin, so three can't sort them. Between racks that means
       // shading rows of steel and then painting over them, so draw the nearest first.
-      if (ROOMS.building.nearFirst) { const o = Math.round(Math.hypot(ch.center.x - cam.position.x, ch.center.z - cam.position.z) - ch.radius) - 2000; for (const m of ch.meshes) if (!m.material.transparent) m.renderOrder = o; }
+      if (ROOMS.building.nearFirst) { const o = Math.round(Math.hypot(ch.center.x - cam.position.x, ch.center.z - cam.position.z) - ch.radius) - 2000; for (const m of ch.meshes) if (!m.material.transparent) m.renderOrder = o; else if (m.material.userData.over) m.renderOrder = 4; }   // a fading painting goes over the glass and lamps behind it
     }
   }
 }
@@ -11639,18 +11639,31 @@ function campusCell(x, z) {   // which batch a person belongs to
   const r = Math.hypot(x, z); return r < CAMPUS.ri ? 'y' + Math.floor(x / 45) + '_' + Math.floor(z / 45) : r > CAMPUS.ro ? 'front' : 'c' + Math.floor(_turnOf(x, z) / CAMPUS.cell);
 }
 // The ring is glass, so nothing here hides behind a wall for long. What saves the frame rate:
-// a slice of ring at a time is furnished only while you are near, and past that its
-// glass is a painting of the room behind it. The small things in the park and the forecourt
-// are drawn from the side of the ring they are on.
+// a slice of ring at a time is furnished only while you are near it or can look along the ring
+// at it, and from outside its glass is a painting of the room behind it. Nothing may pop: a
+// slice is furnished behind its painting while that is still solid, and then the painting
+// fades away as you come closer (CAMPUS_FADE: gone, solid).
+const CAMPUS_FADE = [40, 62];
+let campusPaint = {};   // slice -> the paintings on its glass
 function campusSeen(cam) {
-  const x = cam.position.x, z = cam.position.z, r = Math.hypot(x, z);
-  _seen.clear(); for (const k of ['shell', 'park', 'hills']) _seen.add(k);
-  const inside = r > CAMPUS.ri - 3, reach = inside ? 104 : 66, C = CAMPUS.cell;
-  if (inside) { _seen.add('woods'); if (z > -30) _seen.add('front'); }
-  if (r < CAMPUS.ro + 6) { _seen.add('yard'); for (let i = -3; i < 3; i++) for (let j = -3; j < 3; j++) if (Math.hypot(i * 45 + 22 - x, j * 45 + 22 - z) < 112) _seen.add('y' + i + '_' + j); }
-  for (let k = 0; k < 360 / C; k++) {
-    const a = (k + 0.5) * C * DEG, z0 = campusZone(k * C + 1), z1 = campusZone(k * C + C - 1), near = (z0 || z1) && Math.hypot(Math.cos(a) * CAMPUS.rm - x, Math.sin(a) * CAMPUS.rm - z) < reach;
-    _seen.add((near ? 'c' : 'f') + k); if (near) { _seen.add('z' + z0); _seen.add('z' + z1); }
+  const x = cam.position.x, z = cam.position.z, r = Math.hypot(x, z), C = CAMPUS.cell, outer = r > CAMPUS.ri, here = _turnOf(x, z);
+  _seen.clear(); for (const k of ['shell', 'park', 'hills', 'yard']) _seen.add(k);
+  for (let i = -3; i < 3; i++) for (let j = -3; j < 3; j++) _seen.add('y' + i + '_' + j);
+  if (r > CAMPUS.ri - 3) { _seen.add('woods'); if (z > -30) _seen.add('front'); }
+  // Along the ring: does the line to its far wall stay clear of the inner glass?
+  const along = a => { const p = Math.cos(a * DEG) * 166 - x, q = Math.sin(a * DEG) * 166 - z, t = Math.max(0, Math.min(1, -(x * p + z * q) / (p * p + q * q))); return Math.hypot(x + p * t, z + q * t) > CAMPUS.ri; };
+  // how solid a slice's painting is, by how far off the nearest point on the middle of it is
+  const N = 360 / C, solid = [...Array(N).keys()].map(k => {
+    const da = ((k + 0.5) * C - here + 540) % 360 - 180, a = (here + Math.sign(da) * Math.max(0, Math.abs(da) - C / 2)) * DEG;
+    return Math.max(0, Math.min(1, (Math.hypot(Math.cos(a) * CAMPUS.rm - x, Math.sin(a) * CAMPUS.rm - z) - CAMPUS_FADE[0]) / (CAMPUS_FADE[1] - CAMPUS_FADE[0])));
+  });
+  for (let k = 0; k < N; k++) {
+    const a0 = k * C, z0 = campusZone(a0 + 1), z1 = campusZone(a0 + C - 1), v = solid[k]; if (!z0 && !z1) continue;
+    if (v > 0) _seen.add('f' + k);
+    for (const m of campusPaint[k] || []) { m.opacity = v; m.transparent = v < 1; m.depthWrite = v === 1; }
+    // the slices either side of a fading one show through it
+    if (Math.min(v, solid[(k + 1) % N], solid[(k + N - 1) % N]) < 1 || (outer && (along(a0) || along(a0 + C)))) { _seen.add('c' + k); _seen.add('z' + z0); _seen.add('z' + z1); }
+    if (v < 1) { _seen.add('woods'); if (a0 > 30 && a0 < 135) _seen.add('front'); }   // straight through and out the other side
   }
   for (const k in ROOMS.loose) { const v = _seen.has(k); for (const m of ROOMS.loose[k]) m.visible = v; }
   return _seen;
@@ -13608,6 +13621,8 @@ function buildCampus(K) {
     g.fillStyle = 'rgba(70,56,44,0.55)'; for (const x of [34, 62, 92, 164, 206]) { g.beginPath(); g.arc(x, 172, 8, 0, 7); g.fill(); g.fillRect(x - 9, 180, 18, 42); } g.fillStyle = 'rgba(79,116,68,0.75)'; for (const x of [126, 246]) { g.beginPath(); g.arc(x, 168, 18, 0, 7); g.fill(); }
     g.fillStyle = 'rgba(214,232,242,0.34)'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,0.2)'; g.beginPath(); g.moveTo(20, h); g.lineTo(120, 0); g.lineTo(176, 0); g.lineTo(76, h); g.fill();
   }) }));
+  campusPaint = {};
+  const paintOf = (a, dark) => { const k = +cell(a).slice(1), L = campusPaint[k] = campusPaint[k] || []; let m = L.find(q => q.userData.dark === dark); if (!m) { m = (dark ? lam(PAL.charcoal) : painted).clone(); m.userData = { dark, over: true }; L.push(m); } return m; };
   const rc = C.rm, slabs = arcGeo([[118.4, 173.6, 11, 12.4, -HM, HM], [119.4, 172.6, 19.4, 20.6, -HM, HM], [118.8, 173.2, 27.4, 28.8, -HM, HM]], rc), roofG = arcGeo([[120.4, 171.6, 28.8, 29.1, -HM, HM]], rc);
   const fins = arcGeo([].concat(...[-3, -1, 1, 3].map(k => { const a = k * HM / 4, t = 0.0018; return [[121.2, 122.8, 12.4, 27.4, a - t, a + t], [169.2, 170.8, 12.4, 27.4, a - t * 0.72, a + t * 0.72]]; })), rc);
   const upIn = arcFace(123.2, 12.4, 27.4, -HM, HM, -1, rc), upOut = arcFace(168.8, 12.4, 27.4, -HM, HM, 1, rc);
@@ -13615,6 +13630,7 @@ function buildCampus(K) {
   const sill = { in: arcGeo([[121.5, 122.7, 0, 0.6, -HM, HM], [121.5, 122.7, 10.3, 11, -HM, HM]], rc), out: arcGeo([[169.3, 170.5, 0, 0.6, -HM, HM], [169.3, 170.5, 10.3, 11, -HM, HM]], rc) };
   const pane = { in: arcFace(122.1, 0.6, 10.3, -HM, HM, -1, rc), out: arcFace(169.9, 0.6, 10.3, -HM, HM, 1, rc) }, back = { in: arcFace(122.5, 0.6, 10.3, -HM, HM, 1, rc), out: arcFace(169.5, 0.6, 10.3, -HM, HM, -1, rc) };
   const drape = _sharedMat('hqDrape', () => new THREE.MeshLambertMaterial({ map: _roomTex('hqDrape', 256, 64, (g, w, h) => { for (let k = 0; k < 16; k++) { const l = g.createLinearGradient(k * 16, 0, k * 16 + 16, 0); l.addColorStop(0, hexCss(palStep('charcoal-34'))); l.addColorStop(0.45, hexCss(palStep('charcoal+14'))); l.addColorStop(1, hexCss(palStep('charcoal-34'))); g.fillStyle = l; g.fillRect(k * 16, 0, 16, h); } }) }));
+  const front = { in: arcFace(121.8, 0.6, 10.3, -HM, HM, -1, rc), out: arcFace(170.2, 0.6, 10.3, -HM, HM, 1, rc) };   // the paintings hang just outside the glass, so its shine is behind them too
   const tag = (o, reach) => { o.userData.reach = reach; return o; };
   for (let q = 0; q < 360 / M; q++) {
     const a = (q + 0.5) * M, secret = campusZone(a) === 'studio', dead = !campusZone(a), sh = 'shell#' + Math.floor(q / 6);
@@ -13622,10 +13638,10 @@ function buildCampus(K) {
     if (q % 2) { const t = makeParkTree('apple'); const [x, z] = pol(136 + (q * 7) % 20, a); put(t, x, 29, z, q, false); }
     for (const sd of ['in', 'out']) {
       go(sh); if (!C.gaps[sd].some(g => [0, 360].some(o => a - M / 2 + o >= g[0] && a - M / 2 + o <= g[1]))) rib(tag(new THREE.Mesh(pier[sd], secret ? lam(PAL.graphite) : stone), 34), rc, 0, a - M / 2);
-      if (isGap(sd, a)) { go('f' + cell(a).slice(1)); rib(tag(new THREE.Mesh(pane[sd], secret ? lam(PAL.charcoal) : painted), 34), rc, 0, a); continue; }
+      if (isGap(sd, a)) { go('f' + cell(a).slice(1)); rib(tag(new THREE.Mesh(front[sd], paintOf(a, secret)), 34), rc, 0, a); continue; }
       rib(tag(new THREE.Mesh(sill[sd], secret ? lam(PAL.graphite) : oak), 34), rc, 0, a);
       if (secret) { rib(tag(new THREE.Mesh(pane[sd], lam(PAL.putty)), 34), rc, 0, a); go(cell(a)); rib(tag(new THREE.Mesh(back[sd], drape), 34), rc, 0, a); continue; }
-      go('f' + cell(a).slice(1)); rib(tag(new THREE.Mesh(pane[sd], painted), 34), rc, 0, a);
+      if (!dead) go('f' + cell(a).slice(1)); rib(tag(new THREE.Mesh(front[sd], dead ? painted : paintOf(a, false)), 34), rc, 0, a);
       if (!dead) { go(cell(a)); const g = new THREE.Mesh(pane[sd], roomGlass(0)); rib(tag(g, 34), rc, 0, a); }
     }
   }
@@ -15048,9 +15064,14 @@ function rearmCrosser(c) {
   if (netSession()) c.nextAt += CROSS_SPAN + gap;
   else c.cd = gap;
 }
+// In the open there is no doorway to come out of, so on the campus a walker sets off where
+// you are not looking, and stops at the far side until you are gone.
+const inSight = (p, pad = 3) => { if (!camera || Math.hypot(p.x - camera.position.x, p.z - camera.position.z) > 130) return false;
+  _bProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _bFrustum.setFromProjectionMatrix(_bProj); _bSphere.center.set(p.x, 1.6, p.z); _bSphere.radius = pad; return _bFrustum.intersectsSphere(_bSphere); };
 function spawnCrosser(c) {
-  c.i = Math.floor(Math.random() * WP_COUNT);
-  if (ROOMS && ROOMS.clear.length) c.i = ROOMS.clear[c.i % ROOMS.clear.length];   // nobody walks out of a wall
+  const spot = () => { const i = Math.floor(Math.random() * WP_COUNT); return ROOMS && ROOMS.clear.length ? ROOMS.clear[i % ROOMS.clear.length] : i; };   // nobody walks out of a wall
+  c.i = spot(); c.linger = false;
+  if (selMap === 'hq' && !netSession()) { let t = 0; while (inSight(waypoints[c.i], CROSS_START + 4) && t++ < 12) c.i = spot(); if (t > 12) { c.cd = 0.5; return; } }
   c.side = Math.random() < 0.5 ? 1 : -1;
   c.off = c.side * CROSS_START;
   c.speed = 3.5 + Math.random() * 3;
@@ -15064,6 +15085,7 @@ function spawnCrosser(c) {
     c.off = c.side * (CROSS_START + 1.5);
     c.speed = 1.9 + Math.random() * 1.1;
   }
+  const at = waypoints[c.i], n = wpNormal(c.i); c.mesh.position.set(at.x + n.x * c.off, 0, at.z + n.z * c.off);   // not one frame where they last stood
 }
 
 // Sweeping: the mop swings across the body and the janitor shuffles a little
@@ -15100,6 +15122,11 @@ function updateCrossers(dt) {
         if (!netSession()) c.cd = c.jan ? 7 + Math.random() * 9 : CROSS_CD();
       }
       continue;
+    }
+    if (c.linger) {
+      animatePerson(c.mesh, elapsed + c.i, false);
+      if (!netSession() && inSight(c.mesh.position)) continue;
+      if (!netSession()) { c.linger = false; c.mesh.visible = false; }
     }
     if (!c.active) {
       if (netSession()) {
@@ -15142,7 +15169,7 @@ function updateCrossers(dt) {
       if (mop) { mop.rotation.z = Math.sin(elapsed * 4.5) * 0.12; mop.rotation.x = 0.1; }
     }
     if (c.off * c.side <= -CROSS_START) { // reached the far side
-      c.active = false; c.mesh.visible = false;
+      c.active = false; c.linger = selMap === 'hq'; c.mesh.visible = c.linger;
       if (!netSession()) c.cd = c.jan ? 7 + Math.random() * 9 : CROSS_CD();
     }
   }

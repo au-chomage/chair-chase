@@ -163,7 +163,8 @@ company's campus: no real company's building, logo or product.
 - You should see the ring curving away from almost anywhere. Don't put anything tall
   against its inner face, or trees between the lane and the glass on the outside of a bend.
 - A slice of ring is only furnished while you are near it. Past that its glass shows
-  `painted`, a picture of the room. The colours of the two have to match.
+  `painted`, a picture of the room. The colours of the two have to match. The picture
+  fades out as you come closer (`CAMPUS_FADE`), so nothing in the ring may pop into view.
 - The offices are spotless: pale wood, white desks, one plant. The one dark room is the
   design studio, where everything is under a sheet.
 - The jokes are the company's own signs, and there is one new chair to launch.
