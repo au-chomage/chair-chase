@@ -256,7 +256,7 @@ being looked at from half a metre away in the menu.
 - **Finishes come from `HW`** (black, rubber, dark, steel, chrome, brass). Gloss over 1 is bare metal,
   which reflects the room's light. No brushed or wood-like texture on metal.
 - **Room for the legs.** A seat, tray or body stops at z 0.55, behind the rider's shins, and the
-  seat's front edge falls away. Feet sit at y 0.65: anything meant to carry them has its top there.
+  seat's front edge falls away. `SEAT_FIT` gives the height of the soles: anything meant to carry them has its top there.
 - A seam is pressed in at least 0.05 wide, or the mesh turns it into dashes, and it fades out
   (`SH.seam`'s last argument) instead of being cut off by an `if`.
 - Swivel chairs share `raceBase` and `seatMech`; every caster is a `raceCaster`.
