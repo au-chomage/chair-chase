@@ -571,7 +571,7 @@
     min-height:1.4em; max-width:34ch; text-align:center; line-height:1.4; transition:opacity .25s; }
   .ldMsg.swap { opacity:0; }
   .ldRetry { margin-top:16px; }
-  #loadVeil:not(.fail) .ldRetry { display:none; }
+  #loadVeil:not(.fail) #ldRetry, #loadVeil:not(.stuck) #ldLeave { display:none; }
   #loadVeil.fail .ldLane { display:none; }
   @media (max-height:560px) {
     .ldLogo { max-height:38vh; }
@@ -1263,6 +1263,7 @@
   </div>
   <p class="ldMsg" id="ldMsg">Unstacking the chairs…</p>
   <button class="go ldRetry" id="ldRetry" onclick="location.reload()">Try again</button>
+  <button class="go ldRetry" id="ldLeave">Leave the race</button>
 </div>
 <script>
 // The loading screen's own few lines, run before anything else exists. The game
@@ -1329,7 +1330,7 @@ const Loader = (() => {
     show(o) {
       booting = false; clearInterval(cycle);
       clearTimeout(goneT);
-      el.classList.remove('fail');
+      el.classList.remove('fail', 'stuck');
       el.classList.add('race');
       document.getElementById('ldKick').textContent = o.kick || 'Next stop';
       document.getElementById('ldTrack').textContent = o.name || '';
@@ -1342,6 +1343,9 @@ const Loader = (() => {
       }
       el.classList.remove('off');
     },
+    // Our track is built and somebody else's is not: say who, and after a while
+    // offer a way out, so nobody is trapped behind a machine that never finishes.
+    wait(text, stuck) { if (msg.textContent !== text) msg.textContent = text; el.classList.toggle('stuck', !!stuck); },
     // The track is built. Wait for the first frame of it to be drawn (that frame
     // compiles the shaders, the other slow part) and fade out over it.
     after() { requestAnimationFrame(() => requestAnimationFrame(hide)); }
@@ -7160,10 +7164,10 @@ let netRaceInfo = null;  // the race as the server announced it; rivals' kits ar
 // runs for all of them. Each machine says when it was ready (room clock) in its
 // position frame; the last of those times decides the start, so every machine
 // works out the same one. Null when there is nothing to wait for.
-let netHold = null;      // { deadline, goAt, lifted }
+let netHold = null;      // { since, frames, goAt, lifted }
 let netReadyAt = 0;      // when this machine finished loading the race, room clock
 const NET_COUNT = 3.6;   // the countdown, as in a solo race
-const NET_HOLD_MAX = 20; // seconds past the server's start before nobody is waited for
+const NET_HOLD_OUT = 20; // seconds of waiting before the loading screen offers a way out
 // Watching rather than racing: arrived after the lights, so no chair of our own.
 let netSpectate = false;
 let spectateIdx = 0;
@@ -20341,6 +20345,7 @@ document.getElementById('againBtn').onclick = () => {
   if (netSpectate) { endSpectate(); showLobby(); return; }
   startRace();
 };
+document.getElementById('ldLeave').onclick = () => { Sound.click(); showTitle(); };
 document.getElementById('resultMenuBtn').onclick = () => { Sound.click(); showTitle(); };
 
 // ---------- share card ----------
@@ -21052,7 +21057,10 @@ const Net = (() => {
       myId = d.you.id; hostId = d.host; retries = 0;
       // A rough anchor immediately so nothing is left without a clock, then
       // proper samples refine it over the next second.
-      if (typeof d.age === 'number' && !roomEpochSet) {
+      // Every room has a clock of its own. Keeping the last room's put the host's
+      // times minutes away from everyone else's: they started at once and the
+      // guests waited for a moment that had already gone.
+      if (typeof d.age === 'number' && (!roomEpochSet || Math.abs(roomClock() - d.age / 1000) > 2)) {
         roomEpoch = performance.now() / 1000 - d.age / 1000;
         roomEpochSet = true;
         roomEpochRtt = Infinity;
@@ -21224,6 +21232,7 @@ const Net = (() => {
     // finished in a different room minutes ago.
     liveRace = null;
     peers = new Map(); myId = ''; hostId = ''; hostAi = false;
+    roomEpochSet = false; roomEpochRtt = Infinity;   // the next room has its own clock
     closeSocket();
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     emit('status');
@@ -21589,24 +21598,28 @@ function buildFreeDriveNow() {
 // Waiting on the loading screen for the rest of the grid. Once every person still
 // in the room has said when they were ready, the countdown starts half a second
 // after the last of them, on the room clock, so it runs at the same moment
-// everywhere. Somebody who never loads is stopped waiting for at the deadline,
-// which every machine also agrees on.
+// everywhere. The race never starts without somebody who is still loading: only
+// leaving the room (or losing the connection) takes them off the list.
 function updateNetHold() {
   const h = netHold;
   if (!h) return;
   const now = roomClock();
+  // Built is not loaded: the first pictures of a new track can take seconds on
+  // their own. We are ready once they have been drawn, behind the loading screen.
+  if (!netReadyAt && (document.hidden || ++h.frames > 2)) netReadyAt = now;
+  if (!netReadyAt) return;
   if (!h.goAt) {
-    const people = racers.filter(r => r.isPlayer || (r.isRemote && !r.isBot && netGrid.indexOf(r.netId) >= 0));
+    // Everyone on the grid who is still in the room, whether or not their chair is on our track yet.
+    const others = Net.peers.filter(q => netGrid.indexOf(q.id) >= 0);
     // A time from before this race was called is left over from the last one.
-    const called = netRaceInfo ? netRaceInfo.at / 1000 - 7 : 0;
-    let last = netReadyAt, all = true;
-    for (const r of people) {
-      const t = r.isPlayer ? netReadyAt : r.readyAt;
-      if (!t || t < called) { all = false; break; }
-      last = Math.max(last, t);
+    const called = netRaceInfo ? netRaceInfo.at / 1000 - 7 : 0, waiting = [];
+    let last = netReadyAt;
+    for (const q of others) {
+      const r = racers.find(x => x.netId === q.id), t = r && r.readyAt;
+      if (!t || t < called) waiting.push(q.name || 'a colleague'); else last = Math.max(last, t);
     }
-    if (all) h.goAt = last + 0.5 + NET_COUNT;
-    else if (now >= h.deadline) h.goAt = h.deadline + NET_COUNT;
+    if (!waiting.length) h.goAt = last + 0.5 + NET_COUNT;
+    else Loader.wait('Waiting for ' + (waiting.length > 2 ? waiting.length + ' people' : waiting.join(' and ')) + ' to load…', now - h.since > NET_HOLD_OUT);
   }
   if (!h.goAt) return;
   // Lift the loading screen a moment before the first number, so the fade is
@@ -21620,8 +21633,18 @@ function updateNetHold() {
   }
 }
 
+// Two frames on, so the loading screen is painted first. A tab in the background
+// gets no frames at all, and would sit there with its track never built.
+function afterPaint(fn) {
+  let done = false; const go = () => { if (!done) { done = true; fn(); } };
+  requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 700);
+}
+
 function startNetRace(race) {
-  if (startPending) return;
+  // Another track is about to be built (free drive, watching). Dropping the call
+  // would leave us out of a race everybody else is waiting to start.
+  if (startPending) { setTimeout(() => { if (Net.liveRace === race) startNetRace(race); }, 120); return; }
+  netReadyAt = 0;
   // Same rule as spectating: nothing that a teardown will clear gets set until
   // after the teardown has run. The race is carried through instead.
   const mapKey = MAP_KEYS[race.map];
@@ -21629,14 +21652,14 @@ function startNetRace(race) {
   startPending = true;
   running = false;
   showLoadVeil('Next stop');
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  afterPaint(() => {
     if (!startPending) { Loader.hide(); return; }
     try { buildNetRaceNow(race); } finally {
       startPending = false;
       // The loading screen stays up until everybody has loaded (updateNetHold).
       if (!netHold) Loader.after();
     }
-  }));
+  });
 }
 
 function buildNetRaceNow(race) {
@@ -21696,8 +21719,11 @@ function buildNetRaceNow(race) {
   // Everyone counts down to the same instant on the room clock, so a slower
   // machine loses build time rather than start time.
   warmUpScene();
-  netReadyAt = roomClock();
-  netHold = { deadline: race.at / 1000 + NET_HOLD_MAX, goAt: 0 };
+  netReadyAt = 0;
+  netHold = { since: roomClock(), frames: 0, goAt: 0 };
+  // A tab in the background gets no frames, so the game loop is not there to tell
+  // the others we have loaded. A timer still is.
+  const beat = setInterval(() => { if (!netHold) clearInterval(beat); else if (document.hidden) { updateNetHold(); Net.tick(1); } }, 500);
   countdownT = 99;                 // held: updateNetHold sets the real value
   hintShown = true;
   running = true;
