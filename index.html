@@ -13292,7 +13292,7 @@ function buildRooms(batcher, people) {
     for (let z = z0 + inset + 2; z < z1 - inset; z += sz) for (let x = x0 + inset + 5; x < x1 - inset; x += sx) {
       const hw = per * 1.45, hd = 3.4; if (x + hw > x1 - 2 || !free(x, z, hw + 0.4, hd, 4.2)) continue;
       const near = pt(x, z); q++; CH = patch(k, x, z);
-      put(makeDeskBank(per, q % 4), x, 0, z, 0, near < 26); solid(x - hw, x + hw, z - 1.8, z + 1.8, true); contactSpots.push({ x, z, r: 4.6 });
+      put(makeDeskBank(per, q % 4), x, 0, z, 0, near < 26); solid(x - hw, x + hw, z - 2.9, z + 2.9, true); contactSpots.push({ x, z, r: 4.6 });
       for (let i = 0; i < per; i++) for (const s of [-1, 1]) {
         const cx = x + (i - (per - 1) / 2) * 2.9, r = (i * 2 + (s > 0 ? 1 : 0) + q * 5) % 7, cz = z + s * 2.5, ry = s > 0 ? Math.PI : 0;
         if (near < 27 ? r < (lite ? 2 : 4) : !lite && near < 40 && r < 2) seated(cx, cz, ry); else if (r !== 6) (near < (lite ? 13 : 19) ? chair : farChair)(cx, cz, ry + (r - 3) * 0.12);
@@ -15743,6 +15743,7 @@ function bpKick(r) {
   if (r.isPlayer) { Sound.bpKick(r.bpKicks); camKick = Math.max(camKick, 0.03); Haptics.pickup(); }
 }
 
+const PERSON_R = 0.55 + 1.1;   // somebody standing, plus the chair
 function updateRacer(r, dt, controlsOn) {
   const S = r.stats;
   if (r.driftBoostT > 0) r.driftBoostT -= dt;
@@ -16031,6 +16032,25 @@ function updateRacer(r, dt, controlsOn) {
         if (r.isPlayer) { Sound.crash(); camKick = 0.045; Haptics.crash(0.4); }
       }
     }
+  }
+
+  // The people standing along the track. You lose speed once, when you run into
+  // them, and slide round: a circle that braked every frame would pin a chair.
+  if (!airborne && !ghost) for (const s of crowd) {
+    const dx = r.pos.x - s.px, dz = r.pos.z - s.pz, d2 = dx * dx + dz * dz;
+    if (d2 > PERSON_R * PERSON_R || d2 < 0.0001) continue;
+    const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, sg = r.speed < 0 ? -1 : 1;
+    const into = -(Math.sin(r.dir) * nx + Math.cos(r.dir) * nz) * sg;   // 1 is square on, 0 is brushing past
+    r.pos.x = s.px + nx * PERSON_R; r.pos.z = s.pz + nz * PERSON_R;
+    r.bpHit = true;
+    if (r.bumpS === s && raceT - r.bumpT < 0.6) { r.bumpT = raceT; continue; }
+    r.bumpS = s; r.bumpT = raceT;
+    const fast = Math.abs(r.speed) > 8, tough = abil && abil.impact ? abil.impact : 0;
+    r.speed *= 1 - 0.6 * Math.max(0.15, into) * (1 - tough);
+    if (!fast) continue;
+    if (r.hrCd <= 0) { r.hr++; r.hrCd = 0.7; }   // somebody is filing about this
+    if (s.flinchT <= 0) s.flinchT = 1.1;
+    if (r.isPlayer) { Sound.crash(); camKick = 0.03; Haptics.crash(0.4); if (elapsed > crowdOohCd) { crowdOohCd = elapsed + 1.2; Sound.ooh(); } }
   }
 
   // crossing pedestrians: knock them flying and scatter their paperwork
