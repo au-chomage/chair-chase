@@ -108,11 +108,12 @@ must be added to `PROPS` in the script. The interface has no baseline: any raw
 colour, off-token corner or shadow edge, square icon end, stale palette copy or
 non-AI teal in the UI fails.
 
-## Rooms (the Open Office, The Startup, the Warehouse and Headquarters)
+## Rooms (the Open Office, The Startup, the Warehouse, Headquarters and Level -3)
 
 These maps are one floor of a building, not a hall. `BUILDINGS` in `index.html` holds
 each floor's areas (`plan`) and the openings between them (`doors`). `buildRooms`
-furnishes the office, `buildLoft` the Startup, `buildShed` the Warehouse and `buildCampus` Headquarters.
+furnishes the office, `buildLoft` the Startup, `buildShed` the Warehouse, `buildCampus` Headquarters
+and `buildDeck` the car park.
 
 - Each area has its own floor, ceiling height, wall colour and one thing it is known
   for (the living wall, the stage, the parcel aisles), all from the same materials.
@@ -168,3 +169,18 @@ company's campus: no real company's building, logo or product.
 - The offices are spotless: pale wood, white desks, one plant. The one dark room is the
   design studio, where everything is under a sheet.
 - The jokes are the company's own signs, and there is one new chair to launch.
+
+Level -3 is a car park that goes down three floors and comes back up into the rain. It gets
+stranger the deeper you go: carpet and brass for the CEO, then the car wash, the bikes,
+the last office's furniture, the people who came with it, and the water at the bottom.
+
+- The hills are real, but only in the picture. Driving, collisions, traps and online play
+  stay on a flat plan, and `LIFT_GLSL` raises every vertex by the height of the ground under
+  it. `DECK_LEVELS` holds the heights. In plan nothing may cross, so there are no bridges.
+- Anything long on a ramp needs points along it to bend with: use `sheet`, `face` and `mark`,
+  not one big quad. Keep things clear of an area's edges, where the next floor's height starts.
+- Walls are `deckPaint`: poured concrete with the floor's colour painted round the bottom.
+  Every floor has its own colour, so you can tell how deep you are without a sign.
+- Light is warm tubes over the lane, and it gets darker going down. `deckMood` brings the
+  daylight in as you climb, so the street is the one bright, open place on the lap.
+- The jokes are painted on the walls or on a parking bay's sign.
