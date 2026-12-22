@@ -155,9 +155,8 @@
   #menuTitle { position:absolute; top:4.5vh; left:50%; transform:translateX(-50%) rotate(-1.6deg); filter:drop-shadow(0 4px 0 rgba(0,0,0,.32)); }
   #menuTitle span { display:inline-block; font-size:var(--tape); font-weight:900; font-stretch:125%;
     color:var(--paper-ink); background:var(--paper); padding:.16em .8em .2em; border-radius:var(--r-m); white-space:nowrap; }
-  .mArrow { position:absolute; top:50%; transform:translateY(-50%); border-radius:var(--r-l); width:clamp(56px,7vw,80px); height:clamp(76px,10vw,104px); background:var(--clay); border:none; color:var(--ink); font-size:clamp(26px,4vw,40px); cursor:pointer; pointer-events:auto; box-shadow:0 var(--depth) 0 var(--clay-deep), 0 calc(var(--depth) + 4px) 12px rgba(0,0,0,.22); }
+  .mArrow { position:absolute; z-index:1; border-radius:var(--r-l); width:68px; height:52px; background:var(--clay); border:none; color:var(--ink); font-size:24px; cursor:pointer; pointer-events:auto; box-shadow:0 var(--depth) 0 var(--clay-deep), 0 calc(var(--depth) + 4px) 12px rgba(0,0,0,.22); }
   .mArrow:hover { background:var(--clay-hi); }
-  #arrowL { left:3vw; } #arrowR { right:3vw; }
   /* Same look as every other button (button.go / .go.alt); this only places them. */
   .mBtn { position:absolute; bottom:4.5vh; margin-top:0; pointer-events:auto; }
   .mBtn span { display:inline-block; }
@@ -611,12 +610,9 @@
     .boardTabs { margin:8px 0 10px; }
   }
   @media (max-width:760px) {
-    /* Selection menu: arrows out of the thumb's way, panel gets the bottom band. */
+    /* Selection menu: the panel gets the bottom band. */
     #menuTitle { top:calc(10px + var(--sat)); }
-    .mArrow { width:clamp(46px,12vw,60px); height:clamp(64px,16vw,84px); font-size:clamp(20px,5vw,28px); }
-    #arrowL { left:calc(6px + var(--sal)); } #arrowR { right:calc(6px + var(--sar)); }
     .mBtn { bottom:calc(12px + var(--sab)); padding:12px 22px; font-size:15px; min-height:46px; }
-    #backBtn { left:calc(10px + var(--sal)); } #nextBtn { right:calc(10px + var(--sar)); }
     #menuInfo { bottom:calc(74px + var(--sab)); width:calc(100vw - 24px); }
     #menuName { font-size:clamp(16px,4.4vw,22px); }
     #menuDesc { font-size:clamp(11px,3vw,13px); }
@@ -1125,8 +1121,8 @@
   #countdown.pop span { animation:cdPop .45s cubic-bezier(.2,.9,.3,1.4); }
   @keyframes cdPop { 0% { transform:scale(1.7); opacity:.2; } 100% { transform:scale(1); opacity:1; } }
   .mArrow { transition:transform .12s, background .15s; }
-  .mArrow:hover { transform:translateY(-50%) scale(1.12); background:var(--clay-hi); }
-  .mArrow:active { transform:translateY(-50%) scale(0.96); }
+  .mArrow:hover { transform:scale(1.06); background:var(--clay-hi); }
+  .mArrow:active { transform:scale(0.96); }
   .mBtn { transition:transform .1s, background .15s; }
   .mBtn:hover { transform:translateY(-2px); }
   .mBtn:active { transform:translateY(1px); }
@@ -1150,18 +1146,25 @@
   #optDots { margin-bottom:6px; }
   #statPanel { margin-top:11px; }
   #menuHint { position:static; bottom:auto; left:auto; transform:none; margin-top:12px; }
-  /* Wider than it is tall: the text is a card on the right, above the Next button, so
-     nothing is ever printed over the person, chair or map you are looking at. The
-     arrows sit either side of the pick, and the title is centred over it. */
+  /* Every button sits in one block that never moves: the arrows, then Back and Next under
+     them. So the whole menu is played without the mouse or thumb travelling, and the
+     arrows stay put however much text an option has. */
+  #backBtn, #nextBtn { justify-content:center; }
+  /* Wider than it is tall: the block is a card on the right, the text on top and the
+     arrows either side of the dots, so nothing is ever printed over the person, chair or
+     map you are looking at. The title is centred over the pick. */
   @media (min-aspect-ratio: 11/10) {
-    #menuUI { --card:clamp(236px,25vw,350px); --edge:3vw; --stage:calc((100vw - var(--card) - var(--edge)) / 2); }
+    #menuUI { --card:clamp(272px,26vw,370px); --edge:3vw; --stage:calc((100vw - var(--card) - var(--edge)) / 2); --foot:calc(4.5vh + 74px); }
     #menuTitle, #stepDots { left:var(--stage); }
-    #arrowL { left:var(--edge); right:auto; }
-    #arrowR { right:calc(var(--card) + var(--edge) * 1.6); }
-    #backBtn { left:var(--edge); }
-    #nextBtn { right:var(--edge); width:var(--card); justify-content:center; }
-    #menuInfo { left:auto; right:var(--edge); bottom:calc(4.5vh + 74px); width:var(--card); align-items:flex-start; text-align:left; text-shadow:none;
-      padding:18px 20px 20px; background:var(--ink-2); border-radius:var(--r-l); box-shadow:0 var(--card-depth) 0 var(--soot), 0 14px 26px rgba(0,0,0,.28); }
+    #nextBtn { right:var(--edge); left:auto; width:calc(var(--card) * .64); }
+    #backBtn { right:calc(var(--edge) + var(--card) * .64 + 10px); left:auto; width:calc(var(--card) * .36 - 10px); padding-left:0; padding-right:0; }
+    .mArrow { bottom:calc(var(--foot) + 22px); }
+    #arrowR { right:calc(var(--edge) + 18px); }
+    #arrowL { right:calc(var(--edge) + var(--card) - 86px); }
+    #menuInfo { left:auto; right:var(--edge); bottom:var(--foot); width:var(--card); align-items:flex-start; text-align:left; text-shadow:none;
+      padding:18px 20px 90px; background:var(--ink-2); border-radius:var(--r-l); box-shadow:0 var(--card-depth) 0 var(--soot), 0 14px 26px rgba(0,0,0,.28); }
+    #optDots { position:absolute; left:90px; right:90px; bottom:22px; height:52px; margin:0; align-items:center; gap:6px; }
+    #optDots .od { width:8px; height:8px; }
     #menuName { font-size:clamp(20px,2.1vw,30px); line-height:1.1; }
     #menuInfo #menuDesc { display:block; }
     #menuAbility, #menuAbilityTip { text-align:left; }
@@ -1173,15 +1176,29 @@
   @media (min-aspect-ratio: 11/10) and (max-height:520px) {
     #menuTitle { top:calc(8px + var(--sat)); }
     #stepDots { top:calc(52px + var(--sat)); }
-    #menuUI { --edge:calc(14px + max(var(--sal), var(--sar))); }
-    #menuInfo { bottom:calc(76px + var(--sab)); padding:12px 14px 14px; }
+    #menuUI { --edge:calc(14px + max(var(--sal), var(--sar))); --foot:calc(76px + var(--sab)); }
+    #menuInfo { padding:12px 14px 76px; }
+    .mArrow { bottom:calc(var(--foot) + 16px); }
+    #arrowR { right:calc(var(--edge) + 12px); }
+    #arrowL { right:calc(var(--edge) + var(--card) - 80px); }
+    #optDots { bottom:16px; }
     #menuInfo.hasTip #menuDesc { display:none; }
     #statPanel { margin-top:6px; gap:6px; }
     .mBtn { bottom:calc(14px + var(--sab)); }
   }
-  /* A phone held upright: the arrows sit lower, by the thumbs and clear of the model on
-     the desk, in the same place on all three steps. */
-  @media (max-aspect-ratio: 11/10) { .mArrow { top:58%; } }
+  /* Held upright: the same block across the bottom, by the thumbs, the arrows either side
+     of the text and clear of the pick. */
+  @media (max-aspect-ratio: 11/10) {
+    #menuUI { --row:min(100vw - 20px, 520px); --edge:calc((100vw - var(--row)) / 2); }
+    #backBtn { left:var(--edge); width:calc(var(--row) * .36 - 10px); padding-left:0; padding-right:0; }
+    #nextBtn { right:var(--edge); width:calc(var(--row) * .64); }
+    .mArrow { width:58px; height:64px; bottom:calc(4.5vh + 72px); }
+    #arrowL { left:var(--edge); } #arrowR { right:var(--edge); }
+    #menuInfo > * { max-width:calc(var(--row) - 140px); }
+    #statPanel { width:100%; }
+    .stat { grid-template-columns:78px 1fr; }
+  }
+  @media (max-aspect-ratio: 11/10) and (max-width:760px) { .mArrow { bottom:calc(76px + var(--sab)); } }
   /* Keeps the longest title off the sound button. */
   @media (max-width:430px) { #menuTitle { left:calc(50% - 26px); } #menuTitle span { font-size:calc(var(--tape) * .84); } }
 
@@ -8343,9 +8360,9 @@ const MenuStage = (() => {
   let free = { l: 0, r: 1, t: 0, b: 1, right: 1, step: -1 };
   function measure() {
     const W = innerWidth, H = innerHeight, box = id => document.getElementById(id).getBoundingClientRect();
-    const card = box('menuInfo'), aL = box('arrowL'), aR = box('arrowR'), top = box('menuTitle').bottom + 6;
+    const card = box('menuInfo'), top = box('menuTitle').bottom + 6;
     const wide = matchMedia('(min-aspect-ratio: 11/10)').matches;
-    const f = wide ? { l: aL.right, r: aR.left, t: top, b: H * 0.96, right: card.left }
+    const f = wide ? { l: W * 0.02, r: card.left - W * 0.02, t: top, b: H * 0.96, right: card.left }
                    : { l: 6, r: W - 6, t: box('stepDots').bottom + 4, b: card.top + 26, right: W };
     // On a phone the text under the pick changes height; keep the smallest gap seen on
     // this step so the camera doesn't bob as you scroll.
@@ -8361,7 +8378,7 @@ const MenuStage = (() => {
       g.x = g.tx = W > 760 ? -3.1 : 0; g.y = 2.9; g.z = 7.6; g.ty = 1.9; g.tz = -0.2; g.ox = g.oy = 0; return;
     }
     const map = stepIdx === 2, h = Math.max(60, free.b - free.t), w = Math.max(60, free.r - free.l);
-    const need = map ? [2.3, free.wide ? 4.45 : 3.45] : [free.wide ? 5.0 : 4.6, 3.0];
+    const need = map ? [2.3, free.wide ? 5.1 : 3.45] : [free.wide ? 5.0 : 4.6, 3.0];
     let d = Math.max(need[0] * H / (2 * TAN * h), need[1] * H / (2 * TAN * w));
     d = Math.max(4.6, Math.min(11.5, d));
     const tilt = map ? Math.min(0.66, Math.asin(3.35 / d)) : 0.1;
@@ -8530,7 +8547,7 @@ const MenuStage = (() => {
     if (hurry) a.dur *= 0.55;
     if (REDUCED_MOTION) a.t = a.dur;
     cur = a; kindNow = kind; preT = 0;
-    pin(kind, key, dir); mood(kind === 2 ? key : null);
+    mood(kind === 2 ? key : null);
     if (kind === 2) Sound.paper();
     if (kind !== 1) for (const c of cups) if (fresh) c.g.visible = false;
     pose1(a, 0);
@@ -8588,28 +8605,6 @@ const MenuStage = (() => {
     L.panel.color.lerp(_c.setHex(T.panel), k);
   }
 
-  // ---- the memo on the corkboard ----
-  // The joke about whatever you have picked. Printed, pinned, and replaced as you scroll.
-  const MEMO = {
-    gaming: ['EXPENSES', 'Reason for\npurchase:\nposture'], copilot: ['CHAIRGPT', 'As a chair,\nI cannot\nsit down'], ergo: ['HR', 'Adjusting\nyour chair is\nnot a break'],
-    folding: ['BUDGET', 'Good news!\nWe found\nsavings'], throne: ['CALENDAR', 'Stand-up is\nnow a\nkneel-down'], wheelchair: ['FACILITIES', 'New ramp in.\nPlease stop\ngetting air'], boardroom: ['HR', 'This chair\nhas been\npromoted'],
-    manager: ['CALENDAR', 'Meeting to\nplan the next\nmeeting'], ceo: ['23:58', 'Got five\nminutes for a\nquick thing?'], intern: ['COFFEE', '47 orders.\nOne intern.\nNo tray'], freelancer: ['STATUS', 'Working\nfrom here,\napparently'],
-    itguy: ['TICKET 4812', 'Did you try\nturning it\noff and on?'], consultant: ['SLIDE 1 / 94', 'Next steps:\nmore\nslides'], mover: ['SAFETY', 'Lift with\nyour knees.\nNot the desk'], founder: ['PITCH v38', 'Like sitting,\nbut\ndisruptive'],
-    office: ['FLOOR PLAN', 'You are here.\nSo is\neveryone'], warehouse: ['STOCK', '10,000 chairs.\nNowhere\nto sit'], startup: ['RUNWAY', 'Six weeks.\nArcade\nstays'], carpark: ['PARKING', 'Your space\nis now the\nCEO\u2019s'],
-    hq: ['CAMPUS', 'Go in circles.\nCall it\nvision'], rooftop: ['PARTY', 'Attendance\noptional.\nFun is not'], servers: ['PRIVACY', 'The AI liked\nyour last\nemail']
-  };
-  let memo = null, memoV = { r: 0, rV: 0 }, memoTex = null;
-  function pin(kind, key, dir) {
-    const m = MEMO[key]; if (!m) return;
-    const c = memoTex.image, x = c.getContext('2d');
-    x.fillStyle = hexCss(PAL.paper); x.fillRect(0, 0, 512, 400);
-    x.fillStyle = hexCss(kind === 0 ? PAL.terracotta : kind === 1 ? PAL.denim : PAL.forest); x.fillRect(0, 0, 512, 84);
-    x.fillStyle = hexCss(PAL.paper); x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = '900 44px Archivo, Verdana, sans-serif'; x.fillText(m[0], 30, 46);
-    x.fillStyle = hexCss(PAL.ink); x.font = '700 66px Archivo, Verdana, sans-serif';
-    m[1].split('\n').forEach((l, i) => x.fillText(l, 30, 142 + i * 86, 460));
-    memoTex.needsUpdate = true; memoV.rV = (dir || 1) * 5;
-  }
-
   // ---- the furniture this needs ----
   function furnish(hemi, sun, panel) {
     const _at = (g, m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
@@ -8622,7 +8617,7 @@ const MenuStage = (() => {
     const hd = new THREE.Group(); hd.position.set(-0.5, 1.74, 0.02); hd.rotation.z = -0.5; lamp.add(hd);
     _at(hd, new THREE.Mesh(_geo(function () { return new THREE.CylinderGeometry(0.11, 0.32, 0.36, 16, 1, true); }, 'lampShade', []), _sharedMat('lampShade', () => { const m = lam(PAL.terracotta).clone(); m.side = THREE.DoubleSide; return m; })), 0, -0.05, 0);
     _at(hd, new THREE.Mesh(SphG(0.13, 12, 8), glowMat(0xffd9a0, 1.8)), 0, -0.14, 0);
-    lamp.position.set(1.82, 1.66, -3.0); lamp.traverse(o => { if (o.isMesh) o.castShadow = true; }); officeSet.add(lamp); L.lampRig = lamp;
+    lamp.position.set(1.82, 1.66, -3.0); lamp.traverse(o => { if (o.isMesh) o.castShadow = true; }); officeSet.add(lamp);
     L.lamp = new THREE.PointLight(HOME.lamp, 0, 9, 1.4); L.lamp.position.set(1.15, 3.1, -2.3); mScene.add(L.lamp);
     // the board the models stand on
     const base = part.box(BOARD.w + 0.12, 0.06, BOARD.d + 0.06, lam(PAL.oak)); base.position.set(BOARD.x, BOARD.y - 0.03, BOARD.z); base.receiveShadow = true; officeSet.add(base);
@@ -8630,10 +8625,6 @@ const MenuStage = (() => {
     table = new THREE.Group(); _at(table, part.cyl(0.42, 0.42, 0.09, wood(PAL.oak)), 0, 1.5, 0); _at(table, part.rod(0.05, 1.46, lam(PAL.graphite)), 0, 0.75, 0); _at(table, part.cyl(0.3, 0.32, 0.06, lam(PAL.graphite)), 0, 0.03, 0);
     table.position.set(1.78, 0, SPOT_Z - 0.35); table.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); officeSet.add(table);
     for (let k = 0; k < 3; k++) { const g = makeCup(); g.scale.setScalar(1.15); g.visible = false; officeSet.add(g); cups.push({ g, t: 9, x: table.position.x + [-0.16, 0.17, 0.02][k], z: table.position.z + [0.1, 0.08, -0.2][k], from: null }); }
-    // memo
-    const mc = document.createElement('canvas'); mc.width = 512; mc.height = 400; memoTex = new THREE.CanvasTexture(mc); memoTex.anisotropy = 4;
-    memo = new THREE.Group(); const sheet = new THREE.Mesh(PlaneG(1.66, 1.3), new THREE.MeshLambertMaterial({ map: memoTex })); sheet.position.set(0, -0.58, 0); memo.add(sheet);
-    _at(memo, new THREE.Mesh(SphG(0.055, 10, 8), lam(PAL.brick)), 0, 0, 0.03); memo.position.set(2.78, 4.3, -3.24); officeSet.add(memo);
     // the time, for real
     const ck = new THREE.Group(), rim = part.cyl(0.44, 0.44, 0.1, lam(PAL.graphite)); rim.rotation.x = Math.PI / 2; ck.add(rim); _at(ck, new THREE.Mesh(CircleG(0.38, 28), lam(PAL.paper)), 0, 0, 0.055);
     for (let k = 0; k < 12; k++) { const q = k * Math.PI / 6, t = part.flat(0.025, k % 3 ? 0.05 : 0.09, 0.01, lam(PAL.graphite)); _at(ck, t, Math.sin(q) * 0.31, Math.cos(q) * 0.31, 0.06); t.rotation.z = -q; }
@@ -8666,15 +8657,12 @@ const MenuStage = (() => {
     for (const c of cups) if (c.g.visible && c.t < 9) {
       c.t += dt; const u = clamp1(c.t / 0.32); c.g.position.set(c.from.x + (c.x - c.from.x) * u, c.from.y + (1.68 - c.from.y) * u + Math.sin(u * Math.PI) * 0.22, c.from.z + (c.z - c.from.z) * u); if (u >= 1) c.t = 9;
     }
-    // steam off your mug, the clock on the wall, the memo settling on its pin
+    // steam off your mug, the clock on the wall
     L.steam.forEach((m, k) => { const u = (clockT * 0.32 + k / 3) % 1; m.position.set(-1.86 + Math.sin(clockT * 1.1 + k * 2 + u * 3) * 0.05, 1.95 + u * 0.6, -1.5); m.scale.setScalar(0.12 + u * 0.24); m.material.opacity = 0.3 * Math.sin(u * Math.PI); });
     const d = new Date(), s = d.getSeconds(), mn = d.getMinutes() + s / 60; L.clock[0].rotation.z = -(d.getHours() % 12 + mn / 60) * Math.PI / 6; L.clock[1].rotation.z = -mn * Math.PI / 30; L.clock[2].rotation.z = -s * Math.PI / 30;
-    memo.rotation.z = springTo(memoV, 'r', -0.05, 1.7, 0.28, dt);
-    // on a narrow screen the monitor and the memo come in either side of the pick
+    // on a narrow screen the monitor comes in beside the pick
     const nar = mode === 'menu' && !free.wide, k = Math.min(dt * 6, 1);
-    const map = mode === 'menu' && stepIdx === 2, M = map ? (nar ? [0.95, 4.3] : [-0.3, innerHeight < 520 ? 2.86 : 3.05]) : [nar ? 1.6 : 2.78, nar ? 4.5 : 4.3], R = nar ? (map ? [1.62, 0.85, -0.3] : [1.2, 1.3, -0.3]) : (map ? [0.36, 0.34, -0.1] : [0, 0, 0]);
-    L.lampRig.scale.setScalar(L.lampRig.scale.x + ((nar ? 0.74 : 1) - L.lampRig.scale.x) * k);   // a phone held upright: clear of the memo
-    memo.position.x += (M[0] - memo.position.x) * k; memo.position.y += (M[1] - memo.position.y) * k; memo.visible = mode === 'menu'; memo.scale.setScalar(memo.scale.x + ((map && !nar ? (innerHeight < 520 ? 0.6 : 0.74) : 1) - memo.scale.x) * k);
+    const map = mode === 'menu' && stepIdx === 2, R = nar ? (map ? [1.62, 0.85, -0.3] : [1.2, 1.3, -0.3]) : (map ? [0.36, 0.34, -0.1] : [0, 0, 0]);
     ['x', 'y', 'z'].forEach((c, i) => { monitorRig.position[c] += (R[i] - monitorRig.position[c]) * k; });
     if (jolt > 0) { jolt = Math.max(0, jolt - dt * 2.4); for (const o of jumpy) { if (o.userData.jy === undefined) o.userData.jy = o.position.y; o.position.y = o.userData.jy + Math.abs(Math.sin((1 - jolt) * 9.4)) * 0.16 * jolt; } }
     if (glowRing) glowRing.visible = mode === 'title' || stepIdx < 2;

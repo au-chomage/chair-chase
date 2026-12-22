@@ -228,17 +228,18 @@ All three menu steps happen in the same cubicle, one option at a time. `MenuStag
 `index.html` runs it.
 
 - **The desk monitor belongs to the Employee of the Month** and the desk's left end belongs
-  to the season (the Christmas tree and tinsel today). Never use either for anything else.
-  Jokes about the pick go on the pinned memo.
+  to the season (the Christmas tree and tinsel today). Never use either for anything else. No jokes
+  pinned up about the pick: the room is funny through what people and chairs do.
 - **Scrolling is never made to wait.** An entrance takes about a second, a new press cuts it
   short, and the name and stats change at once. Reduced motion skips entrances.
+- **All the buttons are one block that never moves**: arrows, then Back and Next, bottom right
+  (bottom centre when held upright). Text grows upwards from it.
 - **Nothing covers the pick.** `measure()` finds the space the text and buttons leave free
   and the camera frames the pick there, so a layout change needs no new camera numbers.
 - **One light idea per map.** The room's light leans toward the map on the desk (`MOODS`).
   The music does not change.
-- **A new option needs its own entry.** A chair: `RIDE` (how it rolls in) and `MEMO`.
-  A character: `ARRIVE` (what they do on arrival) and `MEMO`. A map: `MODEL_LOOK`,
-  `MODEL_SETS` (its landmarks), `MOODS` and `MEMO`. A memo is about five words, dry, with
-  no dashes.
+- **A new option needs its own entry.** A chair: `RIDE` (how it rolls in).
+  A character: `ARRIVE` (what they do on arrival). A map: `MODEL_LOOK`,
+  `MODEL_SETS` (its landmarks) and `MOODS`.
 - A map model is built from the map's real plan and path, then baked. Keep the whole map
   step under about 400 draw calls.
