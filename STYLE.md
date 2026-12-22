@@ -203,3 +203,21 @@ machines in it, so the lighting has to be held back.
   come in and once more over the way out. New remarks go in `CORE_SAYS`: a test, the words, a mood.
 - An opening marked `'glass'` in `DATA_DOORS` is a window: you see through it and can't drive
   through it. The track itself is the original one, so lap times stay comparable.
+
+## The Rooftop party
+
+The Rooftop is one open space, so `themeRooftop` splits it into places to be instead of rooms:
+arrivals, the dance floor, the bar, IT Support's barbecue, garden games, the pool and hot tub,
+the view at the tip, the awards and the helipad.
+
+- The track is the old one and lap times still count. Nothing goes within `TRACK_HALF + 2.6` of
+  the middle of the lane, posts included.
+- The sun does the lighting. It sits low at the end of the main straight (`LIGHTING.rooftop.sunAt`,
+  `sunsetSky`, `addSunDisc`), and the fog colour must match the bottom of the sky.
+  Only the bulbs, the dance tiles, the DJ's screen, the hot tub and the helipad's lamps glow.
+- Plum lane, green lawn (`strip`), oak decking (`deck`) where people gather. Bare paving is for
+  the start, the helipad and the plant corner.
+- Everybody is placed (`who`, `knot`) and doing something. Nobody lines the road.
+- The helicopter is a function of the clock (`heliAt`), never of random numbers or frames,
+  because it moves the wind and everyone online has to feel the same gust.
+- Hedges stay clear of anything worth seeing: add new places to `clear`.
