@@ -108,10 +108,11 @@ must be added to `PROPS` in the script. The interface has no baseline: any raw
 colour, off-token corner or shadow edge, square icon end, stale palette copy or
 non-AI teal in the UI fails.
 
-## Rooms (the Open Office)
+## Rooms (the Open Office and The Startup)
 
-The Open Office is one floor of a building, not a hall. `PLAN` in `index.html` holds
-the ten areas, `DOORS` the openings between them, and `buildRooms` furnishes them.
+These maps are one floor of a building, not a hall. `BUILDINGS` in `index.html` holds
+each floor's areas (`plan`) and the openings between them (`doors`). `buildRooms`
+furnishes the office and `buildLoft` the Startup.
 
 - Each area has its own floor, ceiling height, wall colour and one thing it is known
   for (the living wall, the stage, the parcel aisles), all from the same materials.
@@ -127,3 +128,15 @@ the ten areas, `DOORS` the openings between them, and `buildRooms` furnishes the
 - From about 35 units away a batch is drawn with simpler shapes (`chunkDetail`), and
   things under 0.35 units are left out. The rooms have no floor reflections, which
   would mean drawing the scene twice.
+
+The Startup must never look like the office in other colours. It is a converted brick
+factory at night:
+
+- Walls are `brickPaint` in world units, so bricks are one size everywhere: raw rust
+  outside, painted inside, one paint per room. Windows have small factory panes.
+- Roofs are dark planks on steel trusses, with bulb strings and big dome lamps. The
+  light comes in warm pools with real dark between them. It is after hours: only one
+  dome in three is on (`pend` decides), and most monitors are asleep. Do not fill it in.
+- The jokes are neon on the brick (`neon`) or on a screen, two per room at most from
+  any one seat. Colours come from `PAL`, never pure pink or green.
+- Areas may be L-shaped: give them `parts`, and build each wall face with `face`.
