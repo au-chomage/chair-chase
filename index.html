@@ -1932,7 +1932,7 @@ const Sound = (() => {
       }
     }
   };
-  let theme = THEMES.office, musicKey = 'office', playErr = false;
+  let stageV = 0, theme = THEMES.office, musicKey = 'office', playErr = false;
   // Swap the band's instruments and the groove over to a theme. The menu and
   // the Open Office always get THEMES.office, which is the original sound.
   function applyTheme(th) {
@@ -2011,7 +2011,7 @@ const Sound = (() => {
     startup:   { noise: 'pink',  cut: 520, lvl: 0.022, drift: 0.2,  verb: 0.3,  gap: [1.4, 3.8], shots: ['keys', 'ping', 'keys', 'pong', 'ping'] },
     carpark:   { noise: 'brown', cut: 190, lvl: 0.055, drift: 0.35, verb: 1.0,  gap: [1.2, 3.4], shots: ['drip', 'drip', 'door', 'drip', 'car', 'drip'] },
     hq:        { noise: 'pink',  cut: 900, lvl: 0.02,  drift: 0.6,  verb: 0.12, gap: [0.7, 2.2], shots: ['bird', 'bird', 'birds', 'bird', 'birds'] },
-    rooftop:   { noise: 'pink',  cut: 650, lvl: 0.03,  drift: 0.8,  verb: 0.1,  gap: [1.2, 3.2], shots: ['car', 'bird', 'car', 'birds', 'car'] },
+    rooftop:   { noise: 'pink',  cut: 650, lvl: 0.03,  drift: 0.8,  verb: 0.1,  gap: [1.2, 3.2], shots: ['clink', 'bird', 'clink', 'cork', 'birds', 'clink'] },
     servers:   { noise: 'brown', cut: 340, lvl: 0.055, drift: 0.15, verb: 0.45, gap: [1.6, 4.0], shots: ['beep', 'beep', 'clank', 'beep', 'door'] }
   };
   // What each kind of machine sounds like up close.
@@ -2022,6 +2022,9 @@ const Sound = (() => {
     coffee: { band: 3400, q: 0.8, chop: 0.6, depth: 0.25, lvl: 0.07, hum: 0 },
     hum:    { band: 240,  q: 2.0, chop: 0.2, depth: 0.1,  lvl: 0.05, hum: 100 },
     water:  { band: 1900, q: 0.5, chop: 1.3, depth: 0.3,  lvl: 0.09, hum: 0 },
+    grill:  { band: 5200, q: 0.6, chop: 9,   depth: 0.45, lvl: 0.08, hum: 0 },
+    chatter:{ band: 620,  q: 1.5, chop: 3.7, depth: 0.55, lvl: 0.07, hum: 0 },
+    rotor:  { band: 150,  q: 0.8, chop: 11,  depth: 0.92, lvl: 0.34, hum: 0 },
     arcade: { band: 700,  q: 1.0, chop: 0.4, depth: 0.2,  lvl: 0.03, hum: 120 }
   };
   function buildAmb() {
@@ -2114,6 +2117,11 @@ const Sound = (() => {
       let tt = t; const n = 4 + (Math.random() * 6 | 0);
       for (let k = 0; k < n; k++) { a.sine.triggerAttackRelease(k % 2 ? 2350 : 2100, 0.03, tt, 0.7); tt += rnd(0.42, 0.55); }
       end = tt;
+    } else if (kind === 'clink') {
+      // two glasses, somewhere behind you
+      a.sine.triggerAttackRelease(rnd(3100, 3500), 0.1, t, 0.4); a.sine.triggerAttackRelease(rnd(3900, 4300), 0.14, t + 0.06, 0.3);
+    } else if (kind === 'cork') {
+      a.boom.triggerAttackRelease('A4', '32n', t, 0.5); a.tick.triggerAttackRelease('16n', t + 0.02, 0.5);
     } else if (kind === 'drip') {
       const f = rnd(1300, 2100);
       a.sine.triggerAttackRelease(f, 0.06, t, rnd(0.4, 0.8));
@@ -2514,6 +2522,12 @@ const Sound = (() => {
         amb.send.gain.value = ambMap.verb;
       } catch (e) {}
     },
+    // The rooftop's band is a real DJ: his drums come up as you pass the stage. 0 to 1.
+    stageNear(v) {
+      if (!ready || !raceMode || theme !== THEMES.rooftop || Math.abs(v - stageV) < 0.02 && v > 0) return;
+      stageV = v; const tr = theme.trim || 0;
+      try { kick.volume.rampTo(-20 + tr + 8 * v, 0.1); hat.volume.rampTo(-29 + tr + 3 * v, 0.1); bass.volume.rampTo(theme.bass.vol + tr + 3 * v, 0.1); } catch (e) {}
+    },
     ambLevel(v) { ambScale = Math.max(0, Math.min(2, v)); },
     // Every frame of a race. near is the closest noisy machine, or null:
     // { kind, vol 0..1, pan -1..1 }.
@@ -2856,8 +2870,8 @@ const MAPS = {
     [-72.6,-120.9],[-50,-113],[-32,-101],[-25,-83],[-37,-66],[-60,-57],[-80,-42],[-86,-22],[-82,-2],[-68,12],[-50,20],[-38,32],[-37,50],[-46,68],
     [-42,87],[-24,97],[-4,94],[8,80],[10,62],[8,44],[4,26],[6,6],[20,-8],[40,-14],[58,-22],[74,-32],[92,-34],[108,-24],
     [125.9,-4.4],[142.8,7.5],[150.6,32],[138.1,58.6],[115.3,72.1],[101.8,91.7],[99,118],[92,150],[78,172],[56,189],[30,198]] },
-  rooftop: { surface:'deck', name:'Rooftop Terrace', desc:'A sunset speedway round the roof, with a tight loop at the far end.', theme:'rooftop',
-            floor:0xb9a690, wall:0xc9bfb2, road:0x6c5f66, floorKind:'pavers',
+  rooftop: { surface:'deck', name:'Rooftop Terrace', desc:'The company summer party, with a racetrack through it', theme:'rooftop',
+            floor:0xaa968e, wall:0xc9bfb2, road:0x6c5f66, lane:'plum-45', floorKind:'pavers',
             ceil:'#dfeef7', lightTile:'#ffffff', sky:0xf0b48c, fog:0xf0b48c,
             path:[[100,-112],[20,-114],[-60,-114],[-130,-110],[-165,-98],[-176,-74],[-160,-56],[-128,-22],[-100,-6],[-114,22],[-86,44],[-62,78],[-40,104],[-36,132],[-12,156],[20,156],[38,132],[32,106],[52,76],[76,52],[104,48],[98,24],[126,10],[148,-34],[166,-66],[164,-96],[140,-110]] },
   servers: { surface:'lino', name:'The AI Data Centre', rooms:true, desc:'Hairpins between the GPU racks, and a word with the AI', theme:'servers',
@@ -2921,14 +2935,13 @@ const LIGHTING = {
     grade:{ lift:[0.0096, 0.0064, 0.0076], gain:[1.03, 0.996, 0.955], vig:0.27, sat:1.05 }
   },
   rooftop: {
-    // Sunset on the roof: a low amber sun, a peach haze over the city and a
-    // lilac sky going gold at the horizon. Open air, so no ceiling and no lamps;
-    // the festoon bulbs over the bar are the only fixtures.
-    fog:[160, 440], fogCol:0xf6c08e, sky:0xf2a07a,
-    hemi:[0xffc898, 0x5a4660, 0.62], amb:[0xffd8c0, 0.1],
-    sun:[0xff9a50, 1.05], lamp:[0xffd08a, 0, 1], lampDiv:5,
-    fill:0x8a7ac8, sunset:true,
-    grade:{ lift:[0.012, 0.005, 0.01], gain:[1.05, 0.98, 0.94], vig:0.28, sat:1.12 },
+    // The last hour of sun. It sits straight ahead at the end of the main straight, so
+    // shadows are long and come towards you, and the bulbs are only just worth having on.
+    fog:[150, 430], fogCol:0xffb084, sky:0xffb084,
+    hemi:[0xffd2ac, 0x6a5468, 0.62], amb:[0xffdcc4, 0.12],
+    sun:[0xffa45c, 1.12], lamp:[0xffd08a, 0, 1], lampDiv:5,
+    sunAt:[-74, 40, -14], fillAt:[60, 40, 20], fill:0xb59ac8, sunset:true,
+    grade:{ lift:[0.01, 0.005, 0.009], gain:[1.04, 0.985, 0.94], vig:0.26, sat:1.08 },
     outdoor: true
   },
   servers: {
@@ -2981,6 +2994,13 @@ const HAIR_COLOURS = [0x1d1d1d, 0x2a2a2a, 0x3a2a1a, 0x5a3a2a, 0x6b4a2f, 0x8a5a32
 const HAIR_MEN = ['short', 'short', 'short', 'short', 'curly', 'curly', 'bald'];
 const HAIR_WOMEN = ['bob', 'bob', 'long', 'long', 'long', 'pony', 'pony', 'bun', 'bun', 'curly', 'curly', 'short'];
 
+// Dressed for the roof: jackets, ties and roll necks left at the desk for most, and a bright shirt.
+// Goes by where they stand, so it takes nothing from the seeded numbers.
+function partyWear(cfg, x, z) {
+  const k = Math.abs(Math.round(x * 3 + z * 7)); if (k % 4 === 0) return cfg;
+  const c = [PAL.coral, PAL.honey, W_.white, W_.sky, W_.blush, W_.sage][k % 6];
+  return Object.assign({}, cfg, { cardigan: undefined, vest: undefined, tie: undefined, turtle: undefined, sleeves: undefined, shirt: c, shirtPat: ['stripe', undefined, 'gingham'][k % 3] }, cfg.skirt === cfg.shirt ? { skirt: c, pantsPat: ['stripe', undefined, 'gingham'][k % 3] } : null);
+}
 // One person for the crowd, the walkers or a desk: a woman or a man, an outfit,
 // a skin tone, a haircut and colour, and a beard or bare legs. Always exactly
 // six draws from Math.random, whatever is picked, so a seeded online world
@@ -3384,16 +3404,16 @@ function farGeo(g, scale) {
 const FAR_AT = 34;
 const _farS = new THREE.Vector3(), _farM = new THREE.Matrix4();
 function chunkDetail(ch) {
-  const d = Math.hypot(ch.center.x - camera.position.x, ch.center.z - camera.position.z) - (ch.radius - 8), far = d > FAR_AT + (ch.far ? 0 : 4);
-  if (!!ch.far === far) return;
+  const d = Math.hypot(ch.center.x - camera.position.x, ch.center.z - camera.position.z) - (ch.radius - 8), far = d > FAR_AT + (ch.far ? 0 : 4) ? party && d > 110 + (ch.far === 2 ? 0 : 6) ? 2 : 1 : 0;   // 2: right across the roof
+  if ((ch.far || 0) === far) return;
   ch.far = far;
   for (const m of ch.meshes) {
     if (!m.isInstancedMesh) continue;
     if (!m.userData.nearG) { m.userData.nearG = m.geometry; m.getMatrixAt(0, _farM); m.userData.farG = farGeo(m.geometry, _farS.setFromMatrixScale(_farM).length() / 1.732 || 1);
       // mugs and pens: too small to see from there, so not drawn at all
-      const b = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox); let big = 0;
-      for (let i = 0; i < m.count && big < 0.35; i++) { m.getMatrixAt(i, _farM); _farS.setFromMatrixScale(_farM); big = Math.max(big, (b.max.x - b.min.x) * _farS.x, (b.max.y - b.min.y) * _farS.y, (b.max.z - b.min.z) * _farS.z); }
-      m.userData.tiny = big < 0.35;
+      const b = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox); let big = party && m.material.isMeshBasicMaterial ? 2 : 0;   // the bulbs are the point of being up here
+      for (let i = 0; i < m.count && big < 1.8; i++) { m.getMatrixAt(i, _farM); _farS.setFromMatrixScale(_farM); big = Math.max(big, (b.max.x - b.min.x) * _farS.x, (b.max.y - b.min.y) * _farS.y, (b.max.z - b.min.z) * _farS.z); }
+      m.userData.tiny = big < 0.35 ? 1 : big < 1.8 ? 2 : 3;   // the distance it is dropped at
     }
     m.geometry = far ? m.userData.farG : m.userData.nearG;
   }
@@ -3525,7 +3545,7 @@ function styleProp(root) {
 // The props that styleProp runs on: every world prop. Wrapping the builders here
 // (function declarations are hoisted, so this runs before anything is built)
 // means callers need no change and a new prop only needs adding to this list.
-const STYLED_PROPS = ['makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeTownFront', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeSolarPanel', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeCityTower', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
+const STYLED_PROPS = ['makePartyArch', 'makeDJStage', 'makePartyBar', 'makeHighTable', 'makePicnicTable', 'makeGazebo', 'makePartyGrill', 'makeGiantJenga', 'makeCornhole', 'makeDeckChair', 'makeHotTub', 'makeRoofPool', 'makeFlamingo', 'makeAwardPodium', 'makeIceCreamCart', 'makeTelescope', 'makeHelipad', 'makeHelicopter', 'makePenthouseBay', 'makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeTownFront', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeSolarPanel', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeCityTower', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
 for (const n of STYLED_PROPS) {
   const f = window[n];
   window[n] = function () { return styleProp(f.apply(this, arguments)); };
@@ -3641,14 +3661,32 @@ function makeMotes(L) {
   pts.frustumCulled = false;
   return pts;
 }
-function skyTexture(warm, sunset) {
+// The rooftop's evening. The horizon is half way down the texture (a sphere's UVs), so all the
+// colour happens above that line; the sun is at u = 0.5 and everything warms towards it.
+function sunsetSky() {
+  return _roomTex('sunsetSky', 1024, 512, (g, w, h, R) => {
+    const l = g.createLinearGradient(0, 0, 0, h / 2);
+    for (const [t, c] of [[0, '#4f63a6'], [0.4, '#7c72b0'], [0.62, '#bd7ca4'], [0.79, '#ea8478'], [0.92, '#ffa062'], [1, '#ffb084']]) l.addColorStop(t, c);
+    g.fillStyle = l; g.fillRect(0, 0, w, h); g.fillStyle = '#ffb084'; g.fillRect(0, h / 2, w, h / 2);
+    const s = g.createRadialGradient(w / 2, h * 0.47, 0, w / 2, h * 0.47, w * 0.3); s.addColorStop(0, 'rgba(255,226,160,0.95)'); s.addColorStop(0.3, 'rgba(255,196,120,0.55)'); s.addColorStop(1, 'rgba(255,170,110,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h / 2);
+    // long soft bands of cloud, lit from below
+    g.filter = 'blur(3px)';
+    for (let k = 0; k < 34; k++) { const y = h * (0.2 + R() * 0.26), x = R() * w, a = 50 + R() * 110, d = 1 - Math.min(1, Math.abs(x - w / 2) / (w / 2)); for (let j = 0; j < 4; j++) { const ex = x + (R() - 0.5) * a, ey = y + (R() - 0.5) * 7, ew = a * (0.4 + R() * 0.4), eh = 2.5 + R() * 4.5; for (const o of [-w, 0, w]) { g.fillStyle = `rgba(255,${Math.round(196 + d * 30)},${Math.round(176 - d * 20)},0.34)`; g.beginPath(); g.ellipse(ex + o, ey, ew, eh, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(120,96,140,0.12)'; g.beginPath(); g.ellipse(ex + o, ey - eh * 0.8, ew * 0.9, eh * 0.7, 0, 0, 7); g.fill(); } } }
+  });
+}
+// The sun itself, low enough to sit between the towers. The dome is turned to put it there.
+function addSunDisc(dome, at) {
+  const a = Math.atan2(at[2], at[0]); dome.rotation.y = -a;
+  const face = (geo, mat, r) => { const m = new THREE.Mesh(geo, mat); m.position.set(r, 34, 0); m.rotation.y = -Math.PI / 2; m.renderOrder = -1; dome.add(m); };
+  face(PlaneG(170, 170), _sharedMat('sunHalo', () => new THREE.MeshBasicMaterial({ color: 0xffa860, map: lightPoolTexture(), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })), 392);
+  face(CircleG(17, 40), _sharedMat('sunDisc', () => { const m = new THREE.MeshBasicMaterial({ color: 0xffe0a0, fog: false, depthWrite: false, transparent: true }); m.color.multiplyScalar(1.7); return m; }), 390);
+}
+function skyTexture(warm) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256;
   const g = c.getContext('2d');
   // The top third is deliberately flat colour: sphere UVs converge at the pole,
   // so any gradient up there smears into a visible cap.
-  // `sunset` swaps the daytime blues for dusk: indigo overhead, rose, then gold
-  // down to a horizon that matches the rooftop's haze.
-  const S = sunset ? ['#5a5f9e', '#b07aa8', '#f2a07a', '#f6c08e'] : ['#5d9ed4', '#9dcbea', '#cfe4f2', '#d2e8f4'];
+  const S = ['#5d9ed4', '#9dcbea', '#cfe4f2', '#d2e8f4'];
   g.fillStyle = S[0]; g.fillRect(0, 0, 256, 90);
   const grad = g.createLinearGradient(0, 88, 0, 256);
   grad.addColorStop(0.00, S[0]);
@@ -3661,7 +3699,7 @@ function skyTexture(warm, sunset) {
   // sphere's texture wraps back on itself has matching pixels either side and
   // no seam shows.
   const puff = (x, y, w, h, a) => {
-    g.fillStyle = sunset ? 'rgba(255,214,190,' + a + ')' : 'rgba(255,255,255,' + a + ')';
+    g.fillStyle = 'rgba(255,255,255,' + a + ')';
     for (const ox of [x - 256, x, x + 256]) {
       g.beginPath(); g.ellipse(ox, y, w, h, 0, 0, Math.PI * 2); g.fill();
     }
@@ -5730,7 +5768,9 @@ const ARM_POSES = {
   airplane: [0, 0, -2.3, -0.15],
   selfie:   [-1.85, 0.42, -1.85, -0.42],
   boo:      [-1.25, 0.85, -1.15, -0.85],
-  coffee:   [0, 0, -0.9, 0.05]
+  coffee:   [0, 0, -0.9, 0.05],
+  dance:    [-1.1, -0.35, -2.5, 0.4],
+  hat:      [0, -0.12, -2.95, -0.3]
 };
 
 // Standing: the character screen, the crowd, crossers, the walking meeting.
@@ -5840,7 +5880,7 @@ function makePhone() {
 // build a spectator with a behavior: cheer | airplane | selfie | coffee | sign | boo | stand
 // Shouting, scowling or just smiling, by what they are doing. One face per
 // behaviour, so a stand costs at most three face batches, not one per person.
-const CROWD_FACE = { cheer: 'cheer', airplane: 'cheer', sign: 'cheer', selfie: 'cheer', boo: 'boo' };
+const CROWD_FACE = { dance: 'cheer', cheer: 'cheer', airplane: 'cheer', sign: 'cheer', selfie: 'cheer', boo: 'boo' };
 function buildSpectator(cfg, type) {
   if (CROWD_FACE[type]) cfg = Object.assign({}, cfg, { expr: CROWD_FACE[type] });
   const g = buildStanding(cfg, type, 1);
@@ -7220,16 +7260,16 @@ function noteAmbSpot(obj) {
 const _ambNear = { kind: null, vol: 0, pan: 0 };
 function nearestAmb() {
   const p = camera.position;
-  let best = null, bd = 18 * 18;
+  let best = null, bd = 1;   // as a share of how far each one carries (r, 18 unless it says)
   for (let k = 0; k < ambSpots.length; k++) {
-    const a = ambSpots[k], dx = a.x - p.x, dz = a.z - p.z, d2 = dx * dx + dz * dz;
+    const a = ambSpots[k], dx = a.x - p.x, dz = a.z - p.z, R = a.r || 18, d2 = (dx * dx + dz * dz) / (R * R);
     if (d2 < bd) { bd = d2; best = a; }
   }
   if (!best) return null;
-  const d = Math.sqrt(bd), f = 1 - d / 18;
+  const f = 1 - Math.sqrt(bd), d = (1 - f) * (best.r || 18);
   // pan from where it sits against the camera's right-hand side
   const e = camera.matrixWorld.elements, dx = best.x - p.x, dz = best.z - p.z;
-  _ambNear.kind = best.kind; _ambNear.vol = f * f;
+  _ambNear.kind = best.kind; _ambNear.vol = f * f * (best.k === undefined ? 1 : best.k);
   _ambNear.pan = d > 0.5 ? (dx * e[0] + dz * e[2]) / d : 0;
   return _ambNear;
 }
@@ -7334,8 +7374,8 @@ function cullCrowdChunks() {
     const ch = crowdChunks[i];
     _bSphere.set(ch.center, ch.radius); if (LIFT.y) _bSphere.center.y += ch.gy - LIFT.x;
     ch.visible = _bFrustum.intersectsSphere(_bSphere) && !(ROOMS && roomHides(ch));
-    for (let k = 0; k < ch.meshes.length; k++) ch.meshes[k].visible = ch.visible && !(ch.far && ch.meshes[k].userData.tiny);
-    if (ROOMS && ch.visible) { roomCast(ch); chunkDetail(ch); }
+    for (let k = 0; k < ch.meshes.length; k++) ch.meshes[k].visible = ch.visible && !(ch.far && ch.meshes[k].userData.tiny === 1);
+    if ((ROOMS || party) && ch.visible) { roomCast(ch); chunkDetail(ch); }
   }
 }
 function flushCrowdMatrices() {
@@ -7352,18 +7392,19 @@ function cullBatches(cam) {
   if (!batchChunks.length) return;
   cam = cam || camera;
   if (ROOMS) roomsSeen(cam);
+  const lod = ROOMS || party;   // big enough to draw the far side more simply
   _bProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
   _bFrustum.setFromProjectionMatrix(_bProj);
   for (let i = 0; i < batchChunks.length; i++) {
     const ch = batchChunks[i];
     _bSphere.set(ch.center, ch.radius); if (LIFT.y) _bSphere.center.y += ch.gy - LIFT.x;
     const vis = _bFrustum.intersectsSphere(_bSphere) && !(ROOMS && roomHides(ch));
-    for (let k = 0; k < ch.meshes.length; k++) ch.meshes[k].visible = vis && !(ch.far && ch.meshes[k].userData.tiny);
-    if (ROOMS && vis) {
+    for (let k = 0; k < ch.meshes.length; k++) ch.meshes[k].visible = vis && !(ch.far && ch.meshes[k].userData.tiny <= ch.far);
+    if (lod && vis) {
       roomCast(ch); if (cam === camera) chunkDetail(ch);
       // Batches all sit at the origin, so three can't sort them. Between racks that means
       // shading rows of steel and then painting over them, so draw the nearest first.
-      if (ROOMS.building.nearFirst) { const o = Math.round(Math.hypot(ch.center.x - cam.position.x, ch.center.z - cam.position.z) - ch.radius) - 2000; for (const m of ch.meshes) if (!m.material.transparent) m.renderOrder = o; else if (m.material.userData.over) m.renderOrder = 4; }   // a fading painting goes over the glass and lamps behind it
+      if (ROOMS && ROOMS.building.nearFirst) { const o = Math.round(Math.hypot(ch.center.x - cam.position.x, ch.center.z - cam.position.z) - ch.radius) - 2000; for (const m of ch.meshes) if (!m.material.transparent) m.renderOrder = o; else if (m.material.userData.over) m.renderOrder = 4; }   // a fading painting goes over the glass and lamps behind it
     }
   }
 }
@@ -8781,10 +8822,11 @@ function mapDiorama(key) {
     const b = makeParkTree('birch'); b.scale.setScalar(0.17); b.position.set(-2.5, 0, -1); g.add(b);
     g.traverse(o => { if (o.userData.tint) o.material = lam(o.userData.tint.color); });   // the batches paint these on the track
   } else if (key === 'rooftop') {
-    const h = makeHVACUnit(); h.scale.setScalar(0.42); h.position.set(-1.2, 0, -0.6); h.rotation.y = 0.4; g.add(h);
-    const t = makeTreePlanter(); t.scale.setScalar(0.6); t.position.set(1.3, 0, -0.3); g.add(t);
-    const c = makeCafeSet(true); c.scale.setScalar(0.5); c.position.set(0.1, 0, 1.2); g.add(c);
-    const u = makeParasol(0xe07a4f); u.scale.setScalar(0.55); u.position.set(0.1, 0, 1.2); g.add(u);
+    // The CEO, arriving, and what there is to arrive for.
+    const h = makeHelicopter(); h.scale.setScalar(0.19); h.position.set(-0.5, 1.35, -0.4); h.rotation.set(0.1, 0.75, 0.06); g.add(h);
+    const c = makeIceCreamCart(); c.scale.setScalar(0.34); c.position.set(1.35, 0, 0.7); c.rotation.y = -0.4; g.add(c);
+    const d = makeDeckChair('terracotta'); d.scale.setScalar(0.6); d.position.set(-1.2, 0, 1.2); d.rotation.y = 0.5; g.add(d);
+    g.traverse(o => { if (o.userData.tint) o.material = o.geometry.userData.soft ? softMat(lam(o.userData.tint.color)) : lam(o.userData.tint.color); });
   } else if (key === 'servers') {
     for (let k = 0; k < 3; k++) { const r = makeTallRack(); r.scale.setScalar(0.34); r.position.set(-1.4 + k * 0.86, 0, -0.6); g.add(r); }
     const cr = makeCRAC(); cr.scale.setScalar(0.32); cr.position.set(1.6, 0, 0.2); cr.rotation.y = -0.6; g.add(cr);
@@ -9229,8 +9271,8 @@ function makePhoneBooth() {
 }
 function makeSolarPanel() {
   const g = new THREE.Group();
-  const panel = new THREE.Mesh(BoxG(2.4, 0.1, 1.4), new THREE.MeshLambertMaterial({ color: 0x1a2a4a })); panel.position.y = 1.05; panel.rotation.x = -0.4; g.add(panel);
-  const sheen = new THREE.Mesh(PlaneG(2.2, 1.25), new THREE.MeshBasicMaterial({ color: 0x2a4a7a, transparent: true, opacity: 0.5 })); sheen.position.set(0, 1.12, 0.02); sheen.rotation.x = -Math.PI / 2 + 0.4; g.add(sheen);
+  const panel = new THREE.Mesh(BoxG(2.4, 0.1, 1.4), lam(0x1a2a4a)); panel.position.y = 1.05; panel.rotation.x = -0.4; g.add(panel);
+  const sheen = new THREE.Mesh(PlaneG(2.2, 1.25), _sharedMat('solarSheen', () => new THREE.MeshBasicMaterial({ color: 0x2a4a7a, transparent: true, opacity: 0.5 }))); sheen.position.set(0, 1.12, 0.02); sheen.rotation.x = -Math.PI / 2 + 0.4; g.add(sheen);
   for (const sx of [-1, 1]) { const leg = new THREE.Mesh(BoxG(0.1, 1.0, 0.1), metal(0x555a60)); leg.position.set(sx * 1.0, 0.5, 0.3); g.add(leg); }
   g.userData.radius = 1.4; return g;
 }
@@ -9484,15 +9526,12 @@ function decorate(mapKey, batcher, CHUNK) {
   const officeProps = [makeBigPlant, makePlant, makeWaterCooler, makeFilingCabinet, makePrinter, makeWhiteboard,
     makeCoffeeMachine, makeVendingMachine, makePhotocopier, makeBreakSofa, makeCoatRack, makeRecycleBins,
     makeServerRack, makeStandingFan, makeStrayChair, makeFloorLamp];
-  const rooftopProps = [makeTreePlanter, makeBench, makeBigPlant, makeSolarPanel, makeLoungers, makeBench];
   const serverProps = [makeServerRack, makeBankerBoxes, makeCrate, makeStandingFan, makeCrate, makeServerRack];
-  const makers = mapKey === 'office' ? officeProps
-    : mapKey === 'rooftop' ? rooftopProps : serverProps;
+  const makers = mapKey === 'office' ? officeProps : serverProps;
   let lampBudget = 2;
   // Deliberately the lightest scatter of any map: the campus is composed by hand,
   // so loose props would only make it look cluttered.
-  const count = mapKey === 'office' ? 76
-    : mapKey === 'rooftop' ? 30 : mapKey === 'servers' ? 24 : 58;
+  const count = mapKey === 'office' ? 76 : mapKey === 'servers' ? 24 : 58;
   for (let k = 0; k < count; k++) {
     const i = Math.floor(Math.random() * WP_COUNT);
     const side = Math.random() < 0.5 ? 1 : -1;
@@ -9520,7 +9559,7 @@ function decorate(mapKey, batcher, CHUNK) {
 // ---------- The Startup: what makes its lap its own ----------
 let pickups = [], eventQueue = [], eventActors = [], printerJamT = 0;
 let slicks = [], windZone = null, jumpPads = [], slickSheens = [], neonMats = [];
-function resetStartupSystems() { pickups = []; eventQueue = []; eventActors = []; printerJamT = 0; slicks = []; windZone = null; jumpPads = []; slickSheens = []; neonMats = []; mistPuffs = []; dcBoards = []; dcArms = []; dcDrips = []; extraWinds = []; dcCore = null; }
+function resetStartupSystems() { pickups = []; eventQueue = []; eventActors = []; printerJamT = 0; slicks = []; windZone = null; jumpPads = []; slickSheens = []; neonMats = []; mistPuffs = []; dcBoards = []; dcArms = []; dcDrips = []; extraWinds = []; dcCore = null; party = null; }
 function onSlick(pos) { for (const s of slicks) { const dx = pos.x - s.x, dz = pos.z - s.z; if (dx * dx + dz * dz < s.r * s.r) return true; } return false; }
 
 function themeStartup() {
@@ -9570,12 +9609,14 @@ function placePickups() {
 // Office windows across the street, some of them still lit at the end of the day.
 function cityWindowTexture() {
   if (cityWindowTexture.t) return cityWindowTexture.t;
-  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+  // Its own numbers: it is only painted once, so drawing on the world's would build a different
+  // roof for a player who had already seen a skyline than for one who had not.
+  const c = document.createElement('canvas'), R = _srng('cityWindows'); c.width = 64; c.height = 128;
   const g = c.getContext('2d');
-  g.fillStyle = '#4a4458'; g.fillRect(0, 0, 64, 128);
+  g.fillStyle = '#5a4a5a'; g.fillRect(0, 0, 64, 128);
   for (let y = 4; y < 128; y += 8) for (let x = 3; x < 64; x += 8) {
-    const r = Math.random();
-    g.fillStyle = r < 0.22 ? '#ffd08a' : r < 0.3 ? '#f2a86a' : '#5d6478';
+    const r = R();
+    g.fillStyle = r < 0.24 ? '#ffd592' : r < 0.36 ? '#eba06c' : '#766a7c';
     g.fillRect(x, y, 5, 5);
   }
   const t = new THREE.CanvasTexture(c);
@@ -9665,26 +9706,6 @@ function makeWaterTower() {
   const roof = new THREE.Mesh(ConeG(5.0, 3.2, 20), lam(0x3f3a3a)); roof.position.y = 18.5; g.add(roof);
   g.userData.radius = 5.4; return g;
 }
-// A string of festoon bulbs slung over the road between two posts.
-function makeFestoon(span) {
-  const g = new THREE.Group();
-  const post = metal(0x2f2c30), bulb = glowMat(0xffd08a, 2.4), wire = lam(0x1d1b1e);
-  for (const s of [-1, 1]) {
-    const p = new THREE.Mesh(BoxG(0.22, 6.2, 0.22), post); p.position.set(s * span / 2, 3.1, 0); p.userData.solid = true; g.add(p);
-  }
-  const N = 14;
-  for (let k = 0; k <= N; k++) {
-    const t = k / N, x = (t - 0.5) * span, y = 6.0 - Math.sin(t * Math.PI) * 1.1;
-    const b = new THREE.Mesh(SphG(0.16, 6, 5), bulb); b.position.set(x, y - 0.2, 0); g.add(b);
-    if (k < N) {
-      const x2 = (t + 1 / N - 0.5) * span, y2 = 6.0 - Math.sin((t + 1 / N) * Math.PI) * 1.1;
-      const seg = new THREE.Mesh(BoxG(span / N, 0.04, 0.04), wire);
-      seg.position.set((x + x2) / 2, (y + y2) / 2, 0); seg.rotation.z = Math.atan2(y2 - y, x2 - x); g.add(seg);
-    }
-  }
-  return g;
-}
-
 // A timber pergola over a patch of artificial turf: the shade structure every
 // roof garden has, and something with height between the planters and the city.
 function makePergola() {
@@ -9704,107 +9725,475 @@ function makePergola() {
   g.userData.radius = 6; return g;
 }
 
-function themeRooftop(batcher, CHUNK) {
-  const WP = WP_COUNT, at = f => Math.round(f * WP) % WP;
-  const put = (obj, i, side, off, faceTrack, collide) => {
-    const n = wpNormal(i);
-    obj.position.copy(waypoints[i]).addScaledVector(n, side * off);
-    obj.rotation.y = faceTrack ? Math.atan2(-n.x * side, -n.z * side) : Math.atan2(n.x * side, n.z * side);
-    batcher.add(obj, 'rt' + Math.floor(i / CHUNK));
-    if (collide) obstacles.push({ position: obj.position.clone(), userData: collide });
-    contactSpots.push({ x: obj.position.x, z: obj.position.z, r: Math.max(1.3, (obj.userData.radius || 1) * 1.4) });
-    return obj;
+// ---------- Rooftop Terrace: the summer party ----------
+// The office's summer party, an hour before the sun goes. Everything here is one
+// company's idea of fun: hired gazebos, somebody from Finance counting the drinks,
+// and a DJ whose screen is still a bar chart.
+const tcyl = (rt, rb, h, c, s) => { const m = part.cyl(rt, rb, h, lam(0xffffff), s); m.userData.tint = _ink(c); return m; };
+const tball = (r, c) => { const m = new THREE.Mesh(SphG(1, 14, 10), lam(0xffffff)); m.userData.tint = _ink(c); m.scale.setScalar(r); return m; };
+// A painted board: cream lettering on a colour, or the other way round. Lines get smaller after the first.
+function partyBoard(key, w, h, lines, bg, fg) {
+  return new THREE.Mesh(PlaneG(w, h), printMat('party' + key, 1024, Math.round(1024 * h / w), (g, W, H) => {
+    g.fillStyle = hexCss(palStep(bg)); g.fillRect(0, 0, W, H); g.fillStyle = hexCss(palStep(fg));
+    const big = lines.length > 1 ? 0.5 : 0.62; _font(g, H * big, 850); g.fillText(lines[0], W / 2, H * (lines.length > 1 ? 0.37 : 0.54), W * 0.92);
+    if (lines[1]) { _font(g, H * 0.2, 700); g.fillText(lines[1], W / 2, H * 0.79, W * 0.9); }
+  }));
+}
+// Balloons in an arch over the road, with the banner hung under them.
+function makePartyArch(span) {
+  const g = new THREE.Group(), R = _srng('arch'), H = 9.6, hues = ['terracotta', 'honey', 'paper', 'blush', 'coral'];
+  for (const s of [-1, 1]) { _at(g, tcyl(0.18, 0.18, H - 1.4, PAL.walnut), s * span / 2, (H - 1.4) / 2, 0); _at(g, tcyl(1.0, 1.15, 0.5, PAL.graphite), s * span / 2, 0.25, 0); }
+  const N = 34;
+  for (let k = 0; k <= N; k++) {
+    const a = k / N * Math.PI, x = -Math.cos(a) * span / 2, y = 4.6 + Math.sin(a) * (H - 4.6);
+    for (let j = 0; j < 3; j++) { const r = 0.52 + R() * 0.34; _at(g, tball(r, PAL[hues[(k * 2 + j * 3) % 5]]), x + (R() - 0.5) * 0.9, y + (R() - 0.5) * 0.9, (j - 1) * 0.55); }
+  }
+  _at(g, tbox(span - 4.4, 1.9, 0.12, PAL.linen), 0, 7.0, 0);
+  for (const s of [1, -1]) _at(g, partyBoard('arch', span - 4.6, 1.7, ['SUMMER PARTY', 'Attendance is optional. Absence is being noted.'], 'linen', 'burgundy'), 0, 7.0, s * 0.08, s > 0 ? 0 : Math.PI);
+  g.userData.radius = span / 2; return g;
+}
+// The stage. Its big screen is a spreadsheet: the bars themselves move, see partyTick.
+const DJ_BARS = 11;
+function makeDJStage() {
+  const g = new THREE.Group(), W = 19;
+  _at(g, tbox(W, 1.1, 8.4, PAL.soot), 0, 0.55, 0); _at(g, part.box(W + 0.3, 0.16, 8.7, wood(PAL.walnut)), 0, 1.16, 0);
+  _at(g, part.flat(W - 0.4, 0.08, 0.06, _sharedMat('danceA', () => new THREE.MeshBasicMaterial({ color: PAL.honey }))), 0, 0.95, 4.26);
+  // goalpost truss
+  for (const s of [-1, 1]) { for (const d of [-0.28, 0.28]) _at(g, tcyl(0.09, 0.09, 9.2, PAL.steel), s * (W / 2 - 0.9) + d, 5.8, -3.1); for (let k = 0; k < 8; k++) { const b = tbox(0.7, 0.09, 0.09, PAL.steel); b.rotation.z = k % 2 ? 0.7 : -0.7; _at(g, b, s * (W / 2 - 0.9), 1.9 + k * 1.1, -3.1); } }
+  _at(g, tbox(W - 1, 0.6, 0.6, PAL.graphite), 0, 10.3, -3.1);
+  for (let k = 0; k < 6; k++) { const c = tcyl(0.3, 0.42, 0.6, PAL.soot); c.rotation.x = -0.7; _at(g, c, -6.5 + k * 2.6, 9.8, -2.7); }
+  // the screen: gridlines and a title, with room for the bars
+  _at(g, tbox(13.2, 6.2, 0.3, PAL.soot), 0, 6.1, -3.2);
+  _at(g, new THREE.Mesh(PlaneG(12.8, 5.8), printMat('djscreen', 1024, 464, (x, w, h) => {
+    x.fillStyle = hexCss(palStep('plum-62')); x.fillRect(0, 0, w, h); x.strokeStyle = hexCss(palStep('plum-30')); x.lineWidth = 2;
+    for (let k = 1; k < 9; k++) { x.beginPath(); x.moveTo(0, k * h / 9); x.lineTo(w, k * h / 9); x.stroke(); }
+    for (let k = 1; k < 12; k++) { x.beginPath(); x.moveTo(k * w / 12, 0); x.lineTo(k * w / 12, h); x.stroke(); }
+    x.fillStyle = hexCss(PAL.linen); _font(x, 46, 850); x.fillText('NOW PLAYING: Q3 REVENUE (EXTENDED MIX)', w / 2, 44, w - 60);
+  }, true)), 0, 6.1, -3.03);
+  // the desk, two decks and a laptop
+  _at(g, tbox(6.4, 1.9, 1.7, PAL.graphite), 0, 2.15, 1.4); _at(g, part.box(6.8, 0.16, 2.0, wood(PAL.oak)), 0, 3.16, 1.4);
+  _at(g, partyBoard('dj', 6.0, 1.3, ['DJ SPREADSHEET'], 'terracotta', 'paper'), 0, 2.15, 2.27);
+  for (const s of [-1, 1]) { _at(g, tbox(1.5, 0.18, 1.3, PAL.steel), s * 1.9, 3.33, 1.4); _at(g, tcyl(0.52, 0.52, 0.08, PAL.soot), s * 1.9, 3.46, 1.4); _at(g, tcyl(0.15, 0.15, 0.1, PAL.honey), s * 1.9, 3.48, 1.4); }
+  _at(g, tbox(1.2, 0.3, 0.9, PAL.soot), 0, 3.38, 1.4);
+  for (const s of [-1, 1]) {   // speaker stacks
+    for (let k = 0; k < 2; k++) { _at(g, tbox(2.5, 2.4, 2.1, PAL.soot), s * (W / 2 - 1.7), 2.45 + k * 2.45, 1.8, -s * 0.18); for (const [r, y] of [[0.82, -0.25], [0.28, 0.85]]) { const c = tcyl(r, r * 0.8, 0.1, PAL.graphite, 16); c.rotation.x = Math.PI / 2; _at(g, c, s * (W / 2 - 1.7) - s * 0.19, 2.45 + k * 2.45 + y, 2.86); const d = tcyl(r * 0.36, r * 0.36, 0.14, PAL.steel); d.rotation.x = Math.PI / 2; _at(g, d, s * (W / 2 - 1.7) - s * 0.19, 2.45 + k * 2.45 + y, 2.89); } }
+  }
+  g.userData.radius = W / 2; g.userData.reach = 14; return g;
+}
+// The bar: a long timber counter under a slatted roof, bottles lit from behind.
+function makePartyBar(len) {
+  const g = new THREE.Group(), oak = wood(PAL.oak), wal = wood(PAL.walnut), n = Math.round(len / 1.2), R = _srng('partybar');
+  _at(g, part.flat(len + 3, 0.12, 9.4, wood(PAL.camel)), 0, 0.06, 0.2);
+  _at(g, tbox(len, 1.9, 1.5, PAL.walnut), 0, 1.05, 1.7); for (let k = 0; k < n; k++) _at(g, part.box(len / n - 0.14, 1.75, 0.16, k % 3 ? wal : oak), (k + 0.5) * len / n - len / 2, 1.08, 2.5);
+  _at(g, part.box(len + 0.7, 0.2, 2.3, oak), 0, 2.12, 1.8);
+  // back wall with two lit shelves
+  _at(g, tbox(len, 5.0, 0.3, PAL.burgundy), 0, 2.6, -2.6);
+  for (const y of [2.5, 3.9]) {
+    _at(g, part.flat(len - 1.4, 1.15, 0.06, glowMat(0xffc684, 0.95)), 0, y + 0.62, -2.41); _at(g, part.box(len - 0.8, 0.12, 0.8, oak), 0, y, -2.1);
+    for (let x = -len / 2 + 1.1; x < len / 2 - 0.9; x += 0.62) { if (R() < 0.12) continue; const h = 0.5 + R() * 0.32, c = PAL[['forest', 'brown', 'burgundy', 'honey', 'olive', 'paper'][Math.floor(R() * 6)]]; _at(g, tcyl(0.15, 0.15, h, c), x, y + 0.06 + h / 2, -2.05); _at(g, tcyl(0.06, 0.07, 0.26, c), x, y + 0.18 + h, -2.05); }
+  }
+  // roof on six posts
+  for (const x of [-len / 2, 0, len / 2]) for (const z of [-2.9, 3.9]) _at(g, part.box(0.42, 6.4, 0.42, wal), x, 3.2, z);
+  for (const z of [-2.9, 3.9]) _at(g, part.box(len + 1.8, 0.44, 0.36, wal), 0, 6.55, z);
+  for (let x = -len / 2 - 0.6; x <= len / 2 + 0.6; x += 0.95) _at(g, part.box(0.24, 0.3, 8.2, oak), x, 6.9, 0.5);
+  _at(g, tbox(len * 0.62, 1.5, 0.2, PAL.linen), 0, 7.9, 4.0); _at(g, partyBoard('bar', len * 0.6, 1.36, ['THE BAR', 'Two drinks each. Finance is counting.'], 'linen', 'burgundy'), 0, 7.9, 4.12);
+  for (const s of [-1, 1]) _at(g, tbox(0.16, 0.9, 0.16, PAL.walnut), s * len * 0.25, 7.1, 4.0);
+  for (let k = 0; k < 9; k++) { const x = -len / 2 + 1.6 + k * (len - 3) / 8; if (k % 4 === 2) { _at(g, tcyl(0.09, 0.09, 0.9, PAL.steel), x, 2.65, 1.5); _at(g, tbox(0.9, 0.16, 0.2, PAL.steel), x, 3.05, 1.6); } else for (const d of [0, 0.4]) _at(g, tcyl(0.13, 0.09, 0.34, d ? PAL.honey : PAL.coral), x + d, 2.39, 2.1 + d * 0.6); }
+  g.userData.radius = len / 2; g.userData.reach = len / 2 + 6; return g;
+}
+// A tall table with a stretched cloth, which is what every hired party has.
+function makeHighTable(hue) {
+  const g = new THREE.Group(), c = PAL[hue || 'paper'];
+  _at(g, tcyl(1.0, 1.0, 0.14, c), 0, 2.02, 0); _at(g, tcyl(0.96, 0.3, 0.9, c), 0, 1.52, 0); _at(g, tcyl(0.3, 0.86, 1.1, c), 0, 0.56, 0);
+  for (const [x, z, k] of [[0.4, 0.3, 'honey'], [-0.5, 0.1, 'coral'], [0.1, -0.5, 'honey']]) _at(g, tcyl(0.12, 0.08, 0.32, PAL[k]), x, 2.25, z);
+  g.userData.radius = 1.05; return g;
+}
+function makePicnicTable(hue) {
+  const g = new THREE.Group(), o = wood(PAL.oak);
+  for (let k = 0; k < 4; k++) _at(g, part.box(5.0, 0.14, 0.44, o), 0, 1.46, -0.72 + k * 0.48);
+  for (const s of [-1, 1]) { _at(g, part.box(5.0, 0.14, 0.66, o), 0, 0.88, s * 1.75); for (const x of [-1.8, 1.8]) { const l = part.box(0.16, 1.75, 0.3, o); l.rotation.x = s * 0.55; _at(g, l, x, 0.7, s * 0.75); } }
+  for (const x of [-1.8, 1.8]) _at(g, part.box(0.16, 0.22, 4.0, o), x, 0.72, 0);
+  _at(g, tflat(1.5, 0.03, 2.0, PAL[hue || 'terracotta']), 0, 1.545, 0);
+  for (const [x, z, c] of [[-1.5, 0.3, 'paper'], [1.4, -0.3, 'paper'], [0.2, 0.3, 'linen']]) { _at(g, tcyl(0.34, 0.26, 0.08, PAL[c]), x, 1.58, z); _at(g, tball(0.17, PAL.brick), x + 0.05, 1.68, z); }
+  for (const [x, z] of [[-0.5, -0.4], [2.0, 0.4], [-2.1, -0.2]]) _at(g, tcyl(0.12, 0.09, 0.32, PAL.honey), x, 1.69, z);
+  g.userData.radius = 2.3; return g;
+}
+// The pop-up gazebo. Its valance carries the name of whoever booked it.
+function makeGazebo(hue, key, lines) {
+  const g = new THREE.Group(), c = PAL[hue || 'paper'], S = 8;
+  for (const x of [-1, 1]) for (const z of [-1, 1]) _at(g, tbox(0.2, 4.6, 0.2, PAL.steel), x * (S / 2 - 0.2), 2.3, z * (S / 2 - 0.2));
+  const roof = new THREE.Mesh(ConeG(S * 0.725, 2.1, 4), lam(0xffffff)); roof.userData.tint = _ink(c); roof.userData.flat = true; roof.rotation.y = Math.PI / 4; roof.position.y = 5.75; g.add(roof);
+  for (const [x, z, r] of [[0, 1, 0], [0, -1, 0], [1, 0, 1], [-1, 0, 1]]) _at(g, tbox(S + 0.12, 0.95, 0.1, c), x * S / 2, 4.5, z * S / 2, r * Math.PI / 2);
+  if (lines) _at(g, partyBoard(key, S - 0.3, 0.86, lines, hue || 'paper', hue === 'paper' || !hue ? 'burgundy' : 'paper'), 0, 4.5, S / 2 + 0.08);
+  g.userData.radius = S / 2; g.userData.reach = 9; return g;
+}
+// A drum grill on legs, with what is left of the sausages.
+function makePartyGrill() {
+  const g = new THREE.Group(), d = tcyl(0.85, 0.85, 3.6, PAL.graphite); d.rotation.z = Math.PI / 2; _at(g, d, 0, 1.45, 0);
+  _at(g, tbox(3.5, 0.1, 1.6, PAL.steel), 0, 1.98, 0); _at(g, part.flat(3.2, 0.05, 1.3, glowMat(0xe06a30, 0.9)), 0, 1.93, 0);
+  for (let k = 0; k < 10; k++) { const s = tcyl(0.12, 0.12, 0.62, k % 4 ? PAL.rust : PAL.soot); s.rotation.x = Math.PI / 2; _at(g, s, -1.45 + k * 0.32, 2.12, k % 2 ? 0.3 : -0.3); }
+  for (const x of [-1.5, 1.5]) for (const z of [-0.6, 0.6]) _at(g, tbox(0.14, 1.2, 0.14, PAL.soot), x, 0.6, z);
+  const lid = tcyl(0.9, 0.9, 3.6, PAL.brick); lid.rotation.z = Math.PI / 2; lid.scale.z = 0.5; _at(g, lid, 0, 2.6, -1.0); _at(g, tbox(1.3, 0.12, 0.12, PAL.oak), 0, 2.9, -0.5);
+  _at(g, tbox(1.4, 0.12, 1.5, PAL.oak), 2.6, 1.85, 0); _at(g, tcyl(0.16, 0.16, 0.5, PAL.brick), 2.4, 2.16, 0.2); _at(g, tcyl(0.16, 0.16, 0.5, PAL.mustard), 2.8, 2.16, 0.2);
+  g.userData.radius = 2.2; g.userData.amb = 'grill'; return g;
+}
+function makeGiantJenga() {
+  const g = new THREE.Group(), R = _srng('jenga'), o = wood(PAL.oak), c = wood(PAL.camel);
+  _at(g, tbox(3.0, 0.3, 3.0, PAL.walnut), 0, 0.15, 0);
+  for (let l = 0; l < 13; l++) for (let k = 0; k < 3; k++) { if (l > 2 && R() < 0.24 && k !== 1) continue; const b = part.box(0.66, 0.42, 2.1, (l + k) % 3 ? o : c), q = (k - 1) * 0.7, out = R() < 0.14 ? 0.5 : 0; if (l % 2) { b.rotation.y = Math.PI / 2; b.position.set(out, 0.52 + l * 0.43, q); } else b.position.set(q, 0.52 + l * 0.43, out); b.rotation.y += (R() - 0.5) * 0.1; g.add(b); }
+  _at(g, part.box(0.66, 0.42, 2.1, o), 2.4, 0.22, 1.6, 0.9);
+  g.userData.radius = 1.9; return g;
+}
+function makeCornhole(hue) {
+  const g = new THREE.Group(), b = part.box(2.0, 0.24, 3.8, wood(PAL.oak)); b.rotation.x = 0.24; _at(g, b, 0, 0.62, 0);
+  const f = tflat(1.5, 0.02, 3.2, PAL[hue || 'terracotta']); f.rotation.x = 0.24; _at(g, f, 0, 0.755, 0.03); const h = tcyl(0.36, 0.36, 0.03, PAL.soot); h.rotation.x = 0.24; _at(g, h, 0, 1.06, -1.1);
+  for (const x of [-0.8, 0.8]) _at(g, tbox(0.16, 1.0, 0.16, PAL.walnut), x, 0.5, -1.7);
+  for (const [x, z, c] of [[0.4, 0.6, 'honey'], [-0.5, -0.2, 'denim'], [1.6, 1.8, 'honey']]) _at(g, tbox(0.4, 0.16, 0.4, PAL[c]), x, x > 1 ? 0.1 : 0.88 - z * 0.24, z, x);
+  g.userData.radius = 1.8; return g;
+}
+// A striped canvas deckchair, looking the way it faces.
+function makeDeckChair(hue) {
+  const g = new THREE.Group(), o = wood(PAL.oak);
+  for (const s of [-1, 1]) { const a = part.box(0.14, 0.14, 3.0, o); a.rotation.x = 0.72; _at(g, a, s * 0.72, 1.12, -0.2); const b = part.box(0.14, 0.14, 2.4, o); b.rotation.x = -0.5; _at(g, b, s * 0.6, 0.6, 0.1); }
+  for (const [y, z] of [[2.08, -1.3], [0.16, 0.9]]) _at(g, part.box(1.6, 0.14, 0.14, o), 0, y, z);
+  for (let k = 0; k < 5; k++) { const c = PAL[k % 2 ? 'paper' : hue || 'terracotta'], x = -0.5 + k * 0.25, t = tflat(0.25, 0.05, 1.75, c); t.rotation.x = 0.95; _at(g, t, x, 1.35, -0.75); const u = tflat(0.25, 0.05, 1.3, c); u.rotation.x = 0.12; _at(g, u, x, 0.6, 0.35); }
+  g.userData.radius = 1.0; return g;
+}
+const partyWater = () => _sharedMat('partyWater', () => new THREE.MeshPhongMaterial({ color: palStep('water-10'), emissive: palStep('denim+10'), emissiveIntensity: 0.55, specular: 0xffc890, shininess: 60, map: _roomTex('partyWater', 256, 256, (g, w, h, R) => {
+  g.fillStyle = '#dfe6e4'; g.fillRect(0, 0, w, h); g.lineWidth = 3;
+  for (let k = 0; k < 46; k++) { const x = R() * w, y = R() * h, r = 12 + R() * 20; g.strokeStyle = 'rgba(255,255,255,' + (0.25 + R() * 0.4) + ')'; for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { g.beginPath(); g.ellipse(x + ox, y + oy, r, r * 0.6, x, 0, 6.3); g.stroke(); } }
+}) }));
+// The hot tub: cedar staves, lit water, a step to climb in by.
+function makeHotTub() {
+  const g = new THREE.Group(), R = 3.7, N = 26;
+  for (let k = 0; k < N; k++) { const a = k / N * Math.PI * 2; _at(g, part.box(0.86, 2.0, 0.26, wood(k % 3 ? PAL.oak : PAL.camel)), Math.sin(a) * R, 1.0, Math.cos(a) * R, a); }
+  for (const y of [0.45, 1.55]) { const t = new THREE.Mesh(TorusG(R + 0.14, 0.08, 6, 36), lam(0xffffff)); t.userData.tint = _ink(PAL.graphite); t.rotation.x = Math.PI / 2; _at(g, t, 0, y, 0); }
+  const rim = new THREE.Mesh(TorusG(R, 0.24, 8, 36), wood(PAL.walnut)); rim.rotation.x = Math.PI / 2; rim.scale.z = 0.6; _at(g, rim, 0, 2.02, 0);
+  const w = new THREE.Mesh(CircleG(R - 0.1, 32), glowMat(palStep('water+30'), 0.82)); w.rotation.x = -Math.PI / 2; _at(g, w, 0, 1.72, 0);
+  for (let k = 0; k < 16; k++) { const a = k * 2.4, r = 0.4 + (k % 5) * 0.6; _at(g, tball(0.16 + (k % 3) * 0.07, PAL.paper), Math.cos(a) * r, 1.74, Math.sin(a) * r); }
+  for (const [y, z, d] of [[0.3, 4.9, 1.0], [0.75, 4.35, 0.8]]) _at(g, part.box(2.4, y * 1.3, d, wood(PAL.walnut)), 0, y * 0.65, z);
+  g.userData.radius = 4.2; g.userData.amb = 'water'; return g;
+}
+// An infinity pool in a raised timber deck, w by d of water.
+function makeRoofPool(w, d) {
+  const g = new THREE.Group(), o = wood(PAL.camel);
+  for (const s of [-1, 1]) { _at(g, part.box(w + 6, 0.5, 3, o), 0, 0.25, s * (d / 2 + 1.5)); _at(g, part.box(3, 0.5, d, o), s * (w / 2 + 1.5), 0.25, 0); _at(g, tbox(w + 0.8, 0.14, 0.5, PAL.paper), 0, 0.54, s * (d / 2 + 0.1)); _at(g, tbox(0.5, 0.14, d + 0.4, PAL.paper), s * (w / 2 + 0.1), 0.54, 0); }
+  const t = new THREE.Mesh(_geo(THREE.PlaneGeometry, 'pl', [1, 1]), partyWater()); t.rotation.x = -Math.PI / 2; t.scale.set(w, d, 1); _at(g, t, 0, 0.34, 0);
+  for (const s of [-0.5, 0.5]) { _at(g, tcyl(0.08, 0.08, 1.6, PAL.steel), w / 2 - 2 + s, 1.0, d / 2 + 0.5); }
+  g.userData.radius = w / 2; g.userData.reach = w / 2 + 4; return g;
+}
+function makeFlamingo() {
+  const g = new THREE.Group(), pink = lam(palStep('coral+30')), t = new THREE.Mesh(TorusG(1.25, 0.5, 10, 22), lam(0xffffff)); t.userData.tint = _ink(PAL.coral); t.rotation.x = Math.PI / 2; _at(g, t, 0, 0.35, 0);
+  for (let k = 0; k < 9; k++) { const u = k / 8; _at(g, tball(0.3 - u * 0.06, PAL.coral), 0, 0.7 + u * 2.0, 1.3 + Math.sin(u * 3.6) * 0.5); }
+  _at(g, tball(0.4, PAL.coral), 0, 2.85, 1.25); const b = new THREE.Mesh(ConeG(0.2, 0.6, 10), lam(0xffffff)); b.userData.tint = _ink(PAL.soot); b.rotation.x = 2.1; _at(g, b, 0, 2.7, 1.8);
+  for (const s of [-1, 1]) { _at(g, tball(0.07, PAL.soot), s * 0.33, 2.98, 1.42); }
+  const tail = tball(0.5, PAL.blush); tail.scale.set(0.5, 0.5, 0.75); _at(g, tail, 0, 0.95, -1.5);
+  g.userData.radius = 1.7; return g;
+}
+// The lifetime achievement award goes, again, to the printer.
+function makeAwardPodium() {
+  const g = new THREE.Group();
+  _at(g, tbox(3.4, 1.9, 3.0, PAL.paper), 0, 0.95, 0); _at(g, tbox(3.0, 1.2, 2.8, PAL.linen), -3.2, 0.6, 0); _at(g, tbox(3.0, 0.8, 2.8, PAL.linen), 3.2, 0.4, 0);
+  [['1', 0, 1.0, 1.52, 1.2], ['2', -3.2, 0.62, 1.42, 0.9], ['3', 3.2, 0.42, 1.42, 0.62]].forEach(([t, x, y, z, s]) => _at(g, partyBoard('pod' + t, s, s, [t], x ? 'linen' : 'paper', 'terracotta'), x, y, z));
+  const p = makePrinter(); p.scale.setScalar(1.35); _at(g, p, 0, 1.9, 0);
+  const s = tflat(0.4, 1.9, 0.05, PAL.burgundy); s.rotation.z = 0.6; _at(g, s, 0, 2.75, 0.72);
+  const pl = makePlant(); _at(g, pl, -3.2, 1.2, 0);
+  _at(g, tcyl(0.4, 0.16, 0.6, PAL.honey), 3.2, 1.3, 0); _at(g, tbox(0.6, 0.2, 0.6, PAL.walnut), 3.2, 0.9, 0);
+  for (const x of [-4.9, 4.9]) _at(g, tcyl(0.11, 0.11, 6.4, PAL.walnut), x, 3.2, -1.9);
+  _at(g, tbox(9.8, 1.7, 0.14, PAL.burgundy), 0, 5.7, -1.9); _at(g, partyBoard('award', 9.5, 1.5, ['EMPLOYEE OF THE YEAR', 'The printer, for the sixth year running'], 'burgundy', 'paper'), 0, 5.7, -1.8);
+  g.userData.radius = 5; return g;
+}
+function makeIceCreamCart() {
+  const g = new THREE.Group();
+  _at(g, tbox(3.6, 1.7, 1.9, PAL.paper), 0, 1.35, 0); _at(g, tbox(3.7, 0.5, 2.0, PAL.coral), 0, 0.85, 0); _at(g, part.box(3.9, 0.14, 2.2, wood(PAL.oak)), 0, 2.26, 0);
+  for (const s of [-1, 1]) { const w = tcyl(0.6, 0.6, 0.2, PAL.graphite); w.rotation.x = Math.PI / 2; _at(g, w, -0.9, 0.6, s * 1.05); const h = tcyl(0.18, 0.18, 0.26, PAL.honey); h.rotation.x = Math.PI / 2; _at(g, h, -0.9, 0.6, s * 1.05); _at(g, tbox(0.14, 2.6, 0.14, PAL.oak), s * 1.7, 3.5, 0); }
+  for (let k = 0; k < 7; k++) { const a = tbox(0.6, 0.16, 2.8, k % 2 ? PAL.paper : PAL.coral); _at(g, a, -1.8 + k * 0.6, 4.85, 0); }
+  const cone = new THREE.Mesh(ConeG(0.42, 1.3, 12), wood(PAL.oak)); cone.rotation.x = Math.PI; _at(g, cone, 0, 5.75, 0); _at(g, tball(0.52, PAL.blush), 0, 6.55, 0); _at(g, tball(0.4, PAL.paper), 0, 7.1, 0);
+  ['blush', 'paper', 'brown', 'honey'].forEach((c, k) => _at(g, tball(0.3, PAL[c]), -1.2 + k * 0.8, 2.4, 0.2));
+  g.userData.radius = 2; return g;
+}
+// A coin telescope for looking at the offices across the road.
+function makeTelescope() {
+  const g = new THREE.Group(), b = tcyl(0.34, 0.46, 1.5, PAL.steel); b.rotation.x = 1.35;
+  _at(g, tcyl(0.5, 0.6, 0.2, PAL.graphite), 0, 0.1, 0); _at(g, tcyl(0.15, 0.2, 2.2, PAL.graphite), 0, 1.2, 0); _at(g, b, 0, 2.6, 0.1); _at(g, tbox(0.9, 0.7, 0.6, PAL.steel), 0, 2.6, -0.4); g.userData.radius = 0.6; return g;
+}
+// The pad: a raised deck with a painted ring, and lights round the rim.
+function makeHelipad() {
+  const g = new THREE.Group(), R = 13;
+  _at(g, tcyl(R, R + 0.6, 0.6, PAL.graphite, 48), 0, 0.3, 0); const flat = (m, y, z) => { m.rotation.x = -Math.PI / 2; m.position.y = y; if (z) m.rotation.z = z; g.add(m); };
+  flat(new THREE.Mesh(CircleG(R - 0.2, 48), lam(palStep('graphite+8'))), 0.62); flat(new THREE.Mesh(RingG(10.6, 11.4, 48), lam(PAL.safety)), 0.64);
+  for (const s of [-1, 1]) _at(g, tflat(1.6, 0.02, 9.4, PAL.paper), s * 3.0, 0.645, 0); _at(g, tflat(4.6, 0.02, 1.6, PAL.paper), 0, 0.645, 0);
+  for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; _at(g, new THREE.Mesh(SphG(0.22, 8, 6), glowMat(0xffd090, 2.0)), Math.cos(a) * (R - 0.5), 0.75, Math.sin(a) * (R - 0.5)); }
+  g.userData.radius = R; g.userData.reach = R + 2; return g;
+}
+// The CEO's helicopter. userData.rotor and userData.tail are what partyTick spins.
+function makeHelicopter() {
+  const g = new THREE.Group(), nav = lam(PAL.navy), hon = lam(PAL.honey), gl = _sharedMat('heliGlass', () => new THREE.MeshPhongMaterial({ color: palStep('denim-20'), specular: 0x9a6a48, shininess: 90, transparent: true, opacity: 0.5, depthWrite: false }));
+  const ball = (m, sx, sy, sz, x, y, z) => { const b = new THREE.Mesh(SphG(1, 24, 16), m); b.scale.set(sx, sy, sz); return _at(g, b, x, y, z); };
+  ball(nav, 2.05, 2.0, 3.0, 0, 3.0, -1.0); ball(nav, 1.75, 0.95, 3.3, 0, 1.95, 1.4); ball(gl, 1.92, 1.8, 3.4, 0, 3.1, 1.5);
+  for (const x of [-1, 1]) { const f = new THREE.Mesh(TorusG(1, 0.045, 6, 30, 1.7), nav); f.scale.set(3.4, 1.8, 1.9); f.rotation.y = -Math.PI / 2 + x * 0.3; _at(g, f, 0, 3.1, 1.5); } ball(nav, 1.2, 0.9, 2.6, 0, 4.7, -0.3);
+  const boom = part.cyl(0.32, 0.85, 7.4, nav); boom.rotation.x = -Math.PI / 2 + 0.05; _at(g, boom, 0, 3.7, -6.4);
+  const fin = part.box(0.24, 2.9, 1.5, hon); fin.rotation.x = -0.35; _at(g, fin, 0, 4.9, -10.2); _at(g, part.box(3.4, 0.18, 0.9, hon), 0, 3.95, -9.2);
+  for (const s of [-1, 1]) {
+    _at(g, part.box(0.12, 0.34, 5.6, hon), s * 1.98, 2.75, -0.2); _at(g, part.box(0.1, 1.5, 1.6, gl), s * 1.9, 3.5, -0.3);
+    const sk = part.cyl(0.13, 0.13, 7.2, lam(PAL.graphite)); sk.rotation.x = Math.PI / 2; _at(g, sk, s * 1.75, 0.16, 0.4); for (const z of [-1.1, 1.9]) { const l = part.box(0.16, 1.5, 0.16, lam(PAL.graphite)); l.rotation.z = s * 0.3; _at(g, l, s * 1.5, 0.85, z); }
+    _at(g, partyBoard('heli', 2.6, 0.72, ['CEO 1'], 'navy', 'honey'), s * 0.86, 3.72, -4.6, s * Math.PI / 2);
+  }
+  _at(g, part.flat(0.3, 0.3, 0.3, glowMat(0xff8a5a, 2.0)), 0, 0.95, 0.4); _at(g, part.flat(0.5, 0.26, 0.2, glowMat(0xffe6b8, 2.2)), 0, 1.75, 3.6);
+  const rotor = new THREE.Group(); rotor.position.set(0, 6.35, -0.2); g.add(rotor); _at(rotor, part.cyl(0.3, 0.42, 0.6, lam(PAL.graphite)), 0, -0.1, 0); _at(g, part.cyl(0.2, 0.3, 1.0, lam(PAL.graphite)), 0, 5.8, -0.2);
+  for (let k = 0; k < 4; k++) { const b = new THREE.Group(); b.rotation.y = k * Math.PI / 2; _at(b, part.box(0.62, 0.1, 8.4, lam(PAL.graphite)), 0, 0.1, 4.4); _at(b, part.box(0.64, 0.11, 0.8, hon), 0, 0.1, 8.3); rotor.add(b); }
+  const blur = new THREE.Mesh(CircleG(8.8, 40), _sharedMat('rotorBlur', () => new THREE.MeshBasicMaterial({ color: PAL.linen, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }))); blur.rotation.x = -Math.PI / 2; _at(rotor, blur, 0, 0.12, 0);
+  const tail = new THREE.Group(); tail.position.set(0.42, 4.3, -10.0); g.add(tail); for (let k = 0; k < 2; k++) { const b = part.box(0.08, 2.6, 0.26, lam(PAL.graphite)); b.rotation.x = k * Math.PI / 2; tail.add(b); }
+  g.userData.rotor = rotor; g.userData.tail = tail; g.userData.radius = 6; return g;
+}
+// One bay of the top floor the party came out of: warm glass, a door now and then.
+function makePenthouseBay(kind) {
+  const g = new THREE.Group(), W = 12, H = 8;
+  _at(g, tbox(W, 1.0, 1.2, PAL.stone), 0, 0.5, 0); _at(g, tbox(W, 1.5, 1.6, PAL.stone), 0, H - 0.55, 0.1); _at(g, part.box(W, 0.3, 3.4, wood(PAL.walnut)), 0, H - 1.35, 1.5);
+  _at(g, new THREE.Mesh(PlaneG(W, H - 2.2), printMat('pent' + kind, 512, 248, (x, w, h, R) => {
+    const l = x.createLinearGradient(0, 0, 0, h); l.addColorStop(0, '#ffd9a0'); l.addColorStop(0.5, '#e9a765'); l.addColorStop(1, '#8a5638'); x.fillStyle = l; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#fff0cf'; for (let k = 0; k < 5; k++) x.fillRect(30 + k * 100, 16, 52, 7);
+    x.fillStyle = 'rgba(70,40,30,0.75)';
+    if (kind === 0) for (let k = 0; k < 3; k++) { const a = 40 + k * 160; x.fillRect(a, 170, 120, 9); x.fillRect(a + 8, 179, 7, 70); x.fillRect(a + 104, 179, 7, 70); x.fillRect(a + 38, 126, 46, 32); x.fillRect(a + 58, 158, 6, 12); }
+    else if (kind === 1) { for (let k = 0; k < 7; k++) { const a = 40 + k * 66 + R() * 16; x.beginPath(); x.arc(a, 122 + R() * 12, 12, 0, 7); x.fill(); x.beginPath(); x.roundRect(a - 17, 142, 34, 110, 12); x.fill(); } }
+    else { x.beginPath(); x.ellipse(256, 180, 180, 16, 0, 0, 7); x.fill(); for (let k = 0; k < 5; k++) { x.beginPath(); x.roundRect(80 + k * 80, 128, 38, 60, 8); x.fill(); } x.fillStyle = 'rgba(255,240,210,0.8)'; x.fillRect(190, 52, 132, 62); }
+  }, true)), 0, (H - 2.2) / 2 + 1, 0.3);
+  for (let k = 0; k <= 4; k++) _at(g, tbox(k % 4 ? 0.14 : 0.36, H - 2.2, 0.3, PAL.graphite), -W / 2 + k * W / 4, (H - 2.2) / 2 + 1, 0.42);
+  _at(g, tbox(W, 0.14, 0.24, PAL.graphite), 0, 4.9, 0.42);
+  g.userData.radius = 6; return g;
+}
+// What moves at the party, set up by themeRooftop and driven by partyTick.
+let party = null;
+const PAD = { x: 143, z: 39 };          // the helipad, beside the esses
+const PARTY_LOOP = 38;                  // seconds between one landing and the next
+// Everything stands where it was put, off the lane: `put(obj, x, z, ry, radius)`. Batches are
+// cut by where things are, so what is behind you is not drawn. People go in `people`.
+function themeRooftop(batcher, CHUNK, people) {
+  const lite = lowDetailWorld(), E = Math.PI / 2;
+  const cell = (x, z) => 'rt' + Math.floor((x + 212) / 107) + '_' + Math.floor((z + 195) / 98);
+  const solid = (x, z, r) => obstacles.push({ position: new THREE.Vector3(x, 0, z), userData: { radius: r, soft: true } });
+  const put = (o, x, z, ry, rad, y, id) => {
+    o.position.set(x, y || 0, z); o.rotation.y = ry || 0;
+    if (!lite) o.traverse(m => { if (m.isMesh && !m.material.transparent && !m.material.isMeshBasicMaterial) { m.castShadow = true; m.receiveShadow = true; } });
+    batcher.add(o, id || cell(x, z));
+    if (rad) { solid(x, z, rad); contactSpots.push({ x, z, r: rad * 1.35 }); }
+    return o;
   };
+  // A long thing turned by ry, solid along its length.
+  const long = (o, x, z, ry, len, r) => { put(o, x, z, ry); const n = Math.max(1, Math.round(len / (r * 1.5))); for (let k = 0; k <= n; k++) { const u = (k / n - 0.5) * (len - r); solid(x + Math.cos(ry) * u, z - Math.sin(ry) * u, r); } contactSpots.push({ x, z, r: len * 0.42 }); return o; };
+  // Beside the lane: side 1 is the outside of the lap, -1 the inside. The last value faces the lane.
+  const by = (i, side, off) => { i = (i + WP_COUNT) % WP_COUNT; const w = waypoints[i], n = wpNormal(i); return [w.x + n.x * side * off, w.z + n.z * side * off, Math.atan2(-n.x * side, -n.z * side)]; };
+  const sheet = (x, z, w, d, mat, ry, y) => { const m = new THREE.Mesh(PlaneG(1, 1), mat); m.rotation.set(-E, 0, ry || 0); m.scale.set(w, d, 1); m.position.set(x, y || 0.05, z); m.receiveShadow = true; scene.add(m); return m; };
+  const who = (x, z, face, type, cfg) => people.push([x, z, face, type, cfg]);
+  const facing = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
+  // A knot of people talking, facing each other.
+  const knot = (x, z, n, r, a0) => { if (lite) n = Math.ceil(n / 2); for (let k = 0; k < n; k++) { const a = (a0 || 0) + k / n * 6.283; who(x + Math.sin(a) * r, z + Math.cos(a) * r, a + Math.PI, ['coffee', 'stand', 'cheer', 'coffee', 'selfie'][k % 5]); } };
+  const deck = _sharedMat('partyDeck', () => { const t = _roomTex('partyDeck', 256, 256, (g, w, h, R) => { for (let k = 0; k < 8; k++) { g.fillStyle = hexCss(palStep(['camel', 'camel+10', 'cork', 'camel+5'][Math.floor(R() * 4)])); g.fillRect(0, k * 32, w, 32); g.fillStyle = 'rgba(50,30,18,0.5)'; g.fillRect(0, k * 32, w, 2.5); g.fillRect(Math.floor(R() * 8) * 32, k * 32, 2.5, 32); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return addWorldUV(new THREE.MeshLambertMaterial({ map: t }), 7); });
+  const turf = _sharedMat('partyTurf', () => { const t = surfaceTexture('grass', palStep('moss+6')); return addWorldUV(new THREE.MeshLambertMaterial({ map: t }), 9); });
 
-  // The trackside edge is planters, not walls: a low line you can see over, so
-  // the city stays in view the whole way round. Gaps on the corners keep them
-  // out of the apexes.
-  for (let i = 2; i < WP; i += 5) {
-    if (turnAt(i, 3) > 0.26) continue;
-    for (const side of [-1, 1]) {
-      if (Math.random() < 0.2) continue;
-      put(makePlanter(3.6, 1.4), i, side, TRACK_HALF + 2.6, false, { radius: 1.4, soft: true });
+  // A ribbon of lawn or decking that follows the lane, from o0 to o1 off its middle. It narrows
+  // where another part of the lap comes close.
+  const strip = (i0, i1, side, o0, o1, mat) => {
+    const pos = [], idx = [];
+    for (let i = i0; i <= i1; i++) {
+      const w = waypoints[i % WP_COUNT], n = wpNormal(i % WP_COUNT); let o = o1 - (Math.min(i - i0, i1 - i, 4) < 4 ? (4 - Math.min(i - i0, i1 - i)) ** 2 * 0.4 : 0);
+      while (o > o0 + 0.5 && (distToTrack(_v3a.set(w.x + n.x * side * o, 0, w.z + n.z * side * o)) < o - 0.8 || Math.abs(w.x + n.x * side * o) > bounds.x - 3 || Math.abs(w.z + n.z * side * o) > bounds.z - 3)) o -= 0.5;
+      const bent = distToTrack(_v3a.set(w.x + n.x * side * o0, 0, w.z + n.z * side * o0)) < o0 - 0.5;   // the inside of a hairpin: nothing fits
+      for (const q of bent ? [o0, o0] : [o0, o]) pos.push(w.x + n.x * side * q, 0.03, w.z + n.z * side * q);
+      if (i > i0) { const k = (i - i0) * 2; if (side > 0) idx.push(k - 2, k - 1, k, k - 1, k + 1, k); else idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
     }
-  }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, k) => k % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
+  };
+  // The roof garden: lawn along both sides of the lane, broken where there is something to stand at.
+  const G0 = TRACK_HALF + 1.9;
+  for (const [a, b, side, o] of [[50, 98, -1, 17], [100, 186, -1, 22], [196, 270, -1, 22], [276, 310, -1, 22], [347, 436, -1, 20], [92, 184, 1, 20], [214, 250, 1, 20], [262, 318, 1, 21], [350, 416, 1, 20]]) strip(a, b, side, G0, o, turf);
 
-  // The helipad on the main straight. The H is painted across the road and a
-  // ramp on its far edge throws you off it.
-  {
-    const hi = at(0.035), hp = waypoints[hi], hd = wpDir(hi);
-    const pad = new THREE.Group();
-    pad.position.set(hp.x, 0, hp.z); pad.rotation.y = Math.atan2(hd.x, hd.z);
-    const disc = new THREE.Mesh(CircleG(11, 32), lam(0x3c3a40)); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.065; pad.add(disc);
-    const ring = new THREE.Mesh(RingG(9.6, 10.4, 40), lam(0xf2c230)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.07; pad.add(ring);
-    const white = lam(0xf2f0ea);
-    for (const sx of [-1, 1]) { const bar = boxM(1.3, 0.02, 8.0, white); bar.position.set(sx * 2.6, 0.075, 0); pad.add(bar); }
-    const mid = boxM(5.2, 0.02, 1.3, white); mid.position.set(0, 0.075, 0); pad.add(mid);
-    for (let k = 0; k < 12; k++) {
-      const a = k / 12 * Math.PI * 2;
-      const l = new THREE.Mesh(SphG(0.2, 6, 5), glowMat(0x9fffb0, 2.2)); l.position.set(Math.cos(a) * 11.3, 0.15, Math.sin(a) * 11.3); pad.add(l);
+  // --- the top floor of the building, along the north side, and the way out onto the roof ---
+  for (let k = 0; k < 35; k++) {
+    const x = -204 + k * 12; put(makePenthouseBay(k % 5 === 2 ? 1 : k % 3 === 0 ? 2 : 0), x, bounds.n, 0);
+    if (k % 2 === 0 && !lite) { const h = put(k % 4 ? makeHVACUnit() : makeSolarArray(), x, bounds.n - 14, 0, 0, 8, 'plantN'); h.traverse(m => { m.castShadow = false; }); }
+  }
+  { const w = bounds.x * 2 + 2, d = bounds.z + bounds.n + 1, b = new THREE.Mesh(BoxG(w, 8, d), lam(PAL.stone)); b.position.set(0, 4, bounds.n - d / 2 - 0.2); scene.add(b); }
+  for (let k = 0; k < 13; k++) { const x = -192 + k * 32; if (Math.abs(x - 13) < 14 || Math.abs(x + 58) < 18) continue; put(makePlanterRun(9), x, bounds.n + 3.2, 0); solid(x - 3, bounds.n + 3, 1.4); solid(x + 3, bounds.n + 3, 1.4); }
+
+  // --- arrivals: the arch, just past the line ---
+  { const i = 7, w = waypoints[i], d = wpDir(i), ry = Math.atan2(d.x, d.z); put(makePartyArch(TRACK_HALF * 2 + 6.4), w.x, w.z, ry); const n = wpNormal(i); for (const s of [-1, 1]) solid(w.x + n.x * s * (TRACK_HALF + 3.2), w.z + n.z * s * (TRACK_HALF + 3.2), 1.1); }
+  for (const i of [410, 416, 2, 12]) for (const s of [-1, 1]) { const [x, z, f] = by(i, s, TRACK_HALF + 3); put(makePlanterRun(5), x, z, f); solid(x - 1.6, z, 0.9); solid(x + 1.6, z, 0.9); }
+  { const [x, z] = by(4, 1, 22); put(makeGazebo('burgundy', 'hr', ['HR WELCOME DESK', 'Please take one (1) hat']), x, z, 0, 0); for (const a of [-3.8, 3.8]) for (const b of [-3.8, 3.8]) solid(x + a, z + b, 0.5); long(makePicnicTable('burgundy'), x, z, 0, 5, 1.6); who(x, z - 3, 0, 'stand'); knot(x - 9, z + 3, 4, 1.6); knot(x + 10, z + 2, 3, 1.5); }
+
+  // --- the launch ramp, dressed as the way onto the dance floor ---
+  { const ji = 20, jp = waypoints[ji], jd = wpDir(ji), ramp = new THREE.Group(); jumpPads.push({ x: jp.x, z: jp.z, r: 4.5 });
+    const slab = part.box(TRACK_HALF * 2, 0.7, 4.5, lam(PAL.safety)); slab.rotation.x = -0.2; _at(ramp, slab, 0, 0.32, 0);
+    for (const s of [-4, -2, 0, 2, 4]) { const st = tbox(0.7, 0.72, 4.56, PAL.soot); st.rotation.x = -0.2; _at(ramp, st, s, 0.335, 0); }
+    put(ramp, jp.x, jp.z, Math.atan2(jd.x, jd.z)); }
+
+  // --- the dance floor: lit tiles either side, dark ones where you drive ---
+  const F = { x: 11, z: -114, nx: 16, nz: 13, s: 3.1 };
+  { const g = new THREE.Group(); sheet(F.x, F.z, F.nx * F.s + 1.2, F.nz * F.s + 1.2, lam(PAL.soot), 0, 0.045);
+    for (let a = 0; a < F.nx; a++) for (let b = 0; b < F.nz; b++) {
+      const x = F.x + (a - (F.nx - 1) / 2) * F.s, z = F.z + (b - (F.nz - 1) / 2) * F.s, lane = Math.abs(z - F.z) < TRACK_HALF + 0.6, k = (a * 7 + b * 5 + ((a * b) % 3)) % 3;
+      const m = new THREE.Mesh(PlaneG(1, 1), lane ? lam(palStep((a + b) % 2 ? 'plum-45' : 'plum-60')) : danceMat(k)); m.rotation.x = -E; m.scale.set(F.s - 0.16, F.s - 0.16, 1); m.position.set(x, 0.06, z); m.userData.flat = true; g.add(m);
     }
-    batcher.add(pad, 'rt' + Math.floor(hi / CHUNK));
-    const ji = (hi + 5) % WP, jp = waypoints[ji], jd = wpDir(ji);
-    jumpPads.push({ x: jp.x, z: jp.z, r: 4.5 });
-    const ramp = new THREE.Group();
-    ramp.position.set(jp.x, 0, jp.z); ramp.rotation.y = Math.atan2(jd.x, jd.z);
-    const slab = new THREE.Mesh(BoxG(TRACK_HALF * 2, 0.7, 4.5), lam(0xf2c230)); slab.position.y = 0.32; slab.rotation.x = -0.2; ramp.add(slab);
-    for (const s of [-1, 1]) { const st = new THREE.Mesh(BoxG(0.5, 0.72, 4.6), lam(0x222226)); st.position.set(s * 2, 0.34, 0); st.rotation.x = -0.2; ramp.add(st); }
-    batcher.add(ramp, 'rt' + Math.floor(ji / CHUNK));
-  }
+    g.traverse(m => { m.receiveShadow = !!m.isMesh; }); batcher.add(g, 'dance');
+    for (const s of [-1, 1]) sheet(F.x, F.z + s * TRACK_HALF, F.nx * F.s, 0.6, new THREE.MeshBasicMaterial({ color: UIHEX.clay }), 0, 0.075); }
+  put(makeDJStage(), 13, -142.5, 0); for (let k = -4; k <= 4; k++) solid(13 + k * 2.3, -142, 4.2); contactSpots.push({ x: 13, z: -142, r: 13 });
+  const bars = new THREE.InstancedMesh(BoxG(1, 1, 1), new THREE.MeshBasicMaterial(), DJ_BARS); bars.frustumCulled = false; scene.add(bars);
+  for (let k = 0; k < DJ_BARS; k++) bars.setColorAt(k, new THREE.Color(PAL[k % 4 === 3 ? 'coral' : 'honey']).multiplyScalar(1.25));
+  { let n = 0; for (let a = 0; a < 9; a++) for (const [z0, f] of [[-124.5, Math.PI], [-128.8, Math.PI], [-103, 0.2], [-98.6, -0.2]]) { n++; if (lite && n % 3) continue; if (n % 7 === 3) continue; const x = F.x - 21 + a * 5.3 + ((n * 37) % 10) * 0.2, z = z0 + ((n * 53) % 10) * 0.16; who(x, z, f + Math.sin(n * 2.4) * 0.9, n % 6 === 5 ? 'cheer' : 'dance'); } }
 
-  // The plant deck: condenser units in a row, fans turning, on the far side of
-  // the lap. They are what you are cooling down the floors below with.
-  for (const f of [0.40, 0.43, 0.46, 0.70, 0.73]) put(makeHVACUnit(), at(f), f < 0.6 ? 1 : -1, TRACK_HALF + 7.5, false, { radius: 2.8 });
-  put(makeSolarPanel(), at(0.52), 1, TRACK_HALF + 6, true, { radius: 1.3 });
-  put(makeSolarPanel(), at(0.535), 1, TRACK_HALF + 6, true, { radius: 1.3 });
-  put(makeSolarPanel(), at(0.55), 1, TRACK_HALF + 6, true, { radius: 1.3 });
+  // --- the bar, with tables between it and the lane ---
+  sheet(-59, -134.5, 50, 24, deck);
+  long(makePartyBar(30), -59, -143, 0, 30, 3.2); for (const x of [-70, -66, -62.5, -56, -52, -48]) put(makeBarStool(), x, -138.6, 0, 0.5);
+  [[-79, -132, 'paper'], [-70, -128.5, 'blush'], [-59, -131.5, 'paper'], [-48, -128.6, 'blush'], [-39, -132, 'paper']].forEach(([x, z, c], k) => { put(makeHighTable(c), x, z, 0, 1.0); knot(x, z, 3, 1.75, k); });
+  for (const x of [-68, -64.2, -54]) who(x, -137.6, Math.PI, 'coffee'); for (const x of [-65, -57, -51]) who(x, -143.1, 0, 'stand', { shirt: W_.white, vest: W_.burgundy, pants: W_.ink, skin: SKIN_TONES[Math.abs(x) % 4], hairStyle: 'short', hair: 0x2a2a2a });
+  // the food, on the inside of the straight
+  sheet(-56, -96, 58, 17, turf);
+  [[-78, 'terracotta'], [-64, 'honey'], [-50, 'terracotta'], [-36, 'honey']].forEach(([x, c], k) => { long(makePicnicTable(c), x, -96 + (k % 2) * 3, 0.1 - k * 0.07, 5, 1.8); knot(x, -96 + (k % 2) * 3, 4, 3.3, 0.7); });
+  put(makeIceCreamCart(), -96, -99, 0.3, 1.9); who(-96, -102, 0, 'stand', { shirt: W_.white, shirtPat: 'stripe', pants: W_.oat, cap: W_.blush, skin: SKIN_TONES[1] }); who(-92.6, -97.6, -1, 'coffee'); who(-93, -94.6, -2.2, 'stand');
 
-  // The terrace bar: cafe tables, loungers and a few trees in tubs.
-  for (const [f, s] of [[0.15, 1], [0.17, 1], [0.19, -1], [0.62, -1], [0.64, 1], [0.88, -1], [0.9, 1]])
-    put(makeCafeSet(Math.random() < 0.3), at(f), s, TRACK_HALF + 6.5, true, { radius: 1.8 });
-  for (const [f, s] of [[0.16, -1], [0.63, -1], [0.89, -1]]) {
-    const p = put(makeParasol([0xe07a4f, 0xf2c230, 0x5fa8a0][Math.floor(Math.random() * 3)]), at(f), s, TRACK_HALF + 6.5, true, { radius: 0.4 });
-    p.userData.radius = 0.5;
-  }
-  for (const [f, s] of [[0.25, 1], [0.3, -1], [0.78, 1], [0.95, -1]]) put(makeLoungers(), at(f), s, TRACK_HALF + 7.2, true, { radius: 2.0 });
-  for (const [f, s] of [[0.08, 1], [0.22, -1], [0.33, 1], [0.58, -1], [0.67, 1], [0.83, 1], [0.97, 1]])
-    put(makeTreePlanter(), at(f), s, TRACK_HALF + 4.4, false, { radius: 1.5 });
+  // --- the barbecue, on the inside of the first hairpin ---
+  sheet(-138, -84, 34, 27, deck, 0.25);
+  { const c = [-143, -83], f = facing(c[0], c[1], -175, -80);
+    put(makeGazebo('brick', 'bbq', ['IT SUPPORT BBQ', 'Have you tried turning it over?']), c[0], c[1], f); for (const a of [-3.8, 3.8]) for (const b of [-3.8, 3.8]) solid(c[0] + Math.cos(f) * a + Math.sin(f) * b, c[1] - Math.sin(f) * a + Math.cos(f) * b, 0.45);
+    for (const [u, v] of [[-3.4, 3.2], [3.6, 3.2]]) { const x = c[0] + Math.cos(f) * u + Math.sin(f) * v, z = c[1] - Math.sin(f) * u + Math.cos(f) * v; put(makePartyGrill(), x, z, f, 2.0); who(x - Math.sin(f) * 2.3, z - Math.cos(f) * 2.3, f, 'coffee', { shirt: W_.white, vest: u < 0 ? W_.brick : W_.navy, pants: W_.denim, cap: W_.white, skin: SKIN_TONES[u < 0 ? 0 : 3], glasses: true }); party.smoke.push([x, z]); }
+    long(makePicnicTable('honey'), -126, -78, 1.2, 5, 1.8); long(makePicnicTable('terracotta'), -129, -92, 0.3, 5, 1.8); knot(-126, -78, 5, 3.4); knot(-129, -92, 4, 3.3); knot(-150, -95, 3, 1.5); who(-155, -74, facing(-155, -74, -143, -83), 'coffee'); who(-157, -78, facing(-157, -78, -143, -83), 'stand'); }
 
-  for (const [f, s] of [[0.11, -1], [0.27, -1], [0.36, 1], [0.6, 1], [0.76, -1], [0.93, 1]]) {
-    const i = at(f);
-    const p = makePergola(), n = wpNormal(i);
-    p.position.copy(waypoints[i]).addScaledVector(n, s * (TRACK_HALF + 13));
-    const d = wpDir(i); p.rotation.y = Math.atan2(d.x, d.z) + Math.PI / 2;
-    p.updateMatrixWorld(true);
-    const v = new THREE.Vector3();
-    p.traverse(o => { if (o.isMesh && o.userData.solid) { o.getWorldPosition(v); obstacles.push({ position: v.clone(), userData: { radius: 0.5 } }); } });
-    batcher.add(p, 'rt' + Math.floor(i / CHUNK));
-    contactSpots.push({ x: p.position.x, z: p.position.z, r: 5 });
-  }
+  // --- the lawn: garden games, and deckchairs lined up for the sunset ---
+  sheet(-188, -14, 32, 62, turf);
+  put(makeGiantJenga(), -146, -13, 0.4, 1.9); knot(-146, -13, 4, 3.4, 0.5);
+  { const a = [-158, -30], b = [-150, 6]; put(makeCornhole('terracotta'), a[0], a[1], facing(a[0], a[1], b[0], b[1]), 1.7); put(makeCornhole('denim'), b[0], b[1], facing(b[0], b[1], a[0], a[1]), 1.7); who(a[0] - 2.6, a[1] - 0.6, 0.2, 'airplane'); who(b[0] + 2.8, b[1] + 1, Math.PI, 'cheer'); }
+  for (let k = 0; k < 9; k++) { const z = -38 + k * 5.6; put(makeDeckChair(['terracotta', 'honey', 'denim'][k % 3]), -184, z, -E, 0.9); if (k % 4 === 2) put(makeParasol(PAL.paper), -181.5, z + 2.8, 0, 0.4); }
+  sheet(-84, -34, 44, 40, turf);
+  for (const [x, z, c] of [[-97, -30, 'coral'], [-92, -26, 'honey'], [-90, -32, 'denim'], [-96, -23, 'honey']]) put(makeBeanBag(PAL[c]), x, z, x, 0.8);
+  put(makeGazebo('paper', 'raffle', ['OFFICE RAFFLE', 'First prize: a chair']), -80, -40, facing(-80, -40, -140, -60)); for (const a of [-3.8, 3.8]) for (const b of [-3.8, 3.8]) solid(-80 + a, -40 + b, 0.6); { const c = makeStockChair ? makeTaskChair(PAL.terracotta) : null; if (c) { const p = new THREE.Group(); _at(p, tbox(3, 1.1, 3, PAL.linen), 0, 0.55, 0); _at(p, c, 0, 1.1, 0); put(p, -80, -40, facing(-80, -40, -140, -60), 1.8); } } knot(-86, -44, 3, 1.6); knot(-74, -30, 4, 1.7);
 
-  // Festoon lights strung over the road through the bar, lit as the sun goes.
-  for (const f of [0.13, 0.155, 0.18, 0.205, 0.60, 0.625, 0.65, 0.86, 0.885, 0.91]) {
-    const i = at(f);
-    if (turnAt(i, 3) > 0.3) continue;
-    const d = wpDir(i);
-    const fs = makeFestoon(TRACK_HALF * 2 + 4);
-    fs.position.copy(waypoints[i]); fs.rotation.y = Math.atan2(d.x, d.z) + Math.PI / 2;
-    // The two posts stand just off the road, so they need to be solid.
-    fs.updateMatrixWorld(true);
-    const v = new THREE.Vector3();
-    fs.traverse(o => { if (o.isMesh && o.userData.solid) { o.getWorldPosition(v); obstacles.push({ position: v.clone(), userData: { radius: 0.35 } }); } });
-    batcher.add(fs, 'rt' + Math.floor(i / CHUNK));
-  }
+  // --- the pool, with the sun going down behind it, and the hot tub by the lane ---
+  sheet(-150, 90, 96, 70, turf, 0, 0.04); put(makeRoofPool(46, 30), -146, 88, 0); for (let k = 0; k < 6; k++) for (const s of [-1, 1]) solid(-146 - 22 + k * 8.8, 88 + s * 13, 5.2); for (const s of [-1, 1]) for (const z of [80, 96]) solid(-146 + s * 20, z, 5.6);
+  put(makeFlamingo(), -138, 84, 0.9, 0, 0.3); { let c; do c = pickSpectator(); while (c.janitor || c.skirt); const s = makeSeated(c); put(s, -138, 84, 0.9, 0, -0.1); }
+  put(makeFlamingo(), -157, 95, -2.1, 0, 0.3); { const c = makeTaskChair(PAL.denim); c.rotation.z = 0.12; put(c, -147, 97, 2.2, 0, -0.35); }
+  sheet(-142, 114, 60, 12, deck); sheet(-108, 66, 26, 22, deck, 0.7);
+  for (let k = 0; k < 6; k++) put(makeLoungers(), -166 + k * 9, 113.5, Math.PI, 1.9);
+  { const [x, z, f] = by(203, 1, 17.5), t = makeHotTub(); put(t, x, z, f, 4.1);
+    for (let k = 0; k < 5; k++) { const a = f + (k - 2) * 0.95 + Math.PI, c = { shirt: [W_.white, W_.navy, W_.sky, W_.white, W_.blush][k], tie: k === 1 || k === 3 ? W_.burgundy : undefined, cardigan: k === 1 ? W_.navy : undefined, pants: W_.ink, skin: SKIN_TONES[k % SKIN_TONES.length], hairStyle: ['short', 'curly', 'bun', 'bald', 'long'][k], fem: k === 2 || k === 4, hair: HAIR_COLOURS[k], glasses: k === 3 }; const p = buildStanding(c, k === 4 ? 'cheer' : 'coffee', 1), px = x + Math.sin(a) * 2.5, pz = z + Math.cos(a) * 2.5; put(p, px, pz, a + Math.PI, 0, -0.75); }
+    const s = new THREE.Group(); _at(s, tcyl(0.1, 0.1, 3.6, PAL.walnut), 0, 1.8, 0); _at(s, tbox(5.2, 1.6, 0.14, PAL.paper), 0, 3.9, 0); _at(s, partyBoard('tub', 5.0, 1.44, ['MEETING ROOM 7', 'Booked until 6pm'], 'paper', 'burgundy'), 0, 3.9, 0.09); const [sx, sz] = by(199, 1, 14.5); put(s, sx, sz, by(196, 1, 10)[2] - 0.7, 0.4);
+    party.steam.push([x, z]); knot(...by(210, 1, 15).slice(0, 2), 3, 1.6); put(makeHighTable('blush'), ...by(210, 1, 15).slice(0, 2), 0, 1.0); }
 
-  // The windiest corner on the roof. A gust out here pushes you sideways.
-  const wi = at(0.81), wp = waypoints[wi], wn = wpNormal(wi);
-  windZone = { x: wp.x, z: wp.z, r: 18, nx: wn.x, nz: wn.z, strength: 9 };
-  for (let k = 0; k < 3; k++) {
-    const sock = new THREE.Group();
-    const pole = new THREE.Mesh(CylG(0.08, 0.08, 4.2, 6), metal(0x9aa0ad)); pole.position.y = 2.1; sock.add(pole);
-    const cloth = new THREE.Mesh(ConeG(0.45, 2.0, 10, 1, true), lam(0xf06a2a)); cloth.rotation.z = Math.PI / 2; cloth.position.set(1.0, 4.0, 0); sock.add(cloth);
-    put(sock, (wi + k * 6 - 6 + WP) % WP, k % 2 ? 1 : -1, TRACK_HALF + 3.2, false, { radius: 0.3 });
+  // --- the far tip: the view, and one person who is nearly finished ---
+  sheet(0, 178, 78, 26, deck);
+  for (const x of [-24, -8, 10, 27]) { put(makeTelescope(), x, 190, 0, 0.6); who(x + 1.6, 189, 0.3, x === 10 ? 'selfie' : 'stand'); } for (const [x, z] of [[-16, 182], [18, 181]]) { put(makeHighTable('paper'), x, z, 0, 1.0); knot(x, z, 3, 1.75, x); }
+  for (const x of [-34, 1, 36]) long(makePlanterRun(8), x, 186, 0, 8, 1.2);
+  { const g = new THREE.Group(); g.add(makeCubicleDesk()); g.scale.setScalar(1.25); put(g, 1, 131, 0, 1.6); let c; do c = pickSpectator(); while (c.janitor); const s = new THREE.Group(); s.add(makeTaskChair(), makeSeated(c)); put(s, 1, 133.4, Math.PI, 1.3);
+    const b = new THREE.Group(); _at(b, tcyl(0.09, 0.09, 2.7, PAL.walnut), 0, 1.35, 0); _at(b, tbox(5.4, 1.5, 0.12, PAL.linen), 0, 3.2, 0); for (const q of [1, -1]) _at(b, partyBoard('busy', 5.2, 1.36, ['BE RIGHT THERE', 'Just sending one email'], 'linen', 'burgundy'), 0, 3.2, q * 0.08, q > 0 ? 0 : Math.PI); put(b, 6.5, 132, 0, 0.4);
+    for (const [x, z] of [[-9, 128], [11, 126], [1, 121]]) put(makeTreePlanter(), x, z, x, 1.5); }
+
+  // --- the awards, and the working corner of the roof behind them ---
+  { const [x, z, f] = by(289, 1, 19); put(makeAwardPodium(), x, z, f - 0.25); for (const u of [-3.6, 0, 3.6]) solid(x + Math.cos(f) * u, z - Math.sin(f) * u, 2.2); contactSpots.push({ x, z, r: 6 }); for (let k = 0; k < 7; k++) { if (lite && k % 2) continue; const u = (k - 3) * 2.1, v = 7.6 + (k % 2) * 1.5, px = x + Math.cos(f) * u + Math.sin(f) * v, pz = z - Math.sin(f) * u + Math.cos(f) * v; if (distToTrack(_v3a.set(px, 0, pz)) > TRACK_HALF + 2) who(px, pz, facing(px, pz, x, z), k % 3 ? 'cheer' : 'selfie'); } }
+  for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const x = 122 + a * 22, z = 108 + b * 20; if (a + b === 0) continue; put((a + b) % 3 === 2 ? makeHVACUnit() : makeSolarArray(), x, z, Math.PI, 3.4, 0, 'plantS'); }
+  for (let k = 0; k < 6; k++) long(makePlanterRun(9), 104 + k * 15, 94, 0, 9, 1.2);
+
+  // --- the helipad, and the people sent to meet it ---
+  put(makeHelipad(), PAD.x, PAD.z, facing(PAD.x, PAD.z, 104, 34)); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; solid(PAD.x + Math.cos(a) * 7.5, PAD.z + Math.sin(a) * 7.5, 6); }
+  { const tx = 121, tz = 27, f = facing(PAD.x, PAD.z, tx, tz), c = tflat(3.6, 0.06, 12, PAL.burgundy); put(c, PAD.x + Math.sin(f) * 18.5, PAD.z + Math.cos(f) * 18.5, f, 0, 0.05);
+    for (const u of [-1, 1]) for (let k = 0; k < 4; k++) { const v = 14.8 + k * 2.6, x = PAD.x + Math.sin(f) * v + Math.cos(f) * u * 2.6, z = PAD.z + Math.cos(f) * v - Math.sin(f) * u * 2.6; const p = new THREE.Group(); _at(p, tcyl(0.09, 0.09, 1.7, PAL.honey), 0, 0.85, 0); _at(p, tcyl(0.4, 0.45, 0.1, PAL.honey), 0, 0.05, 0); _at(p, tball(0.17, PAL.honey), 0, 1.78, 0); put(p, x, z, 0, 0.35); if (k % 2) who(x + Math.cos(f) * u * 1.7, z - Math.sin(f) * u * 1.7, facing(x, z, PAD.x, PAD.z), 'hat'); }
+    const s = new THREE.Group(); for (const u of [-1, 1]) _at(s, tcyl(0.11, 0.11, 3.4, PAL.walnut), u * 2.6, 1.7, 0); _at(s, tbox(6.8, 1.9, 0.14, PAL.navy), 0, 3.8, 0); _at(s, partyBoard('pad', 6.6, 1.74, ['CEO ARRIVING', 'Look busy. Hold on to your hat.'], 'navy', 'paper'), 0, 3.8, 0.09); const [x, z, q] = by(329, 1, 13); put(s, x, z, q, 0); solid(x, z, 1.4); }
+  for (const [x, z] of [[160, 18], [128, 58], [166, 56], [152, 14]]) who(x, z, facing(x, z, PAD.x, PAD.z), 'hat');
+  { const sock = new THREE.Group(); _at(sock, tcyl(0.1, 0.12, 6, PAL.steel), 0, 3, 0); const cl = new THREE.Mesh(ConeG(0.6, 2.8, 12, 1, true), _sharedMat('sock', () => new THREE.MeshLambertMaterial({ color: PAL.signal, side: THREE.DoubleSide }))); cl.rotation.z = E; _at(sock, cl, 1.5, 5.7, 0); put(sock, 156, 57, 0.6, 0.4); }
+
+  // --- up the right-hand side: trees, tables and the last of the light ---
+  for (const i of [368, 380, 392]) { const [x, z] = by(i, 1, 21); put(makePergola(), x, z, by(i, 1, 21)[2]); for (const a of [-5, 5]) for (const b of [-3.4, 3.4]) solid(x + a * 0.7, z + b, 0.5); }
+  for (const i of [362, 374, 386]) { const [x, z, f] = by(i, -1, 14); if (i !== 374) { long(makePicnicTable(i === 362 ? 'honey' : 'terracotta'), x, z, f + 0.5, 5, 1.8); knot(x, z, 4, 3.4, 0.4); } else { put(makeHighTable('blush'), x, z, 0, 1.0); knot(x, z, 4, 1.75); } }
+
+  // --- the middle: the water tower with every bulb on the roof strung from it ---
+  const T = { x: -2, z: -14 }; put(makeWaterTower(), T.x, T.z, 0, 5.4).userData.reach = 20;
+  sheet(T.x, T.z, 76, 76, turf); sheet(T.x, T.z, 30, 30, deck, 0.4, 0.07);
+  for (let k = 0; k < 12; k++) {
+    const a = k / 12 * 6.283 + 0.13, R = 38, px = T.x + Math.cos(a) * R, pz = T.z + Math.sin(a) * R, L = Math.hypot(R - 5, 2.6), s = makeBulbString(L, 2.4), h = new THREE.Group();
+    s.rotation.z = -Math.asin(2.6 / L); h.add(s); h.userData.reach = 22; put(h, T.x + Math.cos(a) * (R + 5) / 2, T.z + Math.sin(a) * (R + 5) / 2, -a, 0, 7.8); const p = new THREE.Group(); _at(p, tcyl(0.16, 0.2, 6.6, PAL.walnut), 0, 3.3, 0); put(p, px, pz, 0, 0.4);
+    if (k % 2 === 0) { const q = 24, x = T.x + Math.cos(a + 0.26) * q, z = T.z + Math.sin(a + 0.26) * q; long(makePicnicTable(k % 4 ? 'honey' : 'terracotta'), x, z, -a, 5, 1.8); knot(x, z, 4, 3.4, a); }
   }
+  // The garden itself. Clipped hedges stand along the back of the lawn with flowers at their
+  // feet, and in the gaps there is somewhere to sit. Nothing goes where something already is.
+  const clear = [[-143, -83, 17], [-80, -40, 9], [-81, 83, 11], [-128, 82, 38], [PAD.x, PAD.z, 27], [118, 26, 16], [1, 131, 10], [-59, -138, 26], [92, -134, 11], [57, 102, 11], [13, -138, 24]];   // where each part of the party wants to be seen
+  const free = (x, z, r, lane) => !clear.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2] + r) && distToTrack(_v3a.set(x, 0, z)) > TRACK_HALF + lane && Math.abs(x) < bounds.x - 3 - r && z < bounds.z - 3 - r && z > bounds.n + 6 + r && !obstacles.some(o => Math.hypot(o.position.x - x, o.position.z - z) < o.userData.radius + r) && !people.some(p => Math.hypot(p[0] - x, p[1] - z) < r + 0.6);
+  for (let i = 52, k = 0; i < WP_COUNT + 12; i += lite ? 24 : 12, k++) for (const s of [-1, 1]) {
+    const [x, z, f] = by(i + (s > 0 ? 5 : 0), s, 13.5); if (!free(x, z, 3.2, 3.6)) continue;
+    const q = (k + (s > 0 ? 2 : 0)) % 5;
+    if (q === 0) { put(makeHighTable(k % 2 ? 'blush' : 'paper'), x, z, 0, 1.0); knot(x, z, 3 + k % 2, 1.75, k); }
+    else if (q === 1) { for (const u of [-1.7, 1.7]) put(makeDeckChair(['terracotta', 'honey', 'denim'][(k + (u > 0 ? 1 : 0)) % 3]), x + Math.cos(f) * u, z - Math.sin(f) * u, f + u * 0.12, 0.9); put(makeParasol(PAL[k % 2 ? 'paper' : 'terracotta']), x - Math.sin(f) * 2.2, z - Math.cos(f) * 2.2, 0, 0.4); }
+    else if (q === 2) { for (let j = 0; j < 3; j++) { const a = f + j * 2.1, bx = x + Math.sin(a) * 2, bz = z + Math.cos(a) * 2; put(makeBeanBag(PAL[['coral', 'honey', 'denim'][(j + k) % 3]]), bx, bz, a + Math.PI, 0.8); } }
+    else if (q === 3) { long(makePicnicTable(k % 2 ? 'honey' : 'terracotta'), x, z, f + 0.4, 5, 1.6); knot(x, z, 4, 3.2, 0.7); }
+    else { put(makeTreePlanter(), x, z, f, 1.5); knot(x + Math.cos(f) * 3.4, z - Math.sin(f) * 3.4, 2, 1.1, f); }
+  }
+  for (let i = 50, k = 0; i < WP_COUNT + 14; i += 4, k++) for (const s of [-1, 1]) {
+    const [x, z, f] = by(i, s, 23); if (Math.abs(turnAt(i % WP_COUNT, 3)) > 0.32 && !free(x, z, 1, 14.5)) continue;
+    const c = Math.cos(f) * 3.4, d = -Math.sin(f) * 3.4;
+    if (!free(x, z, 1.2, 14) || !free(x + c, z + d, 1.2, 12) || !free(x - c, z - d, 1.2, 12)) continue;
+    long(makeHedge(9.6, s < 0 ? 3.2 : 2.1), x, z, f, 9.6, 1.2);
+    if (!lite && k % 2) { const [a, b] = by(i, s, 20.4); if (free(a, b, 0.6, 10)) put(makeFlowerDrift(k >> 1), a, b, f, 0); }
+  }
+  // Hedges and trees in rows between the middle and the lane, so there is always something near.
+  for (let i = 0; i < WP_COUNT; i += lite ? 14 : 7) for (const s of [-1, 1]) {
+    if (turnAt(i, 3) > 0.3 || (i > 22 && i < 48)) continue;
+    const k = Math.floor(i / 7), [x, z, f] = by(i, s, TRACK_HALF + (k % 3 === 1 ? 4.6 : 3.4));
+    if (obstacles.some(o => Math.hypot(o.position.x - x, o.position.z - z) < o.userData.radius + 3.4) || people.some(p => Math.hypot(p[0] - x, p[1] - z) < 3) || distToTrack(_v3a.set(x, 0, z)) < TRACK_HALF + 2.6) continue;
+    if ((k + (s > 0 ? 1 : 0)) % 3 === 1) put(makeTreePlanter(), x, z, f, 1.5); else if ((k + (s > 0 ? 2 : 0)) % 4 === 0) { put(makeBench(), x, z, f, 1.2); } else long(makePlanterRun(5), x, z, f, 5, 1.0);
+  }
+  // Bulbs over the lane, by the bar, down to the tub and past the awards.
+  for (const i of [51, 59, 67, 75, 188, 196, 282, 291, 300, 371, 383]) {
+    const w = waypoints[i], d = wpDir(i), n = wpNormal(i), span = TRACK_HALF * 2 + 6, g = new THREE.Group(); _at(g, makeBulbString(span, 1.3), 0, 8.2, 0); for (const s of [-1, 1]) { _at(g, tcyl(0.16, 0.2, 8.3, PAL.walnut), s * span / 2, 4.15, 0); solid(w.x + n.x * s * span / 2, w.z + n.z * s * span / 2, 0.4); }
+    g.userData.reach = 14; put(g, w.x, w.z, Math.atan2(d.x, d.z)); }
+
+  // --- what moves ---
+  const heli = makeHelicopter(); heli.traverse(m => { if (m.isMesh && !m.material.transparent) m.castShadow = !lite; }); { const ceo = makeSeated(CHARACTERS.ceo, 1); ceo.position.set(0, 1.65, 2.0); heli.add(ceo); } scene.add(heli);
+  const dj = buildStanding(Object.assign({}, CHARACTERS.itguy, { headphones: true }), 'dance', 0); dj.position.set(13, 1.24, -142.9); scene.add(dj);
+  const lead = buildStanding({ shirt: W_.white, vest: PAL.signal, pants: W_.navy, headphones: true, skin: SKIN_TONES[2], hairStyle: 'short', hair: 0x2a2a2a }, 'cheer', 0); { const f = facing(PAD.x, PAD.z, 104, 34); lead.position.set(PAD.x + Math.sin(f + 0.75) * 15.6, 0, PAD.z + Math.cos(f + 0.75) * 15.6); lead.rotation.y = f + 0.75 + Math.PI; lead.userData.face = lead.rotation.y; } scene.add(lead);
+  for (const a of lead.userData.arms) holdInHand(a, new THREE.Mesh(CylG(0.09, 0.09, 0.9, 8), glowMat(0xff9a4a, 1.9)), 0.3, 0);
+  const NL = lite ? 24 : 56, bits = new THREE.InstancedMesh(PlaneG(0.5, 0.42), new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), NL); bits.frustumCulled = false; for (let k = 0; k < NL; k++) bits.setColorAt(k, new THREE.Color(PAL[['paper', 'linen', 'honey', 'coral'][k % 4]])); scene.add(bits);
+  for (const [list, n, tint, rise, op] of [[party.smoke, lite ? 3 : 6, 0xe6d2c4, 9, 0.24], [party.steam, lite ? 3 : 6, 0xfff2e4, 4, 0.2]]) for (const [x, z] of list) for (let k = 0; k < n; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTexture(), transparent: true, depthWrite: false, opacity: 0, color: tint })); scene.add(sp); party.puffs.push({ sp, x, z, ph: k / n, rise, op }); }
+  // The gust lies across the lane where it passes the pad, and blows away from it.
+  { const w = waypoints[338], a = Math.atan2(w.x - PAD.x, w.z - PAD.z); windZone = { x: w.x, z: w.z, r: 21, nx: Math.sin(a), nz: Math.cos(a), strength: 0, steady: true }; }
+  const amb = { x: PAD.x, z: PAD.z, kind: 'rotor', r: 90, k: 0 }; ambSpots.push(amb, { x: -59, z: -134, kind: 'chatter', r: 30 }, { x: T.x, z: T.z, kind: 'chatter', r: 60, k: 0.6 });
+  Object.assign(party, { heli, dj, lead, bars, bits, amb, floor: F });
+  partyTick(0, 0);
+}
+const danceMat = k => _sharedMat('dance' + 'ABC'[k], () => new THREE.MeshBasicMaterial({ color: PAL[['honey', 'coral', 'blush'][k]] }));
+// Textures laid in world units, for the decking and the turf.
+function addWorldUV(m, size) {
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\n vUv = (modelMatrix * vec4(transformed, 1.0)).xz / ${size.toFixed(1)};`); };
+  m.customProgramCacheKey = () => 'worldUV' + size; return m;
+}
+// Where the helicopter is, as a function of the clock alone, so everybody online sees (and is
+// blown about by) the same landing. s is 0 on the pad and 1 at the far end of its circle.
+function heliAt(t, out) {
+  const u = mod(t / PARTY_LOOP + 0.42, 1), ease = x => x * x * (3 - 2 * x), s = u < 0.4 ? 1 - ease(u / 0.4) : u < 0.62 ? 0 : ease((u - 0.62) / 0.38), a = 0.7 + (u < 0.4 ? -1 : 1) * s * 2.6;
+  const bob = Math.sin(t * 1.9) * 0.25, R = 165 * Math.pow(s, 1.5); out.s = s; out.x = PAD.x + Math.cos(a) * R - 60 * s * s; out.z = PAD.z + Math.sin(a) * R * 0.8; out.y = 0.62 + (s > 0 ? 46 * Math.pow(s, 0.75) + bob * Math.min(1, s * 20) : 0);
+  return out;
+}
+const _heA = {}, _heB = {}, _ptM = new THREE.Matrix4(), _ptQ = new THREE.Quaternion(), _ptE = new THREE.Euler(), _ptP = new THREE.Vector3(), _ptS = new THREE.Vector3();
+function partyTick(dt, t) {
+  const P = party; if (!P || !P.heli) return;
+  // the beat: the floor, the bars on the screen, the DJ
+  const beat = t * 138 / 60, hit = Math.pow(1 - beat % 1, 2), n = Math.floor(beat);
+  for (let k = 0; k < 3; k++) danceMat(k).color.setHex(PAL[['honey', 'coral', 'blush'][k]]).multiplyScalar(0.8 + (n % 3 === k ? 0.5 * hit : 0));
+  for (let k = 0; k < DJ_BARS; k++) { const h = 0.7 + 3.2 * Math.abs(Math.sin(k * 1.7 + Math.floor(beat * 2) * 2.1)) * (0.45 + 0.55 * Math.pow(1 - (beat * 2) % 1, 1.4)); P.bars.setMatrixAt(k, _ptM.makeScale(0.78, h, 0.12).setPosition(13 - 5.4 + k * 1.08, 3.5 + h / 2, -145.44)); }
+  P.bars.instanceMatrix.needsUpdate = true;
+  const cam = camera.position, near = (o, d) => Math.hypot(o.position.x - cam.x, o.position.z - cam.z) < d;
+  if (near(P.dj, 110)) { animatePerson(P.dj, t, false); const a = P.dj.userData.arms; a[1].rotation.x = -2.5 + Math.sin(beat * Math.PI) * 0.3; a[1].rotation.z = 0.35; a[0].rotation.x = -0.95; a[0].rotation.z = 0.1; P.dj.userData.head.rotation.x = 0.1 + hit * 0.22; P.dj.position.y = 1.24 + hit * 0.06; }
+  // the helicopter
+  const h = heliAt(t, _heA), q = heliAt(t + 0.12, _heB), H = P.heli, vx = q.x - h.x, vz = q.z - h.z, sp = Math.hypot(vx, vz) / 0.12, home = Math.atan2(104 - PAD.x, 34 - PAD.z);
+  H.position.set(h.x, h.y, h.z); const go = Math.min(1, sp / 16), yaw = sp > 0.05 ? home + normAngle(Math.atan2(vx, vz) - home) * go : home; H.rotation.set(go * 0.16, yaw, Math.sin(t * 1.1) * 0.05 * go, 'YXZ');
+  H.userData.rotor.rotation.y = t * 21; H.userData.tail.rotation.x = t * 33;
+  const low = Math.max(0, 1 - Math.max(0, h.y - 2) / 24) * (h.s === 0 ? 0.82 : 1);
+  if (windZone) windZone.strength = 6.5 * low;
+  P.amb.x = h.x; P.amb.z = h.z; P.amb.k = Math.max(0.12, 1 - h.y / 70);
+  if (near(P.lead, 120)) { animatePerson(P.lead, t, false); P.lead.rotation.y = P.lead.userData.face; const a = P.lead.userData.arms, w = Math.sin(t * 4.2) * 0.5; a[0].rotation.z = -2.2 + w; a[1].rotation.z = 2.2 - w; }
+  // napkins, hats and paper plates leaving the party
+  P.bits.visible = low > 0.02;
+  if (P.bits.visible) { const N = P.bits.count; for (let k = 0; k < N; k++) { const u = (t * 0.42 + k * 0.618) % 1, a = k * 2.4 + u * 1.7, r = 13 + u * 38; _ptP.set(PAD.x + Math.cos(a) * r, 0.4 + Math.sin(u * 3.14) * (1.5 + k % 5) + (k % 3) * 0.3, PAD.z + Math.sin(a) * r); _ptE.set(t * 7 + k, t * 5 + k * 2, k); _ptS.setScalar(Math.sin(u * 3.14) * Math.min(1, low * 1.6)); P.bits.setMatrixAt(k, _ptM.compose(_ptP, _ptQ.setFromEuler(_ptE), _ptS)); } P.bits.instanceMatrix.needsUpdate = true; }
+  for (const p of P.puffs) { const u = (t / 5.5 + p.ph) % 1, dx = p.x - cam.x, dz = p.z - cam.z; p.sp.visible = dx * dx + dz * dz < 14400; if (!p.sp.visible) continue; p.sp.position.set(p.x - u * u * 7 + Math.sin(u * 5 + p.ph * 9) * 0.6, 2.1 + u * p.rise, p.z + u * 2); p.sp.scale.setScalar(1.6 + u * p.rise * 0.7); p.sp.material.opacity = Math.sin(Math.pow(u, 0.6) * Math.PI) * p.op; }
+  // and the music comes up as you pass the stage
+  if (mode === 'race') Sound.stageNear(Math.max(0, 1 - Math.hypot(cam.x - 13, cam.z + 130) / 85));
 }
 
 // ---------- The AI Data Centre: GPU rows, liquid cooling, a training run ----------
@@ -10938,26 +11327,6 @@ const INFIELD = {
       if (roll < 0.86) return { obj: makeBenchRun(), rad: 4.2 };
       if (roll < 0.94) return { obj: makeMeetingPod(8.4, 6.4, 2.6, false), rad: 4.4 };
       return { obj: makeInfieldPlant(), rad: 1.6 };
-    }
-  },
-  rooftop: {
-    // The middle of the roof is the working part of it: solar arrays in rows,
-    // the plant, and a garden walk through them, with the water tower over it all.
-    clear: 30,
-    cell: 12,
-    landmark: () => ({ obj: makeWaterTower(), rad: 5.6 }),
-    thin: (c, r) => !!((c + r) % 2),
-    pick(c, r, dist) {
-      if (mod(c, 4) === 0) return null;                 // garden walk
-      const roll = Math.random();
-      if (dist < 48) {
-        if (roll < 0.45) return { obj: makeTreePlanter(), rad: 1.6 };
-        if (roll < 0.75) return { obj: makeLoungers(), rad: 2.0 };
-        return null;
-      }
-      if (roll < 0.6) return { obj: makeSolarArray(), rad: 4.5 };
-      if (roll < 0.85) return { obj: makeHVACUnit(), rad: 2.8 };
-      return { obj: makeTreePlanter(), rad: 1.6 };
     }
   }
 };
@@ -14793,8 +15162,9 @@ function buildScene(mapKey) {
     // plane at 500 sliced it and the flat background showed through as an arc.
     // Following the camera keeps it at a constant 400, comfortably inside.
     skyDome = new THREE.Mesh(SphG(400, 40, 26),
-      new THREE.MeshBasicMaterial({ map: skyTexture(L.skyWarm, L.sunset), side: THREE.BackSide, fog: false, depthWrite: false }));
+      new THREE.MeshBasicMaterial({ map: L.sunset ? sunsetSky() : skyTexture(L.skyWarm), side: THREE.BackSide, fog: false, depthWrite: false }));
     skyDome.rotation.y = Math.random() * Math.PI;   // rotation stays fixed so clouds do not slide
+    if (L.sunset) addSunDisc(skyDome, L.sunAt);
     skyDome.renderOrder = -1;
     scene.add(skyDome);
   }
@@ -14827,7 +15197,7 @@ function buildScene(mapKey) {
   // it is always centred on you. Repositioned each frame in updateSunShadow().
   sunLight = new THREE.DirectionalLight(L.sun[0], L.sun[1]);
   // With real windows the sun has to come in through them, low from the city side.
-  if (mapKey === 'office') _sunOff.set(26, 80, -48); else _sunOff.set(40, 80, 30);
+  if (mapKey === 'office') _sunOff.set(26, 80, -48); else if (L.sunAt) _sunOff.set(...L.sunAt); else _sunOff.set(40, 80, 30);
   sunLight.position.copy(_sunOff);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
@@ -14841,7 +15211,7 @@ function buildScene(mapKey) {
   // Cool counter-light from the opposite side so shaded faces pick up a cold edge
   // instead of going muddy. Casts no shadow, so it costs one light term and nothing else.
   const fillLight = new THREE.DirectionalLight(L.fill !== undefined ? L.fill : 0x9fc2ea, 0.20);
-  fillLight.position.set(-50, 45, -35);
+  if (L.fillAt) fillLight.position.set(...L.fillAt); else fillLight.position.set(-50, 45, -35);
   scene.add(fillLight);
 
   const batcher = makeBatcher();
@@ -14959,7 +15329,8 @@ function buildScene(mapKey) {
     let bx = 0, bz = 0;
     for (const w of waypoints) { bx = Math.max(bx, Math.abs(w.x)); bz = Math.max(bz, Math.abs(w.z)); }
     const MARGIN = outdoor ? 36 : ROOMS ? 90 : 46;   // the rooms' own walls stop you first
-    bounds = { x: bx + MARGIN, z: bz + MARGIN };
+    bounds = { x: bx + MARGIN, z: bz + MARGIN, n: -bz - MARGIN };
+    if (mapKey === 'rooftop') bounds.n = -153;   // the top floor of the building stands along the north side
     // Indoors this is a wall to the ceiling.
     // The roof ends in a parapet with a glass balustrade, low enough to see the
     // city over.
@@ -15021,7 +15392,7 @@ function buildScene(mapKey) {
       // falls away into it and the drop reads as depth rather than as a floor.
       for (const [y, op] of [[-14, 0.28], [-40, 0.5], [-66, 0.75]]) {
         const haze = new THREE.Mesh(PlaneG(1600, 1600), new THREE.MeshBasicMaterial({
-          color: 0xf3b48c, transparent: true, opacity: op, depthWrite: false }));
+          color: 0xffb084, transparent: true, opacity: op, depthWrite: false }));
         haze.rotation.x = -Math.PI / 2; haze.position.y = y; haze.renderOrder = 1; scene.add(haze);
       }
     }
@@ -15101,7 +15472,7 @@ function buildScene(mapKey) {
     }
   }
 
-  if (!ROOMS) decorate(mapKey, batcher, CHUNK);
+  if (!ROOMS && mapKey !== 'rooftop') decorate(mapKey, batcher, CHUNK);
   // The middle of the circuit. Same rule as theming: it has to land before the
   // flush, and it deliberately adds nothing to contactSpots, since a contact
   // shadow forty units away is a plane nobody can see.
@@ -15112,7 +15483,7 @@ function buildScene(mapKey) {
   // Theming must land before the flush, or anything it batches goes into a
   // batcher that has already been emptied into the scene. It also has to precede
   // buildContactShadows() further down, which consumes contactSpots.
-  if (mapKey === 'rooftop') themeRooftop(batcher, CHUNK);
+  if (mapKey === 'rooftop') { party = { smoke: [], steam: [], puffs: [] }; themeRooftop(batcher, CHUNK, roomPeople); }
   batcher.flush(scene);
   scene.add(makeMotes(L));
 
@@ -15121,8 +15492,7 @@ function buildScene(mapKey) {
   crowdChunks = [];
   const crowdChunkMap = new Map();
   const BEHAVIORS = ['cheer', 'cheer', 'cheer', 'airplane', 'selfie', 'coffee', 'sign', 'boo'];
-  const crowdStep = mapKey === 'hq' ? (lowDetailWorld() ? 52 : 26)
-    : mapKey === 'rooftop' ? (lowDetailWorld() ? 30 : 15) : Math.max(3, Math.round(WP_COUNT / (lowDetailWorld() ? 55 : 115)));
+  const crowdStep = mapKey === 'hq' ? (lowDetailWorld() ? 52 : 26) : Math.max(3, Math.round(WP_COUNT / (lowDetailWorld() ? 55 : 115)));
   const ANIM_PART_KEYS = ['plane', 'cup', 'splash', 'flash', 'sign'];
   const addPerson = (cfg, type, px, pz, rotY, chunkId) => {
       const spec = buildSpectator(cfg, type);
@@ -15172,7 +15542,7 @@ function buildScene(mapKey) {
       crowd[crowd.length - 1]._chunkId = chunkId;
       contactSpots.push({ x: px, z: pz, r: 1.35 });
   };
-  for (let i = 2; ROOMS ? false : i < WP_COUNT; i += crowdStep) {
+  for (let i = 2; ROOMS || party ? false : i < WP_COUNT; i += crowdStep) {
     for (const side of [-1, 1]) {
       if (Math.random() < 0.16) continue;
       const cfg = pickSpectator();
@@ -15184,10 +15554,11 @@ function buildScene(mapKey) {
       addPerson(cfg, type, px, pz, rotY, Math.floor(i / CHUNK));
     }
   }
-  // In the rooms everybody has a place to be, instead of lining the road.
-  for (const [x, z, face, type] of roomPeople) {
+  // In the rooms, and at the party, everybody has a place to be instead of lining the road.
+  for (const [x, z, face, type, as] of roomPeople) {
     let cfg; do cfg = pickSpectator(); while (cfg.janitor);
-    addPerson(cfg, type, x, z, face, 'rm:' + (ROOMS.building.cell || areaAt)(x, z));
+    if (party) cfg = as || partyWear(cfg, x, z);
+    addPerson(cfg, type, x, z, face, party ? 'rt' + Math.floor((x + 212) / 108) + '_' + Math.floor((z + 195) / 108) : 'rm:' + (ROOMS.building.cell || areaAt)(x, z));
   }
   // materialise one InstancedMesh per (geometry, material) per region
   for (const [id, ch] of crowdChunkMap) {
@@ -17234,11 +17605,11 @@ function updateRacer(r, dt, controlsOn) {
   // long flat wall is a poor fit for the circle-based obstacle test.
   if (bounds) {
     const lim = 1.4, wk = (abil && abil.impact === 1) ? 1 : 0.45, wx = r.pos.x, wz = r.pos.z;
-    if (S.glide && Math.abs(r.speed) > 12 && (Math.abs(r.pos.x) > bounds.x - lim || Math.abs(r.pos.z) > bounds.z - lim)) throneClang(r);
+    if (S.glide && Math.abs(r.speed) > 12 && (Math.abs(r.pos.x) > bounds.x - lim || r.pos.z > bounds.z - lim || r.pos.z < bounds.n + lim)) throneClang(r);
     if (r.pos.x >  bounds.x - lim) { r.pos.x =  bounds.x - lim; r.speed *= wk; }
     else if (r.pos.x < -bounds.x + lim) { r.pos.x = -bounds.x + lim; r.speed *= wk; }
     if (r.pos.z >  bounds.z - lim) { r.pos.z =  bounds.z - lim; r.speed *= wk; }
-    else if (r.pos.z < -bounds.z + lim) { r.pos.z = -bounds.z + lim; r.speed *= wk; }
+    else if (r.pos.z < bounds.n + lim) { r.pos.z = bounds.n + lim; r.speed *= wk; }
     if (r.pos.x !== wx || r.pos.z !== wz) r.bpHit = true;
   }
 
@@ -19701,6 +20072,7 @@ function animate() {
   if (blinkMats.length) updateBlinkMats(elapsed);
   if (mistPuffs.length) updateMist(dt);
   if (dcBoards.length) updateDataCentre(dt, elapsed);
+  if (party) partyTick(dt, netSession() ? roomClock() : elapsed);
 
   if (mode === 'title' || mode === 'menu') {
     if (menuRoomKind === 'break') {
@@ -19856,6 +20228,11 @@ function animate() {
         s.lean = Math.sin(elapsed * 7.5 + s.phase * 1.7) * 0.18 * k;
       } else if (s.type === 'cheer') {
         s.bob = Math.abs(Math.sin(elapsed * s.spd + s.phase)) * 0.28;
+      } else if (s.type === 'dance') {   // on the beat, side to side
+        const b = elapsed * 138 / 60 + (s.phase > 4.7 ? 0.5 : 0);
+        s.bob = Math.abs(Math.sin(b * Math.PI)) * 0.22; s.lean = Math.sin(b * Math.PI / 2 + Math.floor(s.phase) * Math.PI) * 0.13;
+      } else if (s.type === 'hat') {
+        s.lean = Math.sin(elapsed * 9 + s.phase) * 0.05 * (windZone ? windZone.strength / 6.5 : 0);
       } else if (s.type === 'sign') {
         s.bob = Math.abs(Math.sin(elapsed * 3 + s.phase)) * 0.1;
         if (p.sign) p.sign.rotation.z = Math.sin(elapsed * 3 + s.phase) * 0.22;
