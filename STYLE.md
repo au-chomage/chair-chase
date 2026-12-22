@@ -265,10 +265,31 @@ being looked at from half a metre away in the menu.
 - **Finishes come from `HW`** (black, rubber, dark, steel, chrome, brass). Gloss over 1 is bare metal,
   which reflects the room's light. No brushed or wood-like texture on metal.
 - **Room for the legs.** A seat, tray or body stops at z 0.55, behind the rider's shins, and the
-  seat's front edge falls away. Feet sit at y 0.65: anything meant to carry them has its top there.
+  seat's front edge falls away. `SEAT_FIT` gives the height of the soles: anything meant to carry them has its top there.
 - A seam is pressed in at least 0.05 wide, or the mesh turns it into dashes, and it fades out
   (`SH.seam`'s last argument) instead of being cut off by an `if`.
 - Swivel chairs share `raceBase` and `seatMech`; every caster is a `raceCaster`.
+
+## The people
+
+One body for everyone: `BODY` holds the skeleton's lengths, `TORSO` the clothes over it. Racers,
+rivals, staff and crowd all use it, so change a proportion there and nowhere else.
+
+- **Proportions.** The legs are half the height. The torso is short, slim and narrows to the waist
+  (`bodyTaper`), the shoulders slope, and the head stays big: the face is what people recognise.
+- **Nothing dangles or hovers.** `SEAT_FIT` says where each chair wants the soles and the fists; `poseLegs`
+  and `seatFit` work out every joint from that. A new chair needs a row there.
+- **Limbs stay out of the seat.** While racing, heels reach out, dig in and pull back, no further than
+  `LEG_BACK`. Never swing a shin back past the seat's front edge.
+- **An outfit is a silhouette first, then cloth, then one detail.** Pick a trouser cut (`LEG_CUTS`: slim, straight,
+  wide), a trim (`BODY_TRIMS`: rib, tailored, work, hoodie) and shoes that go with it, then one accent
+  colour. Keep what marks a character out: the intern's cap, IT's glasses, the CEO's coat and shades.
+- **Labels come from this world.** `MARKS` holds them: au chômage studios (always lower case), swivel,
+  CASTER, lumbar, and the shops on Level -3's street. Small on the chest, large on the back, never both loud. No real brands.
+- Clothes are painted in `BODY_PAINT_GLSL`. Take every derivative at the top of `bodyPaint` and use
+  `textureGrad` below it, or the cloth turns black on some graphics cards.
+- Crowd (lod 1) and desk workers (lod 2) wear the same clothes on a coarser body with `farShoeGeo`; limbs
+  have a least thickness there, so check that arms and legs survive after changing a width.
 
 ## Words on the maps
 
