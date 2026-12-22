@@ -15524,6 +15524,7 @@ function routineRun(R, T) {
   p.rotation.y = yaw;
 }
 
+const CROSS_UNSEEN = () => selMap === 'hq' || selMap === 'carpark';   // walkers set off out of sight and stay once they are across
 const CROSS_CD = () => selMap === 'hq' ? 2.5 + Math.random() * 5 : 6 + Math.random() * 10;
 
 // Crossers were the last thing still rolling dice every frame on each machine
@@ -15566,7 +15567,7 @@ const inSight = (p, pad = 3) => { if (!camera || Math.hypot(p.x - camera.positio
 function spawnCrosser(c) {
   const spot = () => { const i = Math.floor(Math.random() * WP_COUNT); return ROOMS && ROOMS.clear.length ? ROOMS.clear[i % ROOMS.clear.length] : i; };   // nobody walks out of a wall
   c.i = spot(); c.linger = false;
-  if (selMap === 'hq' && !netSession()) { let t = 0; while (inSight(waypoints[c.i], CROSS_START + 4) && t++ < 12) c.i = spot(); if (t > 12) { c.cd = 0.5; return; } }
+  if (CROSS_UNSEEN() && !netSession()) { let t = 0; while (inSight(waypoints[c.i], CROSS_START + 4) && t++ < 12) c.i = spot(); if (t > 12) { c.cd = 0.5; return; } }
   c.side = Math.random() < 0.5 ? 1 : -1;
   c.off = c.side * CROSS_START;
   c.speed = 3.5 + Math.random() * 3;
@@ -15664,7 +15665,7 @@ function updateCrossers(dt) {
       if (mop) { mop.rotation.z = Math.sin(elapsed * 4.5) * 0.12; mop.rotation.x = 0.1; }
     }
     if (c.off * c.side <= -CROSS_START) { // reached the far side
-      c.active = false; c.linger = selMap === 'hq'; c.mesh.visible = c.linger;
+      c.active = false; c.linger = CROSS_UNSEEN(); c.mesh.visible = c.linger;
       if (!netSession()) c.cd = c.jan ? 7 + Math.random() * 9 : CROSS_CD();
     }
   }
