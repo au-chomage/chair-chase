@@ -108,11 +108,11 @@ must be added to `PROPS` in the script. The interface has no baseline: any raw
 colour, off-token corner or shadow edge, square icon end, stale palette copy or
 non-AI teal in the UI fails.
 
-## Rooms (the Open Office and The Startup)
+## Rooms (the Open Office, The Startup and the Warehouse)
 
 These maps are one floor of a building, not a hall. `BUILDINGS` in `index.html` holds
 each floor's areas (`plan`) and the openings between them (`doors`). `buildRooms`
-furnishes the office and `buildLoft` the Startup.
+furnishes the office, `buildLoft` the Startup and `buildShed` the Warehouse.
 
 - Each area has its own floor, ceiling height, wall colour and one thing it is known
   for (the living wall, the stage, the parcel aisles), all from the same materials.
@@ -140,3 +140,16 @@ factory at night:
 - The jokes are neon on the brick (`neon`) or on a screen, two per room at most from
   any one seat. Colours come from `PAL`, never pure pink or green.
 - Areas may be L-shaped: give them `parts`, and build each wall face with `face`.
+
+The Warehouse is the opposite: one enormous shed full of chairs, not rooms.
+
+- Four of its five halls are 17 to 30 units high. Only packing, under the mezzanine, is
+  low, and it is there to make the next hall feel bigger. Don't add small rooms.
+- Height needs something to measure it by: racks to the roof, trusses, the giant chair,
+  the ring of chairs overhead. A tall empty hall reads as a low one.
+- It is daytime. Neutral daylight comes from rooflights and a strip high on the walls,
+  with warm high-bay lamps over the lane. Floors stay mid-grey concrete.
+- Walls are `cladPaint` in world units: ribbed steel, one colour per hall. Jokes are
+  stencilled on the steel (`paint`) or on aisle signs, never neon.
+- Stock is `makeStockChair`, coloured with `tbox` and `tflat` so that a rack of many
+  colours is still one or two draw calls. A rack's chairs come in one colour.

@@ -2802,9 +2802,11 @@ const MAPS = {
     [-173,-15],[-179,-2],[-192,5],[-203,14],[-208,28],[-208,44],[-207,59],[-201,73],[-189,81],[-174,84],[-160,84.4],[-146,88],[-130,92.4],[-114,91],[-98,84],[-84,81],[-70,83.4],[-54,84],
     [-38,84],[-22,84],[-6,84],[10,84],[24,83],[37,77],[45,65],[51,51],[62,42],[75,44],[86,51],[98,49],[109,44.6],[121,43.6],[134,48],[150,57],[168,65],[187,67],[204,61],
     [214,46],[211,31],[199,20.5],[183,17],[167,13],[157,1],[158,-12],[167,-22],[179,-28],[187,-37],[190,-50],[188,-64],[180,-75],[168,-81],[154,-83.6],[142,-88],[131,-98],[118,-107],[102,-111.4],[84,-112],[66,-112]] },
-  warehouse: { surface:'concrete', name:'Warehouse', desc:'Wide fast warehouse circuit', floor:0x827f7e, wall:0xac8853, road:0x6b6a6a,
+  warehouse: { surface:'concrete', name:'Warehouse', rooms:true, desc:'Ten thousand chairs under one very high roof', floor:0x827f7e, wall:0xac8853, road:0x6b6a6a,
             ceil:'#b0aca7', lightTile:'#f4ecdf', sky:0xbeb6ab, fog:0xbeb6ab,
-            path:[[230,13.3],[227.3,26.6],[218.8,38.9],[205.3,49.1],[188,56.4],[129.9,67.8],[109.9,72.5],[91.2,79],[74.1,87.1],[58.8,96.7],[21.9,126.9],[7,136.3],[-11.2,142.8],[-31.5,145.8],[-52.2,145.2],[-71.9,141],[-124,118.9],[-142,110.3],[-158.6,100.7],[-173.8,90.1],[-187.5,78.6],[-199.5,66.4],[-217.7,43.7],[-224.7,30.4],[-225.7,16.4],[-220.5,2.8],[-209.6,-9.3],[-193.9,-18.9],[-146.9,-40.8],[-131.2,-51],[-118.6,-62.9],[-109.3,-76.1],[-95.7,-108.6],[-87.2,-122.1],[-73.4,-133.7],[-55.4,-142.5],[-34.5,-147.8],[18.5,-151.9],[39.5,-151],[58.8,-145.6],[74.3,-136.3],[84.2,-124.2],[92.6,-92.5],[99.3,-78.9],[112.4,-67.4],[130.4,-59.2],[177.1,-49.8],[195.9,-44.3],[211.5,-35.5],[222.8,-24.3],[228.8,-11.4]] },
+            // loading dock | up and down the high bay | assembly | round the returns heap | packing (see SHED_PLAN)
+            path:[[-20,-112],[10,-112],[40,-111],[70,-104],[98,-98],[126,-102],[152,-109],[174,-108],[190,-97],[196,-80],[197,-60],[193,-40],[180,-22],[170,-5],[170,14],[178,32],[187,50],[188,70],[179,89],[160,100],[138,99],[120,88],[112,70],[112,50],[104,32],[92,17],[86,0],[84,-18],[74,-33],[56,-41],[34,-40],[10,-36],
+    [-10,-32],[-27,-21],[-35,-3],[-34,16],[-40,34],[-50,50],[-50,68],[-55,85],[-70,96],[-100,98],[-126,97],[-150,99],[-174,97],[-193,87],[-204,69],[-207,48],[-203,27],[-194,8],[-187,-11],[-189,-32],[-197,-52],[-200,-76],[-196,-94],[-182,-107],[-162,-111],[-142,-106],[-122,-102],[-102,-107],[-82,-112],[-50,-112]] },
   startup: { surface:'lino', name:'The Startup', rooms:true, desc:'Move fast. Drift faster. Ship never.', theme:'startup',
             floor:0x959292, wall:0x8a4b3a, road:0x676569,
             ceil:'#ccc8c5', lightTile:'#f2e7dc', sky:0xd2cfca, fog:0xd2cfca,
@@ -2863,7 +2865,7 @@ const LIGHTING = {
   warehouse: {
     // Still industrial and brighter than the office, but the high-bays run a
     // touch warm and the daylight through the roof panels is neutral, not blue.
-    fog:[60, 250], fogCol:0xc3bdb2, sky:0xc3bdb2,
+    fog:[90, 330], fogCol:0xc3bdb2, sky:0xc3bdb2,
     hemi:[0xeee8db, 0x414141, 0.57], amb:[0xe5e2dc, 0.106],
     sun:[0xf3ddc6, 0.59], lamp:[0xe3dbb8, 0.77, 48], lampDiv:5,
     fill:0xa9b2d0, ceilMul:0.83, pool:0.6,
@@ -3502,7 +3504,7 @@ function styleProp(root) {
 // The props that styleProp runs on: every world prop. Wrapping the builders here
 // (function declarations are hoisted, so this runs before anything is built)
 // means callers need no change and a new prop only needs adding to this list.
-const STYLED_PROPS = ['makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCeilingFan', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeSolarPanel', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makeCampusBuilding', 'makePavilion', 'makeSculpture', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeCanopy', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBoomGate', 'makeBankerBoxes', 'makeEvictedDesk', 'makeCityTower', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeStockStack', 'makeMezzanine', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
+const STYLED_PROPS = ['makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeSolarPanel', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makeCampusBuilding', 'makePavilion', 'makeSculpture', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeCanopy', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBoomGate', 'makeBankerBoxes', 'makeEvictedDesk', 'makeCityTower', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
 for (const n of STYLED_PROPS) {
   const f = window[n];
   window[n] = function () { return styleProp(f.apply(this, arguments)); };
@@ -5959,14 +5961,6 @@ function fanBladeMat() {
   m.customProgramCacheKey = () => 'fanblade';
   return (fanBladeMat.m = m);
 }
-function makeCeilingFan() {
-  const g = new THREE.Group();
-  const rod = new THREE.Mesh(CylG(0.05, 0.05, 0.9, 6), lam(0x2a2624)); rod.position.y = 6.75; g.add(rod);
-  const hub = new THREE.Mesh(CylG(0.28, 0.22, 0.24, 10), lam(0x2a2624)); hub.position.y = 6.3; g.add(hub);
-  // Blades are one cross-shaped geometry so the spin is a single rotation.
-  const blades = new THREE.Mesh(fanBladeGeo(), fanBladeMat()); blades.position.y = 6.25; g.add(blades);
-  return g;
-}
 function fanBladeGeo() {
   if (fanBladeGeo.g) return fanBladeGeo.g;
   const a = new THREE.BoxGeometry(3.4, 0.04, 0.38), b = new THREE.BoxGeometry(0.38, 0.04, 3.4);
@@ -7343,7 +7337,12 @@ function cullBatches(cam) {
     _bSphere.set(ch.center, ch.radius);
     const vis = _bFrustum.intersectsSphere(_bSphere) && !(ROOMS && roomHides(ch));
     for (let k = 0; k < ch.meshes.length; k++) ch.meshes[k].visible = vis && !(ch.far && ch.meshes[k].userData.tiny);
-    if (ROOMS && vis) { roomCast(ch); if (cam === camera) chunkDetail(ch); }
+    if (ROOMS && vis) {
+      roomCast(ch); if (cam === camera) chunkDetail(ch);
+      // Batches all sit at the origin, so three can't sort them. Between racks that means
+      // shading rows of steel and then painting over them, so draw the nearest first.
+      if (ROOMS.building.nearFirst) { const o = Math.round(Math.hypot(ch.center.x - cam.position.x, ch.center.z - cam.position.z) - ch.radius) - 2000; for (const m of ch.meshes) if (!m.material.transparent) m.renderOrder = o; }
+    }
   }
 }
 
@@ -9574,14 +9573,12 @@ function decorate(mapKey, batcher, CHUNK) {
   const officeProps = [makeBigPlant, makePlant, makeWaterCooler, makeFilingCabinet, makePrinter, makeWhiteboard,
     makeCoffeeMachine, makeVendingMachine, makePhotocopier, makeBreakSofa, makeCoatRack, makeRecycleBins,
     makeServerRack, makeStandingFan, makeStrayChair, makeFloorLamp];
-  const wareProps = [makeShelf, makePallet, makeCone, makeFilingCabinet, makeBigPlant, makeVendingMachine,
-    makeCoffeeMachine, makeServerRack, makeRecycleBins, makeStandingFan, makeFloorLamp];
   const carparkProps = [makeCone, makeWheelStop, makeBankerBoxes, makeRecycleBins, makeTicketMachine,
     makeCrate, makeVendingMachine, makeStandingFan];
   const hqProps = [makeTree, makeTree, makePlanter, makeBench, makeBigPlant];
   const rooftopProps = [makeTreePlanter, makeBench, makeBigPlant, makeSolarPanel, makeLoungers, makeBench];
   const serverProps = [makeServerRack, makeBankerBoxes, makeCrate, makeStandingFan, makeCrate, makeServerRack];
-  const makers = mapKey === 'office' ? officeProps : mapKey === 'warehouse' ? wareProps
+  const makers = mapKey === 'office' ? officeProps
     : mapKey === 'carpark' ? carparkProps : mapKey === 'hq' ? hqProps
     : mapKey === 'rooftop' ? rooftopProps : serverProps;
   let lampBudget = 2;
@@ -10064,7 +10061,7 @@ function makeCityTower(w, h, d) {
   return g;
 }
 // A condenser unit: a steel box with two fans in the lid. The fans use the same
-// spinning blade material as the warehouse ceiling fans, so they turn for free.
+// spinning blade material, so they turn for free.
 function makeHVACUnit() {
   const g = new THREE.Group();
   g.userData.amb = 'hum';
@@ -11491,60 +11488,9 @@ function makeRacking(bays, levels) {
   return g;
 }
 
-// Floor stock: what has been picked out of the racking and not yet shipped. Uses
-// the same pallet and load geometry as the racking, so it adds no new draws.
-function makeStockStack() {
-  const g = new THREE.Group();
-  for (let i = 0; i < 3; i++) {
-    for (let j = 0; j < 2; j++) {
-      if (Math.random() < 0.28) continue;
-      const x = -3.2 + i * 3.2, z = -1.5 + j * 3.0;
-      const pal = new THREE.Mesh(PALLET_G(), wood(0x9a6b3a));
-      pal.position.set(x, 0.08, z); g.add(pal);
-      const lh = LOAD_H[Math.random() < 0.5 ? 0 : 1];
-      const load = new THREE.Mesh(LOAD_G(lh), Math.random() < 0.4 ? lam(0x8fb9d8) : cardboard());
-      load.position.set(x, 0.16 + lh / 2, z); g.add(load);
-      if (Math.random() < 0.4) {
-        const lh2 = LOAD_H[0];
-        const top = new THREE.Mesh(LOAD_G(lh2), cardboard());
-        top.position.set(x, 0.16 + lh + lh2 / 2, z); g.add(top);
-      }
-    }
-  }
-  return g;
-}
-
-// The office that watches the floor. Raised on legs so it clears the racking line
-// and lit from inside, which is what makes it read from the far side of the lap.
-function makeMezzanine() {
-  const g = new THREE.Group();
-  const W = 15, D = 9, FLOOR = 3.3, WALL = 2.5;
-  const steel = metal(0x5a6068), skin = lam(0xd8d3c6);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const leg = new THREE.Mesh(BoxG(0.4, FLOOR, 0.4), steel);
-    leg.position.set(sx * (W / 2 - 0.6), FLOOR / 2, sz * (D / 2 - 0.6)); g.add(leg);
-  }
-  const deck = new THREE.Mesh(BoxG(W, 0.3, D), steel);
-  deck.position.y = FLOOR + 0.15; g.add(deck);
-  for (const s of [-1, 1]) {
-    const a = new THREE.Mesh(BoxG(W, WALL, 0.16), skin);
-    a.position.set(0, FLOOR + 0.3 + WALL / 2, s * D / 2); g.add(a);
-    const b = new THREE.Mesh(BoxG(0.16, WALL, D), skin);
-    b.position.set(s * W / 2, FLOOR + 0.3 + WALL / 2, 0); g.add(b);
-    const win = new THREE.Mesh(PlaneG(W * 0.82, 1.1), glowMat(0xfff0c8, 1.9));
-    win.position.set(0, FLOOR + 0.3 + WALL * 0.58, s * (D / 2 + 0.1));
-    if (s < 0) win.rotation.y = Math.PI;
-    g.add(win);
-  }
-  const roof = new THREE.Mesh(BoxG(W + 0.4, 0.16, D + 0.4), lam(0xbdb8ab));
-  roof.position.y = FLOOR + 0.3 + WALL; g.add(roof);
-  return g;
-}
-
 // One entry per map that has an infield. `pick` runs per cell and returns what to
 // stand there, or null for a walkway. `dist` is how far that cell is from the
-// nearest waypoint, which is how the warehouse keeps its tallest steel away from
-// the track edge.
+// nearest waypoint.
 const INFIELD = {
   office: {
     clear: 36,        // keep this far off the centreline; trackside scatter reaches ~30
@@ -11562,32 +11508,6 @@ const INFIELD = {
       if (roll < 0.86) return { obj: makeBenchRun(), rad: 4.2 };
       if (roll < 0.94) return { obj: makeMeetingPod(8.4, 6.4, 2.6, false), rad: 4.4 };
       return { obj: makeInfieldPlant(), rad: 1.6 };
-    }
-  },
-  warehouse: {
-    clear: 34,
-    // Racking spans the full cell, so the cell size is also the length of a rack
-    // run and neighbouring cells butt together into a continuous row.
-    cell: 14,
-    landmark: () => ({ obj: makeMezzanine(), rad: 9.5 }),
-    thin: (c, r) => mod(r, 2) === 1,
-    pick(c, r, dist) {
-      if (mod(c, 5) === 0) return null;                 // cross aisle
-      if (mod(c, 6) === 3 && mod(r, 5) === 0)
-        return { obj: makeColumn(1.6, 0xb9bcc2), rad: 1.4 };
-      // A low apron nearest the track. Five metres of steel starting right at the
-      // barrier walls the circuit in; letting the stock rise as it goes back gives
-      // the eye somewhere to travel and keeps the far racking readable.
-      const roll = Math.random();
-      if (dist < 62) {
-        if (roll < 0.60) return { obj: makeStockStack(), rad: 4.2 };
-        if (roll < 0.82) return { obj: makeRacking(4, 2), rad: 4.8 };
-        if (roll < 0.90) return { obj: makeForklift(), rad: 2.4 };
-        return null;
-      }
-      if (roll < 0.86) return { obj: makeRacking(4, 3), rad: 4.8 };
-      if (roll < 0.95) return { obj: makeStockStack(), rad: 4.2 };
-      return { obj: makeForklift(), rad: 2.4 };
     }
   },
   rooftop: {
@@ -11835,59 +11755,6 @@ function makeStorageBay(w) {
   return g;
 }
 
-// ---- the warehouse wall ----
-// Clad, not glazed. A distribution shed takes its daylight from a strip up high,
-// where it clears the racking, and gives the rest of the wall over to doors.
-function makeCladBay(w) {
-  const g = new THREE.Group();
-  const trim = metal(0x8b9099);
-  // Clerestory at 5.6, deliberately above the 5.8 of the infield racking so the
-  // wall still reads as a wall from the far side of the lap.
-  const glass = new THREE.Mesh(PlaneG(w - 1.2, 1.05), glowMat(0xd6e4ee, 1.3));
-  glass.position.set(0, 5.95, 0.06); g.add(glass);
-  const head = new THREE.Mesh(BoxG(w, 0.22, 0.26), trim);
-  head.position.set(0, 6.6, 0.13); g.add(head);
-  const rail = new THREE.Mesh(BoxG(w, 0.22, 0.26), trim);
-  rail.position.set(0, 5.3, 0.13); g.add(rail);
-  const mid = new THREE.Mesh(BoxG(w, 0.18, 0.2), trim);
-  mid.position.set(0, 3.1, 0.1); g.add(mid);
-  // Bumper rail at chair height, which is the only part of this wall anything
-  // ever gets close to.
-  const kick = new THREE.Mesh(BoxG(w, 0.5, 0.34), lam(0x4a4d54));
-  kick.position.set(0, 0.42, 0.17); g.add(kick);
-  return g;
-}
-
-function makeDockBay(w) {
-  const g = new THREE.Group();
-  const shutter = new THREE.Mesh(BoxG(5.2, 4.6, 0.22), metal(0xc0c5cc));
-  shutter.position.set(0, 2.3, 0.11); g.add(shutter);
-  const housing = new THREE.Mesh(BoxG(5.8, 0.7, 0.42), metal(0x8b9099));
-  housing.position.set(0, 4.95, 0.21); g.add(housing);
-  for (const s of [-1, 1]) {
-    const bump = new THREE.Mesh(BoxG(0.45, 1.1, 0.5), lam(0x2b2e36));
-    bump.position.set(s * 3.0, 0.55, 0.25); g.add(bump);
-  }
-  const num = new THREE.Mesh(PlaneG(1.6, 0.55), glowMat(0xffb03a, 1.9));
-  num.position.set(0, 5.7, 0.08); g.add(num);
-  return g;
-}
-
-// The office that watches the doors. Flush to the wall, because anything with a
-// balcony on it would break the stand-off limit and become something you can hit.
-function makeDockOffice(w) {
-  const g = new THREE.Group();
-  const skin = new THREE.Mesh(BoxG(w, 3.4, 0.35), lam(0xd8d3c6));
-  skin.position.set(0, 4.6, 0.17); g.add(skin);
-  const band = new THREE.Mesh(PlaneG(w - 3, 1.5), glowMat(0xfff0c8, 1.75));
-  band.position.set(0, 5.0, 0.36); g.add(band);
-  const stair = new THREE.Mesh(BoxG(1.3, 2.9, 0.5), metal(0x8b9099));
-  stair.position.set(w / 2 - 1.6, 1.45, 0.25); g.add(stair);
-  const door = new THREE.Mesh(BoxG(1.5, 2.6, 0.18), metal(0x8b9099));
-  door.position.set(-w / 2 + 2.2, 1.3, 0.28); g.add(door);
-  return g;
-}
-
 // One entry per map that dresses its wall. `pick` returns a bay for position i
 // along a run, or null to leave the wall bare.
 const PERIMETER = {
@@ -11902,17 +11769,6 @@ const PERIMETER = {
       if (mod(i, 9) === 4) return makeDoorBay(w);
       if (mod(i, 13) === 9) return makeStorageBay(w);
       return makeGlazingBay(w);
-    }
-  },
-  warehouse: {
-    pick(i, w, faceIdx) {
-      // One dock office per long wall, over the middle of a run of doors.
-      if ((faceIdx === 0 || faceIdx === 1) && i === 7) return makeDockOffice(w);
-      // Docks are dense on a real shed, and they are the thing that says
-      // warehouse from across the map. Every fourth bay.
-      if (mod(i, 4) === 2) return makeDockBay(w);
-      if (mod(i, 15) === 11) return makeDoorBay(w, { frame: 0xa8adb5, steel: true });
-      return makeCladBay(w);
     }
   }
 };
@@ -12061,9 +11917,7 @@ function buildInfield(mapKey, batcher) {
 
     let put;
     if (key === best) put = CFG.landmark();
-    // Phones get half the floor. How it is halved is per map: a checkerboard is
-    // fine for desks and would saw the warehouse racking into stubs, so that one
-    // drops whole rows and keeps its runs continuous.
+    // Phones get half the floor. How it is halved is per map.
     else if (thin && CFG.thin(c, r)) continue;
     else put = CFG.pick(c, r, depth.get(key) || 0);
     if (!put || !put.obj) continue;
@@ -12081,7 +11935,7 @@ function buildInfield(mapKey, batcher) {
 // One floor of a building, laid out as a ring you race round: ten areas joined by
 // wide openings, two of them big open desk floors. Nothing here runs on any other
 // map: ROOMS is null unless buildScene was asked for a map with `rooms: true`.
-// The Startup is the other one (see buildLoft).
+// The Startup (see buildLoft) and the Warehouse (see buildShed) are the others.
 //
 // Travel is towards -x along the south side, north up the west side, back along
 // the north and down the east. The windows are always on the outside of the ring.
@@ -12125,11 +11979,24 @@ const LOFT_DOORS = [
   ['game', 'hall', 'z', -46, 66, 88, 6.5], ['hall', 'loop', 'x', 42, 3.5, 25.5, 6.5], ['loop', 'lab', 'z', 36, -22, 0.5, 6.2], ['lab', 'nap', 'z', 80, 45, 66, 5.6],
   ['nap', 'garage', 'x', -36, 110, 133, 5.6], ['garage', 'front', 'z', 100, -114.5, -93, 6.5]
 ];
+// The Warehouse is a shed: four halls as big as it goes, and one low one under a mezzanine.
+const SHED_PLAN = {
+  dock: { x0: -60, x1: 226, z0: -146, z1: -76, h: 17, win: '' },
+  bay: { x0: 10, x1: 226, z0: -76, z1: 136, h: 30, win: '' },
+  belt: { x0: -100, x1: 10, z0: -76, z1: 136, h: 22, win: '' },
+  ret: { x0: -232, x1: -100, z0: -76, z1: 136, h: 27, win: '' },
+  pack: { x0: -232, x1: -60, z0: -146, z1: -76, h: 8.6, win: '' }
+};
+const SHED_DOORS = [
+  ['dock', 'bay', 'x', -76, 186, 207, 12], ['bay', 'belt', 'z', 10, -47, -25, 12], ['belt', 'ret', 'z', -100, 85, 111, 12],
+  ['ret', 'pack', 'x', -76, -210, -189.5, 7], ['pack', 'dock', 'z', -60, -122.5, -101.5, 7]
+];
 // `open` are the big desk floors, `plain` the areas whose bends carry no arrows, and
 // `city` where the windows are on each side and which way they look.
 const BUILDINGS = {
   office: { plan: OFFICE_PLAN, doors: OFFICE_DOORS, open: { desk: 1, sales: 1 }, plain: ['rec', 'cor', 'kit'], city: [['S', -20, -131, 0], ['W', -262, -40, Math.PI / 2], ['N', -20, 124, Math.PI], ['E', 236, -30, -Math.PI / 2]] },
-  startup: { plan: LOFT_PLAN, doors: LOFT_DOORS, open: { eng: 1, loop: 1 }, plain: [], night: true, city: [['S', 5, -126, 0], ['W', -170, 0, Math.PI / 2], ['E', 180, -30, -Math.PI / 2]] }
+  warehouse: { plan: SHED_PLAN, doors: SHED_DOORS, open: { dock: 1, bay: 1, belt: 1, ret: 1 }, plain: [], city: [], clearDoors: true, nearFirst: true, furnish: buildShed },
+  startup: { plan: LOFT_PLAN, doors: LOFT_DOORS, open: { eng: 1, loop: 1 }, plain: [], night: true, furnish: buildLoft, city: [['S', 5, -126, 0], ['W', -170, 0, Math.PI / 2], ['E', 180, -30, -Math.PI / 2]] }
 };
 // The building being raced in. Set by enterBuilding, before anything asks which room it is in.
 let PLAN, AREAS, DOORS, OPEN_PLAN;
@@ -12179,6 +12046,34 @@ function roomCollide(r, abil) {
       if (r.isPlayer) { Sound.crash(); camKick = 0.05; crowdFlinch(r.pos.x, r.pos.z); Haptics.crash(0.7); }
     }
   }
+}
+// A rival knocked round the back of a rack would steer at the lane straight through it for
+// the rest of the race. After a few seconds without reaching a waypoint, it heads for the
+// nearest bit of the lane it can see from where it is, never further on than it had got to.
+function roomWayBack(r, dt) {
+  const ai = r.ai;
+  if (ai.wayWp !== r.nextWp) { ai.wayWp = r.nextWp; ai.wayT = 0; ai.wayTo = null; return null; }
+  ai.wayT += dt;
+  if (ai.wayT < 2.5) return null;
+  if ((ai.wayLook = (ai.wayLook || 0) - dt) <= 0) {
+    ai.wayLook = 0.4; ai.wayTo = null; let bd = 1e9;
+    const on = waypoints[(r.nextWp + ai.look) % WP_COUNT]; if (!ROOMS.walls.some(b => wallBetween(b, r.pos, on, 0.6))) return null;   // nothing in the way: carry on
+    for (let k = 1; k > -30; k--) {
+      const w = waypoints[(r.nextWp + k + WP_COUNT) % WP_COUNT], d = Math.hypot(w.x - r.pos.x, w.z - r.pos.z) - (k > -1 ? 6 : 0);
+      if (d < bd && d < 90 && !ROOMS.walls.some(b => wallBetween(b, r.pos, w, 1.2))) { bd = d; ai.wayTo = w; }
+    }
+  }
+  return ai.wayTo;
+}
+// Does the straight line from p to q pass within `pad` of this wall?
+function wallBetween(b, p, q, pad) {
+  let t0 = 0, t1 = 1;
+  for (const [o, d, lo, hi] of [[p.x, q.x - p.x, b.x0 - pad, b.x1 + pad], [p.z, q.z - p.z, b.z0 - pad, b.z1 + pad]]) {
+    if (Math.abs(d) < 1e-6) { if (o <= lo || o >= hi) return false; continue; }
+    const u = (lo - o) / d, v = (hi - o) / d;
+    t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+  }
+  return t0 < t1;
 }
 // Keep the chase camera on your side of a wall: walk the line from the chair to
 // the lens and stop short of the first wall in the way.
@@ -12300,6 +12195,38 @@ function brickPaint(recipe, mortar) {
     m.customProgramCacheKey = () => 'brickPaint'; return m;
   });
 }
+// Ribbed steel sheet over a painted block base, in world space like the brick, so a
+// wall 30 high has the same ribs as one 8 high.
+function cladPaint(recipe) {
+  return _sharedMat('cladPaint' + recipe, () => {
+    const m = new THREE.MeshLambertMaterial({ color: palStep(recipe), map: _roomTex('cladRibs', 128, 128, (g, w, h) => {
+      for (let k = 0; k < 4; k++) { const l = g.createLinearGradient(k * 32, 0, k * 32 + 32, 0); for (const [t, v] of [[0, 206], [0.12, 255], [0.5, 250], [0.62, 214], [0.7, 196], [0.94, 206], [1, 206]]) l.addColorStop(t, `rgb(${v},${v},${v})`); g.fillStyle = l; g.fillRect(k * 32, 0, 32, h); }
+      g.fillStyle = 'rgba(60,54,48,0.28)'; g.fillRect(0, 0, w, 2);
+    }) });
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = 'varying float vCladY;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        { vec4 cW = vec4(transformed, 1.0); vec3 cN = objectNormal;
+          #ifdef USE_INSTANCING
+            cW = instanceMatrix * cW; cN = mat3(instanceMatrix) * cN;
+          #endif
+          cW = modelMatrix * cW; cN = abs(mat3(modelMatrix) * cN);
+          vUv = (cN.x > cN.z ? cW.zy : cW.xy) / vec2(5.2, 7.4); vCladY = cW.y; }`);
+      sh.fragmentShader = 'varying float vCladY;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+        { float base = 1.0 - step(3.4, vCladY); vec4 rib = texture2D(map, vUv);
+          diffuseColor.rgb *= mix(rib.rgb, vec3(0.60, 0.59, 0.60), base) * (1.0 - 0.4 * smoothstep(3.25, 3.4, vCladY) * (1.0 - step(3.4, vCladY)));
+          diffuseColor.rgb *= mix(0.74, 1.0, smoothstep(0.0, 2.6, vCladY)) * mix(1.0, 0.8, smoothstep(9.0, 26.0, vCladY)); }`);
+    };
+    m.customProgramCacheKey = () => 'cladPaint'; return m;
+  });
+}
+// The underside of a big shed roof: decking, purlins, and one long rooflight to a tile.
+const shedRoofTex = () => _roomTex('shedRoof', 512, 512, (g, n) => {
+  g.fillStyle = hexCss(palStep('stone-22')); g.fillRect(0, 0, n, n);
+  for (let k = 0; k < 64; k++) { g.fillStyle = k % 2 ? 'rgba(40,36,34,0.12)' : 'rgba(255,250,240,0.05)'; g.fillRect(0, k * 8, n, 4); }
+  const l = g.createLinearGradient(196, 0, 316, 0); for (const [t, c] of [[0, 'rgba(255,240,214,0)'], [0.16, 'rgba(255,240,214,0.35)'], [0.18, '#fff3dd'], [0.5, '#fffaf0'], [0.82, '#fff3dd'], [0.84, 'rgba(255,240,214,0.35)'], [1, 'rgba(255,240,214,0)']]) l.addColorStop(t, c);
+  g.fillStyle = l; g.fillRect(196, 0, 120, n);
+  for (let k = 0; k < 4; k++) { g.fillStyle = 'rgba(58,52,48,0.55)'; g.fillRect(0, k * 128, n, 9); }
+});
 // Poured terrazzo in big slabs: palette chips, a thin brass joint.
 const terrazzoTex = () => _roomTex('terrazzo', 1024, 1024, (g, n, _, R) => {
   _paintField(g, n, n, palStep('oat-6'), _fbm(256, [[4, 1], [16, 0.6]], 'terrazzo'), 256, 0.05);
@@ -12946,10 +12873,123 @@ function makeBigFan() {
   g.userData.radius = 2.8; return g;
 }
 
+// ---- the Warehouse: props ----
+// Everything here that can be is the one white material with a colour per piece, so a
+// whole rack of chairs is a draw call or two however many colours it holds.
+const _ink = c => ({ mat: lam(0xffffff), color: c });
+const tbox = (w, h, d, c) => { const m = part.box(w, h, d, lam(0xffffff)); m.userData.tint = _ink(c); return m; };
+const tflat = (w, h, d, c) => { const m = part.flat(w, h, d, lam(0xffffff)); m.userData.tint = _ink(c); m.userData.flat = true; return m; };
+// A chair as stock: a handful of blocks, meant to be seen by the hundred.
+function makeStockChair(col, plain) {
+  const g = new THREE.Group(), b = plain ? tflat : tbox, c = plain === 'heap' ? tbox : b;   // on the heap you see them close
+  _at(g, c(1.34, 0.34, 1.3, col), 0, 1.3, 0.05); _at(g, c(1.16, 1.5, 0.28, col), 0, 2.5, -0.62).rotation.x = -0.12;
+  _at(g, c(0.2, 0.9, 0.18, PAL.graphite), 0, 1.6, -0.68); _at(g, b(0.22, 0.8, 0.22, PAL.steel), 0, 0.72, 0);
+  for (const a of plain ? [0.4, 1.97] : [0.2, 1.25, 2.3]) _at(g, b(1.24, 0.18, 0.2, PAL.graphite), 0, 0.24, 0, a);
+  if (!plain) { _at(g, b(0.74, 0.44, 0.24, col), 0, 3.5, -0.76); for (const s of [-1, 1]) _at(g, b(0.18, 0.16, 0.8, PAL.graphite), s * 0.74, 1.95, 0.0); }
+  g.userData.radius = 1; return g;
+}
+const STOCK_HUES = ['terracotta', 'denim', 'honey', 'sage', 'burgundy', 'oat'];
+// Pallet racking up into the roof, running along x. `hue` is the colour its chairs come
+// in; `far` racks hold cartons only.
+const RACK_BAY = 4.2, RACK_LEVEL = 3.7;
+function makeChairRack(bays, levels, hue, seed, far) {
+  const g = new THREE.Group(), L = bays * RACK_BAY, H = levels * RACK_LEVEL, D = 3, R = _srng('rack' + seed), cb = cardboard();
+  for (let i = 0; i <= bays; i++) for (const s of [-1, 1]) _at(g, tbox(0.26, H + 0.9, 0.26, PAL.navy), i * RACK_BAY - L / 2, (H + 0.9) / 2, s * D / 2);
+  for (let l = 1; l <= levels; l++) for (const s of [-1, 1]) _at(g, tbox(L, 0.32, 0.18, PAL.signal), 0, l * RACK_LEVEL - 0.1, s * D / 2);
+  if (!far) for (const s of [-1, 1]) _at(g, tbox(0.5, 1.5, D + 0.7, PAL.safety), s * (L / 2 + 0.3), 0.75, 0);
+  for (let l = 0; l < levels; l++) for (let i = 0; i < bays; i++) {
+    const x = (i + 0.5) * RACK_BAY - L / 2, y = l * RACK_LEVEL + (l ? 0.1 : 0), q = R(); if (q < 0.07) continue;
+    if (!far && l < 3) _at(g, tflat(3.5, 0.2, 2.6, PAL.camel), x, y + 0.1, 0);
+    if (!far && q < 0.56) for (const s of [-1, 1]) { const c = makeStockChair(R() < 0.86 ? hue : PAL.oat, l > 1); _at(g, c, x + s * 0.92, y + 0.2, 0.1, (R() - 0.5) * 0.5 + (R() < 0.5 ? 0 : Math.PI)); }
+    else if (q < 0.8 && !far) for (const s of [-1, 1]) { const h = R() < 0.6 ? 2.7 : 1.8; _at(g, part.box(1.66, h, 2.3, cb), x + s * 0.87, y + 0.2 + h / 2, 0); }
+    else { const h = 2 + R() * 0.8; _at(g, part.box(3.2, h, 2.4, cb), x, y + 0.2 + h / 2, 0); _at(g, tflat(0.5, h + 0.02, 2.44, hue), x, y + 0.2 + h / 2, 0); }
+  }
+  g.traverse(m => { if (m.userData.flat) m.userData.quiet = true; });   // the steel and cartons cast enough shadow for the lot
+  g.userData.radius = L / 2; return g;
+}
+// Four chairs on a pallet, strapped and waiting for a lorry.
+function makeChairPallet(k) {
+  const g = new THREE.Group(), hue = PAL[STOCK_HUES[mod(k, 6)]];
+  _at(g, tbox(4, 0.34, 3.6, PAL.camel), 0, 0.18, 0);
+  k = mod(k, 6); if (k % 3 === 2) { for (const x of [-1, 1]) for (const z of [-0.9, 0.9]) _at(g, part.box(1.8, 2.3, 1.7, cardboard()), x * 0.95, 1.5, z); _at(g, part.box(2.2, 1.7, 1.9, cardboard()), 0.2, 3.5, 0, 0.2); }
+  else for (const x of [-1, 1]) for (const z of [-0.85, 0.85]) _at(g, makeStockChair(hue), x * 0.98, 0.35, z, (z > 0 ? 0 : Math.PI) + Math.sin(k * 7 + x * 3 + z * 5) * 0.6);
+  for (const x of [-0.95, 0.95]) _at(g, tbox(0.14, 0.12, 3.5, PAL.safety), x, k % 3 === 2 ? 2.7 : 2.2, 0);
+  g.userData.radius = 2.4; return g;
+}
+// A stock chair eleven people tall. Faces +z.
+function makeGiantChair() {
+  const g = new THREE.Group(), red = felt(PAL.terracotta), m = lam(PAL.graphite), st = metal(PAL.steel);
+  _at(g, part.cyl(8.6, 9, 0.9, lam(PAL.paper), 32), 0, 0.45, 0); _at(g, part.cyl(9.1, 9.1, 0.3, lam(PAL.safety), 32), 0, 0.15, 0);
+  for (let k = 0; k < 5; k++) { const a = k * Math.PI * 0.4, l = part.box(0.95, 0.8, 5.6, m); _at(g, l, Math.sin(a) * 2.9, 2.6, Math.cos(a) * 2.9, a); const w = part.cyl(0.9, 0.9, 0.9, lam(PAL.soot), 20); w.rotation.z = Math.PI / 2; const h = new THREE.Group(); _at(h, w, 0, 0, 0); _at(g, h, Math.sin(a) * 5.4, 1.8, Math.cos(a) * 5.4, a); }
+  _at(g, part.cyl(0.75, 0.95, 4.4, st), 0, 5, 0); _at(g, part.box(4.6, 0.7, 4.2, m), 0, 7.2, 0);
+  _at(g, part.box(9.4, 1.9, 8.8, red), 0, 8.4, 0.2); const b = part.box(8.6, 10.2, 1.7, red); _at(g, b, 0, 15.2, -4.5); b.rotation.x = -0.1; _at(g, part.box(1.5, 6, 0.8, m), 0, 9.8, -5).rotation.x = -0.1;
+  const p = part.box(6.2, 2.4, 1.6, red); _at(g, p, 0, 21.6, -5.2); p.rotation.x = -0.1;
+  for (const s of [-1, 1]) { _at(g, part.box(0.8, 3.4, 1.4, m), s * 5.1, 9.6, 0); _at(g, part.box(1.5, 0.9, 6.2, m), s * 5.1, 11.5, 0.4); }
+  g.userData.radius = 9; return g;
+}
+// Chairs people sent back, in a heap. Only the outside is chairs.
+function makeChairHeap(r, h, seed) {
+  const g = new THREE.Group(), R = _srng('heap' + seed), n = Math.round(r * (r + h) * 0.42), at = (t, k) => r * (1 - t) * k;
+  _at(g, new THREE.Mesh(CylG(r * 0.1, r * 0.86, h * 0.9, 20), lam(PAL.charcoal)), 0, h * 0.45, 0);
+  for (let k = 0; k < n; k++) {
+    const t = 1 - Math.sqrt(1 - k / n * 0.99), a = k * 2.39996, d = at(t, 0.94) + (R() - 0.5) * 1.4, c = makeStockChair(PAL[STOCK_HUES[Math.floor(R() * 6)]], 'heap');
+    c.scale.setScalar(1.12); c.position.set(Math.sin(a) * d, t * h + R() * 0.7 - 0.5, Math.cos(a) * d); c.rotation.set((R() - 0.5) * 3.4, R() * 6.28, (R() - 0.5) * 3.4); g.add(c);
+  }
+  g.userData.radius = r; return g;
+}
+// One length of the assembly line, along x. `stage` 0 to 1: from a bare base to a chair.
+function makeAssemblyLine(len, stage, seed) {
+  const g = new THREE.Group(), R = _srng('line' + seed), n = Math.floor(len / 2.6);
+  _at(g, tbox(len, 0.34, 2.3, PAL.graphite), 0, 1.25, 0); _at(g, tflat(len, 0.06, 1.9, PAL.soot), 0, 1.45, 0); for (const s of [-1, 1]) _at(g, tbox(len, 0.26, 0.2, PAL.safety), 0, 1.5, s * 1.1);
+  for (const x of [-len / 2 + 0.6, len / 2 - 0.6]) _at(g, tbox(0.4, 1.1, 1.8, PAL.steel), x, 0.55, 0);
+  for (let k = 0; k < n; k++) { const x = (k + 0.5) * len / n - len / 2, c = new THREE.Group(), s = stage + (k / n - 0.5) * 0.2, hue = PAL[STOCK_HUES[seed % 3]];
+    for (const a of [0.4, 1.97]) _at(c, tbox(1.6, 0.2, 0.24, PAL.graphite), 0, 0.2, 0, a); if (s > 0.2) _at(c, tbox(0.24, 0.8, 0.24, PAL.steel), 0, 0.7, 0); if (s > 0.45) _at(c, tbox(1.5, 0.32, 1.4, hue), 0, 1.28, 0); if (s > 0.7) _at(c, tbox(1.36, 1.5, 0.28, hue), 0, 2.36, -0.62);
+    _at(g, c, x, 1.48, 0, R() * 0.5); }
+  _at(g, tbox(0.3, 4.6, 0.3, PAL.steel), -len / 2 + 0.5, 2.3, -1.6); _at(g, tbox(len - 1, 0.3, 0.3, PAL.steel), 0, 4.6, -1.6); _at(g, part.flat(len - 2, 0.12, 0.4, glowMat(0xffe6c4, 1.6)), 0, 4.38, -1.5); _at(g, tbox(0.3, 4.6, 0.3, PAL.steel), len / 2 - 0.5, 2.3, -1.6);
+  g.userData.radius = len / 2; return g;
+}
+// A lorry backed up to an open dock door, seen from inside. Origin on the wall, faces +z.
+function makeDockTruck(k) {
+  const g = new THREE.Group(), w = 7, h = 6.6, L = 13, skin = lam(PAL.oat);
+  for (const s of [-1, 1]) { _at(g, part.box(0.9, h + 0.9, 1, lam(PAL.soot)), s * (w / 2 + 0.45), h / 2 + 0.3, 0.3); _at(g, part.box(0.3, h, L, skin), s * w / 2, h / 2, -L / 2); _at(g, part.flat(0.5, 2.2, 0.1, lam(PAL.safety)), s * (w / 2 + 0.45), 1.2, 0.84); }
+  _at(g, part.box(w + 2.7, 1.3, 1.1, lam(PAL.soot)), 0, h + 0.7, 0.3); _at(g, part.box(w, 0.3, L, skin), 0, h, -L / 2); _at(g, part.box(w, 0.24, L + 1.6, wood(PAL.camel)), 0, 0.1, -L / 2 + 0.8); _at(g, part.box(w, h, 0.3, skin), 0, h / 2, -L);
+  _at(g, part.flat(0.5, 0.12, L - 3, glowMat(0xffe6c4, 1.8)), 0, h - 0.25, -L / 2);
+  for (let r = 0; r < 3 + k % 2; r++) for (const s of [-1, 1]) { const c = makeChairPallet(k + r); c.scale.setScalar(0.8); _at(g, c, s * 1.66, 0.2, -L + 2 + r * 3.1, 0); }
+  g.userData.radius = 5; return g;
+}
+// Round high-bay lamp, hung from its own origin.
+function makeHighBay(drop) {
+  const g = new THREE.Group(); _at(g, part.rod(0.06, drop, lam(PAL.graphite)), 0, -drop / 2, 0);
+  _at(g, part.cyl(0.5, 0.7, 0.9, lam(PAL.graphite)), 0, -drop, 0); _at(g, part.cyl(0.8, 1.7, 0.9, lam(PAL.stone)), 0, -drop - 0.8, 0); _at(g, new THREE.Mesh(CylG(1.5, 1.5, 0.12, 16), glowMat(0xffe9c8, 2.2)), 0, -drop - 1.28, 0);
+  g.userData.radius = 1.7; return g;
+}
+// Rollers at bench height with cartons on them, along x.
+function makeRollerRun(len, seed) {
+  const g = new THREE.Group(), R = _srng('roll' + seed), n = Math.round(len / 0.7);
+  for (const s of [-1, 1]) { _at(g, tbox(len, 0.34, 0.18, PAL.signal), 0, 1.3, s * 1.05); for (const x of [-len / 2 + 0.5, len / 2 - 0.5]) _at(g, tbox(0.24, 1.2, 0.24, PAL.graphite), x, 0.6, s * 1.0); }
+  for (let k = 0; k < n; k++) { const c = new THREE.Mesh(CylG(0.17, 0.17, 1.9, 8), metal(PAL.steel)); c.rotation.x = Math.PI / 2; _at(g, c, (k + 0.5) * len / n - len / 2, 1.32, 0); }
+  for (let x = -len / 2 + 1.4; x < len / 2 - 1; x += 2.6) if (R() < 0.75) { const h = 1.2 + R() * 1.2; _at(g, part.box(1.8, h, 1.6, cardboard()), x, 1.5 + h / 2, 0, (R() - 0.5) * 0.3); }
+  g.userData.radius = len / 2; return g;
+}
+// Bubble wrap by the mile, on a stand.
+function makeWrapStand() {
+  const g = new THREE.Group(); for (const s of [-1, 1]) { _at(g, tbox(0.3, 3.4, 0.3, PAL.graphite), s * 2.2, 1.7, 0); _at(g, tbox(0.4, 0.26, 2.4, PAL.graphite), s * 2.2, 0.13, 0); }
+  for (const [y, r, c] of [[1.3, 1.05, PAL.sky], [3.2, 0.75, PAL.camel]]) { const m = part.cyl(r, r, 3.9, lam(c), 18); m.rotation.z = Math.PI / 2; _at(g, m, 0, y, 0); }
+  g.userData.radius = 2.3; return g;
+}
+// The sign over an aisle: a number, and what is kept there.
+function makeAisleSign(no, what) {
+  const g = new THREE.Group();
+  for (const x of [-3.6, 3.6]) _at(g, part.rod(0.06, 9, lam(PAL.graphite)), x, 5.9, 0);
+  _at(g, part.box(9.4, 2.9, 0.34, lam(PAL.navy)), 0, 0, 0);
+  for (const s of [-1, 1]) _at(g, new THREE.Mesh(PlaneG(9, 2.5), printMat('aisle' + no, 512, 142, (x, w, h) => { x.fillStyle = hexCss(PAL.navy); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.safety); x.fillRect(0, 0, 130, h); _font(x, 104, 850); x.fillStyle = hexCss(PAL.navy); x.fillText(no, 65, h / 2 + 6, 112); x.fillStyle = hexCss(PAL.paper); _font(x, 74, 850); x.fillText(what, 322, h / 2 + 4, 350); })), 0, 0, s * 0.19, s > 0 ? 0 : Math.PI);
+  g.userData.radius = 4.7; return g;
+}
+
 function buildRooms(batcher, people) {
   const P = PLAN, W = ROOMS.walls;
   let CH = 'rm:rec';
-  const put = (o, x, y, z, ry, cast) => { o.position.set(x, y, z); o.rotation.y = ry || 0; if (cast !== undefined) o.traverse(m => { if (m.isMesh) { m.castShadow = !!cast && !m.material.transparent && !m.material.isMeshBasicMaterial; m.receiveShadow = !m.material.isMeshBasicMaterial; } }); batcher.add(o, CH); return o; };
+  const put = (o, x, y, z, ry, cast) => { o.position.set(x, y, z); o.rotation.y = ry || 0; if (cast !== undefined) o.traverse(m => { if (m.isMesh) { m.castShadow = !!cast && !m.userData.quiet && !m.material.transparent && !m.material.isMeshBasicMaterial; m.receiveShadow = !m.material.isMeshBasicMaterial; } }); batcher.add(o, CH); return o; };
   const block = (x0, x1, y0, y1, z0, z1, mat, soft) => { const m = (soft ? part.box : part.flat)(x1 - x0, y1 - y0, z1 - z0, mat); m.receiveShadow = true; m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); batcher.add(m, CH); return m; };
   const solid = (x0, x1, z0, z1, low) => W.push({ x0, x1, z0, z1, low: !!low });
   const T = 0.3, skirt = lam(PAL.graphite);
@@ -13110,8 +13150,8 @@ function buildRooms(batcher, people) {
     for (const s of [-1, 1]) { const [a, b] = at(s * 4.1, 0); put(makeBreakSofa(), a, 0, b, ry - s * E, true); ob(a, b, 1.6); } put(makeLowTable(), x, 0, z, ry + 0.3, true); ob(x, z, 1.2); claim(x, z, 6.4, 6.4);
   };
 
-  if (ROOMS.building.night) {
-    buildLoft({ people, put, block, solid, wall, portal, loose, slab, decal, lampAt, glazing, letters, seated, chair, ob, pt, free, claim, set, plant, lineLane, fillDesks, lounge, column, taken, E, T, go: k => { CH = 'rm:' + k; } });
+  if (ROOMS.building.furnish) {
+    ROOMS.building.furnish({ people, put, block, solid, wall, portal, loose, slab, decal, lampAt, glazing, letters, seated, chair, ob, pt, free, claim, set, plant, lineLane, fillDesks, lounge, column, taken, E, T, go: k => { CH = 'rm:' + k; }, at: c => { CH = c; } });
     buildRoomCity(batcher); return;
   }
 
@@ -13692,6 +13732,150 @@ function buildLoft(K) {
   }
 }
 
+// ---------- The Warehouse: five halls under one very high roof ----------
+// Loading dock > the high bay, up one aisle of chairs and down another > the assembly
+// hall > returns > packing, which is the only low ceiling on the lap.
+// `K` is what buildRooms already knows how to do.
+function buildShed(K) {
+  const { people, put, block, solid, wall, portal, loose, slab, decal, lampAt, ob, pt, free, claim, set, plant, lineLane, taken, E, T } = K, P = PLAN, lite = lowDetailWorld();
+  let CH = ''; const go = k => K.go(CH = k), at = (k, x, z) => { const a = AREAS[k]; K.at('rm:' + k + '#p' + Math.floor((x - a[0]) / 46) + '_' + Math.floor((z - a[2]) / 46)); };   // small patches, so only what is near is drawn in full
+  const steel = lam(PAL.graphite), frame = lam(PAL.stone), hz = lam(PAL.safety), blk = lam(PAL.soot);
+  // Walls: ribbed steel over a painted block base, a strip of daylight near the top, a column every bay.
+  const face = (k, sd, m, light) => {
+    const A = AREAS[k], h = P[k].h, ax = sd === 'N' || sd === 'S' ? 'x' : 'z', b = { N: A[3], S: A[2], W: A[0], E: A[1] }[sd], a0 = ax === 'x' ? A[0] : A[2], a1 = ax === 'x' ? A[1] : A[3], inn = sd === 'S' || sd === 'W' ? 1 : -1;
+    const bk = (u0, u1, y0, y1, d0, d1, mat, soft) => { const p = b + inn * d0, q = b + inn * d1, lo = Math.min(p, q), hi = Math.max(p, q); return ax === 'x' ? block(u0, u1, y0, y1, lo, hi, mat, soft) : block(lo, hi, y0, y1, u0, u1, mat, soft); };
+    const holes = DOORS.filter(d => (d[0] === k || d[1] === k) && d[2] === ax && d[3] === b).map(d => [d[4], d[5], d[6]]);
+    wall(ax, b, a0, a1, h, inn > 0 ? null : m, inn > 0 ? m : null, holes, { bare: true });
+    const clear = (u0, u1) => !holes.some(o => u1 > o[0] - 1 && u0 < o[1] + 1);
+    for (const [u, v, top] of holes) {
+      portal(ax, b, u, v, top, steel, 2.4); bk(u - 0.6, v + 0.6, top + 0.5, top + 2.1, T, 2, frame, true);     // the rolled-up door
+      for (const e of [u, v]) for (let j = 0; j < 5; j++) bk(e - 0.56, e + 0.56, j * 1.1, j * 1.1 + 0.55, T + 0.1, 1.28, hz);
+    }
+    const n = Math.round((a1 - a0) / 15), w = (a1 - a0) / n;
+    for (let j = 0; j <= n; j++) { const c = Math.max(a0 + 0.7, Math.min(a1 - 0.7, a0 + j * w)); if (clear(c - 0.6, c + 0.6)) { bk(c - 0.5, c + 0.5, 0, h, T, 1.3, frame, true); bk(c - 0.58, c + 0.58, 0, 1.8, T, 1.4, hz, true); } }
+    if (light) for (let j = 0; j < n; j++) bk(a0 + j * w + 1.4, a0 + (j + 1) * w - 1.4, h - 5.6, h - 3.2, T, T + 0.3, glowMat(0xf2e8d6, 1.15));
+  };
+  const lay = (k, tint, floor) => { const A = AREAS[k]; go(k); taken.length = 0; slab(A[0], A[1], A[2], A[3], 0.012, surfaceTexture('concrete', floor), 12, 'concrete', true); slab(A[0], A[1], A[2], A[3], P[k].h, shedRoofTex(), 30, tint); };
+  const truss = (k, step) => { const A = AREAS[k], n = Math.round((A[1] - A[0]) / step), w = (A[1] - A[0]) / n; for (let j = 0; j < n; j++) { const t = makeTruss(A[3] - A[2] - 1); t.scale.set(1, 1.5, 1.5); put(t, A[0] + (j + 0.5) * w, P[k].h - 3, (A[2] + A[3]) / 2, E); } };
+  // Lamps along the lane, each with its pool on the floor.
+  const bays = (k, every, drop) => { for (let i = 0; i < WP_COUNT; i += every) { const w = waypoints[i]; if (wpArea(i) !== k) continue; at(k, w.x, w.z); put(makeHighBay(drop), w.x, P[k].h, w.z); decal(w.x, w.z, 27, 27, poolGlow(0xffd9a4, 0.34), 0.07); lampAt(w.x, Math.min(12, P[k].h - drop - 2), w.z, 0.6, 46); } go(k); };
+  const sun = (x, z, w, d, ry) => decal(x, z, w, d, _sharedMat('shedSun', () => new THREE.MeshBasicMaterial({ map: sunTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, color: new THREE.Color(0xffdcae).multiplyScalar(0.34) })), 0.065, ry || 0);
+  // Stencilled straight on the steel.
+  const paint = (txt, w, h, col, x, y, z, ry, flip) => {
+    const m = _sharedMat('shedInk' + txt, () => new THREE.MeshLambertMaterial({ transparent: true, map: printTex('shed' + txt, 1024, Math.max(64, Math.round(1024 * h / w)), (g, W, H) => { g.fillStyle = hexCss(col); _font(g, H * 0.86, 850); g.fillText(txt, W / 2, H * 0.55, W * 0.97); }) }));
+    const p = new THREE.Mesh(PlaneG(1, 1), m); p.scale.set(w, h, 1); if (flip) p.rotation.z = Math.PI; put(p, x, y, z, ry);
+  };
+  const line = (x0, x1, z0, z1) => decal((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, _sharedMat('bayLine', () => new THREE.MeshLambertMaterial({ color: PAL.honey })), 0.03);
+  const low = (o, x, z, ry, r) => { put(o, x, 0, z, ry, true); ob(x, z, r); claim(x, z, r + 0.4, r + 0.4); contactSpots.push({ x, z, r: r * 1.3 }); };
+  const tryLow = (make, x, z, ry, r, gap) => free(x, z, r, r, gap || 2.4) && (low(make(), x, z, ry, r), true);
+
+  // ===== the loading dock =====
+  {
+    const k = 'dock', h = P.dock.h, m = cladPaint('stone+10');
+    lay(k, [0.86, 0.83, 0.78], palStep('stone-16'));
+    face(k, 'N', m); face(k, 'E', m, true); face(k, 'W', m);
+    // the long wall is all doors: lorries backed in, shutters down, and one that cannot be found
+    { const [x0, x1, z0] = AREAS.dock, n = 14, w = (x1 - x0) / n, holes = [], open = j => j % 3 !== 1;
+      for (let j = 0; j < n; j++) { const c = x0 + (j + 0.5) * w; if (open(j)) holes.push([c - 3.5, c + 3.5, 6.6]); }
+      wall('x', z0, x0, x1, h, null, m, holes, { bare: true });
+      for (let j = 0; j < n; j++) { const c = x0 + (j + 0.5) * w; at(k, c, z0); if (open(j)) { put(makeDockTruck(j), c, 0, z0 + T, 0); solid(c - 3.6, c + 3.6, z0 - 4, z0 + 0.3); } else put(makeShutterDoor(6.8), c, 0, z0 + T + 0.1, 0, true);
+        paint(j === 10 ? '404' : String(j + 1), j === 10 ? 4.6 : 3, 2.4, PAL.navy, c, 9.8, z0 + T + 0.08, 0); if (j === 10) paint('DOCK NOT FOUND', 7.4, 0.9, PAL.navy, c, 7.9, z0 + T + 0.08, 0);
+        for (const s of [-1, 1]) line(c + s * 4.6 - 0.15, c + s * 4.6 + 0.15, z0 + 1, z0 + 14); block(x0 + j * w - 0.5, x0 + j * w + 0.5, 0, h, z0 + T, z0 + 1.4, frame, true); block(x0 + j * w + 1.4, x0 + (j + 1) * w - 1.4, h - 4, h - 2, z0 + T, z0 + T + 0.3, glowMat(0xf2e8d6, 1.15)); }
+      go(k); }
+    // what you see from the grid
+    { const g = new THREE.Group(); _at(g, part.box(26, 9, 0.5, lam(PAL.navy)), 0, 0, 0); _at(g, new THREE.Mesh(PlaneG(25, 8), printMat('shedDays', 1024, 328, (c, w, hh) => { c.fillStyle = hexCss(PAL.navy); c.fillRect(0, 0, w, hh); c.fillStyle = hexCss(PAL.paper); c.beginPath(); c.roundRect(700, 30, 290, 268, 20); c.fill(); _font(c, 270, 850); c.fillStyle = hexCss(PAL.brick); c.fillText('0', 845, 178); _font(c, 76, 850); c.fillStyle = hexCss(PAL.paper); ['DAYS SINCE', 'THE LAST', 'CHAIR CHASE'].forEach((t, j) => c.fillText(t, 350, 76 + j * 90, 640)); })), 0, 0, 0.27);
+      put(g, AREAS.dock[1] - 1.5, 9.6, -116, -E); }
+    paint('OUTBOUND, EVENTUALLY', 58, 4.4, PAL.navy, 70, 11.6, -76 - 1.5, Math.PI);
+    for (let z = -135; z < -80; z += 9.6) for (let x = -52; x < 220; x += 7.2) if (Math.abs(x - 197) > 14 && free(x, z, 2.6, 2.4, 3.6)) { const q = Math.abs(Math.round(x * 3 + z)) % 9; if (q > 6) continue; at(k, x, z); if (q === 5) low(makeForklift(), x, z, x, 2.2); else { set(makeChairPallet(q + Math.round(x)), x, z, (q - 3) * 0.05, 2, 1.8); if (q === 1) people.push([x + 3.4, z + 0.6, -E, 'stand']); } }
+    go(k); lineLane(k, 3.5, [[() => makeRollerRun(6, 1), 6], [() => makePallet(), 2, 0], [() => makeCrateStack(), 3], [() => makePallet(), 2, 0.4]], 4, true);
+    truss(k, 24); bays(k, 11, 3); for (const x of [-30, 14, 62, 108, 150, 206]) sun(x, -102 - (x % 3) * 6, 15, 20);
+  }
+  // ===== the high bay =====
+  {
+    const k = 'bay', h = P.bay.h, m = cladPaint('cork+18');
+    lay(k, [0.9, 0.85, 0.78], palStep('stone-14'));
+    face(k, 'N', m, true); face(k, 'E', m, true); face(k, 'S', m); face(k, 'W', m);
+    paint('SIT. STAY. SHIP.', 92, 9, PAL.paper, 146, 19, AREAS.bay[3] - 1.5, Math.PI); paint('MIND YOUR HEADRESTS', 60, 4.6, PAL.paper, 118, 20, -76 + 1.5, 0);
+    // the display model, straight ahead at the end of the first aisle
+    set(makeGiantChair(), 187, 120, Math.PI, 8, 8, false); claim(187, 118, 13, 14); people.push([176, 112, 0.9, 'selfie'], [199, 113, -0.8, 'selfie'], [181, 108.6, 0.4, 'cheer'], [194, 108.8, -0.5, 'stand']);
+    { const b = makeHangingSign('DO NOT SIT'); b.scale.setScalar(2); put(b, 187, 5.4 + 4, 109.6, 0); for (const s of [-1, 1]) block(187 + s * 4 - 0.16, 187 + s * 4 + 0.16, 0, 9.6, 109.45, 109.75, steel); solid(182.8, 191.2, 109.4, 109.8, true); }
+    // inside the hairpin is open floor: a rack end there catches everybody who cuts the corner
+    for (const [x, z, q] of [[138, 70, 0], [147, 66, 3], [156, 71, 1], [143, 60, 4], [152, 59, 6]]) if (free(x, z, 2.2, 2.2, 7)) low(makeChairPallet(q), x, z, q * 0.4, 2.1); taken.push([122, 172, 56, 99]);
+    // racks stand along z, so you look down the aisles; whatever the lane needs is left out
+    const [x0, x1, z0, z1] = AREAS.bay; let j = 0;
+    for (let x = x0 + 9; x < x1 - 4; x += 13) { const col = Math.round((x - x0) / 13), hue = PAL[STOCK_HUES[col % 6]];
+      for (let z = z0 + 11; z < z1 - 8; z += (j++ % 2 ? 23 : 18.4)) {
+        const d = pt(x, z), want = z > 100 ? 2 : 4; let done = false;
+        for (const [n, dz] of [[want, 0], [2, -4.2], [2, 4.2], [1, -6.3], [1, 6.3]]) { const hl = n * RACK_BAY / 2 + 0.6; if (done && n >= want || !free(x, z + dz, 1.9, hl, 3.1)) continue; at(k, x, z);
+          if (d > 46 && (lite || (col + j) % 3 === 0)) { done = true; break; }
+          put(makeChairRack(n, 6, hue, (col * 7 + j) % 12, d > 34), x, 0, z + dz, E, true); solid(x - 1.6, x + 1.6, z + dz - hl, z + dz + hl); claim(x, z + dz, 1.7, hl + 0.2); contactSpots.push({ x, z: z + dz, r: hl }); if (n === want) break; }
+      } }
+    go(k);
+    lineLane(k, 2.2, [[() => makePallet(), 2, 0], [() => makeCrateStack(), 2.6]], 5, true);
+    for (const [a, no, t] of [[0.1, '7', 'SWIVEL'], [0.33, '8', 'RECLINE'], [0.62, '12', 'EXECUTIVE'], [0.83, '13', 'REGRET']]) { const i = shedAt(k, a), w = waypoints[i], d = wpDir(i); at(k, w.x, w.z); put(makeAisleSign(no, t), w.x, 12.4, w.z, Math.atan2(d.x, d.z)); }
+    go(k); truss(k, 28); bays(k, 9, 3); for (const f of [0.06, 0.24, 0.45, 0.7, 0.9]) { const w = waypoints[shedAt(k, f)]; sun(w.x + 4, w.z, 14, 26); }
+  }
+  // ===== the assembly hall =====
+  {
+    const k = 'belt', h = P.belt.h, m = cladPaint('sage+22');
+    lay(k, [0.82, 0.78, 0.72], palStep('stone-12'));
+    face(k, 'N', m, true); face(k, 'E', m); face(k, 'S', m, true); face(k, 'W', m);
+    paint('ASSEMBLY REQUIRED', 74, 7, PAL.forest, -45, 13.5, AREAS.belt[3] - 1.5, Math.PI); paint('LEFTOVER SCREWS: NORMAL', 60, 4.2, PAL.forest, -100 + 1.5, 14, -6, E); paint('ALLEN IS ON HOLIDAY', 52, 4.2, PAL.forest, 10 - 1.5, 14, 56, -E);
+    let j = 0; for (const x of [-90, -79, -68, -57, -16, -4]) for (let z = AREAS.belt[2] + 10; z < AREAS.belt[3] - 8; z += 9) if (free(x, z, 2.2, 4.4, 2.6)) { at(k, x, z); set(makeAssemblyLine(8.8, x < -40 ? 1 - (z + 66) / 240 : 0.3 + (z + 66) / 270, j++), x, z, E, 1.7, 4.4); if (j % 2) people.push([x + (j % 4 === 1 ? 2.9 : -2.9), z + 1, j % 4 === 1 ? -E : E, 'stand']); }
+    go(k); buildCarousel(-45, 42, 41, 11.5, block, put, steel, loose);
+    for (const [x, z] of [[-95, -70], [5, -70], [-95, 131], [5, 131], [-30, 126], [-44, 124], [-16, 118]]) if (free(x, z, 2.4, 2.4, 2.4)) low(makeChairPallet(Math.abs(x)), x, z, 0.1, 2.2);
+    lineLane(k, 3.5, [[() => makeRollerRun(6, 2), 6], [() => makeWorkbench(5), 5], [() => makeMakerBot(), 2, 0], [() => makePallet(), 2, 0]], 4, true);
+    go(k); truss(k, 27); bays(k, 10, 3); for (const f of [0.15, 0.5, 0.8]) { const w = waypoints[shedAt(k, f)]; sun(w.x, w.z, 14, 24); }
+  }
+  // ===== returns: where they all come back to =====
+  {
+    const k = 'ret', h = P.ret.h, m = cladPaint('rust+8');
+    lay(k, [0.8, 0.76, 0.72], palStep('stone-22'));
+    face(k, 'N', m, true); face(k, 'W', m, true); face(k, 'E', m); face(k, 'S', m);
+    paint('RETURNS', 60, 9, PAL.paper, -232 + 1.5, 15, 46, E); paint('REASON: SQUEAKS', 50, 4.6, PAL.paper, -164, 16, AREAS.ret[3] - 1.5, Math.PI); paint('IT WAS LIKE THAT WHEN IT ARRIVED', 74, 4.2, PAL.paper, -164, 14.5, -76 + 1.5, 0);
+    const [hx, hz2, hr] = [-157, 38, 25]; put(makeChairHeap(hr, 19, 0), hx, 0, hz2, 0, true); ob(hx, hz2, hr - 1); solid(hx - 16, hx + 16, hz2 - 16, hz2 + 16); claim(hx, hz2, hr, hr); contactSpots.push({ x: hx, z: hz2, r: hr + 3 });
+    // the crane that is meant to be sorting them
+    { const y = h - 5; for (const s of [-1, 1]) block(-231, -101, y, y + 1.2, hz2 + s * 3 - 0.4, hz2 + s * 3 + 0.4, hz, true); block(hx - 13, hx - 7, y + 1, y + 2.6, hz2 - 4, hz2 + 4, blk, true); block(hx - 10.12, hx - 9.88, y - 4.4, y + 1, hz2 - 0.12, hz2 + 0.12, steel); const c = makeStockChair(PAL.terracotta); c.scale.setScalar(1.3); put(c, hx - 10, y - 8.2, hz2, 0.6); }
+    for (const [x, z, r, q] of [[-220, 122, 9, 1], [-116, -44, 10, 2], [-138, -58, 8, 3], [-118, 126, 7, 4], [-222, -58, 7, 5], [-162, -46, 8, 6]]) if (free(x, z, r, r, 2.6)) { put(makeChairHeap(r, r * 0.85, q), x, 0, z, 0, true); ob(x, z, r - 0.6); claim(x, z, r, r); contactSpots.push({ x, z, r: r + 1 }); }
+    let j = 0; for (let z = -66; z < 130; z += 8) for (const x of [-227, -219, -210, -186, -176, -146, -130, -114, -106]) if (j++ % 2 && free(x, z, 2.4, 2.4, 3)) { at(k, x, z); j % 5 ? low(makeChairPallet(j), x, z, j, 2.1) : low(makeForklift(), x, z, j, 2.3); }
+    go(k); lineLane(k, 3.5, [[() => makeCrateStack(), 3], [() => makeSortingTable(5), 5], [() => makePallet(), 2, 0], [() => makeStrayChair(), 1.4, 0]], 4, true);
+    truss(k, 32); bays(k, 10, 3); for (const f of [0.1, 0.45, 0.8]) { const w = waypoints[shedAt(k, f)]; sun(w.x, w.z, 14, 24); }
+  }
+  // ===== packing: under the mezzanine =====
+  {
+    const k = 'pack', h = P.pack.h, m = cladPaint('honey+25'), A = AREAS.pack;
+    go(k); taken.length = 0; slab(A[0], A[1], A[2], A[3], 0.012, surfaceTexture('concrete', palStep('stone-20')), 12, 'concrete', true); slab(A[0], A[1], A[2], A[3], h, plankCeil(), 9, [0.62, 0.54, 0.44]);
+    face(k, 'N', m); face(k, 'E', m); face(k, 'S', m); face(k, 'W', m);
+    paint('THIS WAY UP', 34, 3.4, PAL.brown, -146, 6, A[2] + 1.5, 0, true); paint('POP RESPONSIBLY', 34, 3, PAL.brown, -146, 6, A[3] - 1.5, Math.PI);
+    for (let x = A[0] + 9; x < A[1]; x += 18) block(x - 0.3, x + 0.3, h - 1, h, A[2] + 0.4, A[3] - 0.4, steel, true);
+    let j = 0; for (const z of [-139, -130, -121, -98, -90, -82]) for (let x = A[0] + 8; x < A[1] - 6; x += 10.6) { const q = j++ % 5; if (!free(x, z, 4.4, 2, 2.8)) { tryLow(() => makePallet(), x, z, x, 1.5, 3); continue; }
+      if (q < 2) { set(makeRollerRun(8.6, q + 3), x, z, 0, 4.3, 1.2); people.push([x + 1, z + 2.1, Math.PI, 'stand']); } else if (q === 2) { set(makeWorkbench(7), x, z, 0, 3.5, 1.1); people.push([x - 1, z + 2, Math.PI, 'stand']); } else if (q === 3) { low(makeWrapStand(), x - 2, z, 0, 2.1); tryLow(() => makeCrateStack(), x + 3, z, 0.3, 1.6); } else { set(makeChairPallet(j), x, z, 0, 2, 1.8); } }
+    lineLane(k, 2.4, [[() => makeCrateStack(), 3], [() => makeWrapStand(), 4.4], [() => makePallet(), 2, 0]], 4);
+    for (let x = A[0] + 14; x < A[1]; x += 17) for (const z of [-134, -111, -88]) { put(makeBaffleLight(9), x, h, z, 0); decal(x, z, 20, 15, poolGlow(0xffc98a, 0.32), 0.07); }
+    lampAt(-198, 6.6, -98, 0.8, 38); lampAt(-172, 6.6, -110, 0.8, 38); lampAt(-142, 6.6, -106, 0.8, 38); lampAt(-112, 6.6, -106, 0.8, 38); lampAt(-80, 6.6, -110, 0.8, 38);
+  }
+}
+// The waypoint a fraction `f` of the way through an area.
+const shedAt = (k, f) => { const a = wpFirst(k); let n = 0; while (n < WP_COUNT && wpArea(a + n) === k) n++; return (a + Math.floor(n * f)) % WP_COUNT; };
+// Finished chairs going round overhead on a ring of track. The turning is done in the
+// vertex shader, so it costs nothing to keep moving.
+function buildCarousel(cx, cz, r, y, block, put, steel, loose) {
+  const N = 72, seg = Math.PI * 2 * r / N, mat = lam(0xffffff).clone();
+  for (let k = 0; k < N; k++) { const a = (k + 0.5) / N * Math.PI * 2; put(part.box(seg + 0.1, 0.4, 0.5, lam(PAL.safety)), cx + Math.sin(a) * r, y + 3.6, cz + Math.cos(a) * r, a); if (k % 6 === 0) put(part.box(0.24, PLAN.belt.h - y - 3.6, 0.24, steel), cx + Math.sin(a) * r, (PLAN.belt.h + y + 3.6) / 2, cz + Math.cos(a) * r, a); }
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = ambientTime; sh.uniforms.uMid = { value: new THREE.Vector2(cx, cz) };
+    sh.vertexShader = 'uniform float uTime; uniform vec2 uMid;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+      vec4 cW = instanceMatrix * vec4(transformed, 1.0); float cA = uTime * 0.07; vec2 cD = cW.xz - uMid;
+      cW.xz = uMid + vec2(cos(cA) * cD.x + sin(cA) * cD.y, cos(cA) * cD.y - sin(cA) * cD.x);
+      vec4 mvPosition = modelViewMatrix * cW; gl_Position = projectionMatrix * mvPosition;`);
+  };
+  mat.customProgramCacheKey = () => 'carousel';
+  const M = [], C = [], n = 40;
+  for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, c = makeStockChair(PAL[STOCK_HUES[k % 6]], true); c.add(_at(new THREE.Group(), tflat(0.16, 2.6, 0.16, PAL.graphite), 0, 4.3, -0.4)); c.position.set(cx + Math.sin(a) * r, y - 1.9, cz + Math.cos(a) * r); c.rotation.y = a + Math.PI / 2; c.updateMatrixWorld(true); c.traverse(o => { if (o.isMesh) { M.push([o.geometry, o.matrixWorld.clone()]); C.push(o.userData.tint.color); } }); }
+  const byG = new Map(); M.forEach(([g, m], i) => { if (!byG.has(g)) byG.set(g, []); byG.get(g).push([m, C[i]]); });
+  for (const [g, L] of byG) { const im = new THREE.InstancedMesh(g, mat, L.length), c = new THREE.Color(); L.forEach(([m, h], i) => { im.setMatrixAt(i, m); im.setColorAt(i, c.setHex(h)); }); im.frustumCulled = false; loose(im); }
+}
+
 function buildScene(mapKey) {
   skyDome = null;   // cleared here: the dome is created further down this function
   const M = MAPS[mapKey];
@@ -13789,15 +13973,6 @@ function buildScene(mapKey) {
   }) : null;
   const poolR = mapKey === 'carpark' ? 18 : mapKey === 'servers' ? 12 : 16;
   flickerLight = null;
-  // Slow ceiling fans between the warehouse high-bays.
-  if (mapKey === 'warehouse') {
-    const fanStep = Math.max(8, Math.floor(lampStep / 3));
-    for (let i = Math.floor(fanStep / 2); i < WP_COUNT; i += fanStep) {
-      const p = waypoints[i], fan = makeCeilingFan();
-      fan.position.set(p.x, 0, p.z);
-      batcher.add(fan, 'lamp' + Math.floor(i / CHUNK));
-    }
-  }
   for (let i = 0; (outdoor || ROOMS) ? false : i < WP_COUNT; i += lampStep) {   // the rooms bring their own
     const p = waypoints[i];
     // Fixture geometry is static, so it goes into the instanced batches rather
@@ -14027,7 +14202,7 @@ function buildScene(mapKey) {
   }
 
   // dense cubicle rows: workers seated at desks lining both sides of the track
-  const cubDensity = mapKey === 'warehouse' ? 82 : 90;
+  const cubDensity = 90;
   const cubStep = Math.max(4, Math.round(WP_COUNT / (cubDensity * (lowDetailWorld() ? 0.5 : 1))));
   const fillChance = mapKey === 'office' ? 0.88
     : (mapKey === 'carpark' || mapKey === 'hq' || mapKey === 'rooftop' || mapKey === 'servers') ? 0 : 0.68;
@@ -14172,7 +14347,7 @@ function buildScene(mapKey) {
   for (let k = 0; k < hazardCount; k++) {
     let i = 8 + Math.floor(Math.random() * (WP_COUNT - 12));
     // In the rooms: on the open floors, and not in a bend, where a desk leaves no line past it.
-    if (ROOMS) { const no = j => !OPEN_PLAN[wpArea(j)] || [-5, 0, 5].some(q => isCorner((j + q + WP_COUNT) % WP_COUNT)); for (let t = 0; t < 40 && no(i); t++) i = (i + 1) % WP_COUNT; if (no(i)) continue; }
+    if (ROOMS) { const no = j => !OPEN_PLAN[wpArea(j)] || (ROOMS.building.clearDoors && [-9, -5, 0, 5, 9].some(q => wpArea(j + q) !== wpArea(j) || turnAt((j + q + WP_COUNT) % WP_COUNT, 4) > 0.13)) || [-5, 0, 5].some(q => isCorner((j + q + WP_COUNT) % WP_COUNT)); for (let t = 0; t < 40 && no(i); t++) i = (i + 1) % WP_COUNT; if (no(i)) continue; }
     const side = Math.random() < 0.5 ? 1 : -1;
     const prop = hazardMakers[Math.floor(Math.random() * hazardMakers.length)]();
     prop.position.copy(waypoints[i]).addScaledVector(wpNormal(i), side * (TRACK_HALF - 1.5));
@@ -16057,7 +16232,7 @@ function updateRacer(r, dt, controlsOn) {
     ai.mistakeT -= dt;
     if (ai.mistakeT <= 0) { ai.braking = 0.5 + Math.random() * 0.4; ai.mistakeT = 5 + Math.random() * 10; }
     if (ai.braking > 0) ai.braking -= dt;
-    const target = aiSteerAround(r, aiTrapTarget(r) || waypoints[(r.nextWp + ai.look) % WP_COUNT]);
+    const target = (ROOMS && roomWayBack(r, dt)) || aiSteerAround(r, aiTrapTarget(r) || waypoints[(r.nextWp + ai.look) % WP_COUNT]);
     const desired = Math.atan2(target.x - r.pos.x, target.z - r.pos.z);
     const diff = normAngle(desired - r.dir);
     const maxTurn = S.steer * steerM * 1.15 * (slick && !gripAb ? 0.45 : 1) * dt;
