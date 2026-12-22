@@ -121,6 +121,10 @@ build the parts that hold it up.
   move between levels, the change shows, however long the fade.
 - **Lit parts** (a vending machine's window, a button, a cabinet screen) use `KIT_GLOW` as the gloss.
   They are drawn at their own colour's brightness, with no extra light or draw call.
+- **Lamps** have a ceiling rose, a cord, a shade with a lit inside (`H.inside` turns a surface to face
+  inward) and a bulb. Build one lamp at a size of 1 and scale it, as `makeDomePendant` does, so every
+  lamp on a floor is the same few draws. The same goes for clocks and anything else made in many sizes.
+- **Things on walls** stand off the wall: art sits back inside its frame, a screen has a bracket.
 - Keep the piece's old size and `userData.radius`, or it will stick into the lane.
 
 ## Checks
