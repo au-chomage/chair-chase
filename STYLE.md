@@ -107,3 +107,18 @@ on problems that are not in it, so drift can only go down. A new `make*()` prop
 must be added to `PROPS` in the script. The interface has no baseline: any raw
 colour, off-token corner or shadow edge, square icon end, stale palette copy or
 non-AI teal in the UI fails.
+
+## Rooms (the Open Office)
+
+The Open Office is one floor of a building, not a hall. `PLAN` in `index.html` holds
+the ten areas, `DOORS` the openings between them, and `buildRooms` furnishes them.
+
+- Each area has its own floor, ceiling height, wall colour and one thing it is known
+  for (the living wall, the stage, the parcel aisles), all from the same materials.
+- Two areas are open desk floors. Keep them the longest stretches of the lap.
+- Something stands within a few units of the lane all the way along (`lineLane`), with
+  gaps. A big floor with everything at the far wall looks empty from a chair.
+- Windows go on the outside of the ring only. Openings are oak-lined and 14+ wide.
+- Lights come from `lampAt`. Only six are lit at once, so add lamps freely.
+- An area is drawn only when it can be seen through the openings. Put things in with
+  `put`, `block` or `loose` so they are counted in the area named by `CH`.
