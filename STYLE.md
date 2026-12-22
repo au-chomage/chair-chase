@@ -100,7 +100,8 @@ build the parts that hold it up.
 - **`H` is a `KitHardware`**: `tube`, `lathe` and the rest from `ChairHardware`, plus `slab` (a board
   with rounded corners and a soft edge), `pad` (a cushion with a crown and a pressed seam), `at` (put
   a group of parts somewhere) and `shade` (darken toward the floor). Ready parts: `kitCaster`,
-  `kitStar`, `kitMonitor`, `kitKeys`, `kitMug`, `kitPapers`, `kitLamp`, `kitPedestal`, `kitLegs`.
+  `kitStar`, `kitMonitor`, `kitKeys`, `kitMug`, `kitPapers`, `kitLamp`, `kitPedestal`, `kitLegs`,
+  `kitFront` (a door or drawer front), `kitPull` (a handle), `kitBooks`, `kitParcel`, `kitPlate`, `kitCup`.
 - **Everything is joined**, as on the racers' chairs: a leg runs into the top, a screen stands on its
   foot, a caster has a stem. Drawers have a gap round them and a handle, tops have a thickness.
 - **Three levels.** `H.lv` is 0 beside the lane, 1 across the room, 2 far off. A level may drop
@@ -112,6 +113,14 @@ build the parts that hold it up.
   draw. `KIT_WEAVE` as the gloss is woven mesh. Timber goes in `kitWood`, which lays every `PAL` wood
   colour over one oak grain. Pictures on screens go in `kitScreens`, from the shared sheet
   `KIT_SCREENS`.
+- **Plants have real leaves.** `kitPlant(H, kind, ...)` grows one of `PLANTS` (snake, fern, broad,
+  trail, coin, bush, fig, paddle, monstera) and `kitPot` makes its pot. No indoor plant is a lump of
+  green balls. Leaves are thick enough to read from a chair, come from stems, fold along the middle
+  and move a little in the air. Mix two or three kinds in a planter, tall ones at the back.
+- **Big leafy pieces** (the living wall) keep every leaf in the same place at every level. If leaves
+  move between levels, the change shows, however long the fade.
+- **Lit parts** (a vending machine's window, a button, a cabinet screen) use `KIT_GLOW` as the gloss.
+  They are drawn at their own colour's brightness, with no extra light or draw call.
 - Keep the piece's old size and `userData.radius`, or it will stick into the lane.
 
 ## Checks
