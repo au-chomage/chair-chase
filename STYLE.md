@@ -138,8 +138,8 @@ factory at night:
 - Roofs are dark planks on steel trusses, with bulb strings and big dome lamps. The
   light comes in warm pools with real dark between them. It is after hours: only one
   dome in three is on (`pend` decides), and most monitors are asleep. Do not fill it in.
-- The jokes are neon on the brick (`neon`) or on a screen, two per room at most from
-  any one seat. Colours come from `PAL`, never pure pink or green.
+- Neon on the brick (`neon`) names the room, or is a wordless shape (`NEON_SHAPES`: chair, cup,
+  bolt, moon, arrows). Colours come from `PAL`, never pure pink or green.
 - Areas may be L-shaped: give them `parts`, and build each wall face with `face`.
 
 The Warehouse is the opposite: one enormous shed full of chairs, not rooms.
@@ -150,7 +150,7 @@ The Warehouse is the opposite: one enormous shed full of chairs, not rooms.
   the ring of chairs overhead. A tall empty hall reads as a low one.
 - It is daytime. Neutral daylight comes from rooflights and a strip high on the walls,
   with warm high-bay lamps over the lane. Floors stay mid-grey concrete.
-- Walls are `cladPaint` in world units: ribbed steel, one colour per hall. Jokes are
+- Walls are `cladPaint` in world units: ribbed steel, one colour per hall. Words are
   stencilled on the steel (`paint`) or on aisle signs, never neon.
 - Stock is `makeStockChair`, coloured with `tbox` and `tflat` so that a rack of many
   colours is still one or two draw calls. A rack's chairs come in one colour.
@@ -168,7 +168,7 @@ company's campus: no real company's building, logo or product.
   fades out as you come closer (`CAMPUS_FADE`), so nothing in the ring may pop into view.
 - The offices are spotless: pale wood, white desks, one plant. The one dark room is the
   design studio, where everything is under a sheet.
-- The jokes are the company's own signs, and there is one new chair to launch.
+- The one joke is the keynote: a new chair to launch, and it is the same chair.
 
 Level -3 is a car park that goes down three floors and comes back up into the rain. It gets
 stranger the deeper you go: carpet and brass for the CEO, then the car wash, the bikes,
@@ -183,7 +183,8 @@ the last office's furniture, the people who came with it, and the water at the b
   Every floor has its own colour, so you can tell how deep you are without a sign.
 - Light is warm tubes over the lane, and it gets darker going down. `deckMood` brings the
   daylight in as you climb, so the street is the one bright, open place on the lap.
-- The jokes are painted on the walls or on a parking bay's sign.
+- Words are painted on the walls or on a parking bay's sign, and say where you are. What is
+  parked in the CEO's five bays is the joke, so the signs only say CEO.
 
 The AI Data Centre is dark, and that is what makes it look expensive. It has hundreds of
 machines in it, so the lighting has to be held back.
@@ -203,6 +204,30 @@ machines in it, so the lighting has to be held back.
   come in and once more over the way out. New remarks go in `CORE_SAYS`: a test, the words, a mood.
 - An opening marked `'glass'` in `DATA_DOORS` is a window: you see through it and can't drive
   through it. The track itself is the original one, so lap times stay comparable.
+
+## Words on the maps
+
+Few written jokes: about two or three on a whole map, never two in view at once. Humour comes from
+what is there and what happens.
+
+- A sign names a place, points the way or warns of something, as it would in a real building.
+  If a wall needs something and there is nothing to say, use art or a wordless neon.
+- Tell a joke with a prop. If the prop already tells it, the sign stays plain.
+- Jokes that belong to the race stay: abilities, race events, what characters do and what the AI says.
+
+## Effects and movement
+
+- Dust, steam and flashes are soft round puffs (`puffGeo`, through `fxMesh`), never see-through
+  balls, whose flat sides show. Kicked-up dust is only as bright as its room (`DUST_SHADE`).
+- Boost and drift trails are warm honey for everyone. Teal trails would say "AI".
+- Corner arrows (`chevronTexture`) glow honey in dark rooms and are terracotta with a cream edge
+  in daylight (`daylit`), where a pale glow disappears. Strokes have round ends.
+- Lane edges come from `laneLine`, which keeps them smooth inside tight bends. Don't offset
+  waypoints by hand.
+- People take steps that match how fast they move. Going from one action to another goes through
+  `easePose`, so nobody snaps into a pose.
+- A custom vertex shader that uses three's `project_vertex` must declare `float liftY = 0.0;`
+  (the car park's hills need it). Without it the shader fails and the thing is silently missing.
 
 ## The Rooftop party
 
