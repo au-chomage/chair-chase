@@ -6174,7 +6174,8 @@ const SH = {
     return SDF.rbox(x, y - sw / 2, z, 0, 0, 0, hx, hy + sw / 2, hz, r);
   },
   // A seam: the surface pressed in by depth along a line (dist is the distance to it).
-  seam(d, dist, w, depth) { return dist < w ? d + depth * _smoothstep(w, 0, dist) : d; },
+  // on (0 to 1) fades it out where it should end: a seam cut off by an if leaves a scar.
+  seam(d, dist, w, depth, on) { return dist < w ? d + depth * (on === undefined ? 1 : on) * _smoothstep(w, 0, dist) : d; },
   // zones for shellGeometry's paint: [-distance, colour, gloss] per part, so
   // each point takes the colour of the part it is nearest
   zones(list) { return list; },
@@ -6325,76 +6326,351 @@ function shellMesh(geo, mat) {
   return m;
 }
 
-// gaming: a winged leather bucket racer. Seat, bolsters, back and wings are one
-// moulded shell with a black channel-quilted stripe down the middle, a stitched
-// black panel on the back with the brass badge, harness slots under the
-// headrest pillow, and padded black armrests on metal posts. The back is what
-// the chase camera looks at all race.
+// ---------- chair hardware ----------
+// Everything on a racer's chair that isn't upholstery: bent tube, turned hubs,
+// wheels, casters, levers, brackets. It is drawn with the shapes real chairs are
+// made of (a tube along a bent path, a profile turned on a lathe) and the whole
+// lot is one mesh with its colours in its vertices, so a chair can have
+// as many fittings as it needs for one draw. Rules (STYLE.md, "The racers'
+// chairs"): every part ends in another part, tube ends are capped, corners are bent
+// and never butted, and nothing hangs in the air.
+//
+// H.tube(points, r, colour, gloss, opts) bends a tube through the points
+// H.lathe(profile, matrix, ...)          turns [radius, height] pairs round +y
+// H.box(w, h, d, r, matrix, ...)         a rounded block
+// H.blade(length, width, thick, matrix)  a ground blade with a ridge
+// gloss up to 1 is paint or plastic; 1 to 2 is bare metal, 2 being polished.
+const _hm = new THREE.Matrix4(), _hq = new THREE.Quaternion(), _he = new THREE.Euler();
+const hAt = (x, y, z, rx, ry, rz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), new THREE.Vector3(1, 1, 1));
+const H_X = Math.PI / 2;   // hAt(x, y, z, 0, 0, H_X) lays a lathe's axis along x, hAt(.., H_X) along z
+class ChairHardware {
+  // detail 0 is the player's chair, 1 a rival's, 2 what the shadow is cast from
+  constructor(detail) { this.k = detail; this.P = []; this.N = []; this.C = []; this.G = []; this.I = []; this.U = []; }
+  sides(n) { return Math.max(this.k === 2 ? 4 : 5, Math.round(n * [1, 0.55, 0.3][this.k])); }
+  // positions and normals (flat arrays), triangles, one colour. Triangles are
+  // turned to face the way their normals point.
+  add(pos, nrm, idx, hex, gloss, M, uv) {
+    const o = this.P.length / 3, v = new THREE.Vector3(), c = new THREE.Color(hex), n3 = M && new THREE.Matrix3().getNormalMatrix(M);
+    for (let i = 0; i < pos.length; i += 3) {
+      v.set(pos[i], pos[i + 1], pos[i + 2]); if (M) v.applyMatrix4(M); this.P.push(v.x, v.y, v.z);
+      v.set(nrm[i], nrm[i + 1], nrm[i + 2]); if (M) v.applyMatrix3(n3); v.normalize(); this.N.push(v.x, v.y, v.z);
+      this.C.push(c.r, c.g, c.b); this.G.push(gloss); this.U.push(uv ? pos[i] * 0.5 : 0, uv ? pos[i + 1] * 0.5 : 0);
+    }
+    const P = this.P, N = this.N;
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = (o + idx[i]) * 3, b = (o + idx[i + 1]) * 3, d = (o + idx[i + 2]) * 3;
+      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[d] - P[a], wy = P[d + 1] - P[a + 1], wz = P[d + 2] - P[a + 2];
+      const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+      if (nx * nx + ny * ny + nz * nz < 1e-16) continue;
+      const s = nx * (N[a] + N[b] + N[d]) + ny * (N[a + 1] + N[b + 1] + N[d + 1]) + nz * (N[a + 2] + N[b + 2] + N[d + 2]);
+      if (s >= 0) this.I.push(a / 3, b / 3, d / 3); else this.I.push(a / 3, d / 3, b / 3);
+    }
+  }
+  geo(g, M, hex, gloss) {
+    const n = g.attributes.position.count;
+    this.add(g.attributes.position.array, g.attributes.normal.array, g.index ? g.index.array : Array.from({ length: n }, (_, i) => i), hex, gloss, M);
+  }
+  box(w, h, d, r, M, hex, gloss) { this.geo(this.k === 2 ? BoxG(w, h, d) : RBoxG(w, h, d, r, this.k ? 3 : 4), M, hex, gloss); }
+  // opts: fil (bend radius), flat [across, up] squashes the section (opts.up or opts.across holds it level),
+  // cap (how far a rounded end sticks out, in radii), closed, sides.
+  // r is a radius, or a function of how far along the tube we are (0..1).
+  tube(points, r, hex, gloss, opts) {
+    const o = opts || {}, V = a => new THREE.Vector3(a[0], a[1], a[2]), pts = points.map(V), closed = !!o.closed, n = pts.length;
+    const rad = typeof r === 'function' ? r : () => r, fil = o.fil === undefined ? 0.12 : o.fil, path = [];
+    for (let i = 0; i < n; i++) {
+      if (!closed && (i === 0 || i === n - 1) || !fil) { path.push(pts[i]); continue; }
+      const a = pts[(i + n - 1) % n], p = pts[i], b = pts[(i + 1) % n], u = a.clone().sub(p), w = b.clone().sub(p);
+      const lu = u.length(), lw = w.length(), turn = Math.PI - u.angleTo(w);
+      if (turn < 0.02) { path.push(p); continue; }
+      const q = Math.min(fil * Math.max(0.5, Math.tan(turn / 2)), lu * 0.49, lw * 0.49), s = Math.max(1, Math.ceil(turn / [0.2, 0.3, 0.9][this.k]));
+      const p0 = p.clone().addScaledVector(u, q / lu), p1 = p.clone().addScaledVector(w, q / lw);
+      for (let j = 0; j <= s; j++) { const t = j / s; path.push(p0.clone().multiplyScalar((1 - t) * (1 - t)).addScaledVector(p, 2 * t * (1 - t)).addScaledVector(p1, t * t)); }
+    }
+    const m = path.length, S = this.sides(o.sides || 14), fl = o.flat || [1, 1], pos = [], nrm = [], idx = [];
+    const dist = [0]; for (let i = 1; i < m; i++) dist.push(dist[i - 1] + path[i].distanceTo(path[i - 1]));
+    const T = path.map((p, i) => { const a = closed ? path[(i + m - 1) % m] : path[Math.max(0, i - 1)], b = closed ? path[(i + 1) % m] : path[Math.min(m - 1, i + 1)]; return b.clone().sub(a).normalize(); });
+    // the section's axes: held to opts.up, or carried along the path without twisting
+    const side = new THREE.Vector3(), up = new THREE.Vector3(), X = [], U = [];
+    for (let i = 0; i < m; i++) {
+      if (o.across) side.copy(V(o.across));
+      else if (o.up) side.crossVectors(T[i], V(o.up)).normalize();
+      else if (!i) { side.set(0, 1, 0); if (Math.abs(T[0].y) > 0.9) side.set(1, 0, 0); side.addScaledVector(T[0], -side.dot(T[0])).normalize(); }
+      else side.addScaledVector(T[i], -side.dot(T[i])).normalize();
+      up.crossVectors(side, T[i]).normalize(); X.push(side.clone()); U.push(up.clone());
+    }
+    let rings = 0;
+    const ring = (i, off, k, tn) => {   // off along the tube, k scales the section, tn tips the normal toward the end
+      const R = rad(dist[i] / (dist[m - 1] || 1)), ca = Math.sqrt(1 - tn * tn);
+      for (let s = 0; s < S; s++) {
+        const a = s / S * Math.PI * 2, cx = Math.cos(a), cy = Math.sin(a), rx = cx * R * fl[0] * k, ry = cy * R * fl[1] * k;
+        for (const q of ['x', 'y', 'z']) pos.push(path[i][q] + T[i][q] * off + X[i][q] * rx + U[i][q] * ry);
+        let nx = cx / fl[0], ny = cy / fl[1]; const l = Math.hypot(nx, ny); nx /= l; ny /= l;
+        for (const q of ['x', 'y', 'z']) nrm.push((X[i][q] * nx + U[i][q] * ny) * ca + T[i][q] * tn);
+      }
+      rings++;
+    };
+    const cap = o.cap === undefined ? 0.45 : o.cap, cs = [4, 2, 1][this.k], ends = !closed && cap !== false;
+    const dome = (i, dir) => { const R = rad(dist[i] / (dist[m - 1] || 1)); const L = []; for (let j = 1; j <= cs; j++) { const a = j / cs * Math.PI / 2; L.push([dir * Math.sin(a) * R * cap, Math.max(0.001, Math.cos(a)), dir * Math.min(0.999, Math.sin(a))]); } return L; };
+    if (ends) for (const q of dome(0, -1).reverse()) ring(0, ...q);
+    for (let i = 0; i < m; i++) ring(i, 0, 1, 0);
+    if (ends) for (const q of dome(m - 1, 1)) ring(m - 1, ...q);
+    for (let i = 0; i < (closed ? rings : rings - 1); i++) for (let s = 0; s < S; s++) {
+      const a = i * S + s, b = i * S + (s + 1) % S, j = (i + 1) % rings, c = j * S + s, d = j * S + (s + 1) % S;
+      idx.push(a, b, c, b, d, c);
+    }
+    this.add(pos, nrm, idx, hex, gloss, o.M);
+  }
+  // A profile of [radius, y], from one end to the other, turned round +y. Corners
+  // sharper than about 40 degrees stay crisp, the rest are smoothed.
+  lathe(prof, M, hex, gloss, sides) {
+    const S = this.sides(sides || 20), pos = [], nrm = [], idx = [], n = prof.length;
+    // which side of the profile is outside: away from the middle of it
+    const seg = []; let area = 0;
+    for (let i = 0; i < n; i++) { const a = prof[i], b = prof[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
+    const sg = area > 0 ? 1 : -1;
+    for (let i = 0; i < n - 1; i++) { const dr = prof[i + 1][0] - prof[i][0], dy = prof[i + 1][1] - prof[i][1], l = Math.hypot(dr, dy) || 1; seg.push([dy / l * sg, -dr / l * sg]); }
+    const at = (i, q) => { const a = seg[i], b = seg[i + q]; if (!b || a[0] * b[0] + a[1] * b[1] < 0.76) return a; const l = Math.hypot(a[0] + b[0], a[1] + b[1]); return [(a[0] + b[0]) / l, (a[1] + b[1]) / l]; };
+    for (let i = 0; i < n - 1; i++) {
+      const o = pos.length / 3, n0 = at(i, -1), n1 = at(i, 1);
+      for (let s = 0; s <= S; s++) {
+        const a = s / S * Math.PI * 2, c = Math.cos(a), d = Math.sin(a);
+        pos.push(prof[i][0] * c, prof[i][1], prof[i][0] * d, prof[i + 1][0] * c, prof[i + 1][1], prof[i + 1][0] * d);
+        nrm.push(n0[0] * c, n0[1], n0[0] * d, n1[0] * c, n1[1], n1[0] * d);
+        if (s < S) { const k = o + s * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+      }
+    }
+    this.add(pos, nrm, idx, hex, gloss, M);
+  }
+  // a turned disc with rounded edges, radius r, from y -h to h
+  disc(r, h, e, M, hex, gloss, sides) {
+    const p = [[0, -h]], q = this.k ? 1 : 3;
+    for (let i = 0; i <= q; i++) { const a = i / q * Math.PI / 2; p.push([r - e + Math.sin(a) * e, -h + e - Math.cos(a) * e]); }
+    for (let i = 0; i <= q; i++) { const a = i / q * Math.PI / 2; p.push([r - e + Math.cos(a) * e, h - e + Math.sin(a) * e]); }
+    p.push([0, h]); this.lathe(p, M, hex, gloss, sides);
+  }
+  // a hex-headed bolt seen from +y
+  bolt(r, M, hex, gloss) { if (this.k === 2) return; this.lathe([[r * 1.5, 0], [r * 1.5, r * 0.3], [r, r * 0.3], [r * 0.9, r * 0.9], [0, r]], M, hex, gloss, this.k ? 10 : 12); }
+  // A blade from the origin up +y: four ground faces meeting in a ridge.
+  // wAt(t) is its half width along its length, as a share of w.
+  blade(len, w, th, M, hex, gloss, wAt) {
+    const n = [14, 7, 3][this.k];
+    wAt = wAt || (t => t < 0.86 ? 0.8 + 0.2 * Math.sin(Math.min(1, t / 0.5) * Math.PI) * 0.8 - 0.1 * t : 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const pos = [], nrm = [], idx = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, hw = Math.max(0.002, w * wAt(t)), tk = th * Math.min(1, hw / (w * 0.6)), y = t * len;
+        pos.push(sx * hw, y, sz * 0.012, 0, y, sz * tk);
+        const l = Math.hypot(tk, hw); nrm.push(sx * tk / l, 0, sz * hw / l, sx * tk / l, 0, sz * hw / l);
+        if (i < n) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+      }
+      this.add(pos, nrm, idx, hex, gloss, M);
+    }
+  }
+  // A thin bent sheet (plywood, pressed steel): a rounded rectangle hx by hy with
+  // corners r, h thick, lying in x and y and bent by bend(x, y) along z. The edge
+  // is its own band, so it can show the plies (edge: [colour, gloss]). rings is how finely the
+  // faces follow the bend. Its uv is kept for a grain texture.
+  sheet(hx, hy, r, h, bend, M, hex, gloss, edge, rings) {
+    const c = [7, 4, 2][this.k], out = [], R = rings || [6, 4, 2][this.k];
+    for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) {
+      for (let i = 0; i <= c; i++) { const a = (a0 + i / c) * Math.PI / 2; out.push([sx * (hx - r) + Math.cos(a) * r, sy * (hy - r) + Math.sin(a) * r]); }
+      const e = [[-1, 1], [-1, -1], [1, -1], [1, 1]][a0], p = out[out.length - 1], q = [e[0] * (hx - r) + (a0 % 2 ? e[0] * r : 0), e[1] * (hy - r) + (a0 % 2 ? 0 : e[1] * r)];
+      for (let i = 1; i < 6; i++) out.push([p[0] + (q[0] - p[0]) * i / 6, p[1] + (q[1] - p[1]) * i / 6]);
+    }
+    const m = out.length, e = 0.01, nz = (x, y) => { const a = (bend(x + e, y) - bend(x - e, y)) / (2 * e), b = (bend(x, y + e) - bend(x, y - e)) / (2 * e), l = Math.hypot(a, b, 1); return [-a / l, -b / l, 1 / l]; };
+    const bev = h * 0.35;
+    for (const f of [1, -1]) {   // the two faces, as rings from the middle out
+      const pos = [], nrm = [], idx = [];
+      for (let j = 0; j <= R; j++) for (const [px, py] of out) {
+        const k = j / R, x = px * k * (1 - bev / hx), y = py * k * (1 - bev / hy), n = nz(x, y), z = bend(x, y);
+        pos.push(x + n[0] * f * h / 2, y + n[1] * f * h / 2, z + n[2] * f * h / 2); nrm.push(n[0] * f, n[1] * f, n[2] * f);
+      }
+      for (let j = 0; j < R; j++) for (let i = 0; i < m; i++) { const a = j * m + i, b = j * m + (i + 1) % m; idx.push(a, b, a + m, b, b + m, a + m); }
+      this.add(pos, nrm, idx, hex, gloss, M, true);
+    }
+    const pos = [], nrm = [], idx = [], P = [[-0.5, 1 - bev / hx], [-0.5 + bev / h, 1], [0.5 - bev / h, 1], [0.5, 1 - bev / hx]];
+    for (let q = 0; q < 4; q++) for (let i = 0; i < m; i++) {
+      const a = out[(i + m - 1) % m], b = out[(i + 1) % m], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ox = (b[1] - a[1]) / l, oy = -(b[0] - a[0]) / l;
+      const x = out[i][0] * P[q][1], y = out[i][1] * P[q][1], n = nz(x, y), t = P[q][0] * h, u = [-0.6, -0.15, 0.15, 0.6][q];
+      pos.push(x + n[0] * t, y + n[1] * t, bend(x, y) + n[2] * t); nrm.push(ox + n[0] * u, oy + n[1] * u, -(ox * -n[0] / n[2] + oy * -n[1] / n[2]) * -1 + n[2] * u);
+      if (q < 3) { const k = q * m + i, k2 = q * m + (i + 1) % m; idx.push(k, k2, k + m, k2, k2 + m, k + m); }
+    }
+    this.add(pos, nrm, idx, edge ? edge[0] : hex, edge ? edge[1] : gloss, M, true);
+  }
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.C, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.U, 2));
+    g.setAttribute('aGloss', new THREE.Float32BufferAttribute(this.G, 1));
+    g.setIndex(this.I); g.computeBoundingBox(); g.computeBoundingSphere();
+    return g;
+  }
+}
+// a smooth curve through [at, value] pairs
+const _keyed = (K, x) => { let i = 1; while (i < K.length - 1 && x > K[i][0]) i++; return K[i - 1][1] + (K[i][1] - K[i - 1][1]) * _smoothstep(K[i - 1][0], K[i][0], x); };
+const _hardGeo = {};
+function hardGeo(key, lod, make) {
+  key += '|' + (lod ? 1 : 0);
+  if (_hardGeo[key]) return _hardGeo[key];
+  const at = d => { const H = new ChairHardware(d); make(H); return H.build(); };
+  const g = at(lod ? 1 : 0); g.userData.lowPoly = at(2);
+  return (_hardGeo[key] = g);
+}
+// Bare metal shows the room: a bright ceiling, a dark floor and a soft line
+// where they meet. It borrows the clearcoat's colours, so it follows each map's light.
+function hardPatch(sh) {
+  shellPatch(sh);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('float specularStrength = vGloss;', 'float specularStrength = min(vGloss, 1.0);')
+    .replace('outgoingLight += env * F * 0.17 * vGloss;', `outgoingLight += env * F * 0.17 * min(vGloss, 1.0);
+          float hm = clamp(vGloss - 1.0, 0.0, 1.0);
+          vec3 em = mix(uEnvLo, mix(uEnvHi, vec3(dot(uEnvHi, vec3(0.333))), 0.5), smoothstep(-0.18, 0.26, Rw.y)) * (0.72 + 0.28 * smoothstep(0.0, 0.7, abs(Rw.y)))
+                  + uEnvHi * 0.55 * smoothstep(0.72, 0.95, Rw.y);
+          outgoingLight = mix(outgoingLight, outgoingLight * 0.42 + diffuseColor.rgb * em * 0.55, hm);`);
+}
+function hardMat() {
+  if (hardMat.m) return hardMat.m;
+  const m = new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, specular: 0x4a4a50, shininess: 58 });
+  m.onBeforeCompile = hardPatch; m.customProgramCacheKey = () => 'hard'; m.userData.shellPatch = hardPatch;
+  return (hardMat.m = m);
+}
+const hardMesh = (key, lod, make) => new THREE.Mesh(hardGeo(key, lod, make), hardMat());
+// The finishes hardware comes in: [colour, gloss].
+const HW = {
+  black: [0x25262c, 0.7], rubber: [0x1b1b1f, 0.18], dark: [0x484b54, 1.4], steel: [0x8b919c, 1.75], chrome: [0xb9bfca, 2], brass: [0xd9a24a, 1.7], grey: [0x6d7078, 0.5]
+};
+
+// A twin-wheel caster on its stem, the wheels trailing behind the swivel under
+// a hood. y is the axle. The host's part must come down to y + 1.2 r, where the stem
+// goes into it. animateRider turns every caster on a chair the same way.
+function raceCaster(host, x, y, z, r, lod) {
+  const sw = new THREE.Group(); sw.position.set(x, y, z); sw.userData.anim = true; sw.userData.caster = true;
+  sw.add(hardMesh('caster|' + r, lod, H => {
+    const b = -r * 0.5;
+    for (const s of [-1, 1]) {
+      H.disc(r, r * 0.24, r * 0.12, hAt(s * r * 0.36, 0, b, 0, 0, H_X), ...HW.rubber, 22);
+      if (H.k < 2) H.lathe([[r * 0.62, 0], [r * 0.58, r * 0.06], [r * 0.2, r * 0.1], [0, r * 0.1]], hAt(s * r * 0.59, 0, b, 0, 0, -s * H_X), ...HW.grey, 18);
+    }
+    // the hood: a strap bent over the wheels, down to the axle at the back
+    const hood = []; for (let i = 0; i <= 6; i++) { const a = -0.1 + i / 6 * 2.7; hood.push([0, Math.sin(a) * r * 1.12, b + Math.cos(a) * r * 1.12]); }
+    H.tube(hood, r * 0.5, ...HW.black, { fil: r * 0.3, flat: [1.15, 0.17], across: [1, 0, 0], sides: 12 });
+    H.box(r * 0.2, r * 1.5, r * 1.2, r * 0.08, hAt(0, r * 0.32, b + r * 0.25), ...HW.black);
+    H.lathe([[0, r * 0.7], [r * 0.36, r * 0.7], [r * 0.36, r * 1.12], [r * 0.24, r * 1.2], [r * 0.22, r * 1.6], [0, r * 1.6]], hAt(0, 0, 0), ...HW.steel, 14);
+  }));
+  host.add(sw); return sw;
+}
+// The five-star base: legs that sweep out of a turned hub and end over their
+// casters, a gas lift with its sleeve and polished piston.
+function raceBase(g, lod, leg) {
+  leg = leg || HW.dark;
+  g.add(hardMesh('star|' + leg.join(), lod, H => {
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), p = (r, y) => [c * r, y, s * r];
+      H.tube([p(0.1, 0.5), p(0.42, 0.49), p(0.88, 0.385)], t => 0.115 - 0.04 * t, ...leg, { fil: 0.5, flat: [1, 0.62], up: [0, 1, 0], cap: 0.5, sides: 14 });
+      H.lathe([[0, 0.3], [0.062, 0.3], [0.068, 0.32], [0.068, 0.4], [0, 0.4]], hAt(c * 0.86, 0, s * 0.86), ...leg, 14);
+    }
+    H.lathe([[0, 0.38], [0.15, 0.38], [0.2, 0.42], [0.21, 0.5], [0.17, 0.57], [0.125, 0.59], [0.125, 0.6]], null, ...leg, 24);
+    H.lathe([[0.112, 0.58], [0.112, 0.79], [0.1, 0.81], [0.06, 0.81]], null, ...HW.black, 20);
+    H.lathe([[0.068, 0.79], [0.068, 1.02]], null, ...HW.chrome, 18);
+  }));
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; raceCaster(g, Math.cos(a) * 0.86, 0.16, Math.sin(a) * 0.86, 0.16, lod); }
+}
+// Under a swivel seat: the tilt mechanism the piston goes into, and the height
+// lever with its paddle.
+function seatMech(H, y, z) {
+  H.box(0.46, 0.13, 0.62, 0.05, hAt(0, y, z), ...HW.black);
+  H.lathe([[0.1, 0], [0.13, 0.05], [0.13, 0.09]], hAt(0, y - 0.13, 0), ...HW.black, 18);
+  H.tube([[0.15, y, 0.08], [0.6, y - 0.01, 0.1]], 0.022, ...HW.steel, { cap: false, sides: 8 });
+  H.box(0.2, 0.045, 0.09, 0.02, hAt(0.66, y - 0.01, 0.1), ...HW.black);
+}
+
+// gaming: a moulded bucket racer. The back is one thin shell cut to an outline
+// (waist, shoulders, neck) and curved forward at its sides, with a channel-stitched
+// black insert, a neck pillow, harness slots, and a stitched black panel on the
+// outside, which is what the chase camera looks at all race.
+const GAMING_W = [[-1.06, 0.58], [-0.45, 0.62], [0.32, 0.78], [0.5, 0.77], [0.82, 0.45], [1.12, 0.4]];
 function gamingShell(color, lod) {
   const BLK = 0x1c1c22, A = -0.06;
   return shellGeometry('gaming|' + color, () => {
-    const part = new Float32Array(6);
-    // 0 seat, 1 bolsters, 2 back, 3 wings, 4 headrest, 5 arm pads
+    const part = new Float32Array(6), fr = [0, 0, 0];
+    // 0 seat, 1 bolsters, 2 back, 3 neck pillow, 4 arm pads
     const ev = (x, y, z, out) => {
       const ax = Math.abs(x);
-      // seat: a pan with a swelling cushion, the stripe channel-stitched
-      let seat = SDF.smin(SDF.rbox(x, y, z, 0, 1.08, 0.0, 0.76, 0.1, 0.74, 0.09),
-        SH.pillow(x, y - 1.21, z - 0.02, 0.6, 0.1, 0.7, 0.1, 0.035), 0.05);
-      if (y > 1.2 && z > -0.6) seat = SH.seam(seat, Math.abs(ax - 0.25), 0.03, 0.022);
-      if (ax < 0.25) seat = SH.seam(seat, Math.abs(((z + 0.75) % 0.3 + 0.3) % 0.3 - 0.15), 0.022, 0.014);
-      const bol = SDF.rbox(ax, y, z, 0.72, 1.3, 0.03, 0.12, 0.25, 0.7, 0.11);
-      // back, in its own tilted frame
-      const [by, bz] = SH.tilt(y, z, 2.2, -0.72, A);
-      let back = SDF.smin(SDF.rbox(x, by, bz, 0, 0, -0.02, 0.75, 0.95, 0.11, 0.1),
-        SH.pillow(x, bz - 0.015, by + 0.05, 0.54, 0.07, 0.82, 0.09, 0.03), 0.05);
-      // the stitched panel on the back, slightly raised
-      back = SDF.smin(back, SDF.rbox(x, by, bz, 0, 0.05, -0.13, 0.55, 0.7, 0.03, 0.025), 0.015);
-      if (bz < -0.06) back = SH.seam(back, Math.abs(Math.max(ax - 0.47, Math.abs(by - 0.05) - 0.62)), 0.018, 0.01);   // its stitching
-      if (bz > 0) back = SH.seam(back, Math.abs(ax - 0.25), 0.03, 0.022);
-      if (ax < 0.25 && bz > 0) back = SH.seam(back, Math.abs(((by + 1) % 0.28 + 0.28) % 0.28 - 0.14), 0.022, 0.014);
-      // harness slots through the top of the back
-      back = SH.smax(back, -SDF.rbox(ax, by, bz, 0.3, 0.6, 0, 0.12, 0.04, 0.3, 0.035), 0.02);
-      const [wy, wz] = SH.tilt(y, z, 2.15, -0.55, A);
-      const wing = SDF.rbox(ax, wy, wz, 0.72, 0, 0, 0.13, 0.775, 0.25, 0.12);
-      const head = SH.pillow(x, z + 0.81, y - 3.15, 0.4, 0.07, 0.2, 0.12, 0.035);
-      const arm = SH.pillow(ax - 0.83, y - 1.55, z - 0.05, 0.11, 0.06, 0.4, 0.055, 0.02);
-      if (out) { out[0] = seat; out[1] = bol; out[2] = back; out[3] = wing; out[4] = head; out[5] = arm; }
-      let d = SDF.smin(seat, bol, 0.06);
-      d = SDF.smin(d, back, 0.12);
-      d = SDF.smin(d, wing, 0.07);
-      return Math.min(d, head, arm);
+      // seat: a pan that stops behind the knees, its cushion falling away in front
+      const sy = y + 0.07 * _smoothstep(0.3, 0.62, z);
+      let seat = SDF.smin(SDF.rbox(x, y, z, 0, 1.06, -0.1, 0.68, 0.08, 0.63, 0.07), SH.pillow(x, sy - 1.2, z + 0.06, 0.52, 0.1, 0.62, 0.09, 0.03), 0.05);
+      const top = _smoothstep(1.14, 1.24, sy);
+      seat = SH.seam(seat, Math.abs(ax - 0.27), 0.05, 0.026, top);
+      seat = SH.seam(seat, Math.abs(((z + 0.72) % 0.28 + 0.28) % 0.28 - 0.14), 0.05, 0.022, top * _smoothstep(0.29, 0.23, ax));
+      // side bolsters: tall at the hip, low by the knee
+      const by0 = y + 0.15 * _smoothstep(-0.3, 0.6, z);
+      const bol = SDF.rbox(ax, by0, z, 0.63, 1.24, -0.1, 0.1, 0.2, 0.61, 0.09);
+      const [by, bz0] = SH.tilt(y, z, 2.2, -0.76, A);
+      const w = _keyed(GAMING_W, by), dw = (_keyed(GAMING_W, by + 0.02) - _keyed(GAMING_W, by - 0.02)) / 0.04;
+      // the sides wrap forward, most at the ribs and shoulders
+      const bz = bz0 - 0.2 * _smoothstep(0.5, 1.05, ax / w) * _smoothstep(1.0, 0.45, by) - 0.05 * _smoothstep(0.6, 1.1, by);
+      const d2 = SH.smax((ax - w) / Math.sqrt(1 + dw * dw), Math.abs(by - 0.03) - 1.07, 0.16);
+      let back = SH.slab(d2, bz, 0.1, 0.085);
+      back = SDF.smin(back, SH.pillow(x, bz - 0.05, by + 0.08, 0.36, 0.08, 0.84, 0.08, 0.025), 0.04);
+      const front = _smoothstep(0, 0.06, bz);
+      back = SH.seam(back, Math.abs(ax - 0.27), 0.05, 0.026, front);
+      back = SH.seam(back, Math.abs(((by + 1) % 0.28 + 0.28) % 0.28 - 0.14), 0.05, 0.022, front * _smoothstep(0.29, 0.23, ax));
+      // the panel on the outside, raised a little
+      back = SDF.smin(back, SH.slab(Math.max(d2 + 0.17, -0.86 - by, by - 0.98), bz + 0.1, 0.028, 0.022), 0.012);
+      // harness slots, with a lip round each
+      const slot = SH.rrect(ax - 0.27, by - 0.6, 0.115, 0.045, 0.04);
+      back = SH.smax(back, -slot, 0.03);
+      const [hy, hz] = SH.tilt(y, z, 3.06, -0.7, A);
+      const head = SH.pillow(x, hz + 0.03, hy, 0.31, 0.07, 0.15, 0.1, 0.03);
+      const arm = SH.pillow(ax - 0.84, y - 1.55, z - 0.05, 0.1, 0.05, 0.38, 0.045, 0.015);
+      if (out) { out[0] = seat; out[1] = bol; out[2] = back; out[3] = head; out[4] = arm; fr[0] = by; fr[1] = bz; fr[2] = d2; }
+      return Math.min(SDF.smin(SDF.smin(seat, bol, 0.13), back, 0.1), head, arm);
     };
-    const f = (x, y, z) => ev(x, y, z, null);
     const paint = (x, y, z) => {
       ev(x, y, z, part);
-      const ax = Math.abs(x), near = Math.min(part[0], part[1], part[2], part[3]);
-      // black: the headrest and arm pads, the stripe down the front of the
-      // back and the seat, and the panel on the back. Scores are distances to
-      // each edge, so the cut between red and black runs where the edge is.
-      let k = near - Math.min(part[4], part[5]);
-      const [by, bz] = SH.tilt(y, z, 2.2, -0.72, A);
-      if (part[2] <= part[3] && part[2] <= part[1])
-        k = Math.max(k, Math.min(0.25 - ax, bz), Math.min(0.56 - ax, 0.71 - Math.abs(by - 0.05), -0.06 - bz));
-      if (part[0] < part[1] - 0.01 && part[0] < part[2]) k = Math.max(k, Math.min(0.25 - ax, y - 1.22, z + 0.58));
-      return [[0, color, 0.6], [k, BLK, 0.35]];
+      const ax = Math.abs(x), [by, bz, d2] = fr;
+      let k = Math.min(part[0], part[1], part[2]) - Math.min(part[3], part[4]);
+      if (part[2] <= part[0] && part[2] <= part[1]) k = Math.max(k, Math.min(0.27 - ax, bz), Math.min(-0.16 - d2, by + 0.87, 0.99 - by, -0.05 - bz));
+      if (part[0] < part[1] - 0.01 && part[0] < part[2]) k = Math.max(k, Math.min(0.27 - ax, y - 1.16, z + 0.62));
+      k = Math.max(k, 1.05 - y);   // the pan underneath
+      return [[0, color, 0.55], [k, BLK, 0.3]];
     };
-    return { f, paint, lo: [-1.0, 0.92, -1.05], hi: [1.0, 3.45, 0.85],
+    return { f: (x, y, z) => ev(x, y, z, null), paint, lo: [-1.0, 0.9, -1.1], hi: [1.0, 3.45, 0.75], cell: 0.038,
       keepOut: [
-        { c: [-0.72, 1.3, 0.03], h: [0.12, 0.25, 0.7], a: 0 }, { c: [0.72, 1.3, 0.03], h: [0.12, 0.25, 0.7], a: 0 },
-        { c: [-0.72, 2.15, -0.55], h: [0.13, 0.775, 0.25], a: A }, { c: [0.72, 2.15, -0.55], h: [0.13, 0.775, 0.25], a: A },
-        { c: [-0.83, 1.55, 0.05], h: [0.11, 0.07, 0.4], a: 0 }, { c: [0.83, 1.55, 0.05], h: [0.11, 0.07, 0.4], a: 0 }] };
+        { c: [-0.63, 1.24, -0.1], h: [0.1, 0.2, 0.61], a: 0 }, { c: [0.63, 1.24, -0.1], h: [0.1, 0.2, 0.61], a: 0 },
+        { c: [-0.74, 2.3, -0.6], h: [0.09, 0.6, 0.15], a: A }, { c: [0.74, 2.3, -0.6], h: [0.09, 0.6, 0.15], a: A },
+        { c: [-0.84, 1.55, 0.05], h: [0.1, 0.06, 0.38], a: 0 }, { c: [0.84, 1.55, 0.05], h: [0.1, 0.06, 0.38], a: 0 }] };
   }, lod);
 }
 function buildGamingChair(g, color, base) {
-  const frame = metal(0x2b2d34);
-  g.add(shellMesh(gamingShell(color, g.userData.shellLod)));
-  const badge = new THREE.Mesh(CylG(0.2, 0.2, 0.03, 18), metal(0xe3a14a)); badge.rotation.x = Math.PI / 2 - 0.06; badge.position.set(0, 2.55, -0.905); g.add(badge);
-  for (const s of [-1, 1]) {
-    const arp = new THREE.Mesh(BoxG(0.14, 0.36, 0.14), frame); arp.position.set(s*0.83, 1.33, 0.05); g.add(arp);
-  }
-  starBase(base || g);
+  const lod = g.userData.shellLod;
+  g.add(shellMesh(gamingShell(color, lod)));
+  g.add(hardMesh('gaming', lod, H => {
+    seatMech(H, 0.95, -0.08);
+    for (const s of [-1, 1]) {
+      // armrest: a bracket from under the seat, up through a height sleeve into the pad
+      H.tube([[s * 0.4, 0.98, 0.02], [s * 0.84, 0.98, 0.02], [s * 0.84, 1.5, 0.02]], 0.055, ...HW.dark, { fil: 0.12, flat: [1.35, 0.8], across: [0, 0, 1], cap: false });
+      H.box(0.13, 0.26, 0.2, 0.045, hAt(s * 0.84, 1.24, 0.02), ...HW.black);
+      H.box(0.15, 0.04, 0.44, 0.015, hAt(s * 0.84, 1.49, 0.04), ...HW.black);
+      if (H.k < 2) H.disc(0.032, 0.02, 0.01, hAt(s * 0.91, 1.28, 0.02, 0, 0, H_X), ...HW.steel, 12);
+      // the recline hinge between seat and back, with its cover
+      H.disc(0.15, 0.045, 0.03, hAt(s * 0.72, 1.18, -0.66, 0, 0, H_X), ...HW.black, 24);
+      H.disc(0.075, 0.02, 0.012, hAt(s * 0.77, 1.18, -0.66, 0, 0, H_X), ...HW.steel, 18);
+    }
+    H.tube([[0.77, 1.18, -0.66], [0.8, 1.2, -0.4]], 0.024, ...HW.steel, { cap: 0.6, sides: 8 });
+    // the badge: a domed brass medal in a turned rim, sunk into the back panel
+    const M = hAt(0, 2.72, -0.912, -H_X - 0.06, 0, 0);
+    H.lathe([[0, 0.0], [0.17, 0.0], [0.185, 0.02], [0.185, 0.045], [0.165, 0.055], [0.15, 0.03]], M, ...HW.brass, 32);
+    H.lathe([[0.152, 0.028], [0.1, 0.038], [0, 0.044]], M, 0xb8842f, 1.5, 32);
+    if (H.k < 2) {   // a little lightning bolt on it
+      for (const [w, h, x, y, r] of [[0.045, 0.13, 0.02, 0.045, -0.45], [0.12, 0.035, 0, 0, 0.12], [0.045, 0.13, -0.02, -0.045, -0.45]]) H.box(w, h, 0.02, 0.006, M.clone().multiply(hAt(x, 0.045, y, H_X, 0, 0)).multiply(hAt(0, 0, 0, 0, 0, r)), 0xf2d08a, 1.6);
+    }
+  }));
+  raceBase(base || g, lod);
 }
-// ergonomic: a padded cloth seat with a waterfall front and a stitched contour
+// ergonomic, in the scenery (the racer's is buildErgoRacer): a padded cloth seat with a waterfall front and a stitched contour
 // seam, on a dark pan; the mesh back held in one moulded frame that runs down
 // into the spine; a soft lumbar pad; padded armrests on metal posts.
 function ergoShell(color, lod) {
@@ -6446,181 +6722,283 @@ function buildErgoChair(g, color, base, lod) {
   }
   starBase(base || g, lod);
 }
-// folding: a pressed-steel seat with a rolled lip and a ribbed dish, and a
-// back whose three slats curve round the sitter, welded to round uprights and
-// a top rail, so the whole top is one piece of metal on splayed tube legs.
-function foldingShell(color, lod) {
-  const TUBE = 0x9aa0ad, RAKE = 0.14;
-  return shellGeometry('folding|' + color, () => {
-    const zAt = y => -0.56 - Math.tan(RAKE) * (y - 1.24);
-    const part = new Float32Array(2);
+// ergonomic, the racer's: a woven back stretched in one bent frame, carried by a
+// Y-shaped spine that comes up from the tilt mechanism, a lumbar pad on its own
+// rail, and a seat with a waterfall front.
+const ergoZ = (x, y) => -0.7 - (y - 2.05) * 0.06 + 0.1 * (x / 0.7) * (x / 0.7) + 0.07 * Math.exp(-(((y - 1.62) / 0.26) ** 2));
+const ERGO_LOOP = [[-0.5, 1.3], [0.5, 1.3], [0.6, 1.75], [0.7, 2.35], [0.62, 2.95], [-0.62, 2.95], [-0.7, 2.35], [-0.6, 1.75]];
+function ergoSeatShell(color, lod) {
+  const PAD = 0x1c1c22;
+  return shellGeometry('ergoSeat|' + color, () => {
+    const part = new Float32Array(3);
     const ev = (x, y, z, out) => {
-      const ax = Math.abs(x);
-      // the seat: a slab, dished a little, with a pressed rib round the dish
-      let seat = SH.pillow(x, -(y - 1.24), z, 0.65, 0.065, 0.65, 0.06, 0.025);
-      if (y > 1.25) seat = SH.seam(seat, Math.abs(Math.max(ax - 0.5, Math.abs(z) - 0.5)), 0.03, 0.012);
-      // slats, curved round the back
-      let slats = 9;
-      for (const sy of [1.52, 1.86, 2.2]) {
-        const [ty, tz] = SH.tilt(y, z, sy, zAt(sy) - 0.03, -RAKE);
-        slats = Math.min(slats, SDF.rbox(x, ty, tz + 0.12 * (x / 0.61) * (x / 0.61), 0, 0, 0, 0.61, 0.075, 0.045, 0.04));
-      }
-      // uprights and the top rail: round tubes
-      const [uy, uz] = SH.tilt(y, z, 1.82, zAt(1.82), -RAKE);
-      let tube = SDF.cap(ax, uy, uz + 0.12, [0.58, -0.62, 0], [0.58, 0.58, 0], 0.06, 0.06);
-      const [ry, rz] = SH.tilt(y, z, 2.4, zAt(2.4), -RAKE);
-      tube = SDF.smin(tube, SDF.cap(ax, ry, rz + 0.12 * (x / 0.61) * (x / 0.61), [0, 0, 0], [0.58, 0, 0], 0.06, 0.06), 0.04);
-      if (out) { out[0] = Math.min(seat, slats); out[1] = tube; }
-      return SDF.smin(SDF.smin(seat, slats, 0.02), tube, 0.04);
+      const ax = Math.abs(x), sy = y + 0.12 * _smoothstep(0.22, 0.6, z) - 0.02 * _smoothstep(0.35, 0.7, ax);
+      let seat = SH.pillow(x, sy - 1.18, z + 0.06, 0.7, 0.1, 0.63, 0.1, 0.03);
+      seat = SH.seam(seat, Math.abs(SH.rrect(x, z + 0.06, 0.56, 0.48, 0.16)), 0.055, 0.022, _smoothstep(1.17, 1.25, sy));
+      const pan = SDF.rbox(x, sy, z, 0, 1.05, -0.08, 0.62, 0.05, 0.54, 0.045);
+      const arm = SH.pillow(ax - 0.82, y - 1.52, z - 0.04, 0.1, 0.045, 0.34, 0.042, 0.015);
+      const [ly, lz] = SH.tilt(y, z, 1.62, ergoZ(0, 1.62) + 0.07, 0);
+      const lum = SH.pillow(x, lz - 0.1 * (x / 0.7) * (x / 0.7), ly, 0.4, 0.055, 0.12, 0.055, 0.025);
+      if (out) { out[0] = seat; out[1] = pan; out[2] = Math.min(arm, lum); }
+      return Math.min(SDF.smin(seat, pan, 0.03), arm, lum);
     };
-    const f = (x, y, z) => ev(x, y, z, null);
-    const paint = (x, y, z) => { ev(x, y, z, part); return SH.zones([[-part[0], color, 0.6], [-part[1], TUBE, 0.8]]); };
-    return { f, paint, lo: [-0.8, 1.05, -1.1], hi: [0.8, 2.6, 0.8], cell: 0.04, cell1: 0.055 };
+    return { f: (x, y, z) => ev(x, y, z, null), lo: [-1.0, 0.85, -0.95], hi: [1.0, 1.85, 0.75], cell: 0.045,
+      paint: (x, y, z) => { ev(x, y, z, part); return SH.zones([[-part[0], color, 0.08], [-part[1], 0x2b2d34, 0.4], [-part[2], PAD, 0.25]]); },
+      keepOut: [-1, 1].flatMap(s => [{ c: [s * 0.82, 1.52, 0.04], h: [0.1, 0.055, 0.34], a: 0 }, { c: [s * 0.66, 2.2, -0.6], h: [0.07, 0.7, 0.08], a: -0.06 }]) };
   }, lod);
 }
-function buildFoldingChair(g, color) {
-  const tube = metal(0x9aa0ad);
-  g.add(shellMesh(foldingShell(color, g.userData.shellLod), shellMat(metalTexture(0xffffff), 'metal', { specular: 0x9aa2ad, shininess: 62 })));
-  const legGeo = CylG(0.06, 0.06, 1.55, 8);
-  for (const [cx, cz] of [[1,1],[-1,1],[1,-1],[-1,-1]]) {
-    const l = new THREE.Mesh(legGeo, tube);
-    l.position.set(cx*0.5, 0.62, cz*0.5);
-    l.rotation.x = cz*0.2; l.rotation.z = -cx*0.2; g.add(l);
-    makeCaster(g, cx * 0.62, 0.13, cz * 0.62, 0.13);
+// The woven panel: a grid bent to the back's curve, fine enough that the lean
+// limit (chairBackLimit) finds it everywhere.
+function ergoMeshGeo() {
+  if (ergoMeshGeo.g) return ergoMeshGeo.g;
+  const nx = 18, ny = 24, pos = [], uv = [], idx = [], half = y => _keyed([[1.3, 0.55], [1.75, 0.6], [2.35, 0.69], [2.95, 0.64]], y);
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    const y = 1.31 + j / ny * 1.63, x = (i / nx * 2 - 1) * half(y);
+    pos.push(x, y, ergoZ(x, y)); uv.push(x * 1.6, y * 1.6);
+    if (i < nx && j < ny) { const a = j * (nx + 1) + i; idx.push(a, a + 1, a + nx + 2, a, a + nx + 2, a + nx + 1); }
   }
-  const b1 = new THREE.Mesh(BoxG(1.3, 0.08, 0.08), tube); b1.position.set(0, 0.5, 0.5); g.add(b1);
-  const b2 = new THREE.Mesh(BoxG(0.08, 0.08, 1.3), tube); b2.position.set(0.5, 0.5, 0); g.add(b2);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  g.computeVertexNormals();
+  return (ergoMeshGeo.g = g);
 }
-// wheelchair: a padded seat and a canvas back sling with hemmed edges, the
-// terracotta pouch with its flap stitched on, and padded armrests, as one
-// soft piece on the frame, wheels and push handles.
+// A fine technical weave, slightly see-through.
+function ergoMeshMat() {
+  return _sharedMat('ergoWeave', () => {
+    const n = 128, [c, g] = _canvas(n);
+    g.fillStyle = '#5d626c'; g.fillRect(0, 0, n, n);
+    for (let y = 0; y < n; y += 8) for (let x = 0; x < n; x += 8) { g.fillStyle = '#2a2c33'; g.fillRect(x + (y / 8 % 2) * 4, y + 2, 5, 4); }
+    for (let y = 0; y < n; y += 8) { g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(0, y, n, 1); }
+    const t = _surfTex(c); t.repeat.set(3, 3);
+    return new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+  });
+}
+function buildErgoRacer(g, color, base) {
+  const lod = g.userData.shellLod;
+  g.add(shellMesh(ergoSeatShell(color, lod)));
+  g.add(new THREE.Mesh(ergoMeshGeo(), ergoMeshMat()));
+  g.add(hardMesh('ergo', lod, H => {
+    const at = ([x, y]) => [x, y, ergoZ(x, y)];
+    // the frame follows the same curve as the weave: extra points along its long sides
+    const loop = [[-0.5, 1.3], [0, 1.29], [0.5, 1.3], [0.6, 1.62], [0.65, 2.0], [0.7, 2.4], [0.64, 2.95], [0.3, 2.98], [0, 2.99], [-0.3, 2.98], [-0.64, 2.95], [-0.7, 2.4], [-0.65, 2.0], [-0.6, 1.62]].map(at);
+    H.tube(loop, 0.055, ...HW.black, { closed: true, fil: 0.17, sides: 14 });
+    seatMech(H, 0.95, -0.1);
+    // the spine: out of the mechanism, up, and splitting to hold the frame at four points
+    H.tube([[0, 0.96, -0.3], [0, 0.97, -0.82], [0, 1.6, -0.9], [0, 2.02, -0.86]], t => 0.085 - 0.015 * t, ...HW.dark, { fil: 0.2, flat: [1.3, 0.62], across: [1, 0, 0], cap: 0.4 });
+    for (const s of [-1, 1]) {
+      H.tube([[0, 1.86, -0.88], [s * 0.2, 2.1, -0.87], [s * 0.67, 2.42, ergoZ(0.67, 2.42) - 0.02]], t => 0.062 - 0.016 * t, ...HW.dark, { fil: 0.14 });
+      H.tube([[0, 1.36, -0.88], [s * 0.25, 1.34, -0.82], [s * 0.53, 1.36, ergoZ(0.53, 1.36) - 0.02]], t => 0.05 - 0.01 * t, ...HW.dark, { fil: 0.14 });
+      // T armrests on height sleeves
+      H.tube([[s * 0.36, 0.99, 0.0], [s * 0.82, 0.99, 0.0], [s * 0.82, 1.48, 0.0]], 0.05, ...HW.dark, { fil: 0.12, flat: [1.4, 0.8], across: [0, 0, 1], cap: false });
+      H.box(0.12, 0.24, 0.19, 0.045, hAt(s * 0.82, 1.24, 0), ...HW.black);
+      H.box(0.15, 0.04, 0.4, 0.015, hAt(s * 0.82, 1.475, 0.02), ...HW.black);
+      if (H.k < 2) H.disc(0.028, 0.02, 0.01, hAt(s * 0.885, 1.28, 0, 0, 0, H_X), ...HW.steel, 12);
+    }
+    H.disc(0.09, 0.05, 0.02, hAt(0, 1.62, -0.93, H_X), ...HW.black, 20);   // the lumbar knob
+  }));
+  raceBase(base || g, lod);
+}
+// folding: two bent steel frames that cross at a pivot, as on the real thing.
+// The front legs run up past the seat and become the back; the rear legs come
+// forward to carry the seat's front edge. Seat and back are pressed steel sheets with
+// rolled rims. Each foot turns down into its caster.
+const FOLD_RAKE = 0.2, foldZ = y => -0.52 - Math.tan(FOLD_RAKE) * (y - 1.24);
+function buildFoldingChair(g, color) {
+  const lod = g.userData.shellLod;
+  const F = [0.66, 0.5], R = [0.56, -0.62];   // front and rear feet: x, z
+  g.add(hardMesh('folding|' + color, lod, H => {
+    const T = 0.052, top = 2.46, PAINT = [color, 0.75];
+    // a sheet, its middle pressed in by p, and the rolled rim round it
+    const pressed = (hx, hy, r, p, curve, M) => {
+      const bend = (x, y) => curve(x, y) - p * _smoothstep(-0.09, -0.17, SH.rrect(x, y, hx, hy, r));
+      H.sheet(hx, hy, r, 0.035, bend, M, ...PAINT, null, [16, 11, 3][H.k]);
+      const q = [], n = [8, 5, 2][H.k];   // round the outline, following the curve
+      for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) {
+        for (let i = 0; i <= n; i++) { const a = (a0 + i / n) * Math.PI / 2, x = sx * (hx - r) + Math.cos(a) * r, y = sy * (hy - r) + Math.sin(a) * r; q.push([x, y, bend(x, y)]); }
+        for (let i = 1; i < 5; i++) { const t = i / 5, along = a0 % 2 === 0, x = along ? sx * (hx - r) * (1 - 2 * t) : sx * hx, y = along ? sy * hy : sy * (hy - r) * (1 - 2 * t); q.push([x, y, bend(x, y)]); }
+      }
+      H.tube(q, 0.04, ...PAINT, { closed: true, fil: 0, sides: 10, M });
+    };
+    pressed(0.58, 0.55, 0.16, 0.03, (x, y) => -0.06 * _smoothstep(0.28, 0.56, -y), hAt(0, 1.24, -0.02, -H_X));
+    pressed(0.58, 0.32, 0.13, 0.035, x => 0.09 * (x / 0.58) * (x / 0.58) - 0.07, hAt(0, 2.04, foldZ(2.04) + 0.02, -FOLD_RAKE));
+    // front frame: foot, up and back to the seat's rear, then the back's uprights and over the top
+    const L = s => [[s * F[0], 0.32, F[1]], [s * F[0], 0.46, F[1]], [s * F[0], 1.24, foldZ(1.24)], [s * F[0], top, foldZ(top)]];
+    H.tube([...L(-1), ...L(1).reverse()], T, ...HW.steel, { fil: 0.16, cap: false });
+    // rear frame, inside it: foot, up and forward to the front of the seat, and across under it
+    const B = s => [[s * R[0], 0.32, R[1]], [s * R[0], 0.46, R[1]], [s * R[0], 1.13, 0.42]];
+    H.tube([...B(-1), ...B(1).reverse()], T, ...HW.steel, { fil: 0.13, cap: false });
+    // cross rails, run into the legs. t is how far up the leg they sit
+    const rail = (P, Q, t, x) => { const y = P[0] + (Q[0] - P[0]) * t, z = P[1] + (Q[1] - P[1]) * t; H.tube([[-x, y, z], [x, y, z]], 0.04, ...HW.steel, { cap: false }); };
+    rail([0.46, F[1]], [1.24, foldZ(1.24)], 0.17, F[0]);
+    rail([0.46, R[1]], [1.13, 0.42], 0.17, R[0]);
+    H.tube([[-F[0], 1.17, -0.44], [F[0], 1.17, -0.44]], 0.04, ...HW.steel, { cap: false });
+    for (const s of [-1, 1]) {
+      // where the two legs cross: solve the two lines for z
+      const kf = (foldZ(1.24) - F[1]) / 0.78, kr = (0.42 - R[1]) / 0.67, y = 0.46 + (F[1] - R[1]) / (kr - kf), z = R[1] + (y - 0.46) * kr;
+      H.disc(0.062, 0.085, 0.015, hAt(s * 0.61, y, z, 0, 0, H_X), ...HW.dark, 18);
+      H.bolt(0.03, hAt(s * 0.695, y, z, 0, 0, -s * H_X), ...HW.chrome);
+      // rubber ferrules the casters plug into
+      for (const [x, z2] of [F, R]) H.lathe([[0, 0.24], [0.066, 0.24], [0.072, 0.26], [0.072, 0.4], [0.06, 0.42]], hAt(s * x, 0, z2), ...HW.rubber, 16);
+      // rivets through the back panel into the uprights
+      for (const y2 of [1.9, 2.22]) H.bolt(0.026, hAt(s * 0.555, y2, foldZ(y2) - 0.055, -H_X - FOLD_RAKE), ...HW.chrome);
+    }
+  }));
+  for (const s of [-1, 1]) for (const [x, z] of [F, R]) raceCaster(g, s * x, 0.13, z, 0.13, lod);
+}
+// wheelchair: a sling seat and back on a bent-tube frame. Each side is one
+// frame: the back cane with its push handle, a seat rail that turns down into
+// the footrest, a lower rail, the caster housing and the axle plate. Spoked
+// wheels with a tyre, a rim, a push ring on tabs, and a cross-brace under the seat.
 function wheelchairShell(color, lod) {
   const POUCH = 0xb85f3c, FLAP = 0x8f4a2f, PAD = 0x1c1c22, A = -0.08;
   return shellGeometry('wheelchair|' + color, () => {
-    const part = new Float32Array(5);
-    // 0 seat, 1 back, 2 pouch, 3 flap, 4 arm pads
+    const part = new Float32Array(6);
+    // 0 seat, 1 back, 2 pouch, 3 flap, 4 arm pads, 5 skirt guards
     const ev = (x, y, z, out) => {
-      const ax = Math.abs(x);
-      let seat = SH.pillow(x, y - 1.12, z, 0.7, 0.1, 0.65, 0.08, 0.03);
-      if (y > 1.16) seat = SH.seam(seat, Math.abs(Math.max(ax - 0.58, Math.abs(z) - 0.53)), 0.02, 0.014);
-      const [by, bz] = SH.tilt(y, z, 1.9, -0.6, A);
-      // the sling sags back a little between the uprights
-      let back = SDF.rbox(x, by, bz + 0.05 * (1 - (x / 0.7) * (x / 0.7)), 0, 0, 0, 0.7, 0.75, 0.07, 0.06);
-      if (bz > 0) back = SH.seam(back, Math.abs(ax - 0.6), 0.02, 0.014);
-      back = SH.seam(back, Math.abs(by - 0.62), 0.02, 0.012);
-      const [py, pz] = SH.tilt(y, z, 1.72, -0.72, A);
-      const pouch = SH.pillow(x, -pz, py, 0.45, 0.05, 0.3, 0.07, 0.04);
-      const [fy, fz] = SH.tilt(y, z, 1.98, -0.73, A);
-      const flap = SH.pillow(x, -fz, fy, 0.46, 0.06, 0.1, 0.06, 0.02);
-      const arm = SH.pillow(ax - 0.72, y - 1.42, z - 0.05, 0.075, 0.05, 0.4, 0.045, 0.015);
-      if (out) { out[0] = seat; out[1] = back; out[2] = pouch; out[3] = flap; out[4] = arm; }
-      return Math.min(seat, SDF.smin(back, SDF.smin(pouch, flap, 0.02), 0.03), arm);
+      const ax = Math.abs(x), sy = y + 0.06 * _smoothstep(0.25, 0.58, z);
+      let seat = SH.pillow(x, sy - 1.17, z + 0.05, 0.58, 0.09, 0.61, 0.08, 0.03);
+      seat = SH.seam(seat, Math.abs(SH.rrect(x, z + 0.05, 0.45, 0.47, 0.1)), 0.055, 0.022, _smoothstep(1.16, 1.23, sy));
+      const [by, bz] = SH.tilt(y, z, 1.86, -0.62, A);
+      // the sling: thin, sagging back between the canes and wrapped round them
+      const sag = bz + 0.07 * (1 - (x / 0.6) * (x / 0.6));
+      let back = SH.slab(SH.rrect(x, by, 0.66, 0.62, 0.08), sag, 0.06, 0.05);
+      back = SDF.smin(back, SDF.cap(ax, by, bz, [0.6, -0.54, 0], [0.6, 0.54, 0], 0.085, 0.085), 0.05);
+      for (const sb of [-0.2, 0.2]) back = SH.seam(back, Math.abs(by - sb), 0.055, 0.022, _smoothstep(0.52, 0.44, ax) * _smoothstep(-0.02, 0.05, sag));
+      const [py, pz] = SH.tilt(y, z, 1.72, -0.765, A);
+      let pouch = SH.pillow(x, -pz, py, 0.4, 0.06, 0.28, 0.06, 0.035);
+      const [fy, fz] = SH.tilt(y, z, 1.92, -0.775, A);
+      const flap = SH.pillow(x, -fz, fy, 0.42, 0.075, 0.11, 0.05, 0.02);
+      const arm = SH.pillow(ax - 0.68, y - 1.53, z - 0.03, 0.075, 0.045, 0.36, 0.042, 0.015);
+      const guard = SH.slab(SH.rrect(z - 0.02, y - 1.27, 0.3, 0.17, 0.07), ax - 0.68, 0.022, 0.018);
+      if (out) { out[0] = seat; out[1] = back; out[2] = pouch; out[3] = flap; out[4] = arm; out[5] = guard; }
+      return Math.min(seat, SDF.smin(back, pouch, 0.02), flap, arm, guard);
     };
-    const f = (x, y, z) => ev(x, y, z, null);
-    const paint = (x, y, z) => {
-      ev(x, y, z, part);
-      return SH.zones([[-part[0], color, 0.08], [-part[1], color, 0.08], [-part[2], POUCH, 0.12], [-part[3], FLAP, 0.12], [-part[4], PAD, 0.2]]);
-    };
-    return { f, paint, lo: [-0.9, 0.95, -1.0], hi: [0.9, 2.75, 0.8],
-      keepOut: [{ c: [-0.72, 1.42, 0.05], h: [0.075, 0.06, 0.4], a: 0 }, { c: [0.72, 1.42, 0.05], h: [0.075, 0.06, 0.4], a: 0 }] };
+    return { f: (x, y, z) => ev(x, y, z, null), lo: [-0.9, 0.95, -1.05], hi: [0.9, 2.65, 0.75], cell: 0.04,
+      paint: (x, y, z) => { ev(x, y, z, part); return SH.zones([[-part[0], color, 0.1], [-part[1], color, 0.1], [-part[2], POUCH, 0.12], [-part[3], FLAP, 0.12], [-part[4], PAD, 0.25], [-part[5], color, 0.5]]); },
+      keepOut: [-1, 1].map(s => ({ c: [s * 0.68, 1.45, 0.03], h: [0.075, 0.13, 0.36], a: 0 })) };
   }, lod);
 }
 function buildWheelchair(g, color) {
-  const frame = metal(0x2b2d34), tube = metal(0x9aa0ad), tire = lam(0x17171b), rim = metal(0xb8bcc2);
-  g.add(shellMesh(wheelchairShell(color, g.userData.shellLod)));
-  for (const s of [-1, 1]) { const sf = new THREE.Mesh(BoxG(0.1, 0.1, 1.4), tube); sf.position.set(s * 0.68, 1.0, 0); g.add(sf); }
-  // big rear wheels: tyre, hub, spokes, hand-rim
+  const lod = g.userData.shellLod;
+  g.add(shellMesh(wheelchairShell(color, lod)));
   // Each rear wheel is its own group so it can roll; the spokes are what make
   // the rolling visible.
+  const WR = 0.72, AX = [0.72, -0.24];
   for (const s of [-1, 1]) {
-    const rw = new THREE.Group(); rw.position.set(s * 0.86, 0.72, -0.2);
-    rw.userData.anim = true; rw.userData.roll = 0.72;
-    const wheel = new THREE.Mesh(CylG(0.72, 0.72, 0.12, 20), tire); wheel.rotation.z = Math.PI / 2; rw.add(wheel);
-    const hub = new THREE.Mesh(CylG(0.14, 0.14, 0.16, 12), rim); hub.rotation.z = Math.PI / 2; rw.add(hub);
-    for (let k = 0; k < 4; k++) { const spoke = new THREE.Mesh(BoxG(0.04, 1.34, 0.04), rim); spoke.rotation.x = k / 4 * Math.PI; rw.add(spoke); }
-    const hr = new THREE.Mesh(TorusG(0.6, 0.03, 6, 20), rim); hr.position.x = s * 0.12; hr.rotation.y = Math.PI / 2; rw.add(hr);
+    const rw = new THREE.Group(); rw.position.set(s * 0.87, AX[0], AX[1]);
+    rw.userData.anim = true; rw.userData.roll = WR;
+    rw.add(hardMesh('chairWheel' + s, lod, H => {
+      const M = hAt(0, 0, 0, 0, 0, H_X), out = (x) => hAt(s * x, 0, 0, 0, 0, -s * H_X);
+      // tyre: a round section with a flat tread, then the box-section rim inside it
+      H.lathe([[0.635, -0.035], [0.65, -0.052], [0.69, -0.055], [0.712, -0.038], [WR, -0.014], [WR, 0.014], [0.712, 0.038], [0.69, 0.055], [0.65, 0.052], [0.635, 0.035], [0.635, -0.035]], M, ...HW.rubber, 48);
+      H.lathe([[0.585, -0.022], [0.6, -0.036], [0.648, -0.04], [0.648, 0.04], [0.6, 0.036], [0.585, 0.022], [0.585, -0.022]], M, ...HW.chrome, 48);
+      for (let k = 0; k < 12; k++) {   // spokes, laced to alternate ends of the hub
+        const a = k / 12 * Math.PI * 2, b = a + (k % 2 ? 0.16 : -0.16), e = k % 2 ? 0.045 : -0.045;
+        H.tube([[e, Math.cos(b) * 0.08, Math.sin(b) * 0.08], [0, Math.cos(a) * 0.6, Math.sin(a) * 0.6]], 0.0165, ...HW.steel, { cap: false, sides: 7 });
+      }
+      H.lathe([[0, -0.075], [0.06, -0.075], [0.1, -0.06], [0.1, -0.035], [0.06, -0.03], [0.06, 0.03], [0.1, 0.035], [0.1, 0.06], [0.06, 0.075], [0, 0.075]], M, ...HW.dark, 20);
+      H.lathe([[0.05, 0.07], [0.045, 0.1], [0, 0.108]], out(0), ...HW.chrome, 16);
+      // the push ring on its six tabs
+      const ring = []; for (let k = 0; k < 24; k++) ring.push([s * 0.11, Math.cos(k / 12 * Math.PI) * 0.6, Math.sin(k / 12 * Math.PI) * 0.6]);
+      H.tube(ring, 0.026, ...HW.chrome, { closed: true, fil: 0, across: null, sides: 10 });
+      for (let k = 0; k < 6; k++) { const a = (k + 0.5) / 6 * Math.PI * 2, c = Math.cos(a) * 0.605, d = Math.sin(a) * 0.605; H.tube([[s * 0.03, c, d], [s * 0.11, c, d]], 0.016, ...HW.steel, { cap: false, sides: 6 }); }
+    }));
     g.add(rw);
   }
-  // front casters, forks included in the swivel
-  for (const s of [-1, 1]) {
-    const fork = new THREE.Mesh(BoxG(0.06, 0.3, 0.06), frame); fork.position.set(s * 0.55, 0.55, 0.62); g.add(fork);
-    makeCaster(g, s * 0.55, 0.2, 0.62, 0.2);
-  }
-  const foot = new THREE.Mesh(BoxG(0.9, 0.06, 0.3), frame); foot.position.set(0, 0.42, 0.8); g.add(foot);
-  for (const s of [-1, 1]) {
-    const arp = new THREE.Mesh(BoxG(0.1, 0.32, 0.1), frame); arp.position.set(s * 0.72, 1.24, 0.4); g.add(arp);
-  }
-  // push handles behind the backrest
-  for (const s of [-1, 1]) {
-    const post = new THREE.Mesh(BoxG(0.08, 1.5, 0.08), tube); post.position.set(s * 0.55, 1.9, -0.66); post.rotation.x = -0.08; g.add(post);
-    const grip = new THREE.Mesh(BoxG(0.1, 0.1, 0.3), lam(0x1c1c22)); grip.position.set(s * 0.55, 2.64, -0.72); g.add(grip);
-  }
+  const CAS = [0.6, 0.4];
+  g.add(hardMesh('wheelchair', lod, H => {
+    const T = 0.045;
+    for (const s of [-1, 1]) {
+      const X = s * 0.6;
+      // back cane and push handle, one bent tube, down to the lower rail
+      H.tube([[X, 2.52, -1.0], [X, 2.52, -0.7], [X, 1.02, -0.555], [X, 0.62, -0.52]], T, ...HW.steel, { fil: 0.13 });
+      H.tube([[X, 2.52, -1.03], [X, 2.52, -0.8]], 0.066, ...HW.rubber, { cap: 0.5 });
+      // seat rail, turning down in front into the footrest hanger
+      H.tube([[X, 1.02, -0.56], [X, 1.02, 0.5], [s * 0.44, 0.6, 0.78]], T, ...HW.steel, { fil: 0.16, cap: 0.5 });
+      // lower rail and the front post, which carries the caster housing
+      H.tube([[X, 0.62, -0.53], [X, 0.62, CAS[1]], [X, 1.0, CAS[1]]], T, ...HW.steel, { fil: 0.1, cap: false });
+      H.lathe([[0, 0.45], [0.07, 0.45], [0.078, 0.47], [0.078, 0.68], [0.06, 0.7]], hAt(X, 0, CAS[1]), ...HW.black, 18);
+      // axle plate between the rails, and the stub the wheel turns on
+      H.box(0.05, 0.42, 0.2, 0.02, hAt(s * 0.65, 0.82, AX[1]), ...HW.black);
+      H.disc(0.055, 0.1, 0.012, hAt(s * 0.72, AX[0], AX[1], 0, 0, H_X), ...HW.steel, 16);
+      H.bolt(0.026, hAt(s * 0.675, 0.95, AX[1], 0, 0, -s * H_X), ...HW.chrome);
+      // armrest: a bent rail plugged into the seat rail at both ends
+      H.tube([[s * 0.68, 1.02, -0.3], [s * 0.68, 1.48, -0.3], [s * 0.68, 1.48, 0.34], [s * 0.68, 1.02, 0.34]], 0.034, ...HW.steel, { fil: 0.1, cap: false });
+      for (const z of [-0.3, 0.34]) H.box(0.17, 0.09, 0.1, 0.03, hAt(s * 0.64, 1.02, z), ...HW.black);
+      // footplate, clamped to the end of the hanger, with a heel loop's worth of grip
+      H.box(0.4, 0.05, 0.42, 0.022, hAt(s * 0.23, 0.585, 0.83, 0.08), ...HW.black);
+      if (H.k < 2) for (const z of [-0.12, -0.04, 0.04, 0.12]) H.box(0.3, 0.016, 0.03, 0.007, hAt(s * 0.23, 0.614 - z * 0.08, 0.83 + z, 0.08), ...HW.grey);
+      H.disc(0.06, 0.06, 0.015, hAt(s * 0.43, 0.6, 0.78, 0, 0, H_X), ...HW.dark, 16);
+      // the cross-brace that folds it
+      H.tube([[-X, 0.66, -0.08 - s * 0.045], [X, 0.99, -0.08 - s * 0.045]], 0.036, ...HW.dark, { cap: false });
+    }
+    H.disc(0.055, 0.1, 0.015, hAt(0, 0.825, -0.08, H_X), ...HW.black, 16);
+    H.tube([[-0.6, 2.3, -0.7], [0.6, 2.3, -0.7]], 0.034, ...HW.steel, { cap: false });
+  }));
+  for (const s of [-1, 1]) raceCaster(g, s * CAS[0], 0.2, CAS[1], 0.2, lod);
 }
-// boardroom: buttoned black leather cushions in moulded plywood trays, the
-// expensive one. Each tray's rim curls up round its cushion; the backrest and
-// headrest recline together, joined by the metal spine. Heavy and slow to wind
-// up, but it carries speed once it is rolling.
+// boardroom: buttoned black leather in bent walnut plywood, the expensive one.
+// Three thin shells curve round their cushions and show a pale ply edge; twin
+// polished bars join headrest, back and seat; the armrests are cast aluminium loops
+// with leather pads. Heavy and slow to wind up, but it carries speed once it is
+// rolling.
 const BOARD_A = -0.24, BOARD_P = [1.3, -0.62];
 function boardroomShells(color, lod) {
-  const A = BOARD_A, [py, pz] = BOARD_P;
-  // a plywood tray: a rounded slab with its front dished out, so the rim wraps the cushion
-  const tray = (x, y, z, hx, hy, hz, rim) => SH.smax(SDF.rbox(x, y, z, 0, 0, 0, hx, hy, hz, 0.06),
-    -SDF.rbox(x, y, z - hz, 0, 0, 0, hx - rim, hy - rim, hz * 0.7, 0.08), 0.04);
-  const wood = shellGeometry('boardWood|' + color, () => {
-    const f = (x, y, z) => {
-      const seat = tray(x, z - 0.06, -(y - 1.02), 0.83, 0.76, 0.1, 0.07);
-      const [by, bz] = SH.tilt(y, z, py, pz, A);
-      const b = tray(x, by - 0.6, bz + 0.1, 0.76, 0.58, 0.1, 0.07);
-      const h = tray(x, by - 1.5, bz + 0.1, 0.68, 0.36, 0.09, 0.07);
-      return Math.min(seat, b, h);
-    };
-    return { f, paint: () => [color, 0.5], lo: [-0.95, 0.8, -1.45], hi: [0.95, 3.0, 0.9], uvScale: 0.5 };
-  }, lod);
+  const A = BOARD_A, [py, pz] = BOARD_P, PLY = 0xc79458;
+  const sq = x => (x / 0.72) * (x / 0.72);
+  // the plies: three bent sheets with their pale edges showing
+  const wood = hardGeo('boardWood|' + color, lod, H => {
+    const B = hAt(0, py, pz, A), T = 0.075, ply = [PLY, 0.3];
+    H.sheet(0.78, 0.62, 0.2, T, (x, v) => 0.09 * sq(x) - 0.13 * _smoothstep(0.31, 0.69, -v), hAt(0, 1.02, -0.09, -H_X), color, 0.6, ply);
+    H.sheet(0.76, 0.58, 0.2, T, x => 0.13 * sq(x), B.clone().multiply(hAt(0, 0.58, -0.1)), color, 0.6, ply);
+    H.sheet(0.66, 0.29, 0.16, T, x => 0.13 * sq(x), B.clone().multiply(hAt(0, 1.52, -0.1)), color, 0.6, ply);
+  });
   const hide = shellGeometry('boardHide', () => {
-    const HIDE = 0x14141a, BTN = 0x0e0e11, part = new Float32Array(2);
-    const BTNS = [[-0.34, 0.34], [0.34, 0.34], [-0.34, 0.86], [0.34, 0.86], [0, 0.6]];
+    const HIDE = 0x17171c, BTN = 0x0c0c0f, part = new Float32Array(2);
+    const BTNS = [[-0.3, 0.3], [0.3, 0.3], [-0.3, 0.86], [0.3, 0.86], [0, 0.58]];
     const ev = (x, y, z, out) => {
-      const ax = Math.abs(x);
-      let seat = SH.pillow(x, y - 1.25, z - 0.06, 0.76, 0.16, 0.7, 0.13, 0.04);
-      if (y > 1.33) seat = SH.seam(seat, Math.abs(z - 0.06), 0.02, 0.016);
-      const [by, bz] = SH.tilt(y, z, py, pz, A);
-      let back = SH.pillow(x, bz - 0.06, by - 0.6, 0.68, 0.12, 0.51, 0.12, 0.05);
-      // buttons: the leather pulled in round each one
+      const ax = Math.abs(x), sy = y + 0.12 * _smoothstep(0.2, 0.58, z) - 0.05 * sq(x);
+      let seat = SH.pillow(x, sy - 1.17, z + 0.09, 0.69, 0.11, 0.57, 0.1, 0.035);
+      seat = SH.seam(seat, Math.abs(z + 0.14), 0.055, 0.026, _smoothstep(1.17, 1.26, sy));
+      const [by, bz0] = SH.tilt(y, z, py, pz, A), bz = bz0 - 0.1 * sq(x);
+      let back = SH.pillow(x, bz - 0.04, by - 0.58, 0.67, 0.1, 0.5, 0.1, 0.04);
       let btn = 9;
-      for (const [bx, bb] of BTNS) {
-        const dd = Math.hypot(x - bx, by - bb);
-        back = SH.seam(back, dd, 0.16, 0.022);
-        btn = Math.min(btn, dd - 0.05);
-      }
-      const head = SH.pillow(x, bz - 0.05, by - 1.5, 0.61, 0.11, 0.3, 0.11, 0.04);
-      const arm = SH.pillow(ax - 0.88, y - 1.52, z + 0.05, 0.12, 0.08, 0.52, 0.07, 0.025);
-      // the buttons are painted on, in the bottom of each dimple
-      if (out) { out[0] = Math.min(seat, back, head, arm); out[1] = bz > 0 && back < head ? btn : 9; }
+      for (const [bx, bb] of BTNS) { const dd = Math.hypot(x - bx, by - bb); back = SH.seam(back, dd, 0.15, 0.03, _smoothstep(0, 0.08, bz)); btn = Math.min(btn, dd - 0.045); }
+      const head = SH.pillow(x, bz - 0.03, by - 1.52, 0.57, 0.09, 0.22, 0.09, 0.035);
+      const arm = SH.pillow(ax - 0.87, y - 1.55, z + 0.02, 0.095, 0.055, 0.42, 0.05, 0.02);
+      if (out) { out[0] = Math.min(seat, back, head, arm); out[1] = bz > 0 && back < head && back < seat ? btn : 9; }
       return Math.min(seat, back, head, arm);
     };
-    const f = (x, y, z) => ev(x, y, z, null);
-    const paint = (x, y, z) => {
-      ev(x, y, z, part);
-      return [[0, HIDE, 0.45], [-part[1], BTN, 0.25]];
-    };
-    return { f, paint, lo: [-1.05, 1.03, -1.3], hi: [1.05, 3.0, 0.9],
-      keepOut: [{ c: [-0.88, 1.52, -0.05], h: [0.12, 0.09, 0.52], a: 0 }, { c: [0.88, 1.52, -0.05], h: [0.12, 0.09, 0.52], a: 0 }] };
+    return { f: (x, y, z) => ev(x, y, z, null), paint: (x, y, z) => { ev(x, y, z, part); return [[0, HIDE, 0.55], [-part[1], BTN, 0.3]]; },
+      lo: [-1.05, 0.9, -1.35], hi: [1.05, 3.2, 0.65], cell: 0.042,
+      keepOut: [-1, 1].map(s => ({ c: [s * 0.87, 1.55, -0.02], h: [0.095, 0.065, 0.42], a: 0 })) };
   }, lod);
   return { wood, hide };
 }
 function buildBoardroomChair(g, color, base) {
-  const alu = metal(0xb8bcc2), sh = boardroomShells(color, g.userData.shellLod);
+  const lod = g.userData.shellLod, sh = boardroomShells(color, lod);
   g.add(shellMesh(sh.wood, shellMat(woodTexture(0xffffff), 'wood')));
   g.add(shellMesh(sh.hide));
-  // the spine between backrest and headrest, and the maker's plate, recline with them
-  const back = new THREE.Group(); back.position.set(0, BOARD_P[0], BOARD_P[1]); back.rotation.x = BOARD_A;
-  const spine = new THREE.Mesh(BoxG(0.5, 0.26, 0.1), alu); spine.position.set(0, 1.09, -0.12); back.add(spine);
-  const plaque = new THREE.Mesh(RBoxG(0.42, 0.16, 0.03, 0.01), metal(0xe3a14a)); plaque.position.set(0, 0.45, -0.21); back.add(plaque);
-  g.add(back);
-  for (const s of [-1, 1]) {
-    const brk = new THREE.Mesh(BoxG(0.1, 0.44, 0.14), alu); brk.position.set(s * 0.88, 1.24, -0.3); g.add(brk);
-  }
-  starBase(base || g);
+  g.add(hardMesh('boardroom', lod, H => {
+    seatMech(H, 0.9, -0.08);
+    // in the back's own frame: y up the back, z out of it
+    const B = hAt(0, BOARD_P[0], BOARD_P[1], BOARD_A), S = HW.chrome;
+    const P = (x, y, z) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(B); return [v.x, v.y, v.z]; };
+    for (const s of [-1, 1]) {
+      // the twin bars: from under the seat, round, and up behind both back shells
+      H.tube([[s * 0.24, 0.93, -0.2], [s * 0.24, 0.93, -0.72], P(s * 0.24, 0.12, -0.175), P(s * 0.24, 1.66, -0.175)], 0.042, ...S, { fil: 0.16, flat: [1.25, 0.7], across: [1, 0, 0], cap: 0.6 });
+      for (const y of [0.35, 0.95, 1.42, 1.6]) H.bolt(0.03, B.clone().multiply(hAt(s * 0.24, y, -0.2, -H_X)), ...HW.dark);
+      // the arm: a flat cast loop, joined under the seat
+      const X = s * 0.87;
+      H.tube([[X, 0.98, -0.34], [X, 1.46, -0.42], [X, 1.48, 0.36], [X, 0.98, 0.2]], 0.045, ...S, { closed: true, fil: 0.15, flat: [1.3, 0.62], across: [1, 0, 0] });
+      H.tube([[s * 0.2, 0.93, -0.07], [X, 0.98, -0.07]], 0.05, ...S, { flat: [1.5, 0.7], up: [0, 1, 0], cap: false });
+    }
+    // the maker's plate, let into the walnut
+    const pl = B.clone().multiply(hAt(0, 0.6, -0.15));
+    H.box(0.3, 0.13, 0.026, 0.012, pl, ...HW.brass);
+    if (H.k < 2) H.box(0.22, 0.02, 0.03, 0.006, pl, 0x8a642c, 1.3);
+  }));
+  raceBase(base || g, lod, HW.chrome);
 }
 // ChairGPT (key 'copilot'): the AI hover chair. A chunky desk-toy pod: the
 // backrest is a big soft rounded panel with an orange rim, and three teal
@@ -6630,103 +7008,92 @@ function buildBoardroomChair(g, color, base) {
 // puck are one glossy moulded shell. The teal parts share one material per
 // chair, so the takeover can flash this chair's lights without lighting up
 // every other ChairGPT on the grid.
-const _cpShell = {};
-function copilotShell(hex) {
-  return _cpShell[hex] || (_cpShell[hex] = new THREE.MeshPhongMaterial({ color: hex, specular: 0x8a8a90, shininess: 70 }));
-}
-function extrudeG(key, makeShape, depth, bevel) {
-  const k = 'ext|' + key;
-  if (_rboxCache[k]) return _rboxCache[k];
-  const g = new THREE.ExtrudeGeometry(makeShape(), { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 8 });
-  g.translate(0, 0, -depth / 2);
-  g.computeVertexNormals();
-  return (_rboxCache[k] = g);
-}
-// A rounded rectangle w x h with corner radius r, standing on its bottom edge.
-function softPanelShape(w, h, r) {
-  const s = new THREE.Shape(), hw = w / 2;
-  s.moveTo(-hw + r, 0);
-  s.lineTo(hw - r, 0); s.quadraticCurveTo(hw, 0, hw, r);
-  s.lineTo(hw, h - r); s.quadraticCurveTo(hw, h, hw - r, h);
-  s.lineTo(-hw + r, h); s.quadraticCurveTo(-hw, h, -hw, h - r);
-  s.lineTo(-hw, r); s.quadraticCurveTo(-hw, 0, -hw + r, 0);
-  return s;
-}
 const GPT_A = -0.12, GPT_P = [1.17, -0.68];
 function copilotShellGeo(lod) {
-  const PAPER = PAL.paper, PUTTY = PAL.putty, ORANGE = PAL.signal, A = GPT_A, [py, pz] = GPT_P;
+  const PAPER = PAL.paper, PUTTY = PAL.putty, A = GPT_A, [py, pz] = GPT_P;
   const BW = 1.58, BH = 1.66, BR = 0.5;
   return shellGeometry('copilot', () => {
     const part = new Float32Array(4);
-    // 0 white shell, 1 putty cushion and pad, 2 orange rim and bands
+    // 0 white shell, 1 putty cushion and pad (the orange rim is hardware)
     const ev = (x, y, z, out) => {
       const ax = Math.abs(x);
-      const tub = SDF.rbox(x, y, z, 0, 1.03, 0.04, 0.75, 0.18, 0.68, 0.16);
-      const cush = SH.pillow(x, y - 1.2, z - 0.07, 0.6, 0.05, 0.55, 0.05, 0.03);
+      const tub = SDF.rbox(x, y, z, 0, 1.02, -0.09, 0.75, 0.18, 0.64, 0.16);
+      let cush = SH.pillow(x, y + 0.05 * _smoothstep(0.25, 0.55, z) - 1.2, z + 0.06, 0.6, 0.07, 0.56, 0.06, 0.03);
+      cush = SH.seam(cush, Math.abs(SH.rrect(x, z + 0.06, 0.45, 0.41, 0.14)), 0.055, 0.02);
       let arm = SDF.rbox(ax, y, z, 0.82, 1.42, 0.08, 0.16, 0.22, 0.61, 0.15);
-      const band = SDF.rbox(ax, y, z, 0.82, 1.42, -0.18, 0.175, 0.23, 0.07, 0.06);
       // the backrest, its rim and its pad, in the tilted frame
       const [by, bz] = SH.tilt(y, z, py, pz, A);
-      const panel = SH.slab(SH.rrect(x, by - BH / 2, BW / 2, BH / 2, BR) - 0.08, bz, 0.18, 0.08);
-      const rim = SH.slab(SH.rrect(x, by + 0.12 - (BH + 0.24) / 2, (BW + 0.24) / 2, (BH + 0.24) / 2, BR + 0.12) - 0.06, bz, 0.1, 0.05);
-      const pad = SH.slab(SH.rrect(x, by - 0.2 - (BH - 0.5) / 2, (BW - 0.42) / 2, (BH - 0.5) / 2, BR - 0.18) - 0.04, bz - 0.15, 0.07, 0.04);
-      const puck = (Math.hypot(x / 0.74, (y - 0.68) / (0.74 * 0.44), (z + 0.04) / (0.74 * 0.95)) - 1) * 0.74 * 0.44;
-      if (out) { out[0] = Math.min(tub, arm, panel, puck); out[1] = Math.min(cush, pad); out[2] = Math.min(rim, band); }
-      let d = SDF.smin(tub, cush, 0.03);
-      d = SDF.smin(d, Math.min(arm, band), 0.1);
-      d = SDF.smin(d, puck, 0.08);
-      return Math.min(d, SDF.smin(SDF.smin(panel, rim, 0.05), pad, 0.03));
+      const panel = SH.slab(SH.rrect(x, by - BH / 2, BW / 2, BH / 2, BR) - 0.05, bz, 0.18, 0.08);
+      let pad = SH.slab(SH.rrect(x, by - 0.2 - (BH - 0.5) / 2, (BW - 0.42) / 2, (BH - 0.5) / 2, BR - 0.18) - 0.04, bz - 0.15, 0.07, 0.04);
+      for (const sb of [0.62, 1.04]) pad = SH.seam(pad, Math.abs(by - sb), 0.055, 0.022, _smoothstep(0.62, 0.5, ax));
+      const puck = (Math.hypot(x / 0.74, (y - 0.68) / (0.74 * 0.44), (z + 0.16) / (0.74 * 0.95)) - 1) * 0.74 * 0.44;
+      if (out) { out[0] = Math.min(tub, arm, panel, puck); out[1] = Math.min(cush, pad); }
+      let d = SDF.smin(tub, cush, 0.07);
+      d = SDF.smin(d, arm, 0.1);
+      d = SDF.smin(d, puck, 0.13);
+      return Math.min(d, SDF.smin(panel, pad, 0.05));
     };
     const f = (x, y, z) => ev(x, y, z, null);
     const paint = (x, y, z) => {
       ev(x, y, z, part);
-      return SH.zones([[-part[0], PAPER, 1], [-part[1], PUTTY, 0.35], [0.03 - part[2], ORANGE, 0.9]]);
+      return SH.zones([[-part[0], PAPER, 1], [-part[1], PUTTY, 0.35]]);
     };
-    return { f, paint, lo: [-1.1, 0.3, -1.15], hi: [1.1, 3.2, 0.85], cell1: 0.07,
+    return { f, paint, lo: [-1.1, 0.3, -1.15], hi: [1.1, 3.2, 0.85], cell: 0.045, cell1: 0.07,
       keepOut: [{ c: [-0.82, 1.42, 0.08], h: [0.17, 0.23, 0.61], a: 0 }, { c: [0.82, 1.42, 0.08], h: [0.17, 0.23, 0.61], a: 0 }] };
   }, lod);
 }
 function buildCopilotChair(g, color, base) {
-  const shade = copilotShell(PAL.putty), dark = lam(PAL.charcoal), shell = copilotShell(PAL.paper);
-  const ringM = metal(PAL.steel);
+  const lod = g.userData.shellLod;
   // One glow material per chair: the takeover recolours it.
   const glow = new THREE.MeshBasicMaterial({ color: 0x5ce8f2 });
   glow.color.multiplyScalar(2.0); glow.userData.base = glow.color.clone();
   g.userData.cpGlow = glow;
 
-  g.add(shellMesh(copilotShellGeo(g.userData.shellLod), shellMat(null, 'gpt', { specular: 0x8a8a90, shininess: 70 })));
-  // the typing dots, on a dark pill on the back face the chase camera sees
+  g.add(shellMesh(copilotShellGeo(lod), hardMat()));
   const back = new THREE.Group(); back.position.set(0, GPT_P[0], GPT_P[1]); back.rotation.x = GPT_A; g.add(back);
-  const zB = -0.18;
-  const pill = new THREE.Mesh(RBoxG(1.1, 0.44, 0.08, 0.2), dark); pill.position.set(0, 1.06, zB); back.add(pill);
-  const dotG = SphG(0.12, 10, 6), dots = [];
+  const zB = -0.18, B = hAt(0, GPT_P[0], GPT_P[1], GPT_A), PAPER = [PAL.paper, 1], ORANGE = [PAL.signal, 0.9], INK = [PAL.charcoal, 0.6];
+  const TH = s => hAt(s * 0.4, 0.84, -0.72, -0.4);   // the thrusters' frames
+  g.add(hardMesh('copilot', lod, H => {
+    // the orange rim: one bent moulding round the backrest
+    const w = 0.875, y0 = -0.09, y1 = 1.75;
+    H.tube([[-w, y0, 0], [w, y0, 0], [w, y1, 0], [-w, y1, 0]], 0.1, ...ORANGE, { closed: true, fil: 0.6, flat: [1, 1.15], sides: 16, M: B });
+    // the dark lozenge the typing dots sit in, on the face the chase camera sees
+    H.tube([[-0.36, 1.06, zB], [0.36, 1.06, zB]], 0.21, ...INK, { flat: [1, 0.22], up: [0, 0, 1], cap: 1, sides: 20, M: B });
+    for (const s of [-1, 1]) {
+      // orange cuffs round the armrests
+      H.tube([[s * 0.82 - 0.165, 1.195, -0.2], [s * 0.82 + 0.165, 1.195, -0.2], [s * 0.82 + 0.165, 1.645, -0.2], [s * 0.82 - 0.165, 1.645, -0.2]], 0.06, ...ORANGE, { closed: true, fil: 0.15, flat: [1.15, 0.4], across: [0, 0, 1] });
+      // The thrusters tilt down a little, so they read as jets pushing the chair
+      // up and along rather than as wheels. A turned nacelle with a steel lip.
+      const M = TH(s).multiply(hAt(0, 0, 0, -H_X));
+      H.lathe([[0, -0.3], [0.09, -0.28], [0.17, -0.18], [0.205, 0], [0.205, 0.14], [0.19, 0.18]], M, ...PAPER, 28);
+      H.lathe([[0.19, 0.17], [0.215, 0.18], [0.222, 0.21], [0.205, 0.24], [0.17, 0.235], [0.15, 0.17]], M, ...HW.steel, 28);
+      H.lathe([[0.206, -0.02], [0.212, -0.01], [0.212, 0.05], [0.206, 0.06]], M, ...ORANGE, 28);
+      // the footrest's two arms, out of the puck
+      H.tube([[s * 0.24, 0.6, 0.2], [s * 0.24, 0.52, 0.5], [s * 0.24, 0.53, 0.85]], 0.075, ...HW.steel, { fil: 0.15, flat: [1.2, 0.6], up: [0, 1, 0], cap: false });
+      H.box(0.4, 0.03, 0.4, 0.014, hAt(s * 0.24, 0.63, 0.8, 0.06), ...INK);
+      if (H.k < 2) for (const z of [-0.12, -0.04, 0.04, 0.12]) H.box(0.3, 0.014, 0.028, 0.006, hAt(s * 0.24, 0.648 - z * 0.06, 0.8 + z, 0.06), ...HW.grey);
+    }
+    H.box(1.04, 0.16, 0.54, 0.075, hAt(0, 0.55, 0.81, 0.06), ...PAPER);
+    H.box(0.2, 0.03, 0.34, 0.014, hAt(0.82, 1.645, 0.3), ...INK);
+    H.box(0.17, 0.03, 0.46, 0.014, hAt(-0.82, 1.645, 0.36), ...INK);
+  }));
+  // everything that glows: the dots, the buttons, a little screen, the belt round
+  // the puck, the jets and the footrest's edge
+  const dotG = SphG(0.115, 22, 14), dots = [];
   for (let i = 0; i < 3; i++) {
-    const d = new THREE.Mesh(dotG, glow); d.scale.z = 0.5;
+    const d = new THREE.Mesh(dotG, glow); d.scale.z = 0.4;
     d.position.set((1 - i) * 0.32, 1.06, zB - 0.045); d.userData.y0 = 1.06;
     back.add(d); dots.push(d);
   }
   g.userData.cpDots = dots;
-
-  // the left armrest carries three lit buttons, the right a little screen
-  for (let i = 0; i < 3; i++) { const r = 0.045 + i * 0.012; const b = new THREE.Mesh(CylG(r, r, 0.03, STYLE.sides(r)), glow); b.position.set(-0.82, 1.645, 0.22 + i * 0.15); g.add(b); }
-  const scr = new THREE.Mesh(BoxG(0.17, 0.02, 0.28), glow); scr.position.set(0.82, 1.65, 0.3); g.add(scr);
-  const scrRim = new THREE.Mesh(BoxG(0.22, 0.02, 0.34), dark); scrRim.position.set(0.82, 1.64, 0.3); g.add(scrRim);
-
-  // the glowing band round the hover puck and two stubby thrusters facing back
-  const belt = new THREE.Mesh(TorusG(0.73, 0.05, 6, 32), glow); belt.rotation.x = Math.PI / 2; belt.scale.y = 0.95; belt.position.set(0, 0.68, -0.04); g.add(belt);
-  // The thrusters tilt down a little, so they read as jets pushing the chair
-  // up and along rather than as wheels.
+  for (let i = 0; i < 3; i++) { const r = 0.04 + i * 0.01; const b = new THREE.Mesh(CylG(r, r, 0.03, 20), glow); b.position.set(-0.82, 1.652, 0.22 + i * 0.14); g.add(b); }
+  const scr = new THREE.Mesh(BoxG(0.15, 0.02, 0.28), glow); scr.position.set(0.82, 1.653, 0.3); g.add(scr);
+  const belt = new THREE.Mesh(TorusG(0.73, 0.045, 10, 64), glow); belt.rotation.x = Math.PI / 2; belt.scale.y = 0.95; belt.position.set(0, 0.68, -0.16); g.add(belt);
   for (const s of [-1, 1]) {
-    const th = new THREE.Group(); th.position.set(s * 0.4, 0.84, -0.62); th.rotation.x = -0.4; g.add(th);
-    const nac = new THREE.Mesh(CylG(0.17, 0.21, 0.4, 12), shell); nac.rotation.x = Math.PI / 2; th.add(nac);
-    const ring = new THREE.Mesh(TorusG(0.17, 0.045, 8, 16), ringM); ring.position.z = -0.21; th.add(ring);
-    const jet = new THREE.Mesh(CylG(0.15, 0.15, 0.03, 8), glow); jet.rotation.x = Math.PI / 2; jet.position.z = -0.2; th.add(jet);
+    const th = new THREE.Group(); TH(s).decompose(th.position, th.quaternion, th.scale); g.add(th);
+    const jet = new THREE.Mesh(CylG(0.16, 0.16, 0.02, 28), glow); jet.rotation.x = Math.PI / 2; jet.position.z = -0.19; th.add(jet);
   }
-  // footrest: a soft lip out front, with two dark grip pads and a lit edge
-  const bridge = new THREE.Mesh(RBoxG(0.5, 0.16, 0.6, 0.07), shade); bridge.position.set(0, 0.6, 0.62); bridge.rotation.x = -0.3; g.add(bridge);
-  const foot = new THREE.Mesh(RBoxG(1.04, 0.18, 0.6, 0.08), shell); foot.position.set(0, 0.47, 1.0); foot.rotation.x = 0.06; g.add(foot);
-  for (const s of [-1, 1]) { const p = new THREE.Mesh(RBoxG(0.4, 0.03, 0.44, 0.01), dark); p.position.set(s * 0.24, 0.565, 1.0); p.rotation.x = 0.06; g.add(p); }
-  const lip = new THREE.Mesh(BoxG(0.62, 0.05, 0.03), glow); lip.position.set(0, 0.47, 1.31); g.add(lip);
+  const lip = new THREE.Mesh(RBoxG(0.62, 0.05, 0.04, 0.018), glow); lip.position.set(0, 0.535, 1.07); g.add(lip);
 
   // The hover glow on the floor. It stays on the ground in the base group while
   // the seat bobs above it.
@@ -6753,112 +7120,100 @@ function copilotPoolMat() {
 }
 
 // throne: the Chair of Thrones. A compact, chunky iron throne after Ayush's
-// reference model: a low box body with criss-crossed blade slats on every face,
-// a seat cushion, rolled scroll armrests, and a closed, rounded fan of broad
-// leaf-shaped blades behind, with three sword hilts crossed on its front. No
-// wheels: the body sits on a flat slab on the floor and simply slides.
-function leafShape(w, h) {
-  // A broad blade: widest a third of the way up, tapering to a point.
-  const s = new THREE.Shape(), hw = w / 2;
-  s.moveTo(-hw * 0.55, 0);
-  s.quadraticCurveTo(-hw * 1.15, h * 0.32, -hw * 0.55, h * 0.72);
-  s.quadraticCurveTo(-hw * 0.2, h * 0.92, 0, h);
-  s.quadraticCurveTo(hw * 0.2, h * 0.92, hw * 0.55, h * 0.72);
-  s.quadraticCurveTo(hw * 1.15, h * 0.32, hw * 0.55, 0);
-  s.lineTo(-hw * 0.55, 0);
-  return s;
-}
-function throneSlatX(g, mat, x, y, z, w, h, ry) {
-  // Two crossed slats filling a w x h panel, on a face turned ry.
-  const len = Math.hypot(w, h) * 0.92, a = Math.atan2(w, h);
-  for (const s of [-1, 1]) {
-    const sl = new THREE.Mesh(BoxG(0.09, len, 0.05), mat);
-    sl.position.set(x, y, z); sl.rotation.set(0, ry, s * a); g.add(sl);
-  }
-}
-// The Chair of Thrones' iron as one cast piece: the slab, the box body and its
-// lip, the side panels, armrests and their rolled scrolls, the backing plate,
-// and a tufted red velvet cushion. Blades, slats and swords stay sharp parts.
+// reference model: a low box body strapped with riveted crosses, a velvet
+// cushion, rolled scroll armrests, and a closed, rounded fan of ground blades
+// behind, with three sword hilts crossed on its front. No wheels: the body
+// sits on a flat slab on the floor and simply slides. The rider's feet rest on its
+// step, so the body stops behind their knees.
+const THRONE_IRON = 0x5b5e66, THRONE_DARK = 0x3d4048;
 function throneShell(lod) {
-  const IRON = 0x5a5c62, DARK = 0x3c3e44, RED = 0x6e2028;
+  const RED = 0x7a2029;
   return shellGeometry('throne', () => {
-    const part = new Float32Array(3);
+    const part = new Float32Array(4);
     // 0 iron, 1 dark iron, 2 cushion
     const ev = (x, y, z, out) => {
       const ax = Math.abs(x);
-      const slab = SDF.rbox(x, y, z, 0, 0.07, 0, 1.05, 0.07, 1.05, 0.05);
-      const body = SDF.rbox(x, y, z, 0, 0.62, 0, 0.93, 0.48, 0.93, 0.06);
-      const lip = SDF.rbox(x, y, z, 0, 1.12, 0, 0.98, 0.05, 0.98, 0.04);
-      let seat = SH.pillow(x, y - 1.26, z - 0.1, 0.75, 0.1, 0.75, 0.08, 0.04);
-      for (const bx of [-0.3, 0.3]) for (const bz of [-0.2, 0.4]) seat = SH.seam(seat, Math.hypot(x - bx, z - bz), 0.1, 0.03);
-      let arm = SDF.rbox(ax, y, z, 0.86, 1.42, -0.1, 0.08, 0.25, 0.7, 0.04);
-      arm = SDF.smin(arm, SDF.rbox(ax, y, z, 0.86, 1.73, 0, 0.15, 0.08, 0.775, 0.07), 0.05);
-      arm = SDF.smin(arm, SH.cylX(ax, y, z, 0.86, 1.66, 0.78, 0.15, 0.16, 0.04), 0.06);
-      arm = SDF.smin(arm, SH.cylX(ax, y, z, 0.86, 1.7, -0.78, 0.11, 0.15, 0.03), 0.06);
-      const [py, pz] = SH.tilt(y, z, 1.72, -0.76, -0.05);
-      const plate = SDF.rbox(x, py, pz, 0, 0, 0, 0.8, 0.6, 0.07, 0.05);
-      if (out) { out[0] = Math.min(body, arm); out[1] = Math.min(slab, lip, plate); out[2] = seat; }
-      return Math.min(SDF.smin(SDF.smin(slab, body, 0.03), lip, 0.03), seat, arm, plate);
+      const slab = SDF.rbox(x, y, z, 0, 0.07, 0.05, 1.05, 0.07, 1.12, 0.04);
+      const body = SDF.rbox(x, y, z, 0, 0.58, -0.22, 0.93, 0.46, 0.72, 0.04);
+      const lip = SDF.rbox(x, y, z, 0, 1.06, -0.22, 0.98, 0.05, 0.77, 0.035);
+      const foot = SDF.rbox(x, y, z, 0, 0.13, -0.22, 0.98, 0.09, 0.77, 0.035);
+      const step = SDF.rbox(x, y, z, 0, 0.33, 0.78, 0.6, 0.25, 0.33, 0.04);
+      const tread = SDF.rbox(x, y, z, 0, 0.585, 0.78, 0.64, 0.04, 0.36, 0.03);
+      let seat = SH.pillow(x, y - 1.18, z + 0.12, 0.76, 0.11, 0.63, 0.08, 0.04);
+      for (const bx of [-0.3, 0.3]) for (const bz of [-0.42, 0.12]) seat = SH.seam(seat, Math.hypot(x - bx, z - bz), 0.13, 0.035);
+      let arm = SDF.rbox(ax, y, z, 0.86, 1.36, -0.22, 0.07, 0.28, 0.66, 0.035);
+      arm = SDF.smin(arm, SDF.rbox(ax, y, z, 0.86, 1.68, -0.14, 0.14, 0.07, 0.72, 0.06), 0.04);
+      arm = SDF.smin(arm, SH.cylX(ax, y, z, 0.86, 1.6, 0.56, 0.15, 0.15, 0.03), 0.05);
+      const [py, pz] = SH.tilt(y, z, 1.72, -0.78, -0.05);
+      let plate = SDF.rbox(x, py, pz, 0, 0, 0, 0.78, 0.66, 0.06, 0.04);
+      const pad = SH.pillow(x, pz - 0.05, py - 0.02, 0.5, 0.05, 0.42, 0.05, 0.03);
+      if (out) { out[0] = Math.min(body, arm, step); out[1] = Math.min(slab, lip, foot, tread, plate); out[2] = Math.min(seat, pad); }
+      return Math.min(SDF.smin(SDF.smin(slab, SDF.smin(body, foot, 0.05), 0.04), lip, 0.05), SDF.smin(step, tread, 0.02), seat, SDF.smin(arm, plate, 0.03), pad);
     };
-    const f = (x, y, z) => ev(x, y, z, null);
-    const paint = (x, y, z) => {
-      ev(x, y, z, part);
-      return SH.zones([[-part[0], IRON, 0.7], [-part[1], DARK, 0.6], [-part[2], RED, 0.1]]);
-    };
-    return { f, paint, lo: [-1.12, -0.02, -1.12], hi: [1.12, 2.4, 1.12],
-      keepOut: [{ c: [-0.86, 1.6, 0], h: [0.15, 0.33, 0.93], a: 0 }, { c: [0.86, 1.6, 0], h: [0.15, 0.33, 0.93], a: 0 }] };
+    return { f: (x, y, z) => ev(x, y, z, null), lo: [-1.12, -0.03, -1.15], hi: [1.12, 2.5, 1.25], cell: 0.045,
+      paint: (x, y, z) => { ev(x, y, z, part); return SH.zones([[-part[0], THRONE_IRON, 1.35], [-part[1], THRONE_DARK, 1.3], [-part[2], RED, 0.12]]); },
+      keepOut: [-1, 1].map(s => ({ c: [s * 0.86, 1.55, -0.1], h: [0.14, 0.33, 0.8], a: 0 })) };
   }, lod);
 }
+// a leaf-shaped blade: widest a third of the way up, then in to a point
+const leafW = t => _keyed([[0, 0.6], [0.34, 1], [0.74, 0.74], [0.9, 0.36], [1, 0]], t);
+const swordW = t => t < 0.9 ? 1 - 0.18 * t : (1 - t) / 0.1 * 0.84;
 function buildChairOfThrones(g) {
-  const blade = metal(0x8f939b), dark = metal(0x3c3e44), brass = metal(0xc79a48);
-  g.add(shellMesh(throneShell(g.userData.shellLod), shellMat(metalTexture(0xffffff), 'metal', { specular: 0x9aa2ad, shininess: 62 })));
-  // criss-crossed slats on the front, sides and back
-  for (const sx of [-0.46, 0.46]) {
-    throneSlatX(g, blade, sx, 0.62, 0.95, 0.8, 0.8, 0);
-    throneSlatX(g, blade, sx, 0.62, -0.95, 0.8, 0.8, 0);
-  }
-  for (const sz of [-0.46, 0.46]) for (const s of [-1, 1]) throneSlatX(g, blade, s * 0.95, 0.62, sz, 0.8, 0.8, Math.PI / 2);
-  for (const s of [-1, 1]) throneSlatX(g, blade, s * 0.95, 1.42, -0.1, 1.2, 0.42, Math.PI / 2);
+  const lod = g.userData.shellLod, BL = [0x9da3ae, 1.85], BL2 = [0x6a6f7a, 1.75], DK = [THRONE_DARK, 1.4], IR = [0x8a8e97, 1.6], BR = HW.brass;
+  g.add(shellMesh(throneShell(lod), hardMat()));
+  g.add(hardMesh('throne', lod, H => {
+    // a riveted cross filling a w x h panel. M puts the panel's middle on a face, +z out of it
+    const cross = (M, w, h) => {
+      for (const s of [-1, 1]) {
+        const a = [s * -w / 2, -h / 2, s * 0.008], b = [s * w / 2, h / 2, s * 0.008];
+        H.tube([a, b], 0.05, ...IR, { flat: [1, 0.42], up: [0, 0, 1], cap: 0.8, sides: 10, M });
+        for (const [px, py] of [a, b]) H.bolt(0.02, M.clone().multiply(hAt(px * 0.96, py * 0.96, 0.024, H_X)), ...BR);
+      }
+      H.disc(0.075, 0.03, 0.014, M.clone().multiply(hAt(0, 0, 0.02, H_X)), ...DK, 18);
+      H.bolt(0.032, M.clone().multiply(hAt(0, 0, 0.048, H_X)), ...BR);
+    };
+    for (const s of [-1, 1]) {
+      for (const z of [-0.58, 0.14]) cross(hAt(s * 0.935, 0.61, z, 0, s * H_X), 0.48, 0.58);
+      cross(hAt(s * 0.46, 0.61, -0.945, 0, Math.PI), 0.62, 0.58);
+      cross(hAt(s * 0.935, 1.35, -0.22, 0, s * H_X), 0.95, 0.3);
+      // a turned rosette on each end of the scrolls
+      for (const q of [-1, 1]) {
+        H.lathe([[0, 0], [0.115, 0], [0.115, 0.016], [0.09, 0.028], [0.075, 0.014], [0.05, 0.014], [0.04, 0.035], [0, 0.042]], hAt(s * 0.86 + q * 0.148, 1.6, 0.56, 0, 0, -q * H_X), ...BR, 24);
+      }
+      for (const y of [0.24, 0.42]) H.bolt(0.026, hAt(s * 0.5, y, 1.11, H_X), ...BR);
+    }
+    // the step's front: a brass-edged panel, and the edge the feet cross
+    H.tube([[-0.36, 0.2, 1.115], [0.36, 0.2, 1.115], [0.36, 0.46, 1.115], [-0.36, 0.46, 1.115]], 0.018, ...BR, { closed: true, fil: 0.05, sides: 8 });
+    H.tube([[-0.6, 0.595, 1.14], [0.6, 0.595, 1.14]], 0.02, ...BR, { sides: 8 });
 
-  // Kept narrow: the fan stays about as wide as the body, rising rather than spreading.
-  const N = 11, O = new THREE.Vector3(0, 1.15, -0.86);
-  for (let i = 0; i < N; i++) {
-    const u = i / (N - 1) * 2 - 1, a = u * 0.5;
-    const len = 2.6 - Math.abs(u) * 0.75 - (i % 2) * 0.12;
-    const geo = extrudeG('thrLeaf' + len.toFixed(2), () => leafShape(0.5, len), 0.05, 0.025);
-    const arm = new THREE.Group(); arm.position.set(O.x, O.y, O.z - (i % 2) * 0.07); arm.rotation.z = -a; g.add(arm);
-    const lf = new THREE.Mesh(geo, blade); arm.add(lf);
-    const ridge = new THREE.Mesh(BoxG(0.035, len * 0.8, 0.1), dark); ridge.position.y = len * 0.42; arm.add(ridge);
-  }
+    // The fan. Kept narrow: about as wide as the body, rising rather than spreading.
+    const N = 11;
+    for (let i = 0; i < N; i++) {
+      const u = i / (N - 1) * 2 - 1, back = i % 2;
+      H.blade(2.6 - Math.abs(u) * 0.75 - back * 0.12, 0.25, 0.05, hAt(0, 1.13, -0.88 - back * 0.075, 0, 0, -u * 0.5), ...(back ? BL2 : BL), leafW);
+    }
+    // Shorter blades low on each side, filling the back corners between the fan
+    // and the armrests so the cushion doesn't show from behind.
+    for (const s of [-1, 1]) for (const [a, len, dz, c] of [[0.42, 1.45, -0.05, BL2], [0.6, 1.15, 0, BL]]) H.blade(len, 0.25, 0.05, hAt(s * 0.52, 1.1, -0.92 + dz, 0, 0, -s * a), ...c, leafW);
+    // the collar the blades are set in
+    H.box(1.62, 0.2, 0.26, 0.05, hAt(0, 1.18, -0.95), ...DK);
 
-  // Shorter blades low on each side, filling the back corners between the fan
-  // and the armrests so the cushion doesn't show from behind.
-  for (const s of [-1, 1]) for (const [a, len, dz] of [[0.42, 1.45, -0.05], [0.6, 1.15, 0]]) {
-    const geo = extrudeG('thrLeaf' + len.toFixed(2), () => leafShape(0.5, len), 0.05, 0.025);
-    const arm = new THREE.Group(); arm.position.set(s * 0.52, 1.15, -0.9 + dz); arm.rotation.z = -s * a; g.add(arm);
-    arm.add(new THREE.Mesh(geo, blade));
-    const ridge = new THREE.Mesh(BoxG(0.035, len * 0.8, 0.1), dark); ridge.position.y = len * 0.42; arm.add(ridge);
-  }
-
-  // three sword hilts crossed on the front of the fan, above the rider's head
-  for (const [x, rz] of [[-0.42, 0.32], [0, 0], [0.42, -0.32]]) {
-    const sw = new THREE.Group(); sw.position.set(x, 2.95 + (x === 0 ? 0.12 : 0), -0.66); sw.rotation.z = rz; g.add(sw);
-    const guard = new THREE.Mesh(RBoxG(0.44, 0.08, 0.08, 0.03), brass); sw.add(guard);
-    const grip = new THREE.Mesh(CylG(0.04, 0.04, 0.3, 8), dark); grip.position.y = 0.19; sw.add(grip);
-    const pommel = new THREE.Mesh(SphG(0.07, 10, 8), brass); pommel.position.y = 0.37; sw.add(pommel);
-    const bl = new THREE.Mesh(BoxG(0.1, 0.6, 0.03), blade); bl.position.y = -0.34; sw.add(bl);
-  }
-  // and one big sword down the back of the fan, its point running down the base
-  // between the crossed slats, so the chase camera has something to look at
-  // all race. Dark iron with a brass fuller, so it stands out against the fan.
-  const bk = new THREE.Group(); bk.position.set(0, 2.62, -1.05); g.add(bk);
-  const bGuard = new THREE.Mesh(RBoxG(0.62, 0.11, 0.11, 0.04), brass); bk.add(bGuard);
-  for (const sx of [-1, 1]) { const tip = new THREE.Mesh(SphG(0.07, 10, 8), brass); tip.position.x = sx * 0.33; bk.add(tip); }
-  const bGrip = new THREE.Mesh(CylG(0.055, 0.055, 0.36, 10), dark); bGrip.position.y = 0.23; bk.add(bGrip);
-  const bPommel = new THREE.Mesh(SphG(0.1, 12, 10), brass); bPommel.position.y = 0.46; bk.add(bPommel);
-  const bBlade = new THREE.Mesh(BoxG(0.22, 1.95, 0.04), dark); bBlade.position.y = -1.03; bk.add(bBlade);
-  const bTip = new THREE.Mesh(CylG(0, 0.155, 0.3, 4), dark); bTip.position.y = -2.15; bTip.rotation.set(Math.PI, Math.PI / 4, 0); bTip.scale.z = 0.25; bk.add(bTip);
-  const bFuller = new THREE.Mesh(BoxG(0.05, 1.7, 0.05), brass); bFuller.position.y = -0.95; bk.add(bFuller);
+    // a sword: guard at the origin, blade down, grip and pommel up
+    const sword = (M, k, len, bw, col) => {
+      const at = (...a) => M.clone().multiply(hAt(...a));
+      H.tube([[-0.24 * k, -0.02 * k, 0], [-0.12 * k, 0.015 * k, 0], [0.12 * k, 0.015 * k, 0], [0.24 * k, -0.02 * k, 0]], t => (0.034 + 0.02 * Math.abs(t * 2 - 1)) * k, ...BR, { M, cap: 1, sides: 10 });
+      H.box(0.13 * k, 0.1 * k, 0.12 * k, 0.03 * k, at(0, 0.01 * k, 0), ...BR);
+      H.lathe([[0.036 * k, 0], [0.044 * k, 0.06 * k], [0.036 * k, 0.1 * k], [0.046 * k, 0.16 * k], [0.036 * k, 0.21 * k], [0.044 * k, 0.26 * k], [0.032 * k, 0.32 * k]], at(0, 0.03 * k, 0), 0x4a2a20, 0.4, 14);
+      H.lathe([[0.03 * k, 0], [0.075 * k, 0.03 * k], [0.09 * k, 0.08 * k], [0.075 * k, 0.13 * k], [0.03 * k, 0.16 * k], [0, 0.165 * k]], at(0, 0.34 * k, 0), ...BR, 24);
+      H.blade(len, bw, 0.045 * k, at(0, 0, 0, Math.PI), ...col, swordW);
+    };
+    for (const [x, rz] of [[-0.42, 0.32], [0, 0], [0.42, -0.32]]) sword(hAt(x, 2.95 + (x === 0 ? 0.12 : 0), -0.76, 0, 0, rz), 0.95, 0.75, 0.065, BL);
+    // and one big sword down the back of the fan, its point running down the base
+    // between the crosses, so the chase camera has something to look at
+    // all race. Dark iron with a brass fuller, so it stands out against the fan.
+    sword(hAt(0, 2.62, -1.14), 1.4, 2.3, 0.14, [0x474a53, 1.6]);
+    H.box(0.05, 1.7, 0.036, 0.012, hAt(0, 1.62, -1.2), ...BR);
+  }));
 }
 
 // lod 1 builds a rival's chair: the same, with its smooth shell meshed coarser.
@@ -6879,14 +7234,14 @@ function buildChair(spec, riderCfg, lod) {
   else if (key === 'boardroom') buildBoardroomChair(top, color, base);
   else if (key === 'copilot') buildCopilotChair(top, color, base);
   else if (key === 'throne') buildChairOfThrones(top, color);
-  else buildErgoChair(top, color, base);
+  else buildErgoRacer(top, color, base);
   const ud = g.userData;
   ud.top = top; ud.base = base;
   // The hover chair's base holds only its floor glow, which must not swivel.
   ud.swivel = base.children.length > 0 && key !== 'copilot';
   ud.hover = key === 'copilot';
   if (ud.hover) { ud.cpGlow = top.userData.cpGlow; ud.cpPool = base.userData.cpPool; ud.cpDots = top.userData.cpDots; }
-  RayLook.glossChair(top);
+  RayLook.glossChair(g);
   if (riderCfg) {
     const rider = buildRider(riderCfg); top.add(rider);
     ud.legs = rider.userData.legs; ud.upper = rider.userData.upper;
@@ -6913,7 +7268,9 @@ function buildChair(spec, riderCfg, lod) {
 // Merged geometry keeps a parallel low-poly copy for the shadow proxy.
 const _mm = new THREE.Matrix4(), _nm = new THREE.Matrix3(), _mv = new THREE.Vector3();
 function mergeParts(parts, low) {
-  const pos = [], nor = [], uv = [], idx = [];
+  const pos = [], nor = [], uv = [], idx = [], col = [], glo = [];
+  // painted parts (chair shells and hardware) keep their colours and gloss
+  const painted = !low && parts.every(p => p.geo.attributes.color && p.geo.attributes.aGloss);
   let off = 0;
   for (const p of parts) {
     const geo = low ? (p.geo.userData.lowPoly || p.geo) : p.geo;
@@ -6926,9 +7283,11 @@ function mergeParts(parts, low) {
     }
     if (geo.index) for (let i = 0; i < geo.index.count; i++) idx.push(geo.index.getX(i) + off);
     else for (let i = 0; i < P.count; i++) idx.push(i + off);
+    if (painted) { for (const v of p.geo.attributes.color.array) col.push(v); for (const v of p.geo.attributes.aGloss.array) glo.push(v); }
     off += P.count;
   }
   const g = new THREE.BufferGeometry();
+  if (painted) { g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aGloss', new THREE.Float32BufferAttribute(glo, 1)); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -8640,7 +8999,7 @@ const MenuStage = (() => {
     // the board the models stand on
     const base = part.box(BOARD.w + 0.12, 0.06, BOARD.d + 0.06, lam(PAL.oak)); base.position.set(BOARD.x, BOARD.y - 0.03, BOARD.z); base.receiveShadow = true; officeSet.add(base);
     // a side table, for whoever brings coffee
-    table = new THREE.Group(); _at(table, part.cyl(0.42, 0.42, 0.09, wood(PAL.oak)), 0, 1.5, 0); _at(table, part.rod(0.05, 1.46, lam(PAL.graphite)), 0, 0.75, 0); _at(table, part.cyl(0.3, 0.32, 0.06, lam(PAL.graphite)), 0, 0.03, 0);
+    table = new THREE.Group(); _at(table, new THREE.Mesh(CylG(0.42, 0.42, 0.09, 36), wood(PAL.oak)), 0, 1.5, 0); _at(table, part.rod(0.05, 1.46, lam(PAL.graphite)), 0, 0.75, 0); _at(table, new THREE.Mesh(CylG(0.3, 0.32, 0.06, 32), lam(PAL.graphite)), 0, 0.03, 0);
     table.position.set(1.78, 0, SPOT_Z - 0.35); table.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); officeSet.add(table);
     for (let k = 0; k < 3; k++) { const g = makeCup(); g.scale.setScalar(1.15); g.visible = false; officeSet.add(g); cups.push({ g, t: 9, x: table.position.x + [-0.16, 0.17, 0.02][k], z: table.position.z + [0.1, 0.08, -0.2][k], from: null }); }
     // the time, for real
