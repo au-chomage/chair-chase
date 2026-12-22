@@ -243,3 +243,23 @@ All three menu steps happen in the same cubicle, one option at a time. `MenuStag
   `MODEL_SETS` (its landmarks) and `MOODS`.
 - A map model is built from the map's real plan and path, then baked. Keep the whole map
   step under about 400 draw calls.
+
+## The break room (the online lobby)
+
+Where people wait for each other. `buildBreakRoom` makes the room and `Lounge` runs it. The
+people in it are the roster: there is no list of names anywhere else.
+
+- **Everyone sits in their own chair, facing you**, under their name, in a half circle (short
+  rows on a phone held upright). You are always the seat in the middle or at the front, with the
+  paper-coloured name.
+- **Things that happen in the room happen in the world.** People roll in through the door and
+  out again, a spare chair gets knocked out of the way, a new chair is shown off with a spin.
+  No "X joined" text, and no written jokes on the walls.
+- **An empty seat is a plain stone-coloured chair.** An AI rival is `makeSeatScreen` on that chair, a
+  monitor in a tie, so it is never taken for a friend. Its face is the only teal in the room.
+- **The TV shows the next track** and nothing else. It is drawn from the track's own path, so a
+  new map needs nothing here except its `MODEL_LOOK`.
+- **Controls stay at the edges.** `Lounge.measure` fits the seats and the TV into the space the
+  corner card and the dock leave, so a layout change needs no new camera numbers.
+- It is after hours: warm lamps, a bright corridor behind the door, a blue rug, forest kitchen.
+  Keep the wall behind the heads plain, and nothing tall on the rug.
