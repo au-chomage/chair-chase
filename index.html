@@ -2462,10 +2462,6 @@ const Sound = (() => {
           blip.triggerAttackRelease('D5', '16n');
           blip.triggerAttackRelease('A5', '16n', '+0.14');
           lead.triggerAttackRelease('D6', '8n', '+0.28');
-        } else if (kind === 'lifting') {      // heavy machinery
-          thud.triggerAttackRelease('E1', '8n');
-          noise.triggerAttackRelease('8n', '+0.05');
-          thud.triggerAttackRelease('A1', '8n', '+0.17');
         } else if (kind === 'takeover') {     // a gavel, then the till
           thud.triggerAttackRelease('D2', '16n');
           blip.triggerAttackRelease('B5', '32n', '+0.12');
@@ -2751,10 +2747,6 @@ const ABILITIES = {
              what:"Slows every racer close to you.",
              when:"Use it in a pack, or when someone is about to pass.",
              aura:'slow', radius:30, sfx:'meeting' },
-  mover:   { name:'Heavy Lifting',      dur:4.0, tint:0xf5b301, css:'#f5b301',
-             what:"Turns you heavy: barge chairs aside, bumps hurt less.",
-             when:"Use it when chairs are packed in around you.",
-             mass:3.5, knock:0.3, impact:0.55, sfx:'lifting' },
   // Siphons speed off the nearest racer just ahead: they lose it, she gains it.
   ceo:        { name:'Hostile Takeover', dur:3.0, tint:0xd9b44a, css:'#d9b44a',
                 what:"Steals speed from the nearest racer just ahead.",
@@ -2811,24 +2803,25 @@ const W_ = WARDROBE;
 const TIGHTS = 0x2b2a33;   // dark tights under a skirt
 // The racers are office tribes. Each keeps the one thing that marks
 // out who has which ability at a glance (the manager's tie, the intern's cap,
-// IT's glasses, the warehouse headphones, the founder's gilet and AirPods).
+// IT's glasses, the founder's gilet and AirPods).
 const CHARACTERS = {
   manager: { name:'The Manager',   desc:'Pinstripes and big deadlines',        shirt:W_.sky, cardigan:W_.navy, outerPat:'pin', pants:W_.navy, pantsPat:'pin', tie:W_.burgundy, shoes:W_.brown, hair:0x6b4a2f },
   intern:  { name:'The Intern',    desc:'Varsity jacket, runs on free coffee', shirt:W_.white, cardigan:W_.forest, outerSleeves:W_.ecru, pants:W_.lightDenim, cap:W_.brick, shoes:W_.sneaker, hair:0x2a2a2a },
   itguy:   { name:'IT Support',    desc:'Flannel on, chair off and on again',  shirt:W_.charcoal, cardigan:W_.brick, outerPat:'plaid', pants:W_.denim, hair:0x1d1d1d, glasses:true },
-  mover:   { name:'Warehouse Pro', desc:'Workwear and forklift energy',        shirt:W_.white, shirtPat:'breton', cardigan:W_.camel, outerPat:'tweed', pants:W_.olive, cap:0xf5b301, headphones:true, shoes:W_.brown, hair:0x3a2a1a },
   founder: { name:'The Co-Founder', desc:'Hoodie, gilet, disrupting chairs',   shirt:W_.heather, shirtPat:'knit', turtle:true, vest:W_.navy, outerPat:'quilt', pants:W_.ink, shoes:W_.sneaker, airpods:true, hair:0x3a2a1a },
   // Three women, each with her own marker: the CEO's long coat and shades, the
-  // freelancer's beanie and tote, the consultant's lanyard and tablet. Added at
-  // the end so the online kit indexes of the first five never move.
+  // freelancer's beanie and tote, the consultant's lanyard and tablet.
   ceo:        { name:'The CEO',        desc:'Long coat, dark shades, owns the room',  fem:true, skin:0xc68d62, shirt:W_.ink, shirtPat:'knit', turtle:true, cardigan:W_.camel, coat:true, pants:W_.charcoal, shoes:W_.ink, shades:true, hairStyle:'bun', hair:0x1d1d1d },
   freelancer: { name:'The Freelancer', desc:'Beanie, tote, works from anywhere',      fem:true, skin:0x9c6644, shirt:W_.mustard, shirtPat:'knit', cardigan:W_.denim, pants:W_.olive, shoes:W_.sneaker, beanie:W_.rust, tote:W_.oat, hairStyle:'curly', hair:0x2a2a2a },
   consultant: { name:'The Consultant', desc:'Plum blazer, lanyard, a slide for it',   fem:true, skin:0xf1c9a5, shirt:W_.white, cardigan:W_.plum, skirt:W_.grey, pantsPat:'plaid', legs:TIGHTS, shoes:W_.ink, lanyard:0x2f8f8a, tablet:true, hairStyle:'bob', hair:0x6b4a2f }
 };
 // The order on the character screen: the women mixed in among the men rather
-// than all at the end. Only the menu uses this. Online kits send the index in
-// Object.keys(CHARACTERS), which must never be reordered.
-const CHARACTER_MENU = ['manager', 'ceo', 'intern', 'freelancer', 'itguy', 'consultant', 'mover', 'founder'];
+// than all at the end. Only the menu uses this.
+const CHARACTER_MENU = ['manager', 'ceo', 'intern', 'freelancer', 'itguy', 'consultant', 'founder'];
+// Online kits send a character as its position in this list, so positions never
+// move: add new characters at the end, and leave a null where one is retired.
+// A player still on an older version who picks a retired one shows as the manager.
+const CHARACTER_SLOTS = ['manager', 'intern', 'itguy', null, 'founder', 'ceo', 'freelancer', 'consultant'];
 // Rivals are named fresh every race, drawn from French, German, Dutch, Italian,
 // British, Indian, Chinese and Japanese names, paired with a department at
 // random so no name is ever tied to one role.
@@ -3100,13 +3093,12 @@ function pickSpectator() {
 
 // How a rival who is a woman looks in each character's kit. The colours and the
 // one thing that marks the character out (the intern's cap, IT's glasses, the
-// warehouse headphones, the founder's vest and AirPods) stay, so you can still
+// founder's vest and AirPods) stay, so you can still
 // tell who has which ability at a glance.
 const RIVAL_WOMEN = {
   manager: { shirt:W_.ecru, skirt:W_.navy, legs:TIGHTS, tie:null, hairStyle:'bob' },   // skirt suit, same pinstripe
   intern:  { hairStyle:'pony' },
   itguy:   { hairStyle:'bun' },
-  mover:   { hairStyle:'pony' },
   founder: { hairStyle:'long' }
 };
 const RIVAL_HAIR_F = [0x3a2a1a, 0x5a3a2a, 0x6b4a2f, 0x1d1d1d, 0x8a5a32, 0xb08a52];
@@ -4849,7 +4841,7 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
   }
   if (cfg.airpods) {
     // Deliberately not the over-ear pair: a small stud and stem reads as AirPods
-    // at a glance and keeps Warehouse Pro's headphones distinct.
+    // at a glance and stays distinct from headphones.
     // The bud sits in the ear, below the hairline, with the stem hanging out
     // from it. (They used to sit higher and further in, and the top of each bud
     // stuck out of the hair over the ear as a white block.)
@@ -8431,10 +8423,9 @@ const MenuStage = (() => {
     freelancer: { d: 2.0, f: t => pose(null, null, -2.0, -0.35, null, -1.75, Object.assign(TW(0, -0.5), { hy: Math.sin(t * 3.6) * 0.9, ry: Math.sin(t * 3.6) * 0.3, face: 'focus' })) },   // scouting for a socket
     itguy: { d: 1.9, f: t => { const p = _win(t, 0.1, 1.6, 0.25); return pose(null, null, -1.35 * p, -0.15, null, -0.1, { ry: -2.2 * p, hy: 0.1, face: 'smug' }); } },   // points at the monitor
     consultant: { d: 2.0, f: t => PODIUM_POSE.consultant(t) },
-    mover: { d: 1.7, f: t => PODIUM_POSE.mover(t) },
     founder: { d: 1.8, f: t => { const a = _win(t % 0.9, 0, 0.45, 0.12), b = _win((t + 0.45) % 0.9, 0, 0.45, 0.12); return pose(-1.45 - 0.12 * a, 0.12, -1.45 - 0.12 * b, -0.12, -0.12, -0.12, { hx: -0.12, lean: -0.06, face: 'win' }); } }   // finger guns
   };
-  const PACE = { intern: 0.8, ceo: 1.1, mover: 1.05 };
+  const PACE = { intern: 0.8, ceo: 1.1 };
 
   function charIn(a, u, dt) {
     const e = ease(u), x = a.x0 * (1 - e), z = a.z0 + (SPOT_Z - a.z0) * e;
@@ -16628,13 +16619,14 @@ function buildRaceNow() {
   // Four rivals drawn from the characters you did not pick, shuffled, so which
   // rival wears which character changes from race to race. The CEO, the
   // Freelancer and the Consultant are women, so they only go to rivals with a
-  // woman's name; a man on the grid always gets one of the other five.
+  // woman's name. The men choose first, so there is always one of the other four
+  // left for each of them.
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const pool = shuffle(Object.keys(CHARACTERS).filter(k => k !== selChar));
   const charKeys = [];
-  for (let i = 0; i < RIVALS; i++) {
+  for (const i of aiNames.map((_, i) => i).sort((a, b) => aiNames[a].fem - aiNames[b].fem)) {
     const k = pool.findIndex(c => aiNames[i].fem || !CHARACTERS[c].fem);
-    charKeys.push(pool.splice(k, 1)[0]);
+    charKeys[i] = pool.splice(k, 1)[0];
   }
   racers.push(makeRacer(selChair, CHARACTERS[selChar], true, 0, selChar));
   racers[0].name = cleanName(Leaderboard.getName()) || 'You';
@@ -17534,12 +17526,6 @@ const FIDGETS = {
     return s ? pose(null, null, -0.1, -0.05, null, -0.95, Object.assign(TW(0, -0.2 - sw * 0.6), { hx, hy: -0.1, lean: 0.06, face: nod > 0.3 ? 'smile' : 'focus' }))
              : pose(-0.3, 0.05, -0.35, -0.05, -1.5, -1.4, Object.assign(TW(0.9, -0.3 - sw * 0.6), { hx, hy: 0.12, face: nod > 0.3 ? 'smile' : 'focus' }));
   } },
-  mover: { per: 6.5, f(t) {                 // big overhead stretch, then a neck roll
-    const st = _win(t, 0.4, 2.7, 0.55), nk = _win(t, 3.2, 5.2, 0.35);
-    if (st < 0.02 && nk < 0.02) return null;
-    if (st >= nk) return pose(-0.25, -2.8, -0.25, 2.8, -0.2, -0.2, { hx: -0.25, lean: -0.1, face: 'grit' });
-    return pose(null, null, null, null, null, null, { hx: Math.cos(t * 3.5) * 0.22, hz: Math.sin(t * 3.5) * 0.35 });
-  } },
   founder: { per: 5.5, f(t, s) {            // pitching to nobody on his AirPods
     const w = _win(t, 0.3, 5.2, 0.45), c = 0.5 + 0.5 * Math.sin(t * 5.5), alt = Math.sin(t * 2.7);
     if (w < 0.02) return null;
@@ -17563,7 +17549,6 @@ const PODIUM_POSE = {
   freelancer: () => pose(-2.16, -1.07, -2.16, 1.07, -1.59, -1.59, Object.assign(TW(0.76, -0.76), { hx: -0.22, lean: -0.12, face: 'smug' })),
   itguy:      t => { const g = _win(t % 3, 0.3, 1.3, 0.3); return pose(null, null, -0.55 * g, -0.3 * g, null, -2.45 * g, { hx: -0.15, lean: -0.08, face: g > 0.5 ? 'smug' : 'win' }); },
   consultant: t => pose(-1.0, 0.2, -0.45 + Math.sin(t * 3) * 0.08, -0.5, -0.6, -1.1, { hx: -0.15, hy: -0.35, lean: -0.05, face: 'smug' }), // shows the slide
-  mover:      t => { const f = Math.abs(Math.sin(t * 6)); return pose(-0.2, -2.5, -0.2, 2.5, -1.3 + 0.8 * f, -1.3 + 0.8 * f, Object.assign(TW(-0.4, 0.4), { hx: -0.25, lean: -0.08, face: 'grit' })); }, // raising the roof
   founder:    t => pose(null, null, -0.25, 3.0 + Math.sin(t * 2.5) * 0.06, null, -0.1, { hx: -0.35, hy: 0.1, lean: -0.12, face: 'win' })  // number one
 };
 
@@ -18737,9 +18722,6 @@ function abilityBurst(r, a) {
         new THREE.Vector3(0, 2.4 + Math.random() * 2, 0), 1.0, 0, 1.5);
     }
     spawnShock(p.x, p.z, 0xffd34d);
-  } else if (r.charKey === 'mover') {                // pallets and bad backs
-    for (let k = 0; k < 14; k++) spawnDust(p.x + (Math.random() - 0.5) * 2.6, p.z + (Math.random() - 0.5) * 2.6, false, 0xd8cfc0);
-    spawnShock(p.x, p.z, 0xf5b301);
   } else if (r.charKey === 'ceo') {                  // gold coins rising, a shock
     for (let k = 0; k < 14; k++) {
       const ang = Math.random() * 6.283, sp = 1.5 + Math.random() * 2;
@@ -19245,19 +19227,13 @@ function updateRig(r, rig, dt) {
     // Aura abilities sweep a ring out to the edge of their reach, so you can
     // see who is inside it.
     if (a.aura && (rig.pingT = (rig.pingT || 0) - dt) <= 0) { rig.pingT = 0.85; spawnPing(r, a.tint, a.radius, 0.32); }
-    // Heavy Lifting: every few strides a thud of dust off the floor.
-    if (r.charKey === 'mover' && (rig.stompT = (rig.stompT || 0) - dt) <= 0) {
-      rig.stompT = 0.5;
-      spawnShock(r.pos.x, r.pos.z, 0xd8cfc0, 0.42, 3, 0.45);
-      for (let q = 0; q < 3; q++) spawnDust(r.pos.x, r.pos.z, false, null, 0.9);
-    }
     // Coffee Run: steam curling off the cup.
     if (rig.cup && (rig.steamT -= dt) <= 0) {
       rig.steamT = 0.08;
       rig.cup.getWorldPosition(_beamT);
       spawnDust(_beamT.x, _beamT.z, false, null, 0.32, _beamT.y + 0.35);
     }
-  } else rig.pingT = rig.stompT = 0;
+  } else rig.pingT = 0;
   if (k > 0) {
     // Growing in, it springs a touch past full size; fading out it shrinks
     // a little as it goes.
@@ -19490,7 +19466,6 @@ function abilityTrail(r, a, dt) {
     const bx = px + (r.pos.x - px) * lf - sh, bz = pz + (r.pos.z - pz) * lf - ch;
     // Smaller puffs, more often: a fine ribbon rather than a few big balls.
     if (r.charKey === 'intern') spawnDust(bx, bz, false, 0x6b4a2f, 0.75);            // spilled espresso
-    else if (r.charKey === 'mover') { spawnDust(bx, bz, false, 0xd8cfc0, 0.8); if (q & 1) spawnDust(bx, bz, false, 0xcfc7ba, 0.8); }
     else spawnDust(bx, bz, false, a.tint, 0.75);
   }
   if (r.charKey === 'itguy') {                                                // shedding pixels
@@ -22421,7 +22396,7 @@ const Net = (() => {
   function url() {
     const n = encodeURIComponent(ensureName());
     return wsBase() + '/room/' + code + '?name=' + n + '&chair=' + Object.keys(CHAIRS).indexOf(selChair) +
-           '&char=' + Object.keys(CHARACTERS).indexOf(selChar);
+           '&char=' + CHARACTER_SLOTS.indexOf(selChar);
   }
 
   // A race only counts as watchable while somebody who started it is still in
@@ -22435,7 +22410,7 @@ const Net = (() => {
 
   function decodeKit(p) {
     const ck = Object.keys(CHAIRS)[p.chair] || 'ergo';
-    const hk = Object.keys(CHARACTERS)[p.char] || 'manager';
+    const hk = CHARACTER_SLOTS[p.char] || 'manager';
     return { id: p.id, name: p.name, chairKey: ck, charKey: hk };
   }
 
@@ -22654,7 +22629,7 @@ const Net = (() => {
   function send(str) { if (ws && open) { try { ws.send(str); } catch {} } }
   const isHost = () => !!myId && myId === hostId;
   const sendKit = () => send(JSON.stringify({
-    t: 'kit', chair: Object.keys(CHAIRS).indexOf(selChair), char: Object.keys(CHARACTERS).indexOf(selChar)
+    t: 'kit', chair: Object.keys(CHAIRS).indexOf(selChair), char: CHARACTER_SLOTS.indexOf(selChar)
   }));
   // The AI switch rides on the map message, so the guests' lobby can show the
   // seats it will fill.
