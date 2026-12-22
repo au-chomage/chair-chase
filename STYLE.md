@@ -122,3 +122,8 @@ the ten areas, `DOORS` the openings between them, and `buildRooms` furnishes the
 - Lights come from `lampAt`. Only six are lit at once, so add lamps freely.
 - An area is drawn only when it can be seen through the openings. Put things in with
   `put`, `block` or `loose` so they are counted in the area named by `CH`.
+- The lap needs bends: the open floors carry the switchbacks. Rooms are not an excuse
+  for a straight line. The lane is `TRACK_HALF` wide everywhere, as on every other map.
+- From about 35 units away a batch is drawn with simpler shapes (`chunkDetail`), and
+  things under 0.35 units are left out. The rooms have no floor reflections, which
+  would mean drawing the scene twice.

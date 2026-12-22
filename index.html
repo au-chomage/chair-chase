@@ -2797,11 +2797,11 @@ const MAPS = {
   office: { surface:'carpet', name:'Open Office', rooms:true, desc:'A whole floor, from reception to the post room', floor:0xb3a089, wall:0xd9b98a, road:0x9a8a7c,
             ceil:'#e3cfae', lightTile:'#ffe2b0', sky:0xf2d2a8, fog:0xf2d2a8,
             // reception, corridor, kitchen | open desks | print | town hall | lifts | games | open desks | post room (see PLAN)
-            path:[[50,-112],[34,-112],[18,-112],[2,-112],[-14,-112],[-30,-112],[-46,-112],[-62,-112],[-78,-111.8],[-90,-109.6],[-101,-104.8],[-111,-98.8],[-121,-92.6],
-    [-131,-87.4],[-141,-84.6],[-153,-83.8],[-167,-82.6],[-183,-78],[-197,-69],[-207,-55],[-211,-39],[-208,-23],[-202,-9],[-201,5],[-206,18],[-208,31],
-    [-207.4,45],[-203,60],[-194,72.6],[-181,80.6],[-166,83.8],[-150,85.6],[-133,91],[-115,94],[-97,91],[-81,85.4],[-64,84],[-44,84],[-24,84],[-4,84],[15,83.8],
-    [31,81.6],[46,74],[58,62],[70,51.6],[84,45.6],[99,44],[114,44],[132,44.6],[152,42.6],[169,35.6],[181,23],[187,7],[186.4,-9],[185,-23],[187,-37],[190,-50],
-    [190.2,-65],[186.6,-82],[176,-97.4],[160,-107.4],[142,-111.4],[124,-112],[104,-112],[84,-112],[66,-112]] },
+            path:[[50,-112],[34,-112],[18,-112],[2,-112],[-14,-112],[-30,-112],[-46,-112],[-62,-112],[-78,-111.8],[-90,-109.6],[-101,-104.8],[-111,-98.4],[-121,-91.8],
+    [-131,-87.4],[-141,-84.6],[-153,-83.8],[-170,-84],[-188,-86],[-206,-88],[-222,-86],[-235,-77],[-240,-63],[-235,-49],[-222,-41],[-206,-39],[-191,-37],[-178,-29],
+    [-173,-15],[-179,-2],[-192,5],[-203,14],[-208,28],[-208,44],[-207,59],[-201,73],[-189,81],[-174,84],[-160,84.4],[-146,88],[-130,92.4],[-114,91],[-98,84],[-84,81],[-70,83.4],[-54,84],
+    [-38,84],[-22,84],[-6,84],[10,84],[24,83],[37,77],[45,65],[51,51],[62,42],[75,44],[86,51],[98,49],[109,44.6],[121,43.6],[134,48],[150,57],[168,65],[187,67],[204,61],
+    [214,46],[211,31],[199,20.5],[183,17],[167,13],[157,1],[158,-12],[167,-22],[179,-28],[187,-37],[190,-50],[188,-64],[180,-75],[168,-81],[154,-83.6],[142,-88],[131,-98],[118,-107],[102,-111.4],[84,-112],[66,-112]] },
   warehouse: { surface:'concrete', name:'Warehouse', desc:'Wide fast warehouse circuit', floor:0x827f7e, wall:0xac8853, road:0x6b6a6a,
             ceil:'#b0aca7', lightTile:'#f4ecdf', sky:0xbeb6ab, fog:0xbeb6ab,
             path:[[230,13.3],[227.3,26.6],[218.8,38.9],[205.3,49.1],[188,56.4],[129.9,67.8],[109.9,72.5],[91.2,79],[74.1,87.1],[58.8,96.7],[21.9,126.9],[7,136.3],[-11.2,142.8],[-31.5,145.8],[-52.2,145.2],[-71.9,141],[-124,118.9],[-142,110.3],[-158.6,100.7],[-173.8,90.1],[-187.5,78.6],[-199.5,66.4],[-217.7,43.7],[-224.7,30.4],[-225.7,16.4],[-220.5,2.8],[-209.6,-9.3],[-193.9,-18.9],[-146.9,-40.8],[-131.2,-51],[-118.6,-62.9],[-109.3,-76.1],[-95.7,-108.6],[-87.2,-122.1],[-73.4,-133.7],[-55.4,-142.5],[-34.5,-147.8],[18.5,-151.9],[39.5,-151],[58.8,-145.6],[74.3,-136.3],[84.2,-124.2],[92.6,-92.5],[99.3,-78.9],[112.4,-67.4],[130.4,-59.2],[177.1,-49.8],[195.9,-44.3],[211.5,-35.5],[222.8,-24.3],[228.8,-11.4]] },
@@ -3321,7 +3321,62 @@ const SOFT_VERT = `
   vec3 sbS = max(vec3(length(sbM[0].xyz), length(sbM[1].xyz), length(sbM[2].xyz)), vec3(1e-4));
   float sbMin = min(sbS.x, min(sbS.y, sbS.z));
   float sbR = min(clamp(sbMin * ${STYLE.bevel.k.toFixed(3)}, ${STYLE.bevel.min.toFixed(3)}, ${STYLE.bevel.max.toFixed(3)}), sbMin * 0.45);
-  vec3 sbP = (sign(position) * (0.5 * sbS - sbR) + normal * sbR) / sbS;`;
+  vec3 sbP = length(normal) > 1.5 ? position : (sign(position) * (0.5 * sbS - sbR) + normal * sbR) / sbS;`;   // SoftFarG stays a plain box
+// The soft box from far away: 12 triangles instead of 44. Its normals are twice as
+// long, which is how the shader above knows to leave the corners alone.
+const SoftFarG = (() => {
+  const g = new THREE.BoxBufferGeometry(1, 1, 1), n = g.attributes.normal;
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * 2, n.getY(i) * 2, n.getZ(i) * 2);
+  g.userData.soft = true; g.computeBoundingSphere();
+  return g;
+})();
+// The same shape with far fewer triangles, for when it is only a few pixels tall:
+// corners that share a small cell of space become one. Thin parts would vanish, so
+// a shape that is thin, simple or does not get much lighter is returned as it is.
+const _farGeo = new Map();
+function farGeo(g, scale) {
+  if (g === SoftBoxG) return SoftFarG;
+  if (_farGeo.has(g.uuid)) return _farGeo.get(g.uuid);
+  let out = g; const P = g.attributes.position, tris = (g.index ? g.index.count : P.count) / 3;
+  if (!g.boundingBox) g.computeBoundingBox();
+  const sz = g.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(scale), names = Object.keys(g.attributes);
+  if (tris > 200 && Math.min(sz.x, sz.y, sz.z) > 0.3 && !g.groups.length && !Object.keys(g.morphAttributes).length && !names.some(k => g.attributes[k].isInterleavedBufferAttribute)) {
+    const cell = 0.15 / scale, ids = new Map(), rep = [], sum = [], to = new Uint32Array(P.count), U = g.attributes.uv;
+    for (let i = 0; i < P.count; i++) {
+      const k = Math.round(P.getX(i) / cell) + ',' + Math.round(P.getY(i) / cell) + ',' + Math.round(P.getZ(i) / cell) + (U ? ',' + Math.round(U.getX(i) * 6) + ',' + Math.round(U.getY(i) * 6) : '');
+      let v = ids.get(k); if (v === undefined) { v = rep.length; ids.set(k, v); rep.push(i); sum.push([0, 0, 0, 0]); }
+      const m = sum[v]; m[0] += P.getX(i); m[1] += P.getY(i); m[2] += P.getZ(i); m[3]++; to[i] = v;
+    }
+    const idx = [];
+    for (let t = 0; t < tris * 3; t += 3) { const [a, b, c] = [0, 1, 2].map(j => to[g.index ? g.index.getX(t + j) : t + j]); if (a !== b && b !== c && a !== c) idx.push(a, b, c); }
+    if (idx.length / 3 < tris * 0.65) {
+      out = new THREE.BufferGeometry(); out.userData = Object.assign({}, g.userData);
+      for (const k of names) { const A = g.attributes[k], n = A.itemSize, arr = new A.array.constructor(rep.length * n); rep.forEach((i, v) => { for (let j = 0; j < n; j++) arr[v * n + j] = A.array[i * n + j]; }); out.setAttribute(k, new THREE.BufferAttribute(arr, n, A.normalized)); }
+      sum.forEach((m, v) => out.attributes.position.setXYZ(v, m[0] / m[3], m[1] / m[3], m[2] / m[3]));
+      out.setIndex(idx); out.computeBoundingSphere();
+    }
+  }
+  _farGeo.set(g.uuid, out);
+  return out;
+}
+// Swap a whole batch between its near and far shapes as the camera comes and goes.
+const FAR_AT = 34;
+const _farS = new THREE.Vector3(), _farM = new THREE.Matrix4();
+function chunkDetail(ch) {
+  const d = Math.hypot(ch.center.x - camera.position.x, ch.center.z - camera.position.z) - (ch.radius - 8), far = d > FAR_AT + (ch.far ? 0 : 4);
+  if (!!ch.far === far) return;
+  ch.far = far;
+  for (const m of ch.meshes) {
+    if (!m.isInstancedMesh) continue;
+    if (!m.userData.nearG) { m.userData.nearG = m.geometry; m.getMatrixAt(0, _farM); m.userData.farG = farGeo(m.geometry, _farS.setFromMatrixScale(_farM).length() / 1.732 || 1);
+      // mugs and pens: too small to see from there, so not drawn at all
+      const b = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox); let big = 0;
+      for (let i = 0; i < m.count && big < 0.35; i++) { m.getMatrixAt(i, _farM); _farS.setFromMatrixScale(_farM); big = Math.max(big, (b.max.x - b.min.x) * _farS.x, (b.max.y - b.min.y) * _farS.y, (b.max.z - b.min.z) * _farS.z); }
+      m.userData.tiny = big < 0.35;
+    }
+    m.geometry = far ? m.userData.farG : m.userData.nearG;
+  }
+}
 // Normals need no help: three already divides out the instance scale and the
 // normal matrix handles the mesh's own, so the bevel normal comes out right.
 // The soft twin of a material: same everything, plus the bevel patch. Chains onto
@@ -7265,8 +7320,8 @@ function cullCrowdChunks() {
     const ch = crowdChunks[i];
     _bSphere.set(ch.center, ch.radius);
     ch.visible = _bFrustum.intersectsSphere(_bSphere) && !(ROOMS && roomHides(ch));
-    for (let k = 0; k < ch.meshes.length; k++) ch.meshes[k].visible = ch.visible;
-    if (ROOMS && ch.visible) roomCast(ch);
+    for (let k = 0; k < ch.meshes.length; k++) ch.meshes[k].visible = ch.visible && !(ch.far && ch.meshes[k].userData.tiny);
+    if (ROOMS && ch.visible) { roomCast(ch); chunkDetail(ch); }
   }
 }
 function flushCrowdMatrices() {
@@ -7289,8 +7344,8 @@ function cullBatches(cam) {
     const ch = batchChunks[i];
     _bSphere.set(ch.center, ch.radius);
     const vis = _bFrustum.intersectsSphere(_bSphere) && !(ROOMS && roomHides(ch));
-    for (let k = 0; k < ch.meshes.length; k++) ch.meshes[k].visible = vis;
-    if (ROOMS && vis) roomCast(ch);
+    for (let k = 0; k < ch.meshes.length; k++) ch.meshes[k].visible = vis && !(ch.far && ch.meshes[k].userData.tiny);
+    if (ROOMS && vis) { roomCast(ch); if (cam === camera) chunkDetail(ch); }
   }
 }
 
@@ -7879,7 +7934,7 @@ const RayLook = (() => {
         if (box.max.y < 0.12 && box.max.y - box.min.y < 0.1) flat.push(o);
       }
       reflOn = false;
-      if (gritOn()) for (const o of flat) {
+      if (gritOn() && !M.rooms) for (const o of flat) {   // the rooms spend it on furniture: this is a second pass over the scene
         const m = o.material;
         if (!m.isMeshLambertMaterial || !m.map) continue;
         const k = POLISH[o.userData.surface];
@@ -13217,7 +13272,7 @@ function buildRooms(batcher, people) {
       if (areaAt(w.x, w.z) !== k) continue;
       n++;
       for (const s of [-1, 1]) {
-        const what = (n + (s > 0 ? 1 : 0)) % 2, off = s * (TRACK_HALF + gap), x = w.x + nn.x * off, z = w.z + nn.z * off;
+        const what = (n + (s > 0 ? 1 : 0)) % 2, off = s * (TRACK_HALF + gap + (isCorner(i) ? 1.5 : 0)), x = w.x + nn.x * off, z = w.z + nn.z * off;
         if (x < a[0] + 4 || x > a[1] - 4 || z < a[2] + 3 || z > a[3] - 3) continue;
         if (patches) CH = patch(k, x, z);
         if (what === 0) {
@@ -13269,7 +13324,7 @@ function buildRooms(batcher, people) {
     for (const x of [-169, -161]) { put(makeLibraryShelf(6.4), x, 0, 30 - T - 0.6, Math.PI, true); solid(x - 3.2, x + 3.2, 28.4, 30, true); } claim(-165, 28, 9, 3);
     slats('x', 30 - T, -261, -218, 0.34, 3.4, -1); put(makeWallScreen(1), -238, 5.6, 30 - T, Math.PI); put(makeWallClock(1.1), -230, 5.8, 30 - T, Math.PI);
     slats('z', -150 - T, -74, 29, 0.34, 3.4, -1); put(makeWallArt('meeting', 3, 4), -150 - T, 5.6, -52, -E); put(makeWallArt('hills', 7, 3.6), -150 - T, 5.7, -20, -E); put(makeWallArt('arcs', 3, 3.6), -150 - T, 5.7, 10, -E);
-    lounge(-236, -112, 0.7, PAL.denim); lounge(-171, -52, 0.3, PAL.terracotta); lounge(-242, 14, 0, PAL.sage);
+    lounge(-236, -112, 0.7, PAL.denim); lounge(-168, -56, 0.3, PAL.terracotta); lounge(-242, 14, 0, PAL.sage);
     for (const [x, z] of [[-254, -124], [-226, -124], [-158, -124], [-254, 24], [-156, -68], [-156, 22], [-222, 26], [-195, 26]]) plant(x, z);
     lineLane('desk', 2.6, [[() => makePlanterRun(6), 6], [() => makeLowCabinet(6), 6]], 4, true);
     for (let z = -110; z < 24; z += 27) for (const x of [-246, -224, -180, -160]) column('desk', x, z);
@@ -13319,7 +13374,8 @@ function buildRooms(batcher, people) {
     people.push([cx + 5, 65, 0.1, 'cheer'], [cx - 6, 65.4, 0.2, 'stand']);
     for (const x of [-148, -115, -82]) { put(makeBleachers(30), x, 0, 112.9, Math.PI, true); solid(x - 15, x + 15, 108.2, 118, true); contactSpots.push({ x, z: 108.4, r: 5 }); }
     // rows of people who came for the cake
-    for (let r = 0; r < 4; r++) for (let x = -160; x < -68; x += 2.3) { const q = (Math.round(x * 7) + r * 5 & 7); if (q > 4 || Math.abs((x + 164) % 33) < 1.6) continue; let c; do c = pickSpectator(); while (c.janitor); const g = makeSeated(c); put(g, x + q * 0.1, 0.95 * (r + 1) - 0.86, 109.8 + r * 2.3, Math.PI + (q - 2) * 0.09); }
+    for (let r = 0; r < 4; r++) for (let x = -160; x < -68; x += 2.3) { const q = (Math.round(x * 7) + r * 5 & 7); if (q > 4 || Math.abs((x + 164) % 33) < 1.6) continue; let c; do c = pickSpectator(); while (c.janitor); const g = makeSeated(c); CH = patch('town', x, 110); put(g, x + q * 0.1, 0.95 * (r + 1) - 0.86, 109.8 + r * 2.3, Math.PI + (q - 2) * 0.09); }
+    CH = 'rm:town';
     // chairs down the front, some of them knocked about already
     for (let r = 0; r < 2; r++) for (let x = -134; x < -95; x += 2.6) { const z = 68.6 + r * 3; if (pt(x, z) < TRACK_HALF + 3.4) continue; if ((Math.round(x) + r) % 3) seated(x, z, Math.PI); else chair(x, z, Math.PI + 0.5); ob(x, z, 0.9); }
     for (const [x, z] of [[-163, 57], [-137, 57], [-93, 57], [-67, 57], [-163, 71], [-67, 71], [-163, 98], [-67, 98]]) plant(x, z);
@@ -13391,7 +13447,7 @@ function buildRooms(batcher, people) {
     slats('x', -50 + T, 113, 180, 0.34, 2.9, 1); put(makeWallArt('arcs', 3, 3.8), 146, 5.5, -50 + T, 0); put(makeWallArt('meeting', 3, 3.8), 173, 5.5, -50 + T, 0); put(makeWallArt('hills', 7, 3.8), 128, 5.5, -50 + T, 0);
     put(makeLockerRun(8), 208, 0, -48.7, 0, true); solid(204, 212, -50, -48, true); put(makeWallArt('chair', 3, 3.8), 218, 4.6, -50 + T, 0); put(makeWallScreen(2), 112 + T, 5, 66, E); put(makeWallArt('arcs', 3, 3.8), 112 + T, 5, 78, E);
     if (free(166, 18, 2.4, 2, 2)) { set(makeGong(), 166, 18, 0.5, 1.7, 0.8); people.push([164.4, 20.4, 2.4, 'cheer']); }
-    lounge(222, 78, 0, PAL.terracotta); lounge(136, 8, 0.4, PAL.denim); lounge(224, -38, 0, PAL.sage);
+    lounge(226, 80, 0, PAL.terracotta); lounge(132, 8, 0.4, PAL.denim); lounge(224, -38, 0, PAL.sage);
     for (const [x, z, s] of [[126, 78, 'FOCUS'], [146, 78, 'HUSH']]) { set(makePhoneBooths(), x, z, Math.PI, 2.8, 1.2, false); }
     for (const [x, z] of [[117, 60], [117, 84], [230, 84], [230, -10], [117, -45], [176, -45], [230, -46], [203, -45], [117, 28]]) plant(x, z);
     lineLane('sales', 2.6, [[() => makePlanterRun(6), 6], [() => makeLowCabinet(6), 6]], 4, true);
@@ -13910,8 +13966,9 @@ function buildScene(mapKey) {
   // Headquarters keeps the racing line clear on purpose: it is the map you glide round.
   const hazardCount = mapKey === 'hq' ? 0 : 5;
   for (let k = 0; k < hazardCount; k++) {
-    const i = 8 + Math.floor(Math.random() * (WP_COUNT - 12));
-    if (ROOMS && !OPEN_PLAN[wpArea(i)]) continue;
+    let i = 8 + Math.floor(Math.random() * (WP_COUNT - 12));
+    // In the rooms: on the open floors, and not in a bend, where a desk leaves no line past it.
+    if (ROOMS) { const no = j => !OPEN_PLAN[wpArea(j)] || [-5, 0, 5].some(q => isCorner((j + q + WP_COUNT) % WP_COUNT)); for (let t = 0; t < 40 && no(i); t++) i = (i + 1) % WP_COUNT; if (no(i)) continue; }
     const side = Math.random() < 0.5 ? 1 : -1;
     const prop = hazardMakers[Math.floor(Math.random() * hazardMakers.length)]();
     prop.position.copy(waypoints[i]).addScaledVector(wpNormal(i), side * (TRACK_HALF - 1.5));
@@ -13942,11 +13999,9 @@ function buildScene(mapKey) {
     gate.rotation.y = Math.atan2(gd.x, gd.z);
     const half = TRACK_HALF + 1.3;
 
-    // two photocopiers as gate "posts" (reception keeps its floor clear)
-    if (!ROOMS) {
+    // two photocopiers as gate "posts"
     const copierL = makePhotocopier(); copierL.position.set(-half, 0, 0); copierL.rotation.y = Math.PI / 2; gate.add(copierL);
     const copierR = makePhotocopier(); copierR.position.set(half, 0, 0); copierR.rotation.y = -Math.PI / 2; gate.add(copierR);
-    }
 
     // loose sheets fluttering near the gate (animated)
     for (let k = 0; k < 4; k++) {
@@ -13977,7 +14032,6 @@ function buildScene(mapKey) {
     }
 
     // subtle office props around the copiers
-    if (!ROOMS) {
     const stack = new THREE.Mesh(BoxG(0.6, 0.4, 0.45), lam(0xf4f2ea)); stack.position.set(-half + 0.2, 0.2, 1.25); stack.rotation.y = 0.2; gate.add(stack);
     const bin = new THREE.Mesh(BoxG(0.55, 0.85, 0.55), lam(0x2f7fbf)); bin.position.set(half - 0.15, 0.42, 1.35); gate.add(bin);
     const binLid = new THREE.Mesh(BoxG(0.6, 0.08, 0.6), lam(0x2a2c30)); binLid.position.set(half - 0.15, 0.87, 1.35); gate.add(binLid);
@@ -13987,7 +14041,6 @@ function buildScene(mapKey) {
     const lc = document.createElement('canvas'); lc.width = 48; lc.height = 64; const lx = lc.getContext('2d'); lx.fillStyle = '#f6f3ea'; lx.fillRect(0, 0, 48, 64); lx.strokeStyle = '#8894a0'; lx.lineWidth = 1; for (let ly = 12; ly < 64; ly += 9) { lx.beginPath(); lx.moveTo(6, ly); lx.lineTo(42, ly); lx.stroke(); }
     const clipPaper = new THREE.Mesh(PlaneG(0.45, 0.62), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(lc) })); clipPaper.position.z = 0.03; clip.add(clipPaper);
     clip.position.set(half - 0.35, 1.05, 0.6); clip.rotation.set(-0.5, -0.4, 0.05); gate.add(clip);
-    }
 
     scene.add(gate);
   }
@@ -15897,7 +15950,7 @@ function updateRacer(r, dt, controlsOn) {
   }
 
   const dTrack = distToTrack(r.pos);
-  if (dTrack > TRACK_HALF + (ROOMS ? 8 : 2.2) && !airborne) r.speed *= (1 - 1.8 * dt);
+  if (dTrack > TRACK_HALF + 2.2 && !airborne) r.speed *= (1 - 1.8 * dt);
 
   // The chair travels along r.dir and points along r.heading. When those differ
   // you are sideways, which is the entire drift.
@@ -18303,9 +18356,36 @@ function refreshVibeBtn() {
   b.textContent = 'Vibration: ' + (Haptics.on ? 'on' : 'off');
 }
 
+// Keeps the race smooth on whatever it runs on. If pictures come too slowly for a
+// second or so, the 3D view is drawn with fewer pixels, a step at a time (the HUD is
+// not touched). If two steps bring nothing the pixels were not the problem, so they
+// are given back and it stops trying.
+const Pace = (() => {
+  const STEPS = [1, 0.82, 0.68, 0.56], base = renderer.getPixelRatio();
+  let lv = 0, n = 0, t = 0, skip = 0, bad = 0, avg = [], done = false;
+  const apply = () => { renderer.setPixelRatio(base * STEPS[lv]); const s = renderer.getDrawingBufferSize(new THREE.Vector2()); Post.resize(s.x, s.y); skip = 12; n = t = 0; };
+  return {
+    get level() { return lv; },
+    tick(raw) {
+      if (mode !== 'race') done = false;   // a new race, a new try
+      if (done || mode !== 'race' || !running || paused || document.hidden || raw > 0.5) { n = t = 0; skip = 12; return; }
+      if (skip > 0) { skip--; return; }
+      n++; t += raw;
+      if (t < 1.2 || n < 12) return;
+      avg[lv] = t / n; n = t = 0;
+      if (avg[lv] < 1 / 48) { bad = 0; return; }
+      if (lv === 0 && ++bad < 2) return;   // one slow second can be anything
+      if (lv >= 2 && avg[lv] > avg[lv - 2] * 0.9) { lv -= 2; done = true; apply(); return; }
+      if (lv === STEPS.length - 1) { done = true; return; }
+      lv++; apply();
+    }
+  };
+})();
+
 function animate() {
   requestAnimationFrame(animate);
-  const rdt = Math.min(clock.getDelta(), 0.05);   // real time, unscaled
+  const raw = clock.getDelta(), rdt = Math.min(raw, 0.1);   // real time, unscaled
+  Pace.tick(raw);
   Pad.poll(rdt);
   // The finish sequence runs on real time so it always lasts the same wall-clock
   // length, but everything it drives runs on the scaled clock. Slowest right at
@@ -18408,14 +18488,20 @@ function animate() {
       else showCount('GO!', false);
     }
     const active = countdownT <= 0.6;
-    if (controlsOn && !racers[playerIdx].finished) raceT += dt;
     // The one structural change multiplayer forces. A remote chair's position is
     // a fact that arrived over the wire, not something to work out from inputs,
     // so it never enters the physics.
     // Where the middle of the field is, worked out once rather than per racer.
     // The AI rubber band reads it below.
     fieldProgress = medianProgress();
-    for (const r of racers) r.isRemote ? updateRemote(r, dt) : updateRacer(r, dt, controlsOn);
+    // A slow machine gets bigger gaps between pictures, never a slower race: the
+    // chairs still move in small steps, just more of them per picture.
+    const steps = Math.max(1, Math.ceil(dt / 0.04)), sdt = dt / steps;
+    for (let k = 0; k < steps; k++) {
+      if (controlsOn && !racers[playerIdx].finished) raceT += sdt;
+      for (const r of racers) if (!r.isRemote) updateRacer(r, sdt, controlsOn);
+    }
+    for (const r of racers) if (r.isRemote) updateRemote(r, dt);
     // Races need this every bit as much as free drive does. Gating it on
     // freeDrive alone meant nobody sent a single position frame during a race:
     // everyone sat frozen on the grid on everyone else's screen, and with no lap
