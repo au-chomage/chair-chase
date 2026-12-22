@@ -108,11 +108,11 @@ must be added to `PROPS` in the script. The interface has no baseline: any raw
 colour, off-token corner or shadow edge, square icon end, stale palette copy or
 non-AI teal in the UI fails.
 
-## Rooms (the Open Office, The Startup and the Warehouse)
+## Rooms (the Open Office, The Startup, the Warehouse and Headquarters)
 
 These maps are one floor of a building, not a hall. `BUILDINGS` in `index.html` holds
 each floor's areas (`plan`) and the openings between them (`doors`). `buildRooms`
-furnishes the office, `buildLoft` the Startup and `buildShed` the Warehouse.
+furnishes the office, `buildLoft` the Startup, `buildShed` the Warehouse and `buildCampus` Headquarters.
 
 - Each area has its own floor, ceiling height, wall colour and one thing it is known
   for (the living wall, the stage, the parcel aisles), all from the same materials.
@@ -153,3 +153,17 @@ The Warehouse is the opposite: one enormous shed full of chairs, not rooms.
   stencilled on the steel (`paint`) or on aisle signs, never neon.
 - Stock is `makeStockChair`, coloured with `tbox` and `tflat` so that a rack of many
   colours is still one or two draw calls. A rack's chairs come in one colour.
+
+Headquarters is one glass ring round a park, in bright late-morning sun. It is our own
+company's campus: no real company's building, logo or product.
+
+- Everything in the ring is set out in polar form about the middle of the map (`pol`, in
+  degrees). `CAMPUS` holds its radii, rooms and door openings. The shell is one module of
+  5 degrees repeated 72 times (`arcGeo`), pale stone, oak fins and glass. Walls are `arcWall`s.
+- You should see the ring curving away from almost anywhere. Don't put anything tall
+  against its inner face, or trees between the lane and the glass on the outside of a bend.
+- A slice of ring is only furnished while you are near it. Past that its glass shows
+  `painted`, a picture of the room. The colours of the two have to match.
+- The offices are spotless: pale wood, white desks, one plant. The one dark room is the
+  design studio, where everything is under a sheet.
+- The jokes are the company's own signs, and there is one new chair to launch.
