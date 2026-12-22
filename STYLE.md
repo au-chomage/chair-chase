@@ -14,7 +14,7 @@ and `tools/style-check.js` checks them.
 | Round parts | Side count comes from the radius, so equal-size round things look equally smooth. | `STYLE.sides(r)`: 8 under 0.15, 12 under 0.6, 16 above |
 | Scale | One slightly toy-like scale. People are 3.33 units tall. | `STYLE.unitsPerM` = 1.9 units per metre. Size things to the real object |
 | Detail | Detail where the camera is. Trackside props get bevels and small parts; far props stay plain silhouettes. | |
-| Materials | Matte (Lambert with grit). Gloss only on racers' chairs. Textures soft and large-scale, never photo-like. | Use the SURFACE-based `wood`, `metal`, `felt`, `cloth`, `clay` |
+| Materials | Matte (Lambert with grit). Gloss only on racers' chairs, and on the real metal parts of furniture-kit pieces. Textures soft and large-scale, never photo-like. | Use the SURFACE-based `wood`, `metal`, `felt`, `cloth`, `clay` |
 | Palette | Wardrobe neutrals and autumn accents, terracotta as the signature colour. | Every colour is a `PAL` name. No raw hex in props |
 | Glow | Self-lit colour only for screens, lamps, pickups and ability effects. Teal and cyan belong to AI things (ChairGPT, Data Centre, robots). Neon signs, coves and other abilities use warm glows; IT Support's reboot is terminal green. | `glowMat` |
 | Light | Each map has its own hour, all warm-leaning and soft. Cool light is a fill, never a map's main colour. The Open Office keeps its PR 5 lighting. | `LIGHTING` |
@@ -87,6 +87,32 @@ The builders are there when you want to be explicit:
 - `part.flat` is `boxM`, for things that must stay sharp.
 - `part.cyl(rt, rb, h, mat)` and `part.rod(r, h, mat)` pick the side count.
 - Varying colours go in `userData.tint = { mat: lam(0xffffff), color: PAL.x }`.
+
+## The furniture kit
+
+Desk chairs, stock chairs and desks are built to the standard of the racers' chairs, with the same
+hardware. This is how furniture and machines should be made from now on: look at a real one, and
+build the parts that hold it up.
+
+- **One description, one mesh.** `kitMesh(key, H => { ... }, tint)` runs the description three times
+  and gives one merged, vertex-coloured mesh per level of detail. A detailed desk is one draw call,
+  plus one each for its timber and its screens.
+- **`H` is a `KitHardware`**: `tube`, `lathe` and the rest from `ChairHardware`, plus `slab` (a board
+  with rounded corners and a soft edge), `pad` (a cushion with a crown and a pressed seam), `at` (put
+  a group of parts somewhere) and `shade` (darken toward the floor). Ready parts: `kitCaster`,
+  `kitStar`, `kitMonitor`, `kitKeys`, `kitMug`, `kitPapers`, `kitLamp`, `kitPedestal`, `kitLegs`.
+- **Everything is joined**, as on the racers' chairs: a leg runs into the top, a screen stands on its
+  foot, a caster has a stem. Drawers have a gap round them and a handle, tops have a thickness.
+- **Three levels.** `H.lv` is 0 beside the lane, 1 across the room, 2 far off. A level may drop
+  small parts and sides, never change the outline, the colours or where an edge is. Aim for about
+  5,000, 1,500 and 300 triangles for a chair or a desk, and less for anything drawn by the hundred.
+  Each copy fades from one level to the next by itself (`LodSet`), and casts the shadow of the level
+  below.
+- **Colours.** `KIT_TINT` paints a part in the copy's own colour, so chairs of six colours are one
+  draw. `KIT_WEAVE` as the gloss is woven mesh. Timber goes in `kitWood`, which lays every `PAL` wood
+  colour over one oak grain. Pictures on screens go in `kitScreens`, from the shared sheet
+  `KIT_SCREENS`.
+- Keep the piece's old size and `userData.radius`, or it will stick into the lane.
 
 ## Checks
 

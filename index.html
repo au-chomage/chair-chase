@@ -2625,9 +2625,8 @@ const Sound = (() => {
         lead.triggerAttackRelease(up, '16n', '+0.04', 0.55);
       } catch (e) {}
     },
-    // Two tones, slow, repeating for as long as the drill runs. Fired from the
-    // event rather than looped internally, so it stops when the event does even
-    // if the race ends underneath it.
+    // A parked car's alarm: two tones, slow. Fired by the trap on each flash
+    // rather than looped here, so it stops when the trap does.
     alarm() {
       if (!ready) return;
       try {
@@ -3615,7 +3614,7 @@ function chunkDetail(ch) {
   if ((ch.far || 0) === far) return;
   ch.far = far;
   for (const m of ch.meshes) {
-    if (!m.isInstancedMesh) continue;
+    if (!m.isInstancedMesh || m.userData.lod) continue;
     if (!m.userData.nearG) { m.userData.nearG = m.geometry; m.getMatrixAt(0, _farM); m.userData.farG = farGeo(m.geometry, _farS.setFromMatrixScale(_farM).length() / 1.732 || 1);
       // mugs and pens: too small to see from there, so not drawn at all
       const b = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox); let big = party && m.material.isMeshBasicMaterial ? 2 : 0;   // the bulbs are the point of being up here
@@ -3711,6 +3710,7 @@ function styleProp(root) {
   };
   walk(root);
   for (const m of list) {
+    if (m.userData.kit) continue;   // the furniture kit is made to these rules already
     const g = m.geometry, mat = m.material;
     const lit = mat.isMeshLambertMaterial || mat.isMeshPhongMaterial || mat.isMeshStandardMaterial;
     if (!lit || mat.transparent) continue;
@@ -6131,30 +6131,29 @@ function makeSeated(cfg, lod) {
   g.add(r);
   return g;
 }
-// The racing ergo chair, scaled to desk height. Cubicles and meeting rooms use
-// it at far detail; loose chairs on the track are scaled back up to race size.
-// Chairs that go into an instanced batch (cubicles) must keep their shared
-// geometry; chairs that stand on their own are merged into a few meshes.
-function makeTaskChair(color, lod, bake) {
-  const g = new THREE.Group(), inner = new THREE.Group();
-  buildErgoChair(inner, color || 0x2b2d33, null, lod === undefined ? 2 : lod);
-  inner.scale.setScalar(CUBE_SCALE);
-  g.add(inner);
-  if (bake) bakeStatic(g);
+// The racing ergo chair, scaled to desk height (deskChairKit). Loose chairs on
+// the track are scaled back up to race size.
+function makeTaskChair(color) {
+  const g = new THREE.Group(), m = kitMesh('deskChair', deskChairKit, color || PAL.charcoal);
+  m.scale.setScalar(CUBE_SCALE); g.add(m);
   return g;
 }
-function makeCubicleDesk(screenColor) {
+function makeCubicleDesk() {
   const g = new THREE.Group();
-  const top = new THREE.Mesh(BoxG(2.3, 0.14, 1.15), wood(0x9c7248)); top.position.y = 1.5; g.add(top);
-  const panel = new THREE.Mesh(BoxG(2.3, 1.4, 0.12), lam(0x8a7f6c)); panel.position.set(0, 0.8, -0.5); g.add(panel);
-  // A honey wood cap along the partition, so it reads as furniture, not a slab.
-  const cap = new THREE.Mesh(BoxG(2.36, 0.07, 0.18), wood(0xb07a44)); cap.position.set(0, 1.56, -0.5); g.add(cap);
-  const stand = new THREE.Mesh(BoxG(0.1, 0.3, 0.1), lam(0x24242a)); stand.position.set(0, 1.72, -0.32); g.add(stand);
-  const screen = new THREE.Mesh(BoxG(1.05, 0.62, 0.08), lam(0x141418)); screen.position.set(0, 2.05, -0.34); g.add(screen);
-  const glow = new THREE.Mesh(PlaneG(0.92, 0.5), screenMat());
-  glow.position.set(0, 2.05, -0.28); g.add(glow);
-  const kb = new THREE.Mesh(BoxG(0.8, 0.03, 0.26), lam(0xe8dcc6)); kb.position.set(0, 1.585, 0.12); g.add(kb);
-  if (Math.random() < 0.6) addMug(g, 0.75, 1.57, 0.05);
+  g.add(kitWood('cubicle', H => {
+    H.slab(2.3, 1.15, 0.1, 0.09, hAt(0, 1.52, 0), PAL.cork, 0.3);
+    H.slab(2.4, 0.2, 0.07, 0.03, hAt(0, 1.68, -0.5), PAL.camel, 0.3);      // a cap along the partition
+  }));
+  g.add(kitMesh('cubicle', H => {
+    // the partition: a padded panel in a steel frame, on two feet
+    H.slab(2.24, 1.42, 0.12, 0.04, hAt(0, 0.92, -0.5, H_X), KIT_TINT, 0.05, { b: 0.03 });
+    for (const x of [-1.13, 1.13]) { H.tube([[x, 0.05, -0.5], [x, 1.66, -0.5]], 0.05, ...HW.dark, { cap: false, sides: 10 }); H.slab(0.1, 0.62, 0.05, 0.03, hAt(x, 0.03, -0.4), ...HW.dark); }
+    for (const s of [-1, 1]) H.tube([[s * 0.98, 0.95, -0.46], [s * 0.98, 1.44, -0.1], [s * 0.98, 1.45, 0.4]], 0.04, ...HW.dark, { fil: 0.08, cap: false, sides: 8 });   // brackets carry the top
+    kitMonitor(H, 0, 2.05, -0.28, 0, 0.95, 0.52, 1.57);
+    kitKeys(H, -0.05, 1.57, 0.14);
+  }, PAL.oat));
+  g.add(kitScreens('cubicle', [['mail', 0, 2.05, -0.276, 0, 0.95, 0.52]]));
+  if (Math.random() < 0.6) { const m = kitMesh('mug', H => kitMug(H, 0, 0, 0, PAL.terracotta, 0.4)); m.position.set(0.86, 1.57, 0.1); g.add(m); }
   return g;
 }
 // ---------- warm desk screens, swaying leaves, fans ----------
@@ -6251,7 +6250,7 @@ const SCREEN_TINTS = [0x2f6f9f, 0x3f8f6a, 0x9f5f2f, 0x5f5f9f, 0x8f8f3f];
 // The map preview on the menu is seen up close, so it asks for full detail.
 function makeCubicle(cfg, lod) {
   const g = new THREE.Group();
-  g.add(makeTaskChair(undefined, lod));
+  g.add(makeTaskChair());
   g.add(makeSeated(cfg, lod));
   const desk = makeCubicleDesk(SCREEN_TINTS[Math.floor(Math.random() * SCREEN_TINTS.length)]);
   // Turned to face the worker: keyboard and screen towards them, the partition
@@ -6262,36 +6261,6 @@ function makeCubicle(cfg, lod) {
   return g;
 }
 
-// A caster: a swivel group at the stem with the wheel trailing behind it, the
-// way a real one does. animateRider turns every caster on a chair to the same
-// angle, so they all line up with the direction the chair is actually moving.
-function makeCaster(host, x, y, z, r, lod) {
-  const sw = new THREE.Group(); sw.position.set(x, y, z);
-  // Only a chair someone is driving turns its casters; the rest are scenery and
-  // can be merged into the frame.
-  if (!lod) { sw.userData.anim = true; sw.userData.caster = true; }
-  // Far chairs keep the wheel and drop the stem, in the frame's material.
-  if (lod !== 2) { const stem = new THREE.Mesh(BoxG(0.08, 0.14, 0.08), lam(0x17171b)); stem.position.y = r * 0.95; sw.add(stem); }
-  const w = new THREE.Mesh(CylG(r, r, 0.13, lod ? 6 : 12), lam(lod === 2 ? 0x2b2d34 : 0x17171b));
-  w.rotation.z = Math.PI / 2; w.position.set(0, 0, -r * 0.55); sw.add(w);
-  host.add(sw); return sw;
-}
-function starBase(g, lod) {
-  lod = lod || 0;
-  const dark = lod === 2 ? lam(0x2b2d34) : metal(0x2b2d34);
-  const pole = new THREE.Mesh(CylG(0.13, 0.13, 0.7, lod ? 6 : 10), dark);
-  pole.position.y = 0.7; g.add(pole);
-  const hub = new THREE.Mesh(CylG(0.2, 0.24, 0.14, lod ? 8 : 12), dark);
-  hub.position.y = 0.32; g.add(hub);
-  for (let i = 0; i < 5; i++) {
-    const a = i / 5 * Math.PI * 2;
-    const leg = new THREE.Mesh(partG(0.95, 0.1, 0.17, 0.04, lod), dark);
-    leg.position.set(Math.cos(a)*0.47, 0.3, Math.sin(a)*0.47);
-    leg.rotation.y = -a; g.add(leg);
-    // Behind a cubicle wall nobody sees a caster, so far chairs stop at the legs.
-    if (lod !== 2) makeCaster(g, Math.cos(a) * 0.86, 0.16, Math.sin(a) * 0.86, 0.16, lod);
-  }
-}
 // ---------- smooth chair shells ----------
 // The upholstered part of a racer's chair (seat, back, wings, armrests) is one
 // smooth shape, built the way the bodies are: a few rounded shapes melted
@@ -6723,6 +6692,360 @@ function seatMech(H, y, z) {
   H.box(0.2, 0.045, 0.09, 0.02, hAt(0.66, y - 0.01, 0.1), ...HW.black);
 }
 
+// ---------- the furniture kit ----------
+// Furniture is made the way the racers' chairs are: real parts, every one joined to
+// the next, from ChairHardware. What a race adds is numbers (a desk floor holds a hundred
+// chairs), so a kit piece is one mesh drawn at three levels of detail from the
+// same description, and each copy in a batch picks its own by how far away it is
+// (LodSet). H.lv says which one is being built: 0 beside you, 1 across the room, 2 far
+// off. A level may leave small things out, but never change the outline, the colours
+// or where the edges are, or the change would show.
+const KIT_TINT = -1;       // the colour of a part each copy paints itself (see kitMesh)
+const KIT_WEAVE = 3;       // a gloss that means woven mesh
+const KIT_AT = [16, 37];   // how far away, past its own edge, a piece turns into levels 1 and 2
+class KitHardware extends ChairHardware {
+  constructor(lv) { super(lv ? 2 : 1); this.lv = lv; this.B = null; this.wood = false; }
+  // Everything fn makes stands at M.
+  at(M, fn) { const was = this.B; this.B = was ? was.clone().multiply(M) : M; fn(); this.B = was; }
+  add(pos, nrm, idx, hex, gloss, M, uv) {
+    const tint = hex === KIT_TINT, m = this.B ? (M ? this.B.clone().multiply(M) : this.B) : M, o = this.P.length / 3;
+    super.add(pos, nrm, idx, tint ? 0xffffff : hex, tint ? -Math.max(gloss, 0.001) : gloss, m, uv);
+    if (Array.isArray(uv)) for (let i = 0; i < uv.length; i++) this.U[o * 2 + i] = uv[i];
+  }
+  // A rounded rectangle, hx by hz, as [x, z, normal x, normal z] going round.
+  outline(hx, hz, r, cs, mid) {
+    const out = [];
+    for (let q = 0; q < 4; q++) {
+      const sx = q === 0 || q === 3 ? 1 : -1, sz = q < 2 ? 1 : -1, cx = sx * (hx - r), cz = sz * (hz - r);
+      if (!cs) out.push([sx * hx, sz * hz, sx * 0.707, sz * 0.707]);
+      else for (let i = 0; i <= cs; i++) { const a = (q + i / cs) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); out.push([cx + c * r, cz + s * r, c, s]); }
+      if (mid) { const p = out[out.length - 1], n = [[-1, 1], [-1, -1], [1, -1], [1, 1]][q], e = q % 2 ? [n[0] * hx, n[1] * (hz - r)] : [n[0] * (hx - r), n[1] * hz]; for (let i = 1; i <= mid; i++) { const t = i / (mid + 1); out.push([p[0] + (e[0] - p[0]) * t, p[1] + (e[1] - p[1]) * t, q % 2 ? n[0] : 0, q % 2 ? 0 : n[1]]); } }
+    }
+    return out;
+  }
+  // A board: w by d, h thick, corners of radius r and a soft edge. Lies flat, centred on
+  // the origin. Its uv runs along w, for grain; o.turn runs it along d. o.edge = [colour, gloss]
+  // is a band round the side, o.b the size of the soft edge, o.open leaves the underside off and
+  // o.sharp the soft edge (keys, paper: too small to see one).
+  slab(w, d, h, r, M, hex, gloss, o) {
+    o = o || {}; const b = Math.min(o.b || 0.035, h * 0.45), far = this.lv === 2 || o.sharp, L = this.outline(w / 2, d / 2, Math.max(r, b * 1.01), far ? 0 : this.lv ? 1 : r > 0.06 ? 4 : 2), m = L.length;
+    const k = 0.34, uvOf = (x, y, z, nx, nz, side) => { const u = side ? (Math.abs(nx) > Math.abs(nz) ? z : x) : o.turn ? z : x, v = side ? y : o.turn ? x : z; return [u * k + (o.u || 0), v * k + (o.u || 0) * 0.7]; };
+    const ring = (list, H, G) => {   // list: [inset, y, how far the normal tips up]
+      const pos = [], nrm = [], uv = [], idx = [];
+      list.forEach(([q, y, t], j) => L.forEach(([x, z, nx, nz], i) => {
+        const c = Math.sqrt(1 - t * t); pos.push(x - Math.sign(nx) * (Math.abs(nx) > 0.01 ? Math.min(q, 9) * (far ? 1 : Math.abs(nx)) : 0), y, z - Math.sign(nz) * (Math.abs(nz) > 0.01 ? q * (far ? 1 : Math.abs(nz)) : 0)); nrm.push(nx * c, t, nz * c);
+        uv.push(...uvOf(pos[pos.length - 3], y, pos[pos.length - 1], nx, nz, Math.abs(t) < 0.9)); const a = j * m + i, e = j * m + (i + 1) % m; if (j) idx.push(a, e, a - m, e, e - m, a - m);
+      }));
+      this.add(pos, nrm, idx, H, G, M, uv);
+    };
+    const cap = (q, y, t) => { const pos = [], nrm = [], uv = [], idx = []; L.forEach(([x, z, nx, nz], i) => { pos.push(x - nx * q, y, z - nz * q); nrm.push(0, t, 0); uv.push(...uvOf(x, y, z, 0, 0, false)); if (i > 1) idx.push(0, i - 1, i); }); this.add(pos, nrm, idx, hex, gloss, M, uv); };
+    const e = o.edge || [hex, gloss];
+    if (far) { ring([[0, -h / 2, 0], [0, h / 2, 0]], ...e); if (!o.open) cap(0, -h / 2, -1); cap(0, h / 2, 1); return; }
+    if (o.edge) { ring([[0, -h / 2 + b, 0], [0, h / 2 - b, 0]], ...e); ring([[0, h / 2 - b, 0.38], [b, h / 2, 1]], hex, gloss); ring([[b, -h / 2, -1], [0, -h / 2 + b, -0.38]], hex, gloss); }
+    else ring([[b, -h / 2, -1], [0, -h / 2 + b, 0], [0, h / 2 - b, 0], [b, h / 2, 1]], hex, gloss);
+    if (!o.open) cap(b, -h / 2, -1); cap(b, h / 2, 1);
+  }
+  // A cushion: w by d, h thick, its top swelling by o.crown in the middle and falling
+  // by o.fall toward +z. o.seam presses a line in, that far from its edge. o.bend(x, z)
+  // moves the surface, for a back that is curved. Shaded darker underneath and in the seam.
+  pad(w, d, h, r, M, hex, gloss, o) {
+    o = o || {}; const lv = this.lv, e = Math.min(h * 0.5, r * 0.9), cs = lv ? 3 - lv : 4, mid = lv ? 2 - lv : 2, L = this.outline(w / 2, d / 2, r, cs, mid), m = L.length;
+    const cr = o.crown === undefined ? h * 0.3 : o.crown, R = [], S = Math.min(w, d) / 2, top = t => h / 2 + cr * (1 - (1 - t) * (1 - t));   // t: 0 at the edge, 1 in the middle
+    const rim = lv === 2 ? [-0.5, 0.5] : lv ? [-1, -0.2, 0.6] : [-1, -0.7, 0, 0.55, 0.85];   // the rounded side
+    for (const q of rim) { const a = q * Math.PI / 2; R.push([lv === 2 ? 0 : e * (1 - Math.cos(a)), Math.sin(a) * h / 2, q < -0.6 ? 0.7 : q < 0.1 ? 0.88 : 1]); }
+    const s = o.seam ? Math.min(0.8, o.seam / S) : 0;
+    if (s && !lv) for (const [q, y, c] of [[-0.035, 0, 1], [0, -0.03, 0.62], [0.035, 0, 1]]) R.push([e + s * S + q, top(s) + y, c, 1]);
+    if (lv < 2) R.push([-0.55, top(0.55), 1]);
+    const pos = [], idx = [], col = [], n = R.length;
+    const put = (x, y, z, c) => { const f = o.fall ? o.fall * _smoothstep(d * 0.1, d * 0.5, z) : 0; pos.push(x, y - f + (o.bend ? o.bend(x, z) : 0), z); col.push(c); };
+    for (const [q, y, c] of R) for (const [x, z] of q > 0 ? this.outline(w / 2 - q, d / 2 - q, Math.max(r - q, Math.min(0.07, r)), cs, mid) : L) put(q < 0 ? x * (1 + q) : x, y, q < 0 ? z * (1 + q) : z, c);
+    const lo = n * m, hi = lo + 1; put(0, -h / 2, 0, 0.7); put(0, h / 2 + cr, 0, 1);
+    for (let i = 0; i < m; i++) { const j = (i + 1) % m; idx.push(lo, i, j, hi, (n - 1) * m + j, (n - 1) * m + i); for (let q = 0; q < n - 1; q++) { const a = q * m; idx.push(a + i, a + m + i, a + j, a + j, a + m + i, a + m + j); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const N = g.attributes.normal; let out = 0; for (let i = 0; i < N.count; i++) out += N.getX(i) * pos[i * 3] + N.getY(i) * pos[i * 3 + 1] + N.getZ(i) * pos[i * 3 + 2];
+    if (out < 0) for (let i = 0; i < N.array.length; i++) N.array[i] *= -1;
+    const at = this.C.length; this.add(pos, N.array, idx, hex, gloss, M);
+    for (let i = 0; i < col.length; i++) for (let j = 0; j < 3; j++) this.C[at + i * 3 + j] *= col[i];
+  }
+  // Darkens what is made by fn: a share of its light left at the bottom (y0), all of it at y1.
+  shade(y0, y1, k, fn) { const a = this.P.length; fn(); for (let i = a; i < this.P.length; i += 3) { const t = _smoothstep(y0, y1, this.P[i + 1]), f = k + (1 - k) * t; for (let j = 0; j < 3; j++) this.C[i + j] *= f; } }
+}
+const _kitGeo = {};
+// One description, three levels. `wood` colours are given as PAL colours, and are laid
+// over one oak grain, so every timber in a room is one material.
+function kitGeo(key, make, wood) {
+  if (_kitGeo[key]) return _kitGeo[key];
+  const at = lv => {
+    const H = new KitHardware(lv); make(H); const g = H.build();
+    if (wood) { const C = g.attributes.color, o = new THREE.Color(PAL.oak); for (let i = 0; i < C.count; i++) C.setXYZ(i, C.getX(i) / o.r, C.getY(i) / o.g, C.getZ(i) / o.b); }
+    return g;
+  };
+  const L = [0, 1, 2].map(at), g = L[0]; g.userData.lods = L; g.userData.lowPoly = L[2];
+  return (_kitGeo[key] = g);
+}
+// The kit's material is the racers' hardware with two things added: a weave for mesh
+// backs, drawn in the shader and fading to its average before it could shimmer, and parts painted
+// per copy (KIT_TINT), so chairs of six colours are one draw.
+const _kitMats = {};
+function kitMat(color) {
+  const key = color === undefined ? 'batch' : color; if (_kitMats[key]) return _kitMats[key];
+  // a coat of its own: the racers' one gets patched again for each track
+  const probe = new THREE.Mesh(BoxG(1, 1, 1), hardMat().clone()); probe.material.userData = { shellPatch: hardPatch }; RayLook.glossChair({ traverse: f => f(probe) });
+  const m = probe.material, coat = m.onBeforeCompile, tint = { value: new THREE.Color(color === undefined ? 0xffffff : color) };
+  m.onBeforeCompile = (sh, r) => {
+    coat.call(m, sh, r); fadePatch(sh); sh.uniforms.uTint = tint;
+    sh.vertexShader = 'uniform vec3 uTint; varying vec3 vWeave;\n' + sh.vertexShader
+      .replace('vGloss = aGloss;', 'vGloss = abs(aGloss); vWeave = vec3(uv, step(2.5, vGloss)); vGloss = mix(vGloss, 0.12, vWeave.z);')
+      .replace('#include <color_vertex>', `vColor = color;
+        #ifdef USE_INSTANCING_COLOR
+          vColor *= mix(vec3(1.0), instanceColor, step(aGloss, -0.0001));
+        #else
+          vColor *= mix(vec3(1.0), uTint, step(aGloss, -0.0001));
+        #endif`);
+    sh.fragmentShader = 'varying vec3 vWeave;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 wq = fract(vWeave.xy * 11.0) - 0.5; float wd = length(vViewPosition);
+        float wk = mix(0.62 + 0.75 * smoothstep(0.22, 0.34, max(abs(wq.x), abs(wq.y))), 0.98, smoothstep(5.0, 13.0, wd));
+        diffuseColor.rgb *= mix(1.0, wk, vWeave.z); }`);
+  };
+  m.customProgramCacheKey = () => 'kit'; m.userData.kit = true;
+  return (_kitMats[key] = m);
+}
+// Draws a share of a copy's pixels: iFade f keeps that share, and -f the same share from
+// the other end, so f and f - 1 together are one whole piece (see LodSet).
+function fadePatch(sh) {
+  sh.vertexShader = `varying float vFade;
+    #ifdef USE_INSTANCING
+      attribute float iFade;
+    #endif
+    ` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    #ifdef USE_INSTANCING
+      vFade = iFade;
+    #else
+      vFade = 1.0;
+    #endif`);
+  sh.fragmentShader = 'varying float vFade;\n' + sh.fragmentShader.replace('void main() {', `void main() {
+    { float fn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      if (vFade < 0.0 ? fn < 1.0 + vFade : fn >= vFade) discard; }`);
+}
+const kitWoodMat = () => _sharedMat('kitWood', () => { const w = wood(PAL.oak), m = new THREE.MeshPhongMaterial({ map: w.map, vertexColors: true, specular: w.specular.clone(), shininess: w.shininess }); m.userData.kit = true; m.onBeforeCompile = fadePatch; m.customProgramCacheKey = () => 'kitWood'; return m; });
+function kitMesh(key, make, color) {
+  const m = new THREE.Mesh(kitGeo(key, make), kitMat(color === undefined ? PAL.graphite : color)); m.userData.kit = true;
+  m.userData.tint = { mat: kitMat(), color: color === undefined ? PAL.graphite : color }; return m;
+}
+function kitWood(key, make) { const m = new THREE.Mesh(kitGeo('wood|' + key, make, true), kitWoodMat()); m.userData.kit = true; return m; }
+
+// Every screen in the game on one sheet, so all the monitors on a desk are one draw.
+const KIT_SCREENS = ['desk0', 'desk1', 'desk2', 'desk3', 'code0', 'code1', 'code2', 'code3', 'alert0', 'alert1', 'alert2', 'alert3', 'clear0', 'clear1', 'off', 'mail'];
+function kitScreenMat() {
+  return _sharedMat('kitScreens', () => {
+    const [c, g] = _canvas(1024, 640), pic = { desk: deskScreen, code: codeScreen, alert: alertScreen };
+    KIT_SCREENS.forEach((k, i) => {
+      const x = i % 4 * 256, y = (i >> 2) * 160, p = pic[k.slice(0, -1)];
+      if (p) { g.drawImage(p(+k.slice(-1)).map.image, x, y, 256, 160); return; }
+      if (k === 'off') { const l = g.createLinearGradient(x, y, x + 200, y + 160); l.addColorStop(0, hexCss(palStep('soot+7'))); l.addColorStop(1, hexCss(palStep('soot-60'))); g.fillStyle = l; g.fillRect(x, y, 256, 160); return; }
+      if (k === 'mail') { g.fillStyle = hexCss(PAL.linen); g.fillRect(x, y, 256, 160); ['terracotta', 'honey', 'sage', 'oat', 'terracotta', 'honey'].forEach((q, j) => { g.fillStyle = hexCss(PAL[q]); g.fillRect(x + 18, y + 16 + j * 23, 44 + j * 37 % 60, 13); g.fillStyle = hexCss(PAL.oat); g.fillRect(x + 126, y + 19 + j * 23, 108 - j * 13 % 40, 7); }); return; }
+      g.fillStyle = hexCss(palStep(k === 'clear1' ? 'sage+40' : 'denim+45')); g.fillRect(x, y, 256, 160); g.fillStyle = hexCss(PAL.paper); g.beginPath(); g.roundRect(x + 28, y + 28, 200, 20, 10); g.fill(); g.fillRect(x + 28, y + 70, 128, 12); g.fillRect(x + 28, y + 98, 92, 12);
+    });
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+    // pulled forward a hair, so it never fights with the glass it sits on
+    return new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(1.15, 1.12, 1.06), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  });
+}
+// list: [name, x, y, z, turn, w, h, tip back]
+function kitScreens(key, list) {
+  const g = _kitGeo['scr|' + key] || (_kitGeo['scr|' + key] = (() => {
+    const pos = [], uv = [], nor = [], idx = [], v = new THREE.Vector3();
+    list.forEach(([n, x, y, z, ry, w, h, rx]) => {
+      const M = hAt(x, y, z).multiply(hAt(0, 0, 0, 0, ry || 0)).multiply(hAt(0, 0, 0, rx || 0)), i = KIT_SCREENS.indexOf(n), o = pos.length / 3, u = i % 4 / 4, t = 1 - (i >> 2) / 4;
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { v.set(a * w / 2, b * h / 2, 0).applyMatrix4(M); pos.push(v.x, v.y, v.z); uv.push(u + (a > 0 ? 0.245 : 0.005), t - (b > 0 ? 0.006 : 0.244)); v.set(0, 0, 1).transformDirection(M); nor.push(v.x, v.y, v.z); }
+      idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    });
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(idx); q.computeBoundingSphere(); return q;
+  })());
+  const m = new THREE.Mesh(g, kitScreenMat()); m.userData.kit = true; return m;
+}
+
+// ---- how near is each copy? ----
+// The copies of one kit piece in a batch, shared out between its three levels. A copy
+// never jumps from one to the next: for a moment it is drawn at both, each filling the
+// pixels the other leaves (fadePatch), so the change cannot be seen.
+const KIT_FADE = 0.3;   // seconds
+class LodSet {
+  constructor(geo, mat, mats, cols, cast, recv) {
+    const n = mats.length; this.n = n; this.many = geo.userData.many || 1; this.cols = cols.some(c => c !== null) ? new Float32Array(n * 3) : null; this.mats = new Float32Array(n * 16);
+    this.at = new Float32Array(n).fill(2); this.to = new Uint8Array(n).fill(2); this.r = new Float32Array(n); const s = new THREE.Vector3(), c = new THREE.Color();
+    mats.forEach((m, i) => { m.toArray(this.mats, i * 16); this.r[i] = geo.boundingSphere.radius * s.setFromMatrixScale(m).x; if (this.cols) c.setHex(cols[i] === null ? 0xffffff : cols[i]).toArray(this.cols, i * 3); });
+    this.ims = geo.userData.lods.map(src => {
+      const g = new THREE.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);   // shares everything but the fade
+      g.setIndex(src.index); g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere;
+      g.setAttribute('iFade', new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1)); g.attributes.iFade.setUsage(THREE.DynamicDrawUsage);
+      const im = new THREE.InstancedMesh(g, mat, n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      if (this.cols) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); }
+      im.castShadow = cast; im.receiveShadow = recv; im.frustumCulled = false; im.userData.lod = true; return im;
+    });
+    this.share();
+  }
+  share() {
+    const k = [0, 0, 0];
+    const put = (i, l, f) => {
+      const im = this.ims[l], j = k[l]++, M = im.instanceMatrix.array;
+      for (let q = 0; q < 16; q++) M[j * 16 + q] = this.mats[i * 16 + q];
+      if (this.cols) for (let q = 0; q < 3; q++) im.instanceColor.array[j * 3 + q] = this.cols[i * 3 + q];
+      im.geometry.attributes.iFade.array[j] = f;
+    };
+    for (let i = 0; i < this.n; i++) { const a = this.at[i], l = Math.floor(a), t = a - l; if (!t) put(i, l, 1); else { put(i, l, 1 - t); put(i, l + 1, -t); } }
+    this.ims.forEach((im, l) => { im.count = k[l]; if (!k[l]) return; im.instanceMatrix.needsUpdate = im.geometry.attributes.iFade.needsUpdate = true; if (this.cols) im.instanceColor.needsUpdate = true; });
+  }
+  // Each copy heads for the level its distance asks for, taking `step` of a level at a time.
+  // True while any is still on its way.
+  update(x, y, z, step) {
+    let moved = false, busy = false; const M = this.mats, s = MOBILE_GPU ? 0.7 : 1, A = KIT_AT[0] * s, B = KIT_AT[1] * s;
+    for (let i = 0; i < this.n; i++) {
+      const dx = M[i * 16 + 12] - x, dy = M[i * 16 + 13] - y, dz = M[i * 16 + 14] - z, d = (Math.sqrt(dx * dx + dy * dy + dz * dz) - this.r[i]) * this.many, t = this.to[i];
+      if (d < A - 1.5 || (d < A + 1.5 && !t)) this.to[i] = 0; else if (d > B + 1.5 || (d > B - 1.5 && t === 2)) this.to[i] = 2; else this.to[i] = 1;
+      const a = this.at[i], e = this.to[i]; if (a === e) continue;
+      this.at[i] = Math.abs(e - a) <= step ? e : a + Math.sign(e - a) * step; moved = true; if (this.at[i] !== e) busy = true;
+    }
+    if (moved) this.share(); return busy;
+  }
+}
+let _lodTick = 0;   // counts the cullBatches passes of the main camera
+function updateLods(ch) {
+  const p = camera.position, now = performance.now(), far = ch.lodX === undefined ? 99 : Math.abs(p.x - ch.lodX) + Math.abs(p.z - ch.lodZ), cut = far > 8 || ch.lodTick !== _lodTick - 1;   // just come into view, or the camera jumped: nothing to hide
+  const step = cut ? 9 : Math.min(now - ch.lodAt, 80) / 1000 / KIT_FADE; ch.lodTick = _lodTick; ch.lodAt = now;
+  if (far < 0.3 && !ch.lodBusy && !cut) return;
+  if (far >= 0.3) { ch.lodX = p.x; ch.lodZ = p.z; }
+  ch.lodBusy = false; for (const s of ch.lods) if (s.update(p.x, p.y, p.z, step)) ch.lodBusy = true;
+}
+
+// ---- parts that turn up on many pieces ----
+// A twin-wheel caster. y is where its stem goes into the piece above.
+function kitCaster(H, x, z, r, y, ry) {
+  if (H.lv === 2) { H.lathe([[0, 0], [r, 0], [r, r * 1.7], [0, r * 1.7]], hAt(x, 0, z), HW.rubber[0], 0.18, 4); return; }
+  H.at(hAt(x, 0, z, 0, ry || 0), () => {
+    if (H.lv || r < 0.1) H.lathe([[0, -r * 0.6], [r, -r * 0.6], [r, r * 0.6], [0, r * 0.6]], hAt(0, r, -r * 0.4, 0, 0, H_X), ...HW.rubber, 20);
+    else {
+      for (const s of [-1, 1]) H.lathe([[r * 0.88, -r * 0.24], [r, -r * 0.08], [r, r * 0.12], [r * 0.84, r * 0.26], [r * 0.5, r * 0.19], [0, r * 0.19]], hAt(s * r * 0.36, r, -r * 0.4, 0, 0, -s * H_X), ...HW.rubber, 18);
+      H.slab(r * 0.3, r * 1.5, r * 1.3, r * 0.1, hAt(0, r * 1.35, -r * 0.25), ...HW.black, { b: r * 0.1 });
+    }
+    H.tube([[0, r * 1.6, 0], [0, y, 0]], r * 0.3, ...HW.steel, { cap: false, sides: 10 });
+  });
+}
+// A monitor, its picture towards +z. (x, y, z) is the middle of the picture's face; `foot` is
+// the height of what it stands on. The picture itself goes in kitScreens, 0.004 in front.
+function kitMonitor(H, x, y, z, ry, w, h, foot, fin) {
+  fin = fin || HW.black;
+  H.at(hAt(x, y, z, 0, ry || 0), () => {
+    H.slab(w + 0.1, h + 0.1, 0.07, 0.05, hAt(0, -0.005, -0.036, H_X), ...fin, { b: 0.018 });
+    if (H.lv < 2) H.pad(w * 0.62, h * 0.66, 0.09, 0.1, hAt(0, -0.02, -0.11, -H_X), ...fin, { crown: 0.02 });
+    const f = foot - y;
+    H.tube([[0, -h * 0.08, -0.14], [0, -h * 0.2, -0.22], [0, f + 0.03, -0.2]], 0.05, ...HW.steel, { fil: 0.08, flat: [1.5, 0.75], across: [1, 0, 0], cap: false, sides: 12 });
+    H.slab(w * 0.42, 0.36, 0.045, 0.09, hAt(0, f + 0.0225, -0.14), ...fin, { b: 0.015, open: true });
+    if (!H.lv) H.slab(0.13, 0.012, 0.012, 0.004, hAt(w / 2 - 0.12, -h / 2 - 0.03, 0.001), ...HW.grey);
+  });
+}
+// Keyboard and mouse: rows of keys up close, a slab with a lighter field further off.
+function kitKeys(H, x, y, z, ry, body, caps, w) {
+  w = w || 0.84; body = body || [PAL.paper, 0.25]; caps = caps || [PAL.putty, 0.15];
+  if (H.lv === 2) { H.slab(w, 0.3, 0.05, 0.02, hAt(x, y + 0.025, z, 0, ry || 0), ...body, { open: true }); return; }
+  H.at(hAt(x, y, z, 0, ry || 0), () => {
+    H.slab(w, 0.3, 0.04, 0.035, hAt(0, 0.022, 0, 0.05), ...body, { b: 0.012, open: true });
+    if (H.lv) H.slab(w - 0.06, 0.23, 0.02, 0.02, hAt(0, 0.045, 0, 0.05), ...caps, { open: true, b: 0.008 });
+    else for (let r = 0; r < 4; r++) {
+      const rz = -0.093 + r * 0.062, by = 0.047 - rz * 0.05, W = w - 0.07, cuts = r === 3 ? [0.16, 0.3, 0.7, 0.84] : [0.09 + r * 0.03, 0.27, 0.45, 0.63, 0.81 + r * 0.02]; let a = 0;
+      for (const c of [...cuts, 1]) { H.slab((c - a) * W - 0.012, 0.05, 0.022, 0.01, hAt(-W / 2 + (a + c) / 2 * W, by, rz, 0.05), ...caps, { open: true, sharp: true }); a = c; }
+    }
+    H.pad(0.11, 0.18, 0.05, 0.05, hAt(w / 2 + 0.16, 0.026, 0.02, 0, 0.12), ...body, { crown: 0.025 });
+  });
+}
+function kitMug(H, x, y, z, hex, ry) {
+  if (H.lv === 2) { H.lathe([[0.08, 0], [0.085, 0.2], [0, 0.2]], hAt(x, y, z), hex, 0.3, 5); return; }
+  H.lathe([[0, 0.012], [0.066, 0], [0.078, 0.02], [0.086, 0.2], [0.074, 0.2], [0.07, 0.165]], hAt(x, y, z), hex, 0.45, 18);
+  H.lathe([[0.071, 0.165], [0, 0.165]].reverse(), hAt(x, y, z), PAL.brown, 0.5, 18);
+  H.tube([[0.07, 0.16, 0], [0.15, 0.155, 0], [0.145, 0.055, 0], [0.066, 0.05, 0]], 0.018, hex, 0.45, { fil: 0.05, cap: false, sides: 10, M: hAt(x, y, z, 0, ry || 0.6) });
+}
+// Papers with their corners not quite lined up.
+function kitPapers(H, x, y, z, ry, n) {
+  if (H.lv) { H.slab(0.48, 0.64, 0.03 * n, 0.01, hAt(x, y + 0.015 * n, z, 0, ry), PAL.paper, 0.05, { open: true, sharp: true }); return; }
+  for (let k = 0; k < n; k++) H.slab(0.48, 0.64, 0.026, 0.008, hAt(x + (k * 7 % 3 - 1) * 0.012, y + 0.014 + k * 0.029, z + (k * 5 % 3 - 1) * 0.012, 0, ry + (k * 11 % 5 - 2) * 0.035), k % 3 === 1 ? PAL.linen : PAL.paper, 0.05, { open: true, sharp: true });
+}
+// A desk lamp: weighted foot, two jointed arms, a spun shade.
+function kitLamp(H, x, y, z, ry, hex) {
+  H.at(hAt(x, y, z, 0, ry || 0), () => {
+    H.lathe([[0.19, 0], [0.19, 0.035], [0.15, 0.06], [0, 0.065]], null, hex, 0.4, 20);
+    H.tube([[0, 0.05, 0], [0, 0.62, -0.2], [0, 0.94, 0.22]], 0.026, ...HW.steel, { fil: 0.02, cap: false, sides: 10 });
+    if (!H.lv) H.disc(0.045, 0.04, 0.012, hAt(0, 0.62, -0.2, 0, 0, H_X), ...HW.black, 14);
+    H.lathe([[0.03, 0.1], [0.07, 0.08], [0.1, 0.0], [0.19, -0.14], [0.175, -0.14], [0.085, 0.0]], hAt(0, 0.95, 0.25, -0.35), hex, 0.45, 20);
+  });
+}
+// A drawer unit on casters: a carcass, three fronts with shadow gaps, a pull along each.
+function kitPedestal(H, x, z, ry, hex, h) {
+  h = h || 0.98;
+  H.at(hAt(x, 0, z, 0, ry || 0), () => {
+    H.shade(0.05, 0.5, 0.75, () => H.slab(0.72, 0.96, h - 0.14, 0.05, hAt(0, 0.14 + (h - 0.14) / 2, -0.02), hex, 0.2, { b: 0.025 }));
+    if (H.lv < 2) for (let i = 0; i < 3; i++) {
+      const dh = (h - 0.24) * [0.5, 0.25, 0.25][i], y = 0.17 + (h - 0.24) * [0, 0.5, 0.75][i] + dh / 2 + i * 0.012;
+      H.slab(0.66, dh - 0.022, 0.03, 0.02, hAt(0, y, 0.468, H_X), hex, 0.25, { b: 0.01, open: true });
+      if (H.lv) H.slab(0.3, 0.03, 0.02, 0.005, hAt(0, y + dh / 2 - 0.07, 0.49, H_X), ...HW.dark, { open: true }); else H.tube([[-0.15, y + dh / 2 - 0.07, 0.475], [-0.14, y + dh / 2 - 0.07, 0.51], [0.14, y + dh / 2 - 0.07, 0.51], [0.15, y + dh / 2 - 0.07, 0.475]], 0.012, ...HW.steel, { fil: 0.02, cap: false, sides: 8 });
+    }
+    if (H.lv < 2) for (const a of [-1, 1]) for (const b of [-1, 1]) kitCaster(H, a * 0.27, b * 0.36, 0.055, 0.15, a + b); else H.slab(0.6, 0.8, 0.14, 0.02, hAt(0, 0.07, 0), ...HW.rubber, { open: true });
+  });
+}
+// A bent steel leg frame, square to x: up one side, across under the top, down the other.
+function kitLegs(H, x, hz, top, fin, r) {
+  r = r || 0.065; const y0 = 0.04;
+  H.tube([[x, y0, -hz], [x, top - r, -hz], [x, top - r, hz], [x, y0, hz]], r, ...fin, { fil: 0.16, flat: [1, 1], across: [1, 0, 0], cap: false, sides: 14 });
+  for (const s of [-1, 1]) H.lathe([[0.085, 0], [0.085, 0.03], [r * 0.95, 0.06]], hAt(x, 0, s * hz), ...HW.rubber, 14);
+}
+
+// ---- the desk chair ----
+// The racers' ergonomic chair as an office buys it, by the hundred: the same bent
+// frame, weave, spine and star base, with the seat in whatever colour the room is.
+function deskChairKit(H) {
+  const lv = H.lv, at = ([x, y]) => [x, y, ergoZ(x, y)], dark = HW.dark, FR = HW.black;
+  // the seat: a cushion with a waterfall front in a shallow pan
+  H.pad(1.4, 1.28, 0.2, 0.3, hAt(0, 1.17, -0.06), KIT_TINT, 0.1, { crown: 0.05, fall: 0.12, seam: 0.15 });
+  if (lv < 2) H.pad(1.22, 1.06, 0.1, 0.22, hAt(0, 1.05, -0.09), ...FR, { crown: 0 });
+  // the weave, both faces of it
+  const nx = [6, 4, 2][lv], ny = [9, 5, 2][lv], half = y => _keyed([[1.3, 0.52], [1.75, 0.61], [2.35, 0.69], [2.95, 0.63]], y), pos = [], nrm = [], uv = [], idx = [];
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const y = 1.31 + j / ny * 1.63, x = (i / nx * 2 - 1) * half(y), e = 0.02, a = (ergoZ(x + e, y) - ergoZ(x - e, y)) / (2 * e), b = (ergoZ(x, y + e) - ergoZ(x, y - e)) / (2 * e), l = Math.hypot(a, b, 1); pos.push(x, y, ergoZ(x, y)); nrm.push(-a / l, -b / l, 1 / l); uv.push(x, y); if (i < nx && j < ny) { const q = j * (nx + 1) + i; idx.push(q, q + 1, q + nx + 2, q, q + nx + 2, q + nx + 1); } }
+  H.add(pos, nrm, idx, 0x474b54, KIT_WEAVE, null, uv); H.add(pos.map((v, i) => i % 3 === 2 ? v - 0.012 : v), nrm.map(v => -v), idx, 0x474b54, KIT_WEAVE, null, uv);
+  const loop = lv === 2 ? [[-0.52, 1.3], [0.52, 1.3], [0.7, 2.4], [0.6, 2.98], [-0.6, 2.98], [-0.7, 2.4]] : lv ? [[-0.5, 1.3], [0.5, 1.3], [0.62, 1.75], [0.7, 2.4], [0.63, 2.97], [-0.63, 2.97], [-0.7, 2.4], [-0.62, 1.75]] : [[-0.5, 1.3], [0, 1.29], [0.5, 1.3], [0.6, 1.62], [0.65, 2.0], [0.7, 2.4], [0.64, 2.95], [0, 2.99], [-0.64, 2.95], [-0.7, 2.4], [-0.65, 2.0], [-0.6, 1.62]];
+  H.tube(loop.map(at), lv === 2 ? 0.065 : 0.058, ...FR, { closed: true, fil: lv === 2 ? 0 : 0.17, sides: 12 });
+  // tilt mechanism, spine and the arms that reach out to the frame
+  if (lv < 2) H.slab(0.46, 0.62, 0.13, 0.05, hAt(0, 0.95, -0.1), ...FR);
+  H.tube([[0, 0.96, -0.3], [0, 0.97, -0.82], [0, 1.6, -0.9], [0, 2.02, -0.86]], t => 0.085 - 0.015 * t, ...dark, { fil: 0.2, flat: [1.3, 0.62], across: [1, 0, 0], cap: lv ? false : 0.4, sides: 12 });
+  if (lv < 2) for (const s of [-1, 1]) {
+    H.tube([[0, 1.86, -0.88], [s * 0.2, 2.1, -0.87], [s * 0.67, 2.42, ergoZ(0.67, 2.42) - 0.02]], t => 0.062 - 0.016 * t, ...dark, { fil: 0.14, cap: false, sides: 10 });
+    if (!lv) H.tube([[0, 1.36, -0.88], [s * 0.25, 1.34, -0.82], [s * 0.53, 1.36, ergoZ(0.53, 1.36) - 0.02]], t => 0.05 - 0.01 * t, ...dark, { fil: 0.14, cap: false, sides: 10 });
+  }
+  if (!lv) { H.pad(0.8, 0.24, 0.11, 0.1, hAt(0, 1.62, ergoZ(0, 1.62) + 0.06, H_X), PAL.soot, 0.2, { crown: 0.02, bend: x => 0.1 * (x / 0.7) * (x / 0.7) }); H.disc(0.09, 0.05, 0.02, hAt(0, 1.62, -0.93, H_X), ...FR, 16); H.tube([[0.15, 0.95, 0.08], [0.6, 0.94, 0.1]], 0.026, ...HW.steel, { cap: false, sides: 8 }); H.slab(0.2, 0.09, 0.045, 0.02, hAt(0.66, 0.94, 0.1), ...FR); }
+  for (const s of [-1, 1]) {
+    H.tube([[s * 0.36, 0.99, 0], [s * 0.82, 0.99, 0], [s * 0.82, 1.48, 0]], 0.05, ...dark, { fil: 0.12, flat: [1.4, 0.8], across: [0, 0, 1], cap: false, sides: 10 });
+    if (!lv) H.slab(0.12, 0.19, 0.24, 0.04, hAt(s * 0.82, 1.24, 0), ...FR);
+    H.pad(0.21, 0.7, 0.1, 0.09, hAt(s * 0.82, 1.51, 0.04), PAL.soot, 0.25, { crown: 0.015 });
+  }
+  kitStar(H, 0.86, 0.16, 1.0);
+}
+// Five legs that sweep out of a turned hub and end over their casters, and a gas lift up to `top`.
+function kitStar(H, R, r, top, many) {   // many: drawn by the thousand, so simpler sooner
+  const lv = H.lv, leg = HW.dark;
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), p = (q, y) => [c * q, y, s * q];
+    if (lv === 2 || (many && lv)) {
+      const o = { fil: 0, cap: false, sides: 4 };
+      if (!many) H.tube([p(0.1, 0.47), p(R, 0.36), p(R, 0)], 0.09, ...HW.black, o);
+      else { H.tube([p(0.1, 0.45), p(R + 0.04, lv === 2 ? 0.2 : 0.36)], lv === 2 ? 0.1 : 0.085, lv === 2 ? PAL.graphite : leg[0], lv === 2 ? 0.9 : leg[1], o); if (lv < 2) H.lathe([[r, 0], [r, r * 1.8], [0, r * 1.8 + 0.1]], hAt(c * R, 0, s * R), ...HW.rubber, 12); }
+      continue;
+    }
+    H.tube([p(0.1, 0.5), p(0.42, 0.49), p(R + 0.05, 0.385)], t => 0.115 - 0.04 * t, ...leg, { fil: 0.5, flat: [1, 0.62], up: [0, 1, 0], cap: 0.5, sides: 12 });
+    kitCaster(H, c * R, s * R, r, 0.38, a * 2.3 + 0.7);
+  }
+  if (lv < 2) H.lathe([[0, 0.38], [0.15, 0.38], [0.21, 0.46], [0.17, 0.57], [0.125, 0.6]], null, ...leg, lv ? 14 : 20);
+  H.lathe([[0.112, 0.4], [0.112, 0.8], [0.066, 0.81]], null, ...HW.black, 16);
+  H.lathe([[0.066, 0.8], [0.066, top]], null, ...HW.chrome, 14);
+}
+
 // gaming: a moulded bucket racer. The back is one thin shell cut to an outline
 // (waist, shoulders, neck) and curved forward at its sides, with a channel-stitched
 // black insert, a neck pillow, harness slots, and a stitched black panel on the
@@ -6806,58 +7129,6 @@ function buildGamingChair(g, color, base) {
     }
   }));
   raceBase(base || g, lod);
-}
-// ergonomic, in the scenery (the racer's is buildErgoRacer): a padded cloth seat with a waterfall front and a stitched contour
-// seam, on a dark pan; the mesh back held in one moulded frame that runs down
-// into the spine; a soft lumbar pad; padded armrests on metal posts.
-function ergoShell(color, lod) {
-  const FR = 0x2b2d34, PAD = 0x1c1c22, A = -0.05;
-  // scenery chairs are meshed coarse, so their thin parts are a little thicker
-  const T = lod >= 2 ? 1 : 0;
-  return shellGeometry('ergo|' + color, () => {
-    const part = new Float32Array(5);
-    // 0 seat cushion, 1 pan, 2 frame + spine, 3 lumbar, 4 arm pads
-    const ev = (x, y, z, out) => {
-      const ax = Math.abs(x);
-      let seat = SH.pillow(x, y - 1.17, z, 0.75, 0.12, 0.75, 0.12, 0.04);
-      if (y > 1.22) seat = SH.seam(seat, Math.abs(Math.max(ax - 0.6, Math.abs(z) - 0.6)), 0.025, 0.018);
-      const pan = SDF.rbox(x, y, z, 0, 1.0, -0.02, 0.66, 0.06, 0.64, 0.05);
-      // the back frame: a rounded ring, its sides the old posts and its top the bar
-      const [by, bz] = SH.tilt(y, z, 2.05, -0.71, A);
-      const ring = Math.max(SH.rrect(x, by, 0.78 + 0.03 * T, 0.88 + 0.03 * T, 0.2), -SH.rrect(x, by, 0.65 - 0.03 * T, 0.76 - 0.03 * T, 0.12));
-      let frame = SH.slab(ring, bz, 0.07 + 0.04 * T, 0.04);
-      // the spine from under the seat up behind the back
-      const [sy, sz] = SH.tilt(y, z, 1.24, -0.62, -0.57);
-      frame = SDF.smin(frame, SDF.rbox(x, sy, sz, 0, 0, 0, 0.11 + 0.03 * T, 0.36, 0.05 + 0.04 * T, 0.045), 0.08);
-      const [ly, lz] = SH.tilt(y, z, 1.56, -0.62, A);
-      const lum = T ? 9 : SH.pillow(x, lz, ly, 0.62, 0.06, 0.09, 0.06, 0.03);
-      const arm = SH.pillow(ax - 0.8, y - 1.5, z - 0.02, 0.085 + 0.03 * T, 0.05 + 0.04 * T, 0.35, 0.045, 0.015);
-      if (out) { out[0] = seat; out[1] = pan; out[2] = frame; out[3] = lum; out[4] = arm; }
-      return Math.min(SDF.smin(seat, pan, 0.04), SDF.smin(frame, lum, 0.03), arm);
-    };
-    const f = (x, y, z) => ev(x, y, z, null);
-    const paint = (x, y, z) => {
-      ev(x, y, z, part);
-      return SH.zones([[-part[0], color, 0.06], [-part[1], FR, 0.35], [-part[2], FR, 0.7], [-part[3], PAD, 0.2], [-part[4], PAD, 0.2]]);
-    };
-    return { f, paint, lo: [-0.98, 0.88, -1.0], hi: [0.98, 3.05, 0.95],
-      keepOut: [{ c: [-0.8, 1.5, 0.02], h: [0.085, 0.06, 0.35], a: 0 }, { c: [0.8, 1.5, 0.02], h: [0.085, 0.06, 0.35], a: 0 },
-        { c: [-0.72, 2.05, -0.71], h: [0.07, 0.88, 0.07], a: A }, { c: [0.72, 2.05, -0.71], h: [0.07, 0.88, 0.07], a: A }] };
-  }, lod);
-}
-// Desk chairs in the scenery (lod 1 near, 2 far and batched by the hundred)
-// are the same chair: a coarser, matte shell, and far ones skip the knob and
-// share one plain frame material, so a chair costs a few draws in a batch.
-function buildErgoChair(g, color, base, lod) {
-  lod = lod || 0;
-  const frame = lod === 2 ? lam(0x2b2d34) : metal(0x2b2d34);
-  g.add(lod ? shellMesh(ergoShell(color, lod + 1), shellMatte()) : shellMesh(ergoShell(color, g.userData.shellLod)));
-  const back = new THREE.Mesh(BoxG(1.32, 1.56, 0.06), meshMat(0x3a3d45)); back.position.set(0, 2.05, -0.71); back.rotation.x = -0.05; g.add(back);
-  if (lod !== 2) { const knob = new THREE.Mesh(CylG(0.09, 0.09, 0.1, 8), lam(0x1c1c22)); knob.rotation.z = Math.PI / 2; knob.position.set(0.3, 1.0, -0.2); g.add(knob); }
-  for (const s of [-1, 1]) {
-    const arp = new THREE.Mesh(BoxG(0.12, 0.34, 0.12), frame); arp.position.set(s*0.8, 1.31, 0.2); g.add(arp);
-  }
-  starBase(base || g, lod);
 }
 // ergonomic, the racer's: a woven back stretched in one bent frame, carried by a
 // Y-shaped spine that comes up from the tilt mechanism, a lumbar pad on its own
@@ -7478,33 +7749,27 @@ function bakeStatic(root) {
 
 // ---------- props ----------
 function makeDesk() {
+  // A manager's desk: two drawer pedestals under a deep top, a modesty panel between them.
   const g = new THREE.Group();
-  const top = new THREE.Mesh(BoxG(4.4, 0.25, 2.2), wood(0xa87848));
-  top.position.y = 1.4; g.add(top);
-  // Two drawer pedestals and a modesty panel instead of one solid block.
-  const ped = wood(0x7c5a38), front = wood(0xb07a44), ink = lam(0x2a2624);
-  for (const s of [-1, 1]) {
-    const p = new THREE.Mesh(BoxG(1.1, 1.28, 1.9), ped); p.position.set(s * 1.55, 0.64, 0); g.add(p);
-    for (let i = 0; i < 3; i++) {
-      const d = new THREE.Mesh(BoxG(0.96, 0.36, 0.04), front); d.position.set(s * 1.55, 1.08 - i * 0.41, 0.96); g.add(d);
-      const h = new THREE.Mesh(BoxG(0.3, 0.04, 0.05), ink); h.position.set(s * 1.55, 1.1 - i * 0.41, 0.99); g.add(h);
+  g.add(kitWood('desk', H => {
+    H.slab(4.4, 2.2, 0.2, 0.14, hAt(0, 1.425, 0), PAL.cork, 0.3, { b: 0.06 });
+    H.slab(2.1, 0.9, 0.06, 0.02, hAt(0, 0.9, -0.8, H_X), PAL.walnut, 0.2, { u: 0.4 });
+    for (const s of [-1, 1]) {
+      H.slab(1.1, 1.9, 1.2, 0.05, hAt(s * 1.55, 0.73, 0), PAL.walnut, 0.2, { turn: true, u: 0.2 });
+      if (H.lv < 2) for (let i = 0; i < 3; i++) H.slab(0.98, [0.52, 0.29, 0.25][i], 0.05, 0.03, hAt(s * 1.55, [0.44, 0.87, 1.165][i], 0.955, H_X), PAL.camel, 0.3, { b: 0.014, u: i * 0.31 + s });
+      else H.slab(0.98, 1.1, 0.04, 0, hAt(s * 1.55, 0.74, 0.955, H_X), PAL.camel, 0.3);
     }
-  }
-  const modesty = new THREE.Mesh(BoxG(2.0, 0.9, 0.06), ped); modesty.position.set(0, 0.9, -0.8); g.add(modesty);
-  const monitor = new THREE.Mesh(BoxG(1.3, 0.8, 0.1), lam(0x1c1e26));
-  monitor.position.set(-0.4, 2.1, -0.3); g.add(monitor);
-  const screen = new THREE.Mesh(PlaneG(1.18, 0.68), screenMat());
-  screen.position.set(-0.4, 2.1, -0.23); g.add(screen);
-  const mon2 = new THREE.Mesh(BoxG(0.9, 0.56, 0.08), lam(0x1c1e26));
-  mon2.position.set(0.95, 2.0, -0.25); mon2.rotation.y = -0.3; g.add(mon2);
-  const scr2 = new THREE.Mesh(PlaneG(0.8, 0.46), screenMat());
-  scr2.position.set(0.935, 2.0, -0.19); scr2.rotation.y = -0.3; g.add(scr2);
-  for (const x of [-0.4, 0.95]) {
-    const neck = new THREE.Mesh(BoxG(0.08, 0.36, 0.06), ink); neck.position.set(x, 1.68, -0.32); g.add(neck);
-  }
-  const kb = new THREE.Mesh(BoxG(0.9, 0.03, 0.28), lam(0xe8dcc6)); kb.position.set(-0.3, 1.54, 0.3); g.add(kb);
-  addMug(g, 1.4, 1.52, 0.45);
-  const papers = new THREE.Mesh(BoxG(0.6, 0.1, 0.8), lam(0xf1e6d2)); papers.position.set(-1.6, 1.58, 0.3); papers.rotation.y = 0.12; g.add(papers);
+  }));
+  g.add(kitMesh('desk', H => {
+    for (const s of [-1, 1]) {
+      H.slab(1.0, 1.76, 0.14, 0.03, hAt(s * 1.55, 0.07, 0), ...HW.black, { open: true });
+      if (H.lv < 2) for (const y of [0.6, 0.95, 1.225]) H.tube([[s * 1.55 - 0.17, y, 0.97], [s * 1.55 - 0.15, y, 1.03], [s * 1.55 + 0.15, y, 1.03], [s * 1.55 + 0.17, y, 0.97]], 0.02, ...HW.brass, { fil: 0.03, cap: false, sides: 8 });
+    }
+    if (H.lv < 2) H.slab(1.5, 0.9, 0.02, 0.05, hAt(-0.2, 1.533, 0.42), PAL.charcoal, 0.3, { b: 0.008 });     // a leather desk pad
+    const t = 1.525; kitMonitor(H, -0.4, 2.16, -0.26, 0, 1.18, 0.68, t); kitMonitor(H, 0.95, 2.06, -0.24, -0.3, 0.86, 0.5, t);
+    kitKeys(H, -0.3, t + 0.018, 0.36); kitMug(H, 1.4, t, 0.45, PAL.terracotta, 0.5); kitPapers(H, -1.6, t, 0.3, 0.12, 4);
+  }));
+  g.add(kitScreens('desk', [['mail', -0.4, 2.16, -0.256, 0, 1.18, 0.68], ['desk2', 0.95 - 0.0012, 2.06, -0.236, -0.3, 0.86, 0.5]]));
   g.userData.radius = 2.9;
   g.userData.paper = true;
   return g;
@@ -7864,7 +8129,14 @@ function makeBatcher() {
       const v = new THREE.Vector3();
       for (const [id, c] of chunks) {
         const box = new THREE.Box3(); const made = []; let g0 = 1e9, g1 = -1e9;
+        const lods = [];
         for (const b of c.values()) {
+          if (b.geo.userData.lods) {   // a kit piece: each copy picks its own level of detail
+            const L = new LodSet(b.geo, b.mat, b.mats, b.cols, b.cast, b.recv); lods.push(L);
+            for (const m of b.mats) { box.expandByPoint(v.setFromMatrixPosition(m)); const gy = groundAt(v.x, v.z); g0 = Math.min(g0, gy); g1 = Math.max(g1, gy); }
+            for (const im of L.ims) { target.add(im); made.push(im); }
+            continue;
+          }
           const im = new THREE.InstancedMesh(b.geo, b.mat, b.mats.length);
           for (let i = 0; i < b.mats.length; i++) {
             im.setMatrixAt(i, b.mats[i]);
@@ -7883,7 +8155,7 @@ function makeBatcher() {
           batchChunks.push({
             id, center: box.getCenter(new THREE.Vector3()), gy: (g0 + g1) / 2,
             radius: box.getSize(v).length() / 2 + (g1 - g0) / 2 + (c.reach || 8),
-            meshes: made
+            meshes: made, lods
           });
         }
       }
@@ -7958,6 +8230,7 @@ function cullBatches(cam) {
   if (!batchChunks.length) return;
   cam = cam || camera;
   if (ROOMS) roomsSeen(cam);
+  if (cam === camera) _lodTick++;
   const lod = ROOMS || party;   // big enough to draw the far side more simply
   _bProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
   _bFrustum.setFromProjectionMatrix(_bProj);
@@ -7965,7 +8238,8 @@ function cullBatches(cam) {
     const ch = batchChunks[i];
     _bSphere.set(ch.center, ch.radius); if (LIFT.y) _bSphere.center.y += ch.gy - LIFT.x;
     const vis = _bFrustum.intersectsSphere(_bSphere) && !(ROOMS && roomHides(ch));
-    for (let k = 0; k < ch.meshes.length; k++) ch.meshes[k].visible = vis && !(ch.far && ch.meshes[k].userData.tiny <= ch.far);
+    if (vis && cam === camera && ch.lods.length) updateLods(ch);
+    for (let k = 0; k < ch.meshes.length; k++) ch.meshes[k].visible = vis && ch.meshes[k].count !== 0 && !(ch.far && ch.meshes[k].userData.tiny <= ch.far);
     if (lod && vis) {
       roomCast(ch); if (cam === camera) chunkDetail(ch);
       // Batches all sit at the origin, so three can't sort them. Between racks that means
@@ -7983,6 +8257,12 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, MOBILE_GPU ? 1.15 : 1.5
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Shadows are soft and small, so each level of a kit piece (LodSet) casts the shadow of the one below it.
+{ const R = renderer.shadowMap, draw = R.render;
+  R.render = function (...a) {
+    const was = []; for (const ch of batchChunks) if (ch.lods) for (const s of ch.lods) if (s.ims[0].castShadow) for (const l of [0, 1]) if (s.ims[l].count) { was.push(s.ims[l], s.ims[l].geometry); s.ims[l].geometry = s.ims[l + 1].geometry; }
+    try { draw.apply(this, a); } finally { for (let i = 0; i < was.length; i += 2) was[i].geometry = was[i + 1]; }
+  }; }
 // Tone mapping moves into the composite pass so exposure, ACES and grading all happen
 // in one place, on values that still include the bloom.
 renderer.toneMapping = THREE.NoToneMapping;
@@ -9197,6 +9477,44 @@ const MenuStage = (() => {
   };
 })();
 
+// The cubicle's desk: a long top, a return down the left side, a drawer unit under the
+// far end. The Christmas things are laid along its edges, so keep it where it is.
+function cubicleWood(H) {
+  H.slab(7.2, 2.35, 0.2, 0.16, hAt(-1.6, 1.56, -2.1), PAL.cork, 0.35, { b: 0.06 });
+  H.slab(1.88, 4.28, 0.22, 0.16, hAt(-4.3, 1.605, 0.2), PAL.camel, 0.35, { b: 0.06, turn: true, u: 0.3 });
+  H.slab(0.16, 2.1, 1.44, 0.03, hAt(1.85, 0.76, -2.1), PAL.camel, 0.3, { turn: true });
+  H.slab(1.9, 2.6, 2.06, 0.05, hAt(3.1, 1.16, -1.9), PAL.walnut, 0.25, { turn: true, u: 0.5 });
+  H.slab(2.02, 2.76, 0.12, 0.1, hAt(3.1, 2.24, -1.9), PAL.cork, 0.35, { b: 0.04 });
+  [[0.5, 0.74], [1.2, 0.6], [1.83, 0.6]].forEach(([y, h], i) => H.slab(1.72, h, 0.07, 0.04, hAt(3.1, y, -0.585, H_X), PAL.camel, 0.35, { b: 0.02, u: i * 0.37 }));
+}
+function cubicleSteel(H) {
+  // a padded panel behind, in a rail; legs under the open end of the return
+  H.slab(7.1, 1.34, 0.14, 0.05, hAt(-1.6, 0.8, -3.22, H_X), KIT_TINT, 0.04, { b: 0.05 });
+  for (const y of [0.1, 1.44]) H.tube([[-5.1, y, -3.22], [1.9, y, -3.22]], 0.055, ...HW.dark, { sides: 12 });
+  H.tube([[-5.0, 0.05, 2.05], [-5.0, 1.45, 2.05], [-3.6, 1.45, 2.05], [-3.6, 0.05, 2.05]], 0.08, ...HW.dark, { fil: 0.18, cap: false, sides: 18 });
+  for (const x of [-5.0, -3.6]) { H.tube([[x, 1.4, 2.05], [x, 1.4, -1.6]], 0.05, ...HW.dark, { cap: false, sides: 10 }); H.lathe([[0.12, 0], [0.12, 0.04], [0.085, 0.09]], hAt(x, 0, 2.05), ...HW.rubber, 18); }
+  H.slab(0.2, 2.0, 0.05, 0.04, hAt(1.85, 0.025, -2.1), ...HW.dark, { b: 0.015 });
+  H.slab(1.76, 2.44, 0.16, 0.03, hAt(3.1, 0.08, -1.9), ...HW.black);
+  for (const y of [0.68, 1.33, 1.96]) H.tube([[2.78, y, -0.56], [2.8, y, -0.46], [3.4, y, -0.46], [3.42, y, -0.56]], 0.034, ...HW.brass, { fil: 0.05, cap: false, sides: 14 });
+  for (const x of [2.55, 3.65]) for (const y of [0.5, 1.2, 1.83]) H.disc(0.022, 0.012, 0.005, hAt(x + (x < 3 ? -0.18 : 0.18), y + 0.2, -0.55, H_X), ...HW.brass, 10);
+  // ring binders on the drawer unit: a spine, a label, a finger hole; the last one leans
+  ['rust', 'honey', 'sage'].forEach((c, i) => H.at(hAt(2.6 + i * 0.27 - (i === 2 ? 0.0 : 0), 2.3, -2.3, 0, 0, i === 2 ? 0.1 : 0), () => {
+    H.slab(0.22, 0.62, 0.8, 0.03, hAt(0, 0.4, 0), PAL[c], 0.25, { b: 0.02 }); H.slab(0.13, 0.26, 0.012, 0.01, hAt(0, 0.52, 0.311, H_X), PAL.paper, 0.1, { b: 0.004 });
+    H.lathe([[0.03, 0], [0.032, 0.012], [0.05, 0.012], [0.05, 0]], hAt(0, 0.22, 0.308, H_X), ...HW.steel, 18); H.disc(0.032, 0.003, 0.001, hAt(0, 0.22, 0.311, H_X), PAL.soot, 0.1, 16);
+  }));
+}
+// The phone nobody answers: a wedge with a keypad, the handset across its cradle, a coiled cord.
+function deskPhone(H) {
+  H.at(hAt(0, 0.1, 0, 0.16), () => {
+    H.slab(0.74, 0.62, 0.13, 0.08, null, PAL.putty, 0.4, { b: 0.035 });
+    H.slab(0.3, 0.13, 0.02, 0.02, hAt(0.15, 0.07, -0.18), PAL.sage, 0.6, { b: 0.006 });
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) H.slab(0.075, 0.055, 0.03, 0.014, hAt(0.05 + c * 0.1, 0.075, -0.05 + r * 0.082), PAL.paper, 0.3, { b: 0.008, open: true });
+    for (const z of [-0.2, 0.2]) H.pad(0.21, 0.2, 0.11, 0.08, hAt(-0.21, 0.12, z), PAL.charcoal, 0.4, { crown: 0.02 });
+    H.tube([[-0.21, 0.15, -0.2], [-0.21, 0.21, -0.1], [-0.21, 0.21, 0.1], [-0.21, 0.15, 0.2]], 0.055, PAL.charcoal, 0.4, { fil: 0.08, flat: [1.3, 0.8], across: [1, 0, 0], cap: false, sides: 16 });
+  });
+  const c = []; for (let i = 0; i <= 60; i++) { const t = i / 60, a = i * 1.05; c.push([-0.36 - Math.sin(t * Math.PI) * 0.16 + Math.cos(a) * 0.022, 0.05 + Math.sin(a) * 0.022, 0.24 - t * 0.44]); }
+  H.tube(c, 0.0105, PAL.charcoal, 0.4, { fil: 0, sides: 8 });
+}
 function buildMenuScene() {
   mScene = new THREE.Scene();
   mScene.background = new THREE.Color(0xd8d2c4);
@@ -9264,59 +9582,31 @@ function buildMenuScene() {
   const panel = new THREE.Mesh(PlaneG(3.6, 2.2), new THREE.MeshBasicMaterial({ color: 0xfff6dc }));
   panel.rotation.x = Math.PI/2; panel.position.set(0, 5.55, 0.5); mScene.add(panel);
 
-  // Desk wood, partition and honey cap from makeCubicleDesk, monitor from its
-  // screens, pedestal and drawer fronts from makeDesk.
-  const deskM = wood(0x9c7248), capM = wood(0xb07a44), pedM = wood(0x7c5a38), ink = lam(0x2a2624);
-  // Long enough to take the map models (see MenuStage) beside the monitor.
-  const deskTop = new THREE.Mesh(BoxG(7.2, 0.22, 2.35), deskM);
-  deskTop.position.set(-1.6, 1.55, -2.1); deskTop.receiveShadow = true; deskTop.castShadow = true; mScene.add(deskTop);
-  const deskSide = new THREE.Mesh(BoxG(1.8, 0.22, 4.2), deskM);
-  deskSide.position.set(-4.3, 1.55, 0.2); deskSide.castShadow = true; mScene.add(deskSide);
-  const skirt = new THREE.Mesh(BoxG(7.2, 1.55, 0.12), lam(0x8a7f6c));
-  skirt.position.set(-1.6, 0.75, -3.25); mScene.add(skirt);
-  const leg = new THREE.Mesh(BoxG(0.16, 1.5, 2.1), capM);
-  leg.position.set(1.85, 0.75, -2.1); leg.castShadow = true; mScene.add(leg);
-  const cap = new THREE.Mesh(BoxG(1.88, 0.07, 4.28), capM);
-  cap.position.set(-4.3, 1.68, 0.2); mScene.add(cap);
+  // The desk is made from the furniture kit, like the ones on the maps, and is
+  // long enough to take the map models (see MenuStage) beside the monitor.
+  const own = (m, x, y, z) => { m.position.set(x || 0, y || 0, z || 0); m.castShadow = m.receiveShadow = true; return m; };
+  mScene.add(own(kitWood('menuDesk', cubicleWood)), own(kitMesh('menuDesk', cubicleSteel, PAL.oat)));
   // The Employee of the Month's monitor. The rig moves on narrow screens, where the
   // desk's end of the room is out of frame, so whoever holds the title is always in view.
   monitorRig = new THREE.Group(); mScene.add(monitorRig);
-  const mon = new THREE.Mesh(BoxG(1.5, 1.0, 0.14), lam(0x141418));
   // Self-lit so it reads as a monitor rather than a painted panel; the texture is
   // redrawn whenever the Employee of the Month changes.
   eotmTex = new THREE.CanvasTexture(drawEotm(null));
   eotmTex.anisotropy = 4;
-  eotmScreen = new THREE.Mesh(PlaneG(1.33, 0.84), new THREE.MeshBasicMaterial({ map: eotmTex }));
+  eotmScreen = new THREE.Mesh(PlaneG(1.33, 0.84), new THREE.MeshBasicMaterial({ map: eotmTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   eotmScreen.position.z = 0.08;
-  const screen = new THREE.Group(); screen.add(mon, eotmScreen); mon.castShadow = true;
+  const screen = new THREE.Group(); screen.add(own(kitMesh('menuMonitor', H => { H.slab(1.45, 0.96, 0.09, 0.06, hAt(0, 0, 0.025, H_X), ...HW.black, { b: 0.022 }); H.pad(0.9, 0.6, 0.12, 0.14, hAt(0, -0.02, -0.06, -H_X), ...HW.black, { crown: 0.03 }); H.slab(0.12, 0.012, 0.012, 0.004, hAt(0.6, -0.455, 0.078), ...HW.grey); })), eotmScreen);
   screen.position.set(-2.62, 2.5, -2.7); screen.scale.setScalar(1.25); monitorRig.add(screen);
-  const monFoot = new THREE.Mesh(BoxG(0.4, 1.0, 0.24), lam(0x24242a));
-  monFoot.position.set(-2.62, 1.5, -2.78); monitorRig.add(monFoot);
-  const kb = new THREE.Mesh(BoxG(1.2, 0.07, 0.45), lam(0xe8dcc6));
-  kb.position.set(-2.75, 1.7, -1.75); mScene.add(kb);
-  const mug = new THREE.Mesh(CylG(0.13, 0.13, 0.22, 10), lam(0xc0643c));
-  mug.position.set(-1.86, 1.78, -1.5); mScene.add(mug);
-  const phone = new THREE.Mesh(BoxG(0.7, 0.16, 0.5), lam(0xd8d2c8));
-  phone.position.set(-4.3, 1.74, -0.8); mScene.add(phone);
-
-  const drawers = new THREE.Mesh(BoxG(1.9, 2.3, 2.6), pedM);
-  drawers.position.set(3.1, 1.15, -1.9); drawers.castShadow = true; mScene.add(drawers);
-  for (let i = 0; i < 3; i++) {
-    const f = new THREE.Mesh(BoxG(1.6, 0.62, 0.04), capM);
-    f.position.set(3.1, 0.42 + i * 0.72, -0.59); mScene.add(f);
-    const h = new THREE.Mesh(BoxG(0.6, 0.07, 0.07), ink);
-    h.position.set(3.1, 0.55 + i * 0.72, -0.55); mScene.add(h);
-  }
+  monitorRig.add(own(kitMesh('menuStand', H => {
+    H.slab(0.86, 0.6, 0.06, 0.16, hAt(0, 0.03, 0.02), ...HW.black, { b: 0.02 });
+    H.tube([[0, 0.04, -0.12], [0, 0.72, -0.12], [0, 0.88, 0.02]], 0.085, ...HW.steel, { fil: 0.12, flat: [1.5, 0.7], across: [1, 0, 0], cap: false, sides: 16 });
+  }), -2.62, 1.66, -2.78));
+  const kb = own(kitMesh('menuKeys', H => kitKeys(H, 0, 0, 0, 0, null, null, 1.2)), -2.75, 1.66, -1.75); mScene.add(kb);
+  const mug = own(kitMesh('mug', H => kitMug(H, 0, 0, 0, PAL.terracotta, 0.4)), -1.86, 1.66, -1.5); mug.scale.setScalar(1.35); mScene.add(mug);
+  const phone = own(kitMesh('menuPhone', deskPhone), -4.3, 1.715, -0.8); phone.rotation.y = 0.35; mScene.add(phone);
   // The same potted plant that lines the Open Office, tucked into the far corner.
   const plant = makePlant(); plant.scale.setScalar(0.95); plant.position.set(4.45, 0, -2.6);
   plant.traverse(o => { if (o.isMesh) o.castShadow = true; }); mScene.add(plant);
-  const binderCols = [0xb5502a, 0xe3a14a, 0x6f8f58];
-  for (let i = 0; i < 3; i++) {
-    const b = new THREE.Mesh(BoxG(0.2, 0.8, 0.6), lam(binderCols[i]));
-    b.position.set(2.6 + i * 0.26, 2.7, -2.3); b.rotation.z = 0.04 * i;
-    mScene.add(b);
-  }
-
   if (XMAS) buildXmasDesk(mScene);
 
   glowRing = new THREE.Mesh(RingG(1.15, 1.5, 40),
@@ -9827,7 +10117,7 @@ const MODEL_SETS = {
 };
 // The colours a batch would have painted on, put on for real.
 function untint(root) {
-  root.traverse(o => { const t = o.userData.tint; if (!t || !o.isMesh || t.color === undefined || typeof t.color !== 'number') return; const soft = o.geometry.userData.soft; o.material = soft ? softMat(lam(t.color)) : lam(t.color); o.userData.tint = null; });
+  root.traverse(o => { const t = o.userData.tint; if (!t || !o.isMesh || t.color === undefined || typeof t.color !== 'number') return; if (t.mat.userData.kit) { o.material = kitMat(t.color); o.userData.tint = null; return; } const soft = o.geometry.userData.soft; o.material = soft ? softMat(lam(t.color)) : lam(t.color); o.userData.tint = null; });
   return root;
 }
 // Merge everything in a group, whatever used to move in it. Shapes that carry their colour
@@ -9849,7 +10139,7 @@ function mapModel(key) {
   if (key === 'carpark') for (const w of wp) lowest = Math.min(lowest, ground(w.x, w.z));
   const BASE = 0.05, Y = (x, z) => BASE + (ground(x, z) - lowest) * S * 1.15, X = x => (x - cx) * S, Z = z => (z - cz) * S;
   const toTrack = (x, z) => { let b = 1e9; for (let i = 0; i < N; i += 2) { const d = (wp[i].x - x) ** 2 + (wp[i].z - z) ** 2; if (d < b) b = d; } return Math.sqrt(b); };
-  const add = (o, at) => { const h = new THREE.Group(); h.add(o); g.add(h); pop.push({ o: h, at }); return h; };
+  const add = (o, at) => { const h = new THREE.Group(); h.add(o); o.traverse(m => { const l = m.isMesh && m.geometry.userData.lods; if (l) m.geometry = l[2]; }); g.add(h); pop.push({ o: h, at }); return h; };
   const mesh = (pos, idx, mat) => { const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); e.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); e.setIndex(idx); e.computeVertexNormals(); return new THREE.Mesh(e, mat); };
   const across = x => (x - ext[0]) / (ext[1] - ext[0]);
 
@@ -10315,7 +10605,7 @@ function makeStandingFan() {
 const STRAY_CHAIR_SCALE = 1 / CUBE_SCALE;
 function makeStrayChair() {
   const g = new THREE.Group();
-  const c = makeTaskChair(0x2b2d33, 1, true); c.rotation.y = Math.random() * Math.PI * 2; g.add(c);
+  const c = makeTaskChair(); c.rotation.y = Math.random() * Math.PI * 2; g.add(c);
   g.scale.setScalar(STRAY_CHAIR_SCALE);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   g.userData.radius = 0.7 * STRAY_CHAIR_SCALE; g.userData.hr = true; return g;
@@ -10423,11 +10713,20 @@ function makeBeanBag(hex) {
   g.userData.radius = 0.8; return g;
 }
 function makeStandingDesk() {
+  // Two telescopic columns on long feet, a beam between them, the up and down button on the edge.
   const g = new THREE.Group();
-  const top = new THREE.Mesh(BoxG(1.8, 0.12, 0.9), wood(0xcaa06a)); top.position.y = 1.5; g.add(top);
-  for (const sx of [-1, 1]) { const leg = new THREE.Mesh(BoxG(0.12, 1.5, 0.12), metal(0x2b2e34)); leg.position.set(sx * 0.8, 0.75, 0); g.add(leg); }
-  const mon = new THREE.Mesh(BoxG(0.9, 0.55, 0.06), lam(0x141418)); mon.position.set(0, 2.0, -0.2); g.add(mon);
-  const glow = new THREE.Mesh(PlaneG(0.82, 0.48), new THREE.MeshBasicMaterial({ color: PAL.lightDenim })); glow.position.set(0, 2.0, -0.15); g.add(glow);
+  g.add(kitWood('standing', H => H.slab(1.9, 0.98, 0.09, 0.1, hAt(0, 1.5, 0), PAL.oak, 0.3)));
+  g.add(kitMesh('standing', H => {
+    for (const s of [-1, 1]) {
+      H.slab(0.17, 1.0, 0.07, 0.06, hAt(s * 0.66, 0.045, 0), ...HW.dark, { b: 0.025 });
+      H.slab(0.17, 0.13, 0.74, 0.03, hAt(s * 0.66, 0.43, 0), ...HW.dark, { b: 0.02 }); H.slab(0.12, 0.09, 0.72, 0.02, hAt(s * 0.66, 1.1, 0), ...HW.steel, { b: 0.012 });
+      H.slab(0.11, 0.84, 0.05, 0.02, hAt(s * 0.66, 1.435, 0), ...HW.dark);
+    }
+    H.slab(1.32, 0.12, 0.08, 0.02, hAt(0, 1.4, 0), ...HW.dark, { b: 0.015 });
+    if (!H.lv) H.slab(0.2, 0.05, 0.05, 0.015, hAt(0.55, 1.435, 0.47), ...HW.black);
+    kitMonitor(H, 0, 2.04, -0.16, 0, 0.92, 0.54, 1.545); kitKeys(H, -0.1, 1.545, 0.24); kitMug(H, 0.72, 1.545, -0.12, PAL.sage, 0.4);
+  }));
+  g.add(kitScreens('standing', [['code1', 0, 2.04, -0.156, 0, 0.92, 0.54]]));
   g.userData.radius = 1.0; return g;
 }
 function makePhoneBooth() {
@@ -10689,9 +10988,8 @@ function makeBankerBoxes() {
 function makeEvictedDesk() {
   const g = new THREE.Group();
   g.add(makeDesk());
-  const ch = makeTaskChair(0x2b2d33, 2, true); ch.position.set(0, 0, 1.5); ch.rotation.y = Math.PI; g.add(ch);
-  const lamp = new THREE.Mesh(CylG(0.05, 0.05, 1.1, 6), metal(0x9aa0ad)); lamp.position.set(0.85, 0.55, -0.25); g.add(lamp);
-  const shade = new THREE.Mesh(CylG(0.22, 0.1, 0.2, 8), lam(0x2f3a42)); shade.position.set(0.85, 1.15, -0.25); g.add(shade);
+  const ch = makeTaskChair(); ch.position.set(0, 0, 1.5); ch.rotation.y = Math.PI; g.add(ch);
+  const lamp = kitMesh('lamp', H => kitLamp(H, 0, 0, 0, 0, PAL.forest)); lamp.position.set(1.75, 1.525, -0.5); lamp.rotation.y = -0.7; g.add(lamp);
   g.userData.radius = 1.6; return g;
 }
 
@@ -11619,221 +11917,11 @@ function updateMist(dt) {
   }
 }
 
-// ---------- the fire drill ----------
-// A whole floor evacuating across the racing line. It differs from the walking
-// meeting in two ways that matter: it lasts long enough that you cannot simply
-// time one gap, and it announces itself, which is the point. Every other hazard
-// arrives unannounced, so the only way to avoid one is to have already been
-// somewhere else. An alarm is a warning that needs no explaining to anybody.
-//
-// The crowd is instanced. buildStanding is about fifteen meshes a figure, which
-// is fine for the four people in a walking meeting and would be two hundred draw
-// calls for a drill. Three parts, three draws, however many people turn up. They
-// can also be far cruder than the trackside figures: at the distance and speed
-// you meet them, three boxes reads the same as fifteen.
-const DRILL_SHIRTS = [0xdfe3e8, 0x5b6c8f];
-
-// Proportions copied from buildStanding rather than guessed. The first version
-// was 2.54 units tall against the game's 3.3, had no arms and a box for a head,
-// and next to the trackside figures it read as a school trip.
-//
-// One InstancedMesh per part, but a part can carry more than one copy per person:
-// both legs come out of a single instanced draw at two instances each. Nine draws
-// for the whole evacuation, however many people are in it.
-//
-// The shapes are buildStanding's at crowd detail (rounded torso and limbs, neck,
-// face, hair), so the people filing out in a drill are the same people who stand
-// at the barriers.
-const DRILL_PARTS = [
-  { key: 'legs',  geo: () => RBoxG(0.31, 1.42, 0.33, 0.12, 3), mat: () => cloth(0x3a3f4d), per: 2 },
-  { key: 'shoes', geo: () => BoxG(0.3, 0.17, 0.52),          mat: () => lam(0x2a2420),   per: 2 },
-  { key: 'belt',  geo: () => RBoxG(0.86, 0.34, 0.42, 0.14, 3), mat: () => cloth(0x3a3f4d), per: 1 },
-  // Skin and hair are white here and coloured per person (instanceColor), so a
-  // mixed crowd is still one draw per part.
-  { key: 'hands', geo: () => SphG(0.115, 6, 4),              mat: () => lam(0xffffff), per: 2, tint: 'skin' },
-  { key: 'neck',  geo: () => CylG(0.13, 0.15, 0.22, 8),      mat: () => lam(0xffffff), per: 1, tint: 'skin' },
-  { key: 'head',  geo: () => SphG(0.31, 12, 9),              mat: () => faceMat({ skin: 0xffffff }), per: 1, tint: 'skin' },
-  { key: 'headF', geo: () => SphG(0.31, 12, 9),              mat: () => faceMat({ skin: 0xffffff, fem: true }), per: 1, tint: 'skin' },
-  { key: 'hair',  geo: () => hairGeo('short', 1), mat: () => lam(0xffffff), per: 1, tint: 'hair' },
-  // The women's hair: scraped back into a bun.
-  { key: 'shell', geo: () => hairGeo('pulled', 1), mat: () => lam(0xffffff), per: 1, tint: 'hair' },
-  { key: 'knot',  geo: () => SphG(0.15, 8, 6),               mat: () => lam(0xffffff), per: 1, tint: 'hair' }
-];
-
-function makeDrillCrowd(n) {
-  const g = new THREE.Group();
-  const parts = {};
-  const half = Math.ceil(n / 2);
-  const fit = m => {
-    m.castShadow = false; m.receiveShadow = false;
-    m.frustumCulled = false;        // they move every frame; the bounds would lie
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    g.add(m);
-    return m;
-  };
-  // Every other person is a woman. Skin and hair colours drawn per person.
-  const people = Array.from({ length: n }, (_, k) => ({ fem: k % 2 === 1,
-    skin: SKIN_TONES[Math.floor(Math.random() * SKIN_TONES.length)],
-    hair: HAIR_COLOURS[Math.floor(Math.random() * HAIR_COLOURS.length)] }));
-  for (const p of DRILL_PARTS) {
-    const im = parts[p.key] = fit(new THREE.InstancedMesh(p.geo(), p.mat(), n * p.per));
-    const cols = [];
-    // Parts with no tint stay null: applyTints reads anything else as a colour.
-    for (let k = 0; k < n; k++) for (let j = 0; j < p.per; j++) cols.push(p.tint ? people[k][p.tint] : null);
-    applyTints(im, cols);
-  }
-  // Torso and arms take the shirt colour, so they split by colour rather than
-  // by part. Two shirts, two of each.
-  const counts = [half, n - half];
-  for (let s = 0; s < 2; s++) {
-    const shirt = cloth(DRILL_SHIRTS[s]);
-    parts['torso' + s] = fit(new THREE.InstancedMesh(RBoxG(0.95, 1.05, 0.5, 0.2, 3), shirt, counts[s]));
-    parts['arms' + s] = fit(new THREE.InstancedMesh(RBoxG(0.22, 0.89, 0.22, 0.1, 3), shirt, counts[s] * 2));
-  }
-  return { group: g, parts, half, people };
-}
-
-function triggerFireDrill(p) {
-  const N = 14;
-  // A stream sixty units long rather than a rank. Everyone gets their own start
-  // delay and their own pace, so there is a fast line through the gaps, a slow
-  // line through the bodies, and the choice is yours.
-  const i0 = (p.nextWp + 24) % WP_COUNT;
-  const side = Math.random() < 0.5 ? 1 : -1;
-  const crowd = makeDrillCrowd(N);
-  scene.add(crowd.group);
-
-  const walkers = [];
-  for (let k = 0; k < N; k++) {
-    const wi = (i0 + Math.floor(k * 1.5)) % WP_COUNT;
-    const n = wpNormal(wi);
-    // Collision proxies. The obstacle loop only reads a position and a radius,
-    // so these never need to be in the scene, which is what lets the visible
-    // crowd stay instanced.
-    const proxy = new THREE.Object3D();
-    proxy.position.copy(waypoints[wi]).addScaledVector(n, side * (TRACK_HALF + 10));
-    proxy.userData.radius = 0.75;
-    proxy.userData.soft = true;
-    proxy.userData.hr = true;
-    obstacles.push(proxy);
-    walkers.push({
-      proxy,
-      dir: n.clone().multiplyScalar(-side),
-      wait: k * 0.42 + Math.random() * 0.5,
-      spd: 4.2 + Math.random() * 1.6,
-      ph: Math.random() * 6,
-      gone: 0
-    });
-  }
-
-  // One transform for the person, then each part hung off it by a local offset,
-  // so a limb that swings only needs its own small matrix rebuilt.
-  const S = new THREE.Vector3(1, 1, 1);
-  const V = new THREE.Vector3(), Q = new THREE.Quaternion();
-  const BASE = new THREE.Matrix4(), OUT = new THREE.Matrix4();
-  const HIP = new THREE.Matrix4(), SWING = new THREE.Matrix4(), DROP = new THREE.Matrix4();
-  const fixed = o => new THREE.Matrix4().makeTranslation(o[0], o[1], o[2]);
-  const OFF = {
-    belt: fixed([0, 1.55, 0]), torso: fixed([0, 2.12, 0]),
-    neck: fixed([0, 2.71, 0]), head: fixed([0, 2.98, 0]),
-    hair: fixed([0, 2.98, 0]),
-    shell: fixed([0, 2.98, 0]), knot: fixed([0, 3.18, -0.24])
-  };
-  const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
-  // Hips and shoulders are pivots, so those offsets are built per frame from the
-  // swing angle rather than baked.
-  // Shoes and hands hang off the same pivots as the leg and arm they belong to,
-  // so they swing with them instead of staying put while the limb moves.
-  const LEG_X = [-0.22, 0.22], ARM_X = [-0.6, 0.6];
-  const hinge = (x, pivotY, len, ang, dz) => {
-    HIP.makeTranslation(x, pivotY, 0);
-    SWING.makeRotationX(ang);
-    DROP.makeTranslation(0, -len, dz || 0);
-    return HIP.multiply(SWING).multiply(DROP);
-  };
-
-  const total = (TRACK_HALF + 10) * 2 + 6;
-  let life = 15, alarmT = 0;
-  Sound.alarm(); Sound.duck(true);
-
-  eventActors.push({
-    update: (dt) => {
-      life -= dt;
-      // Alarm every 1.4s for as long as anyone is still crossing.
-      alarmT -= dt;
-      if (alarmT <= 0 && life > 2) { alarmT = 1.4; Sound.alarm(); }
-
-      const idx = { legs: 0, shoes: 0, belt: 0, hands: 0, neck: 0, head: 0, headF: 0, hair: 0, shell: 0, knot: 0, torso0: 0, torso1: 0, arms0: 0, arms1: 0 };
-      const put = (key, m) => crowd.parts[key].setMatrixAt(idx[key]++, m);
-
-      for (let k = 0; k < walkers.length; k++) {
-        const w = walkers[k];
-        // The pause before the first one appears is the telegraph. You hear it,
-        // you look up the road, you decide whether to lift or commit.
-        if (w.wait > 0) { w.wait -= dt; }
-        else if (w.gone < total) {
-          w.proxy.position.addScaledVector(w.dir, w.spd * dt);
-          w.gone += w.spd * dt;
-        }
-        const walking = w.wait <= 0 && w.gone < total;
-        const step = walking ? Math.sin(elapsed * 7.5 + w.ph) : 0;
-        // Anyone still waiting or already clear is parked under the floor rather
-        // than removed, so the instance count never changes.
-        const y = (w.wait > 0) ? -60 : Math.abs(step) * 0.07;
-        Q.setFromAxisAngle(V.set(0, 1, 0), Math.atan2(w.dir.x, w.dir.z));
-        BASE.compose(V.set(w.proxy.position.x, y, w.proxy.position.z), Q, S);
-
-        const shirt = k < crowd.half ? 0 : 1;
-        for (let s = 0; s < 2; s++) {
-          const sign = s ? 1 : -1;
-          const legA = step * sign * 0.55, armA = step * -sign * 0.4;
-          put('legs', OUT.multiplyMatrices(BASE, hinge(LEG_X[s], 1.5, 0.72, legA)).clone());
-          put('shoes', OUT.multiplyMatrices(BASE, hinge(LEG_X[s], 1.5, 1.415, legA, 0.1)).clone());
-          // Arms counter-swing, which is most of what reads as walking at range.
-          put('arms' + shirt, OUT.multiplyMatrices(BASE, hinge(ARM_X[s], 2.5, 0.445, armA)).clone());
-          put('hands', OUT.multiplyMatrices(BASE, hinge(ARM_X[s], 2.5, 0.91, armA)).clone());
-        }
-        put('belt', OUT.multiplyMatrices(BASE, OFF.belt).clone());
-        put('torso' + shirt, OUT.multiplyMatrices(BASE, OFF.torso).clone());
-        put('neck', OUT.multiplyMatrices(BASE, OFF.neck).clone());
-        // Everyone fills a slot in every part, so instance k is always person k
-        // and their colours line up; the parts a person doesn't have are
-        // scaled to nothing.
-        const fem = crowd.people[k].fem;
-        put('head', fem ? GONE : OUT.multiplyMatrices(BASE, OFF.head).clone());
-        put('headF', fem ? OUT.multiplyMatrices(BASE, OFF.head).clone() : GONE);
-        put('hair', fem ? GONE : OUT.multiplyMatrices(BASE, OFF.hair).clone());
-        put('shell', fem ? OUT.multiplyMatrices(BASE, OFF.shell).clone() : GONE);
-        put('knot', fem ? OUT.multiplyMatrices(BASE, OFF.knot).clone() : GONE);
-
-        // Once someone is clear of the track they stop being an obstacle, so the
-        // scan does not carry fourteen people who are already in the car park.
-        if (w.gone >= total && w.proxy.userData.radius) {
-          w.proxy.userData.radius = 0;
-          const oi = obstacles.indexOf(w.proxy);
-          if (oi >= 0) obstacles.splice(oi, 1);
-        }
-      }
-      for (const key in crowd.parts) crowd.parts[key].instanceMatrix.needsUpdate = true;
-      return life > 0;
-    },
-    done: () => {
-      scene.remove(crowd.group);
-      for (const k in crowd.parts) crowd.parts[k].dispose();
-      for (const w of walkers) {
-        const oi = obstacles.indexOf(w.proxy);
-        if (oi >= 0) obstacles.splice(oi, 1);
-      }
-      Sound.duck(false);
-    }
-  });
-}
-
+const SILENT_DRAWS = 71;   // what the retired event drew, see startEvents
 function startEvents(mapKey) {
   // Run the teardown on anything still live rather than dropping the array.
   // Actors own real state: a crowd in the scene, entries in the obstacle list, a
-  // ducked master gain. Abandoning one used to leave the muzak quiet for the rest
-  // of the session, which nobody would ever have traced back to a fire drill.
+  // slippery patch on the floor. Abandoning one leaves it behind for the session.
   for (const a of eventActors) if (a.done) a.done();
   eventQueue = []; eventActors = []; printerJamT = 0;
   // hazards that actually threaten the racers, on every track
@@ -11849,23 +11937,12 @@ function startEvents(mapKey) {
   while (chosen.length < n && guard++ < 40) { chosen.push(pool[Math.floor(Math.random() * pool.length)]); }
   const gap = mapKey === 'hq' ? 12 : 20;   // events land more often on the campus
   chosen.forEach((type, k) => eventQueue.push({ type, at: 8 + k * gap + Math.random() * 8, done: false }));
-  // The drill is not in the pool and does not take a slot from it. Drawn from a
-  // ten-entry pool it turned up in roughly a third of races, which is not often
-  // enough for a fifteen second set piece to be part of what the game is, and
-  // taking a slot meant buying it with one of the ordinary hazards. It is an
-  // extra instead, so every race outside the campus gets one on top of the usual
-  // three or four.
-  //
-  // It gets its own time rather than a slot index. The ordinary slots land at
-  // 8 to 16, 28 to 36 and 48 to 56 seconds, so the drill goes in one of the two
-  // gaps between them, 17 to 27 or 37 to 47. Both are inside the first minute,
-  // so a short race still meets one, and neither starts on top of another event.
-  if (mapKey !== 'hq') {
-    const window = Math.random() < 0.5 ? 17 : 37;
-    eventQueue.push({ type: 'fireDrill', at: window + Math.random() * 10, done: false });
-    // Dispatch scans the whole queue every frame, so order is not required for
-    // correctness. It is here so that two events becoming due in the same frame
-    // draw from the shared hazard stream in the order a player would expect.
+  // Online, one silent slot. An event used to sit here, and players with an older
+  // copy of the game open still run it, drawing from the shared hazard stream.
+  // Drawing the same amount keeps later hazards on the same side for everyone.
+  if (netSession() && mapKey !== 'hq') {
+    const from = Math.random() < 0.5 ? 17 : 37;
+    eventQueue.push({ type: 'silent', at: from + Math.random() * 10, done: false });
     eventQueue.sort((a, b) => a.at - b.at);
   }
 }
@@ -11950,8 +12027,8 @@ function triggerEvent(type) {
     scene.add(rv); obstacles.push(rv);
     const dir = n.clone().multiplyScalar(-startSide); let travelled = 0;
     eventActors.push({ update: (dt) => { const spd = 3; rv.position.addScaledVector(dir, spd * dt); rv.rotation.y += dt * 2; travelled += spd * dt; return travelled < (TRACK_HALF + 5) * 2; }, done: () => { scene.remove(rv); const idx = obstacles.indexOf(rv); if (idx >= 0) obstacles.splice(idx, 1); } });
-  } else if (type === 'fireDrill') {
-    triggerFireDrill(p);
+  } else if (type === 'silent') {
+    for (let k = 0; k < SILENT_DRAWS; k++) Math.random();   // see startEvents
   } else if (type === 'printerJam') {
     for (let b = 0; b < 5; b++) { const wp = waypoints[(p.nextWp + b * 3) % WP_COUNT]; spawnPapers(wp.x, 2.6, wp.z, 14); }
     printerJamT = 3.2; Sound.paper();
@@ -13565,16 +13642,37 @@ function makeWallArt(kind, w, h) {
   g.userData.radius = w / 2; return g;
 }
 function makeMeetingTable(len) {
-  const g = new THREE.Group(), oak = wood(PAL.oak);
-  _at(g, part.box(len, 0.18, 2.5, oak), 0, 1.45, 0);
-  for (const s of [-1, 1]) { _at(g, part.box(0.4, 1.3, 1.5, lam(PAL.graphite)), s * len * 0.32, 0.7, 0); _at(g, part.box(1.0, 0.1, 1.9, lam(PAL.graphite)), s * len * 0.32, 0.06, 0); }
-  const n = Math.floor(len / 2.1);
-  for (let k = 0; k < n; k++) for (const s of [-1, 1]) {
-    const x = (k - (n - 1) / 2) * 2.1;
-    if ((k + (s > 0 ? 1 : 0)) % 2) { _at(g, part.flat(0.72, 0.04, 0.5, lam(PAL.graphite)), x, 1.56, s * 0.78); const l = part.flat(0.72, 0.5, 0.04, lam(PAL.graphite)); _at(g, l, x, 1.8, s * 0.5); }
-    else { _at(g, part.flat(0.5, 0.03, 0.66, lam(PAL.paper)), x, 1.56, s * 0.72, 0.15 * s); addMug(g, x + 0.45, 1.53, s * 0.6); }
-  }
+  const g = new THREE.Group();
+  // The top's edge is cut back underneath, so it looks lighter than it is.
+  g.add(kitWood('meet' + len, H => { H.slab(len, 2.5, 0.1, 0.5, hAt(0, 1.49, 0), PAL.oak, 0.35, { b: 0.03 }); if (H.lv < 2) H.slab(len - 0.24, 2.26, 0.08, 0.4, hAt(0, 1.4, 0), PAL.camel, 0.2, { b: 0.03 }); }));
+  const n = Math.floor(len / 2.1), scr = [];
+  for (let k = 0; k < n; k++) for (const s of [-1, 1]) if ((k + (s > 0 ? 1 : 0)) % 2) scr.push([['desk1', 'desk3', 'desk0'][(k + (s > 0 ? 1 : 0)) % 3], (k - (n - 1) / 2) * 2.1, 1.815, s * 0.485, s > 0 ? 0 : Math.PI, 0.64, 0.41, -0.22]);
+  g.add(kitMesh('meet' + len, H => {
+    for (const s of [-1, 1]) {   // two splayed steel frames, joined by a rail
+      const x = s * (len * 0.32);
+      H.tube([[x + s * 0.12, 0.05, -0.95], [x, 1.33, -0.55], [x, 1.33, 0.55], [x + s * 0.12, 0.05, 0.95]], 0.085, ...HW.dark, { fil: 0.14, flat: [1.2, 0.75], across: [1, 0, 0], cap: false, sides: 14 });
+      for (const z of [-0.95, 0.95]) H.lathe([[0.12, 0], [0.12, 0.035], [0.08, 0.06]], hAt(x + s * 0.12, 0, z), ...HW.rubber, 14);
+    }
+    H.tube([[-len * 0.32, 1.31, 0], [len * 0.32, 1.31, 0]], 0.06, ...HW.dark, { cap: false, sides: 10 });
+    if (H.lv < 2) for (let q = -1; q < 2; q += 2) { H.slab(0.46, 0.2, 0.03, 0.05, hAt(q * len * 0.16, 1.545, 0), ...HW.steel, { open: true, b: 0.01 }); if (!H.lv) for (const c of [-0.12, 0, 0.12]) H.slab(0.07, 0.09, 0.012, 0.01, hAt(q * len * 0.16 + c, 1.562, 0), ...HW.black, { open: true }); }   // sockets in the middle
+    for (let k = 0; k < n; k++) for (const s of [-1, 1]) {
+      const x = (k - (n - 1) / 2) * 2.1, t = 1.54;
+      if ((k + (s > 0 ? 1 : 0)) % 2) kitLaptop(H, x, t, s * 0.78, s > 0 ? 0 : Math.PI);
+      else { kitPapers(H, x, t, s * 0.72, 0.15 * s, 1); if (!H.lv) H.tube([[x + 0.1, t + 0.04, s * 0.62], [x + 0.26, t + 0.04, s * 0.86]], 0.013, PAL.navy, 0.5, { sides: 8 }); kitMug(H, x + 0.45, t, s * 0.6, PAL[['terracotta', 'sage', 'honey'][k % 3]], s); }
+    }
+  }));
+  if (scr.length) g.add(kitScreens('meet' + len, scr));
   g.userData.radius = len / 2; return g;
+}
+// An open laptop, its picture (see kitScreens) towards +z. (x, y, z) is the middle of its base.
+function kitLaptop(H, x, y, z, ry) {
+  H.at(hAt(x, y, z, 0, ry || 0), () => {
+    H.slab(0.72, 0.5, 0.035, 0.04, hAt(0, 0.02, 0), PAL.steel, 0.5, { b: 0.01 });
+    if (H.lv < 2) H.slab(0.6, 0.22, 0.012, 0.015, hAt(0, 0.041, -0.06), PAL.graphite, 0.2, { open: true, b: 0.004 });
+    if (!H.lv) H.slab(0.2, 0.13, 0.008, 0.012, hAt(0, 0.04, 0.155), PAL.stone, 0.4, { open: true, b: 0.003 });
+    H.at(hAt(0, 0.275, -0.302, -0.22), () => H.slab(0.72, 0.5, 0.03, 0.04, hAt(0, 0, -0.009, H_X), PAL.steel, 0.5, { b: 0.01 }));
+    if (H.lv < 2) H.tube([[-0.28, 0.035, -0.25], [0.28, 0.035, -0.25]], 0.02, ...HW.dark, { cap: false, sides: 8 });
+  });
 }
 function makeWallScreen(kind) {
   const g = new THREE.Group();
@@ -13718,19 +13816,31 @@ const deskScreen = k => printMat('desk' + k, 128, 80, (g, w, h) => {
 }, true);
 // A bank of desks, `n` a side, facing each other over a felt screen.
 function makeDeskBank(n, k) {
-  const g = new THREE.Group(), W = 2.9, L = n * W, oak = wood(PAL.oak), gr = lam(PAL.graphite), wh = lam(PAL.paper);
-  for (const s of [-1, 1]) _at(g, part.box(L, 0.14, 1.72, oak), 0, 1.42, s * 0.9);
-  for (const x of [-L / 2 + 0.3, 0, L / 2 - 0.3]) { _at(g, part.flat(0.14, 1.36, 0.14, gr), x, 0.68, -1.5); _at(g, part.flat(0.14, 1.36, 0.14, gr), x, 0.68, 1.5); _at(g, part.flat(0.14, 0.12, 3.1, gr), x, 1.29, 0); }
-  _at(g, part.box(L - 0.3, 0.86, 0.12, felt([PAL.sage, PAL.denim, PAL.terracotta, PAL.honey][k % 4])), 0, 1.92, 0);
-  for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
-    const x = (i - (n - 1) / 2) * W, j = (i * 2 + (s > 0 ? 1 : 0) + k * 3) % 8;
-    _at(g, part.box(1.36, 0.84, 0.1, gr), x, 2.12, s * 0.42); _at(g, part.flat(0.14, 0.4, 0.1, gr), x, 1.66, s * 0.36); _at(g, part.flat(0.5, 0.05, 0.36, gr), x, 1.51, s * 0.42);
-    _at(g, new THREE.Mesh(PlaneG(1.24, 0.72), deskScreen(j % 4)), x, 2.12, s * 0.48, s > 0 ? 0 : Math.PI);
-    _at(g, part.flat(0.86, 0.05, 0.3, wh), x, 1.52, s * 1.08);
-    if (j % 2) addMug(g, x + 0.95, 1.49, s * 0.9); else _at(g, part.flat(0.46, 0.09, 0.62, wh), x - 1.0, 1.54, s * 0.95, 0.2);
-    if (j === 3) { const p = new THREE.Group(); _at(p, part.cyl(0.15, 0.12, 0.26, clay(PAL.terracotta)), 0, 1.62, 0); addLeafClumps(p, 0.26, 1.72); _at(g, p, x + 1.0, 0, s * 0.5); }
-    if (i % 2 === (s > 0 ? 0 : 1)) _at(g, part.box(0.72, 0.98, 1.0, lam([PAL.putty, PAL.terracotta, PAL.stone][(i + k) % 3])), x - 0.98, 0.5, s * 1.1);
-  }
+  // Two arrangements of what is on the desks, each also seen from its other side.
+  const g = new THREE.Group(), W = 2.9, L = n * W, v = k % 2, key = 'bank' + n + v, seats = [];
+  for (let i = 0; i < n; i++) for (const s of [-1, 1]) seats.push([(i - (n - 1) / 2) * W, s, (i * 2 + (s > 0 ? 1 : 0) + v * 3) % 8, i]);
+  g.add(kitWood('bank' + n, H => { for (const s of [-1, 1]) for (let i = 0; i < n; i++) H.slab(W - 0.03, 1.7, 0.1, 0.06, hAt((i - (n - 1) / 2) * W, 1.44, s * 0.92), PAL.oak, 0.35, { b: 0.025, u: i * 0.37 + s * 0.21 }); }));
+  g.add(kitMesh(key, H => {
+    const t = 1.49, F = HW.dark;
+    for (let q = 0; q <= (H.lv === 2 ? 1 : n); q++) kitLegs(H, H.lv === 2 ? (q - 0.5) * (L - 0.6) : -L / 2 + 0.3 + q * (L - 0.6) / n, 1.5, 1.39, F);
+    for (const z of [-1.2, 1.2]) H.tube([[-L / 2 + 0.3, 1.33, z], [L / 2 - 0.3, 1.33, z]], 0.05, ...F, { cap: false, sides: 8 });
+    // the felt screen between the two sides, in clamps, and the cable tray it stands over
+    H.slab(L - 0.3, 0.92, 0.12, 0.12, hAt(0, 1.98, 0, H_X), KIT_TINT, 0.03, { b: 0.045 });
+    if (H.lv < 2) H.slab(L - 0.7, 0.36, 0.1, 0.03, hAt(0, 1.24, 0), ...HW.black);
+    if (H.lv < 2) for (let q = 0; q <= n; q++) H.slab(0.12, 0.2, 0.2, 0.02, hAt(-L / 2 + 0.55 + q * (L - 1.1) / n, 1.52, 0), ...F, { b: 0.015 });
+    for (const [x, s, j, i] of seats) H.at(hAt(x, 0, 0, 0, s > 0 ? 0 : Math.PI), () => {
+      const m = s;   // things on your left stay on your left
+      kitMonitor(H, 0, 2.12, 0.5, 0, 1.24, 0.72, t);
+      kitKeys(H, -0.06, t, 1.08, 0, j % 3 ? undefined : [PAL.graphite, 0.3], j % 3 ? undefined : [PAL.charcoal, 0.2]);
+      if (j % 2) kitMug(H, 0.98, t, 0.86, PAL[['terracotta', 'honey', 'sage', 'denim'][(j >> 1) % 4]], j); else kitPapers(H, -1.02, t, 0.95, 0.2, 3);
+      if (j === 6 || j === 1) kitLamp(H, -1.12, t, 0.42, 0.5, j === 6 ? PAL.terracotta : PAL.paper);
+      if (j === 4 && H.lv < 2) for (let b = 0; b < 4; b++) H.slab(0.1, 0.42, 0.5 + (b * 7 % 3) * 0.04, 0.012, hAt(0.92 + b * 0.11, t + 0.27, 0.42), PAL[['brick', 'denim', 'honey', 'forest'][b]], 0.1, { b: 0.01, open: true });   // books
+      if (i % 2 === (s > 0 ? 0 : 1)) kitPedestal(H, -m * 0.98, 1.1, 0, [PAL.putty, PAL.terracotta, PAL.stone][(i + v) % 3], 1.16);
+    });
+  }, [PAL.sage, PAL.denim, PAL.terracotta, PAL.honey][k % 4]));
+  g.add(kitScreens(key, seats.map(([x, s, j]) => ['desk' + j % 4, x, 2.12, s * 0.504, s > 0 ? 0 : Math.PI, 1.24, 0.72])));
+  for (const [x, s, j] of seats) if (j === 3) { const p = new THREE.Group(); p.add(kitMesh('pot', H => { H.lathe([[0.1, 0], [0.12, 0.02], [0.155, 0.22], [0.165, 0.22], [0.165, 0.27], [0.14, 0.27], [0.13, 0.22], [0, 0.22]], null, PAL.terracotta, 0.1, 18); })); p.children[0].position.y = 1.49; addLeafClumps(p, 0.26, 1.72); _at(g, p, x + s * 1.0, 0, s * 0.5); }
+  if (k % 4 > 1) for (const c of g.children) { c.position.x *= -1; c.position.z *= -1; c.rotation.y += Math.PI; }
   g.userData.radius = L / 2; return g;
 }
 // Waist-high storage with something growing on it: what lines the lane.
@@ -13879,20 +13989,31 @@ const codeScreen = k => printMat('code' + k, 128, 80, (g, w, h) => {
 }, true);
 // Doors laid on trestles, `n` a side: the desks they bought before the money came.
 function makeHackDesk(n, k) {
-  const g = new THREE.Group(), W = 2.9, L = n * W, ply = wood(PAL.oak), gr = lam(PAL.graphite), cans = ['terracotta', 'honey', 'sage', 'denim'];
-  for (const s of [-1, 1]) _at(g, part.box(L, 0.16, 1.66, ply), 0, 1.42, s * 0.88);
-  for (const x of [-L / 2 + 0.9, L / 2 - 0.9]) for (const s of [-1, 1]) for (const q of [-1, 1]) { const l = part.box(0.14, 1.42, 0.14, wood(PAL.camel)); _at(g, l, x + q * 0.22, 0.7, s * 1.3); l.rotation.z = q * 0.2; }
-  _at(g, part.flat(L - 1, 0.05, 0.12, glowMat(0xffb066, 1.5)), 0, 1.3, 0);          // the strip light somebody stuck underneath
-  for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
-    const x = (i - (n - 1) / 2) * W, j = (i * 2 + (s > 0 ? 1 : 0) + k * 3) % 8;
-    for (const o of j % 3 === 0 ? [-0.55, 0.55] : [0]) {
-      _at(g, part.box(j % 3 ? 1.3 : 1.02, 0.8, 0.1, gr), x + o, 2.1, s * 0.4); _at(g, part.flat(0.14, 0.4, 0.1, gr), x + o, 1.66, s * 0.34);
-      _at(g, new THREE.Mesh(PlaneG(1, 1), (j * 5 + k) % 8 < 3 ? codeScreen((j + (o > 0 ? 1 : 0)) % 4) : lam(PAL.ink)), x + o, 2.1, s * 0.46, s > 0 ? 0 : Math.PI).scale.set(j % 3 ? 1.18 : 0.9, 0.68, 1);
+  const g = new THREE.Group(), W = 2.9, L = n * W, v = k % 2, key = 'hack' + n + v, cans = ['terracotta', 'honey', 'sage', 'denim'], seats = [], scr = [];
+  for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const x = (i - (n - 1) / 2) * W, j = (i * 2 + (s > 0 ? 1 : 0) + v * 3) % 8; seats.push([x, s, j]); for (const o of j % 3 === 0 ? [-0.56, 0.56] : [0]) scr.push([(j * 5 + v) % 8 < 3 ? 'code' + (j + (o > 0 ? 1 : 0)) % 4 : 'off', x + o * s, 2.08, s * 0.464, (s > 0 ? 0 : Math.PI) - o * 0.35 * 1, j % 3 ? 1.2 : 0.96, 0.7]); }
+  g.add(kitWood('hack' + n, H => {
+    for (const s of [-1, 1]) H.slab(L, 1.66, 0.12, 0.04, hAt(0, 1.44, s * 0.88), PAL.oak, 0.2, { b: 0.02, u: s * 0.3, edge: H.lv ? undefined : [PAL.camel, 0.1] });
+    // trestles: two leaning pairs under a beam, tied across near the floor
+    for (const x of [-L / 2 + 0.9, L / 2 - 0.9]) for (const s of [-1, 1]) {
+      H.slab(0.16, 1.5, 0.18, 0.02, hAt(x, 1.29, s * 0.88), PAL.camel, 0.15, { turn: true });
+      for (const z of [0.3, 1.46]) for (const q of [-1, 1]) H.at(hAt(x + q * 0.2, 0.61, s * z, 0, 0, q * 0.21), () => H.slab(0.15, 0.13, 1.3, 0.02, null, PAL.camel, 0.15, { turn: true }));
+      if (H.lv < 2) for (const q of [-1, 1]) H.slab(0.07, 1.24, 0.12, 0.01, hAt(x + q * 0.26, 0.42, s * 0.88), PAL.camel, 0.15, { turn: true });
+      if (H.lv < 2) for (const z of [0.3, 1.46]) H.slab(0.5, 0.06, 0.1, 0.01, hAt(x, 0.62, s * z), PAL.camel, 0.15);
     }
-    _at(g, part.flat(0.86, 0.06, 0.3, lam(PAL.charcoal)), x, 1.53, s * 1.08);
-    for (let c = 0; c < j % 4; c++) _at(g, part.cyl(0.1, 0.1, 0.3, lam(PAL[cans[(c + j) % 4]])), x + 0.92 + (c % 2) * 0.24, 1.65, s * (0.72 + c * 0.2));
-    if (j === 2 || j === 5) { _at(g, part.flat(0.9, 0.1, 0.9, lam(PAL.cork)), x - 1.0, 1.55, s * 0.95, 0.3); _at(g, part.flat(0.9, 0.1, 0.9, lam(PAL.cork)), x - 1.0, 1.65, s * 0.95, 0.1); }
-  }
+  }));
+  _at(g, part.flat(L - 1, 0.05, 0.12, glowMat(0xffb066, 1.5)), 0, 1.355, 0);          // the strip light somebody stuck underneath
+  g.add(kitMesh(key, H => {
+    const t = 1.5;
+    for (const [x, s, j] of seats) H.at(hAt(x, 0, 0, 0, s > 0 ? 0 : Math.PI), () => {
+      for (const o of j % 3 === 0 ? [-0.56, 0.56] : [0]) kitMonitor(H, o, 2.08, 0.46, -o * 0.35, j % 3 ? 1.2 : 0.96, 0.7, t);
+      kitKeys(H, 0, t, 1.08, 0, [PAL.graphite, 0.3], [PAL.charcoal, 0.2]);
+      for (let c = 0; c < j % 4; c++) H.lathe([[0, 0], [0.075, 0], [0.1, 0.03], [0.1, 0.27], [0.08, 0.3], [0.08, 0.31], [0.07, 0.3], [0, 0.295]], hAt(0.92 + (c % 2) * 0.24, t, 0.72 + c * 0.2), PAL[cans[(c + j) % 4]], 0.9, 16);
+      if (j === 2 || j === 5) for (const [y, a] of [[0.05, 0.3], [0.155, 0.1]]) { H.slab(0.9, 0.9, 0.1, 0.02, hAt(-1.0, t + y, 0.95, 0, a), PAL.cork, 0.05, { b: 0.012 }); }   // pizza boxes
+      if (j === 7) { H.lathe([[0.2, 0], [0.2, 0.05], [0.12, 0.06], [0.05, 0.1], [0.05, 0.32]], hAt(-0.95, t, 0.6), ...HW.black, 16); H.tube([[-1.13, t + 0.3, 0.6], [-1.1, t + 0.52, 0.6], [-0.8, t + 0.52, 0.6], [-0.77, t + 0.3, 0.6]], 0.03, ...HW.black, { fil: 0.14, cap: false, sides: 10 }); for (const e of [-1.13, -0.77]) H.disc(0.1, 0.045, 0.03, hAt(e, t + 0.26, 0.6, 0, 0, H_X), PAL.terracotta, 0.3, 16); H.tube([[-0.95, t + 0.3, 0.6], [-0.95, t + 0.51, 0.6]], 0.03, ...HW.black, { cap: false, sides: 8 }); }   // headphones on a stand
+      if (j === 4) kitLamp(H, -1.1, t, 0.5, 0.5, PAL.honey);
+    });
+  }));
+  g.add(kitScreens(key, scr));
   g.userData.radius = L / 2; return g;
 }
 // Cold brew, by the tonne.
@@ -14058,12 +14179,23 @@ const tbox = (w, h, d, c) => { const m = part.box(w, h, d, lam(0xffffff)); m.use
 const tflat = (w, h, d, c) => { const m = part.flat(w, h, d, lam(0xffffff)); m.userData.tint = _ink(c); m.userData.flat = true; return m; };
 // A chair as stock: a handful of blocks, meant to be seen by the hundred.
 function makeStockChair(col, plain) {
-  const g = new THREE.Group(), b = plain ? tflat : tbox, c = plain === 'heap' ? tbox : b;   // on the heap you see them close
-  _at(g, c(1.34, 0.34, 1.3, col), 0, 1.3, 0.05); _at(g, c(1.16, 1.5, 0.28, col), 0, 2.5, -0.62).rotation.x = -0.12;
-  _at(g, c(0.2, 0.9, 0.18, PAL.graphite), 0, 1.6, -0.68); _at(g, b(0.22, 0.8, 0.22, PAL.steel), 0, 0.72, 0);
-  for (const a of plain ? [0.4, 1.97] : [0.2, 1.25, 2.3]) _at(g, b(1.24, 0.18, 0.2, PAL.graphite), 0, 0.24, 0, a);
-  if (!plain) { _at(g, b(0.74, 0.44, 0.24, col), 0, 3.5, -0.76); for (const s of [-1, 1]) _at(g, b(0.18, 0.16, 0.8, PAL.graphite), s * 0.74, 1.95, 0.0); }
+  const g = new THREE.Group(); g.add(kitMesh('stock' + (plain === true ? 1 : 0), H => stockChairKit(H, plain === true), col));
+  g.children[0].geometry.userData.many = 1.4;   // a warehouse full of them: simpler sooner
   g.userData.radius = 1; return g;
+}
+// The house chair, as it comes off the line: two cushions on a bent steel back bar, arms in one
+// loop, a star base. `plain` is the one high up in the racks, without the arms and the headrest.
+function stockChairKit(H, plain) {
+  const lv = H.lv;
+  H.pad(1.34, 1.3, 0.34, 0.24, hAt(0, 1.3, 0.05), KIT_TINT, 0.15, { crown: 0.06, fall: 0.08, seam: 0.17 });
+  H.at(hAt(0, 2.5, -0.62, -0.12), () => { H.pad(1.2, 1.5, 0.28, 0.26, hAt(0, 0, 0.0, H_X), KIT_TINT, 0.15, { crown: 0.03, seam: 0.17, bend: (x, z) => 0.13 * (x / 0.6) * (x / 0.6) }); });
+  if (lv < 2) H.tube([[0, 1.1, 0.1], [0, 1.08, -0.72], [0, 1.9, -0.76], [0, 2.7, -0.86]], 0.09, ...HW.dark, { fil: 0.2, flat: [1.5, 0.6], across: [1, 0, 0], cap: lv ? false : 0.4, sides: 12 });
+  else H.slab(0.2, 0.18, 0.9, 0, hAt(0, 1.55, -0.72), ...HW.dark, { open: true });
+  if (!plain) {
+    H.pad(0.78, 0.44, 0.24, 0.16, hAt(0, 3.5, -0.76, H_X - 0.12), KIT_TINT, 0.15, { crown: 0.03 }); if (lv < 2) for (const s of [-1, 1]) H.tube([[s * 0.16, 3.12, -0.72], [s * 0.16, 3.42, -0.77]], 0.03, ...HW.steel, { cap: false, sides: 8 });
+    for (const s of [-1, 1]) { H.tube(lv === 2 ? [[s * 0.78, 1.1, 0], [s * 0.78, 1.95, 0]] : [[s * 0.4, 1.12, 0.34], [s * 0.78, 1.14, 0.36], [s * 0.78, 1.92, 0.3], [s * 0.78, 1.92, -0.3], [s * 0.78, 1.14, -0.3], [s * 0.4, 1.12, -0.28]], lv === 2 ? 0.08 : 0.05, ...HW.dark, { fil: lv ? 0 : 0.13, cap: false, sides: 10 }); if (lv < 2) H.pad(0.2, 0.66, 0.1, 0.09, hAt(s * 0.78, 1.97, 0), PAL.soot, 0.2, { crown: 0.015 }); }
+  }
+  kitStar(H, 0.72, plain ? 0.12 : 0.13, 1.14, true);
 }
 const STOCK_HUES = ['terracotta', 'denim', 'honey', 'sage', 'burgundy', 'oat'];
 // Pallet racking up into the roof, running along x. `hue` is the colour its chairs come
@@ -14270,9 +14402,18 @@ function makeSheeted(kind) {
 }
 // A long white desk with nothing on it but what is allowed. Three each side, sat along x.
 function makeClearDesk() {
-  const g = new THREE.Group(), top = lam(PAL.paper), oak = wood(PAL.oak);
-  _at(g, part.box(9, 0.2, 4.4, top), 0, 1.45, 0); for (const s of [-1, 1]) { _at(g, part.box(0.34, 1.36, 3.6, oak), s * 3.7, 0.7, 0); } _at(g, part.box(7.4, 0.3, 0.3, oak), 0, 1.1, 0); _at(g, part.box(8.6, 0.5, 0.12, felt(PAL.sage)), 0, 1.8, 0);
-  for (const x of [-2.9, 0, 2.9]) for (const s of [-1, 1]) { _at(g, part.box(1.5, 0.94, 0.09, lam(PAL.putty)), x, 2.5, s * 0.42); _at(g, new THREE.Mesh(PlaneG(1.38, 0.82), printMat('clear' + (x + s > 2 ? 1 : 0), 128, 76, (c, w, h) => { c.fillStyle = hexCss(palStep(x + s > 2 ? 'sage+40' : 'denim+45')); c.fillRect(0, 0, w, h); c.fillStyle = hexCss(PAL.paper); c.beginPath(); c.roundRect(14, 14, w - 28, 10, 5); c.fill(); c.fillRect(14, 34, w * 0.5, 6); c.fillRect(14, 48, w * 0.36, 6); }, true)), x, 2.5, s * 0.48, s > 0 ? 0 : Math.PI); _at(g, part.flat(0.12, 0.6, 0.12, lam(PAL.putty)), x, 1.85, s * 0.36); _at(g, part.flat(0.8, 0.04, 0.3, lam(PAL.putty)), x, 1.58, s * 1.2); }
+  const g = new THREE.Group(), scr = [];
+  for (const x of [-2.9, 0, 2.9]) for (const s of [-1, 1]) scr.push([x + s > 2 ? 'clear1' : 'clear0', x, 2.46, s * 0.474, s > 0 ? 0 : Math.PI, 1.42, 0.82]);
+  g.add(kitWood('clear', H => {     // two solid oak ends, bowed like the building, and a beam
+    for (const s of [-1, 1]) H.at(hAt(s * 3.7, 0.7, 0), () => { H.slab(0.3, 3.5, 1.36, 0.14, null, PAL.oak, 0.35, { turn: true, b: 0.04 }); });
+    H.slab(7.4, 0.3, 0.26, 0.04, hAt(0, 1.18, 0), PAL.oak, 0.3);
+  }));
+  g.add(kitMesh('clear', H => {
+    H.slab(9, 4.4, 0.1, 0.5, hAt(0, 1.5, 0), PAL.paper, 0.5, { b: 0.035 }); if (H.lv < 2) H.slab(8.7, 4.1, 0.1, 0.4, hAt(0, 1.42, 0), PAL.putty, 0.3, { b: 0.04 });
+    H.slab(8.5, 0.55, 0.1, 0.12, hAt(0, 1.84, 0, H_X), KIT_TINT, 0.03, { b: 0.04 });
+    for (const x of [-2.9, 0, 2.9]) for (const s of [-1, 1]) H.at(hAt(x, 0, 0, 0, s > 0 ? 0 : Math.PI), () => { kitMonitor(H, 0, 2.46, 0.47, 0, 1.42, 0.82, 1.55, [PAL.putty, 0.6]); kitKeys(H, -0.05, 1.55, 1.25, 0, [PAL.putty, 0.5], [PAL.paper, 0.3], 0.8); });
+  }, PAL.sage));
+  g.add(kitScreens('clear', scr));
   g.userData.radius = 4.6; return g;
 }
 // Half a drum of oak slats round a small table: the meeting room of a company with no corners.
@@ -14468,9 +14609,27 @@ function makeOldMascot() {
 }
 // A desk that has been here since 1997, and so has whoever is at it. Faces +z.
 function makeOldDesk(k) {
-  const g = new THREE.Group(), w = wood(PAL.walnut), p = felt(PAL[['olive', 'camel', 'plum'][k % 3]]);
-  _at(g, part.box(4.4, 0.2, 2.2, w), 0, 1.5, 0); for (const s of [-1, 1]) _at(g, part.box(0.9, 1.4, 1.9, w), s * 1.6, 0.7, 0); _at(g, part.box(4.7, 3.0, 0.26, p), 0, 1.5, 1.25); const c = makeCRT(true); c.rotation.y = Math.PI; _at(g, c, -0.2, 1.6, 0.35); _at(g, tbox(1.4, 0.12, 0.5, PAL.linen), -0.2, 1.67, -0.7);
-  for (let j = 0; j < 3 + k % 4; j++) _at(g, tbox(0.9, 0.2, 1.1, j % 2 ? PAL.paper : PAL.oat), 1.55, 1.7 + j * 0.2, -0.1, (j * 7 % 5 - 2) * 0.08); _at(g, tbox(0.5, 0.36, 0.7, PAL.burgundy), -1.7, 1.78, -0.3); g.userData.radius = 2.4; return g;
+  // The last office's desks: walnut, a drawer stack at one side, a padded partition, all of it 1994.
+  const g = new THREE.Group(), v = k % 2, n = 3 + k % 4;
+  g.add(kitWood('old', H => {
+    H.slab(4.4, 2.2, 0.16, 0.06, hAt(0, 1.52, 0), PAL.walnut, 0.4, { b: 0.05 });
+    H.slab(0.12, 1.9, 1.44, 0.02, hAt(2.0, 0.72, 0), PAL.walnut, 0.3, { turn: true }); H.slab(0.95, 1.9, 1.34, 0.04, hAt(-1.6, 0.77, 0), PAL.walnut, 0.3, { turn: true, u: 0.3 }); H.slab(3.2, 0.8, 0.06, 0.01, hAt(0.4, 1.04, 0.8, H_X), PAL.brown, 0.2);
+    if (H.lv < 2) for (let i = 0; i < 3; i++) H.slab(0.84, [0.56, 0.32, 0.3][i], 0.05, 0.02, hAt(-1.6, [0.45, 0.91, 1.24][i], -0.955, -H_X), PAL.brown, 0.35, { b: 0.012, u: i * 0.4 });
+  }));
+  g.add(kitMesh('old' + n, H => {
+    H.slab(0.86, 1.76, 0.12, 0.02, hAt(-1.6, 0.06, 0), ...HW.black, { open: true });
+    if (H.lv < 2) for (const y of [0.6, 0.98, 1.3]) H.tube([[-1.76, y, -0.97], [-1.75, y, -1.02], [-1.45, y, -1.02], [-1.44, y, -0.97]], 0.018, ...HW.brass, { fil: 0.02, cap: false, sides: 8 });
+    // the partition: a padded face each side in an aluminium frame with feet
+    H.slab(4.6, 2.72, 0.2, 0.05, hAt(0, 1.56, 1.25, H_X), KIT_TINT, 0.03, { b: 0.06 });
+    H.tube([[-2.36, 0.05, 1.25], [-2.36, 2.98, 1.25], [2.36, 2.98, 1.25], [2.36, 0.05, 1.25]], 0.07, ...HW.steel, { fil: 0.08, cap: false, sides: 12 }); H.tube([[-2.36, 0.2, 1.25], [2.36, 0.2, 1.25]], 0.06, ...HW.steel, { cap: false, sides: 10 });
+    for (const x of [-2.36, 2.36]) H.slab(0.14, 0.8, 0.06, 0.05, hAt(x, 0.03, 1.25), ...HW.steel, { b: 0.02 });
+    kitKeys(H, -0.2, 1.6, -0.66, Math.PI, [PAL.linen, 0.2], [PAL.putty, 0.15], 1.3);
+    for (let j = 0; j < n; j++) H.slab(0.82, 1.06, 0.17, 0.02, hAt(1.55, 1.69 + j * 0.18, -0.1, 0, (j * 7 % 5 - 2) * 0.08), j % 2 ? PAL.paper : PAL.oat, 0.05, { b: 0.015 });
+    // the phone, with its handset and dial
+    H.slab(0.5, 0.62, 0.14, 0.06, hAt(-1.7, 1.67, -0.3, 0.12), PAL.burgundy, 0.5); if (!H.lv) H.disc(0.13, 0.02, 0.01, hAt(-1.7, 1.75, -0.36, 0.12), PAL.linen, 0.3, 18); H.tube([[-1.93, 1.79, -0.1], [-1.9, 1.86, -0.1], [-1.5, 1.86, -0.1], [-1.47, 1.79, -0.1]], 0.05, PAL.burgundy, 0.5, { fil: 0.06, sides: 12 });
+  }, PAL[['olive', 'camel', 'plum'][k % 3]]));
+  const c = makeCRT(true); c.rotation.y = Math.PI; _at(g, c, -0.2, 1.6, 0.35);
+  g.userData.radius = 2.4; return g;
 }
 // One of the pumps keeping Level -3 from being Level -4.
 function makePump() {
@@ -14898,10 +15057,25 @@ const alertScreen = k => printMat('dcAlert' + k, 256, 160, (g, w, h) => {
 }, true);
 // A run of control desk. You sit at -z, looking over the screens towards +z.
 function makeConsoleDesk(n, k) {
-  const g = new THREE.Group(), W = 2.9, L = n * W, body = lam(PAL.graphite), top = lam(PAL.linen);
-  _at(g, part.box(L, 0.18, 1.9, top), 0, 1.42, 0); _at(g, part.box(L - 0.2, 1.3, 0.3, body), 0, 0.72, 0.7); for (const s of [-1, 1]) _at(g, part.box(0.26, 1.36, 1.7, body), s * (L / 2 - 0.13), 0.7, 0);
-  for (let i = 0; i < n; i++) for (const s of [-0.68, 0.68]) { const x = (i - (n - 1) / 2) * W + s, j = i * 2 + (s > 0 ? 1 : 0) + (k || 0); _at(g, part.box(1.26, 0.86, 0.12, body), x, 2.12, 0.42, s * -0.2); _at(g, part.flat(0.14, 0.4, 0.12, body), x, 1.62, 0.5); _at(g, new THREE.Mesh(PlaneG(1, 1), alertScreen(j * 3 % 4)), x, 2.12, 0.34, Math.PI - s * 0.2).scale.set(1.12, 0.72, 1); }
-  for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * W; _at(g, part.flat(0.9, 0.06, 0.32, lam(PAL.charcoal)), x, 1.54, -0.42); _at(g, part.cyl(0.13, 0.11, 0.26, lam(PAL[['terracotta', 'honey', 'sage'][(i + (k || 0)) % 3]])), x + 0.86, 1.64, -0.5); if ((i + (k || 0)) % 2) _at(g, part.cyl(0.3, 0.3, 0.16, lam(PAL.brick)), x - 0.95, 1.58, -0.5); }
+  const g = new THREE.Group(), W = 2.9, L = n * W, v = (k || 0) % 2, key = 'console' + n + v, scr = [], top = [0, 1.42, 0];
+  for (let i = 0; i < n; i++) for (const s of [-0.68, 0.68]) { const x = (i - (n - 1) / 2) * W + s, j = i * 2 + (s > 0 ? 1 : 0) + v; scr.push(['alert' + j * 3 % 4, x, 2.12, 0.356, Math.PI - s * 0.2, 1.16, 0.74]); }
+  g.add(kitMesh(key, H => {
+    const t = 1.51;
+    H.slab(L, 1.9, 0.12, 0.16, hAt(0, 1.45, 0), PAL.linen, 0.35, { b: 0.04 });
+    H.tube([[-L / 2 + 0.16, 1.45, -0.95], [L / 2 - 0.16, 1.45, -0.95]], 0.07, ...HW.black, { sides: 12 });       // a padded edge to lean on
+    H.shade(0, 0.9, 0.7, () => { H.slab(L - 0.4, 0.28, 1.2, 0.04, hAt(0, 0.79, 0.7), PAL.graphite, 0.25); for (const s of [-1, 1]) H.slab(0.22, 1.7, 1.34, 0.08, hAt(s * (L / 2 - 0.15), 0.72, 0), PAL.graphite, 0.3, { b: 0.04 }); });
+    if (H.lv < 2) for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * W; for (const q of [-0.68, 0.68]) H.slab(1.22, 0.86, 0.04, 0.03, hAt(x + q, 0.84, 0.545, -H_X), PAL.charcoal, 0.3, { b: 0.012 }); if (!H.lv) for (let y = 0; y < 4; y++) H.slab(0.5, 0.035, 0.02, 0.008, hAt(x + 0.68, 0.55 + y * 0.08, 0.52, -H_X), ...HW.black, { open: true }); }   // doors, one with a grille
+    H.tube([[-L / 2 + 0.3, 1.72, 0.62], [L / 2 - 0.3, 1.72, 0.62]], 0.05, ...HW.dark, { sides: 10 }); for (let i = 0; i <= n; i++) H.tube([[-L / 2 + 0.3 + i * (L - 0.6) / n, 1.5, 0.62], [-L / 2 + 0.3 + i * (L - 0.6) / n, 1.72, 0.62]], 0.045, ...HW.dark, { cap: false, sides: 8 });
+    for (const [, x, y, z, ry, w, h] of scr) H.at(hAt(x, y, z, 0, ry), () => {      // screens on arms from the rail, not on feet
+      H.at(hAt(0, 0, -0.004), () => { H.slab(w + 0.1, h + 0.1, 0.07, 0.05, hAt(0, 0, -0.036, H_X), ...HW.black, { b: 0.018 }); if (H.lv < 2) H.pad(0.6, 0.44, 0.09, 0.08, hAt(0, 0, -0.1, -H_X), ...HW.black, { crown: 0.01 }); H.tube([[0, 0, -0.12], [0, 0, -0.26], [0, -0.4, -0.26]], 0.045, ...HW.steel, { fil: 0.08, cap: false, sides: 10 }); });
+    });
+    for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * W; kitKeys(H, x, t, -0.42, Math.PI, [PAL.charcoal, 0.3], [PAL.graphite, 0.2], 0.92);
+      kitMug(H, x + 0.92, t, -0.5, PAL[['terracotta', 'honey', 'sage'][(i + v) % 3]], 1);
+      if ((i + v) % 2) { H.lathe([[0.27, 0], [0.27, 0.05], [0.22, 0.09], [0.15, 0.1]], hAt(x - 0.95, t, -0.5), PAL.safety, 0.3, 22); H.lathe([[0.15, 0.08], [0.15, 0.16], [0.11, 0.2], [0, 0.21]], hAt(x - 0.95, t, -0.5), PAL.brick, 0.8, 20); }   // the big red button
+    }
+  }));
+  g.add(kitScreens(key, scr));
   g.userData.radius = L / 2; return g;
 }
 // The light that goes round when it is all going wrong.
@@ -15121,8 +15295,6 @@ function buildRooms(batcher, people) {
     }
     CH = was;
   };
-  // For the desks nobody gets near: the same chair in five blocks.
-  const farChair = (x, z, ry) => { const g = new THREE.Group(), m = lam(PAL.graphite); _at(g, part.flat(1.0, 0.18, 1.0, m), 0, 0.95, 0); _at(g, part.flat(0.96, 1.2, 0.16, m), 0, 1.75, -0.5); _at(g, part.flat(0.14, 0.8, 0.14, m), 0, 0.5, 0); _at(g, part.flat(1.1, 0.1, 0.16, m), 0, 0.1, 0); _at(g, part.flat(0.16, 0.1, 1.1, m), 0, 0.1, 0); put(g, x, 0, z, ry); };
   // Fill what is left of an open floor with banks of desks, busiest near the lane.
   const fillDesks = (k, inset, per, sx, sz, o) => {
     const [x0, x1, z0, z1] = AREAS[k], lite = lowDetailWorld(); let q = 0;   // phones get the desks with fewer people at them
@@ -15132,7 +15304,7 @@ function buildRooms(batcher, people) {
       put((o ? o.make : makeDeskBank)(per, q % 4), x, 0, z, 0, near < 26); solid(x - hw, x + hw, z - 2.9, z + 2.9, true); contactSpots.push({ x, z, r: 4.6 });
       for (let i = 0; i < per; i++) for (const s of [-1, 1]) {
         const cx = x + (i - (per - 1) / 2) * 2.9, r = (i * 2 + (s > 0 ? 1 : 0) + q * 5) % 7, cz = z + s * 2.5, ry = s > 0 ? Math.PI : 0;
-        if (near < 27 ? r < (lite ? 2 : 4) : !lite && near < 40 && r < 2) seated(cx, cz, ry); else if (r !== 6) (near < (lite ? 13 : 19) ? chair : farChair)(cx, cz, ry + (r - 3) * 0.12);
+        if (near < 27 ? r < (lite ? 2 : 4) : !lite && near < 40 && r < 2) seated(cx, cz, ry); else if (r !== 6) (near < (lite ? 13 : 19) ? chair : (a, b, c) => put(makeTaskChair(), a, 0, b, c))(cx, cz, ry + (r - 3) * 0.12);
       }
       if (near < 60 && !o) put(makeBaffleLight(per * 2.4), x, P[k].h, z, 0);
     }
@@ -16674,10 +16846,14 @@ function buildCarousel(cx, cz, r, y, block, put, steel, loose) {
       float liftY = 0.0; vec4 mvPosition = modelViewMatrix * cW; gl_Position = projectionMatrix * mvPosition;`);
   };
   mat.customProgramCacheKey = () => 'carousel';
+  // the same for the chairs, which are painted only where the kit says so
+  const mat2 = mat.clone(), turn = mat.onBeforeCompile; mat2.vertexColors = true;
+  mat2.onBeforeCompile = sh => { turn(sh); sh.vertexShader = 'attribute float aGloss;\n' + sh.vertexShader.replace('#include <color_vertex>', 'vColor = color * mix(vec3(1.0), instanceColor, step(aGloss, -0.0001));'); };
+  mat2.customProgramCacheKey = () => 'carousel2';
   const M = [], C = [], n = 40;
-  for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, c = makeStockChair(PAL[STOCK_HUES[k % 6]], true); c.add(_at(new THREE.Group(), tflat(0.16, 2.6, 0.16, PAL.graphite), 0, 4.3, -0.4)); c.position.set(cx + Math.sin(a) * r, y - 1.9, cz + Math.cos(a) * r); c.rotation.y = a + Math.PI / 2; c.updateMatrixWorld(true); c.traverse(o => { if (o.isMesh) { M.push([o.geometry, o.matrixWorld.clone()]); C.push(o.userData.tint.color); } }); }
+  for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, c = makeStockChair(PAL[STOCK_HUES[k % 6]], true); c.add(_at(new THREE.Group(), tflat(0.16, 2.6, 0.16, PAL.graphite), 0, 4.3, -0.4)); c.position.set(cx + Math.sin(a) * r, y - 1.9, cz + Math.cos(a) * r); c.rotation.y = a + Math.PI / 2; c.updateMatrixWorld(true); c.traverse(o => { if (o.isMesh) { M.push([o.geometry.userData.lods ? o.geometry.userData.lods[1] : o.geometry, o.matrixWorld.clone()]); C.push(o.userData.tint.color); } }); }
   const byG = new Map(); M.forEach(([g, m], i) => { if (!byG.has(g)) byG.set(g, []); byG.get(g).push([m, C[i]]); });
-  for (const [g, L] of byG) { const im = new THREE.InstancedMesh(g, mat, L.length), c = new THREE.Color(); L.forEach(([m, h], i) => { im.setMatrixAt(i, m); im.setColorAt(i, c.setHex(h)); }); im.frustumCulled = false; loose(im); }
+  for (const [g, L] of byG) { const im = new THREE.InstancedMesh(g, g.attributes.color ? mat2 : mat, L.length), c = new THREE.Color(); L.forEach(([m, h], i) => { im.setMatrixAt(i, m); im.setColorAt(i, c.setHex(h)); }); im.frustumCulled = false; loose(im); }
 }
 
 function buildScene(mapKey) {
