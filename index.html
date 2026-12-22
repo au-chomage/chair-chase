@@ -16639,9 +16639,8 @@ function buildRaceNow() {
   }
   playerIdx = 0;
   buildLiveOrder();
-  // Keep whichever view was chosen, but re-hide the new rider's torso.
+  // Whichever view was chosen carries over.
   camInit = false;
-  if (racers[0].upper) showUpper(racers[0].upper, !povMode);
   document.getElementById('start').classList.add('hidden');
   document.getElementById('results').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
@@ -20315,9 +20314,21 @@ const SpeedLines = (() => {
   };
 })();
 let povMode = false;   // F toggles the seated view
+let camSeat = false;   // whether the camera is in the seat right now
 let camHill = 0;       // the slope under the camera, smoothed
 function updateCamera(dt) {
   const p = racers[playerIdx];
+  // Once you cross the line the camera is outside the chair whatever view was
+  // chosen, and it stays out until the results are up.
+  const seat = povMode && finishFxT <= 0 && !raceOver;
+  if (seat !== camSeat) { camSeat = seat; camInit = false; }
+  // The rider's torso and head sit exactly where the seat camera is, so they go.
+  // The chair, the legs and the shadow all stay, which keeps you anchored. From
+  // anywhere else the whole rider is there.
+  for (const r of racers) {
+    const show = !(seat && r === p);
+    if (r.upper && r.upper.visible !== show) showUpper(r.upper, show);
+  }
   const speedK = Math.min(Math.abs(p.speed) / p.stats.maxSpeed, 1);
   const boosting = p.boostT > 0 || p.driftBoostT > 0;
   // Ride height follows the mesh, so jumps and the idle bounce carry through.
@@ -20328,7 +20339,7 @@ function updateCamera(dt) {
   if (finishFxT > 0) {
     // Orbit round to the side as the sequence plays, so you watch yourself cross
     // rather than staring at the back of your own chair. Overrides the seated
-    // view for the duration, then hands control back to whichever was chosen.
+    // view.
     const prog = 1 - finishFxT / FINISH_FX;                // 0 -> 1
     // Smoothstep so the camera eases away from behind and settles into position
     // rather than sliding at a constant rate and stopping dead.
@@ -20342,7 +20353,7 @@ function updateCamera(dt) {
     lookTarget = p.pos.clone().add(new THREE.Vector3(0, 1.85, 0));
     targetFov = 62 + speedK * 8;
     lerpPos = 4.5; lerpLook = 6;
-  } else if (povMode) {
+  } else if (seat) {
     // Seated view, eye level, just far enough forward to clear the rider's own
     // head. Crucially this faces r.heading, where the chair points, NOT the
     // direction of travel: in a drift you end up staring off across the corner
@@ -20380,9 +20391,9 @@ function updateCamera(dt) {
   // On a ramp the camera leans with the ground: up behind you going down, low coming up.
   const run = ROOMS && ROOMS.building.lift ? slopeAt(p.pos.x, p.pos.z, Math.sin(p.dir), Math.cos(p.dir)) : 0;
   camHill = camInit ? camHill + (run - camHill) * Math.min(dt * 5, 1) : run;
-  if (finishFxT <= 0) { target.y -= camHill * (povMode ? 0 : 6); lookTarget.y += camHill * (povMode ? 16 : 6); }
+  if (finishFxT <= 0) { target.y -= camHill * (seat ? 0 : 6); lookTarget.y += camHill * (seat ? 16 : 6); }
   if (!camInit) { camPos.copy(target); camLook.copy(lookTarget); camInit = true; }
-  else if (povMode && finishFxT <= 0) {
+  else if (seat) {
     // The seat view is bolted to the chair. Chasing a moving target with a lerp
     // trails it by speed / rate, which at top speed was 2-3 units: the eye
     // slipped back behind the backrest and the headrest filled the screen.
@@ -20407,17 +20418,17 @@ function updateCamera(dt) {
   camRel.copy(camPos).sub(p.pos);
   camLookRel.copy(camLook).sub(p.pos);
   camera.position.copy(camPos);
-  if (ROOMS && !povMode) roomCamera(p.pos);
+  if (ROOMS && !seat) roomCamera(p.pos);
   // Landings and knocks drop the camera and nod it down, then it springs back.
   const dipY = springTo(camSpr, 'y', 0, 2.4, 0.42, dt);
   const dipP = springTo(camSpr, 'p', 0, 2.4, 0.42, dt);
-  camera.position.y += dipY * (povMode ? 0.06 : 0.12);
+  camera.position.y += dipY * (seat ? 0.06 : 0.12);
   camera.up.set(0, 1, 0);
   camera.lookAt(camLook);
-  camera.rotateX(-dipP * (povMode ? 0.05 : 0.08));
+  camera.rotateX(-dipP * (seat ? 0.05 : 0.08));
 
   // bank into turns + a little speed shake for liveliness
-  const bank = povMode
+  const bank = seat
     ? steerInput() * 0.045 * speedK + p.slip * 0.05     // gentler inside the chair; full roll is sickening
     : steerInput() * 0.07 * speedK + p.slip * 0.09;
   camBank += (bank - camBank) * Math.min(dt * 6, 1);
@@ -20441,21 +20452,16 @@ function updateCamera(dt) {
   // trim then shimmered against what they sit on. The chase camera never comes
   // within 0.3 of anything, so it gets 3x the precision; the seated view still
   // needs 0.1 to see its own knees.
-  camera.near = povMode ? 0.1 : 0.3;
+  camera.near = seat ? 0.1 : 0.3;
   camera.updateProjectionMatrix();
 }
 
 // Swapping seats moves the camera a long way, so the transition is cut rather
 // than lerped: sweeping from behind the chair into the rider's skull looks like
-// a bug, not a flourish.
+// a bug, not a flourish. updateCamera makes the cut and hides or shows the rider.
 function setPov(on) {
   if (povMode === on) return;
   povMode = on;
-  camInit = false;
-  const p = racers[playerIdx];
-  // The rider's torso and head sit exactly where the camera now is, so they go.
-  // The chair, the legs and the shadow all stay, which keeps you anchored.
-  if (p && p.upper) showUpper(p.upper, !on);
   const b = document.getElementById('tPov');
   if (b) b.classList.toggle('on', on);
   if (typeof Sound !== 'undefined' && Sound.click) Sound.click();
@@ -22937,7 +22943,6 @@ function buildFreeDriveNow() {
   playerIdx = 0;
   Net.peers.forEach(p => addRemote(p));
   buildLiveOrder();
-  if (racers[0].upper) showUpper(racers[0].upper, !povMode);
 
   document.getElementById('start').classList.add('hidden');
   document.getElementById('results').classList.add('hidden');
@@ -23074,7 +23079,6 @@ function buildNetRaceNow(race) {
   // host's first frame, a moment into the countdown.
   if (Net.isHost() && aiFill) NetBots.spawn(race);
   buildLiveOrder();
-  if (me.upper) showUpper(me.upper, !povMode);
 
   document.getElementById('start').classList.add('hidden');
   document.getElementById('results').classList.add('hidden');
