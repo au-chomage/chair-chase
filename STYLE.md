@@ -183,6 +183,14 @@ the last office's furniture, the people who came with it, and the water at the b
   Every floor has its own colour, so you can tell how deep you are without a sign.
 - Light is warm tubes over the lane, and it gets darker going down. `deckMood` brings the
   daylight in as you climb, so the street is the one bright, open place on the lap.
+- The street is Paris: a small square, then a boulevard. Buildings come from `parisFront`,
+  `parisShop`, `parisDoor` and `parisGround`, drawn into a `streetKit` (every wall, window and
+  roof of a few houses in up to four draws). Stone houses share their balcony and cornice lines, and
+  plaster houses break the row every so often. Shops are rows of `STREET_SHOPS`: each name
+  is used once, says what is sold, and has its own window. Street furniture is one bottle
+  green (`PARIS_GREEN`). The corner house is `parisStudio`, the au chômage studios office:
+  keep the lettering lower case and the glass free of clutter. No real transport,
+  advertising or shop brands.
 - Words are painted on the walls or on a parking bay's sign, and say where you are. What is
   parked in the CEO's five bays is the joke, so the signs only say CEO.
 
