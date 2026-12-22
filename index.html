@@ -2488,9 +2488,8 @@ const Sound = (() => {
         lead.triggerAttackRelease(up, '16n', '+0.04', 0.55);
       } catch (e) {}
     },
-    // Two tones, slow, repeating for as long as the drill runs. Fired from the
-    // event rather than looped internally, so it stops when the event does even
-    // if the race ends underneath it.
+    // A parked car's alarm: two tones, slow. Fired by the trap on each flash
+    // rather than looped here, so it stops when the trap does.
     alarm() {
       if (!ready) return;
       try {
@@ -11481,221 +11480,11 @@ function updateMist(dt) {
   }
 }
 
-// ---------- the fire drill ----------
-// A whole floor evacuating across the racing line. It differs from the walking
-// meeting in two ways that matter: it lasts long enough that you cannot simply
-// time one gap, and it announces itself, which is the point. Every other hazard
-// arrives unannounced, so the only way to avoid one is to have already been
-// somewhere else. An alarm is a warning that needs no explaining to anybody.
-//
-// The crowd is instanced. buildStanding is about fifteen meshes a figure, which
-// is fine for the four people in a walking meeting and would be two hundred draw
-// calls for a drill. Three parts, three draws, however many people turn up. They
-// can also be far cruder than the trackside figures: at the distance and speed
-// you meet them, three boxes reads the same as fifteen.
-const DRILL_SHIRTS = [0xdfe3e8, 0x5b6c8f];
-
-// Proportions copied from buildStanding rather than guessed. The first version
-// was 2.54 units tall against the game's 3.3, had no arms and a box for a head,
-// and next to the trackside figures it read as a school trip.
-//
-// One InstancedMesh per part, but a part can carry more than one copy per person:
-// both legs come out of a single instanced draw at two instances each. Nine draws
-// for the whole evacuation, however many people are in it.
-//
-// The shapes are buildStanding's at crowd detail (rounded torso and limbs, neck,
-// face, hair), so the people filing out in a drill are the same people who stand
-// at the barriers.
-const DRILL_PARTS = [
-  { key: 'legs',  geo: () => RBoxG(0.31, 1.42, 0.33, 0.12, 3), mat: () => cloth(0x3a3f4d), per: 2 },
-  { key: 'shoes', geo: () => BoxG(0.3, 0.17, 0.52),          mat: () => lam(0x2a2420),   per: 2 },
-  { key: 'belt',  geo: () => RBoxG(0.86, 0.34, 0.42, 0.14, 3), mat: () => cloth(0x3a3f4d), per: 1 },
-  // Skin and hair are white here and coloured per person (instanceColor), so a
-  // mixed crowd is still one draw per part.
-  { key: 'hands', geo: () => SphG(0.115, 6, 4),              mat: () => lam(0xffffff), per: 2, tint: 'skin' },
-  { key: 'neck',  geo: () => CylG(0.13, 0.15, 0.22, 8),      mat: () => lam(0xffffff), per: 1, tint: 'skin' },
-  { key: 'head',  geo: () => SphG(0.31, 12, 9),              mat: () => faceMat({ skin: 0xffffff }), per: 1, tint: 'skin' },
-  { key: 'headF', geo: () => SphG(0.31, 12, 9),              mat: () => faceMat({ skin: 0xffffff, fem: true }), per: 1, tint: 'skin' },
-  { key: 'hair',  geo: () => hairGeo('short', 1), mat: () => lam(0xffffff), per: 1, tint: 'hair' },
-  // The women's hair: scraped back into a bun.
-  { key: 'shell', geo: () => hairGeo('pulled', 1), mat: () => lam(0xffffff), per: 1, tint: 'hair' },
-  { key: 'knot',  geo: () => SphG(0.15, 8, 6),               mat: () => lam(0xffffff), per: 1, tint: 'hair' }
-];
-
-function makeDrillCrowd(n) {
-  const g = new THREE.Group();
-  const parts = {};
-  const half = Math.ceil(n / 2);
-  const fit = m => {
-    m.castShadow = false; m.receiveShadow = false;
-    m.frustumCulled = false;        // they move every frame; the bounds would lie
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    g.add(m);
-    return m;
-  };
-  // Every other person is a woman. Skin and hair colours drawn per person.
-  const people = Array.from({ length: n }, (_, k) => ({ fem: k % 2 === 1,
-    skin: SKIN_TONES[Math.floor(Math.random() * SKIN_TONES.length)],
-    hair: HAIR_COLOURS[Math.floor(Math.random() * HAIR_COLOURS.length)] }));
-  for (const p of DRILL_PARTS) {
-    const im = parts[p.key] = fit(new THREE.InstancedMesh(p.geo(), p.mat(), n * p.per));
-    const cols = [];
-    // Parts with no tint stay null: applyTints reads anything else as a colour.
-    for (let k = 0; k < n; k++) for (let j = 0; j < p.per; j++) cols.push(p.tint ? people[k][p.tint] : null);
-    applyTints(im, cols);
-  }
-  // Torso and arms take the shirt colour, so they split by colour rather than
-  // by part. Two shirts, two of each.
-  const counts = [half, n - half];
-  for (let s = 0; s < 2; s++) {
-    const shirt = cloth(DRILL_SHIRTS[s]);
-    parts['torso' + s] = fit(new THREE.InstancedMesh(RBoxG(0.95, 1.05, 0.5, 0.2, 3), shirt, counts[s]));
-    parts['arms' + s] = fit(new THREE.InstancedMesh(RBoxG(0.22, 0.89, 0.22, 0.1, 3), shirt, counts[s] * 2));
-  }
-  return { group: g, parts, half, people };
-}
-
-function triggerFireDrill(p) {
-  const N = 14;
-  // A stream sixty units long rather than a rank. Everyone gets their own start
-  // delay and their own pace, so there is a fast line through the gaps, a slow
-  // line through the bodies, and the choice is yours.
-  const i0 = (p.nextWp + 24) % WP_COUNT;
-  const side = Math.random() < 0.5 ? 1 : -1;
-  const crowd = makeDrillCrowd(N);
-  scene.add(crowd.group);
-
-  const walkers = [];
-  for (let k = 0; k < N; k++) {
-    const wi = (i0 + Math.floor(k * 1.5)) % WP_COUNT;
-    const n = wpNormal(wi);
-    // Collision proxies. The obstacle loop only reads a position and a radius,
-    // so these never need to be in the scene, which is what lets the visible
-    // crowd stay instanced.
-    const proxy = new THREE.Object3D();
-    proxy.position.copy(waypoints[wi]).addScaledVector(n, side * (TRACK_HALF + 10));
-    proxy.userData.radius = 0.75;
-    proxy.userData.soft = true;
-    proxy.userData.hr = true;
-    obstacles.push(proxy);
-    walkers.push({
-      proxy,
-      dir: n.clone().multiplyScalar(-side),
-      wait: k * 0.42 + Math.random() * 0.5,
-      spd: 4.2 + Math.random() * 1.6,
-      ph: Math.random() * 6,
-      gone: 0
-    });
-  }
-
-  // One transform for the person, then each part hung off it by a local offset,
-  // so a limb that swings only needs its own small matrix rebuilt.
-  const S = new THREE.Vector3(1, 1, 1);
-  const V = new THREE.Vector3(), Q = new THREE.Quaternion();
-  const BASE = new THREE.Matrix4(), OUT = new THREE.Matrix4();
-  const HIP = new THREE.Matrix4(), SWING = new THREE.Matrix4(), DROP = new THREE.Matrix4();
-  const fixed = o => new THREE.Matrix4().makeTranslation(o[0], o[1], o[2]);
-  const OFF = {
-    belt: fixed([0, 1.55, 0]), torso: fixed([0, 2.12, 0]),
-    neck: fixed([0, 2.71, 0]), head: fixed([0, 2.98, 0]),
-    hair: fixed([0, 2.98, 0]),
-    shell: fixed([0, 2.98, 0]), knot: fixed([0, 3.18, -0.24])
-  };
-  const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
-  // Hips and shoulders are pivots, so those offsets are built per frame from the
-  // swing angle rather than baked.
-  // Shoes and hands hang off the same pivots as the leg and arm they belong to,
-  // so they swing with them instead of staying put while the limb moves.
-  const LEG_X = [-0.22, 0.22], ARM_X = [-0.6, 0.6];
-  const hinge = (x, pivotY, len, ang, dz) => {
-    HIP.makeTranslation(x, pivotY, 0);
-    SWING.makeRotationX(ang);
-    DROP.makeTranslation(0, -len, dz || 0);
-    return HIP.multiply(SWING).multiply(DROP);
-  };
-
-  const total = (TRACK_HALF + 10) * 2 + 6;
-  let life = 15, alarmT = 0;
-  Sound.alarm(); Sound.duck(true);
-
-  eventActors.push({
-    update: (dt) => {
-      life -= dt;
-      // Alarm every 1.4s for as long as anyone is still crossing.
-      alarmT -= dt;
-      if (alarmT <= 0 && life > 2) { alarmT = 1.4; Sound.alarm(); }
-
-      const idx = { legs: 0, shoes: 0, belt: 0, hands: 0, neck: 0, head: 0, headF: 0, hair: 0, shell: 0, knot: 0, torso0: 0, torso1: 0, arms0: 0, arms1: 0 };
-      const put = (key, m) => crowd.parts[key].setMatrixAt(idx[key]++, m);
-
-      for (let k = 0; k < walkers.length; k++) {
-        const w = walkers[k];
-        // The pause before the first one appears is the telegraph. You hear it,
-        // you look up the road, you decide whether to lift or commit.
-        if (w.wait > 0) { w.wait -= dt; }
-        else if (w.gone < total) {
-          w.proxy.position.addScaledVector(w.dir, w.spd * dt);
-          w.gone += w.spd * dt;
-        }
-        const walking = w.wait <= 0 && w.gone < total;
-        const step = walking ? Math.sin(elapsed * 7.5 + w.ph) : 0;
-        // Anyone still waiting or already clear is parked under the floor rather
-        // than removed, so the instance count never changes.
-        const y = (w.wait > 0) ? -60 : Math.abs(step) * 0.07;
-        Q.setFromAxisAngle(V.set(0, 1, 0), Math.atan2(w.dir.x, w.dir.z));
-        BASE.compose(V.set(w.proxy.position.x, y, w.proxy.position.z), Q, S);
-
-        const shirt = k < crowd.half ? 0 : 1;
-        for (let s = 0; s < 2; s++) {
-          const sign = s ? 1 : -1;
-          const legA = step * sign * 0.55, armA = step * -sign * 0.4;
-          put('legs', OUT.multiplyMatrices(BASE, hinge(LEG_X[s], 1.5, 0.72, legA)).clone());
-          put('shoes', OUT.multiplyMatrices(BASE, hinge(LEG_X[s], 1.5, 1.415, legA, 0.1)).clone());
-          // Arms counter-swing, which is most of what reads as walking at range.
-          put('arms' + shirt, OUT.multiplyMatrices(BASE, hinge(ARM_X[s], 2.5, 0.445, armA)).clone());
-          put('hands', OUT.multiplyMatrices(BASE, hinge(ARM_X[s], 2.5, 0.91, armA)).clone());
-        }
-        put('belt', OUT.multiplyMatrices(BASE, OFF.belt).clone());
-        put('torso' + shirt, OUT.multiplyMatrices(BASE, OFF.torso).clone());
-        put('neck', OUT.multiplyMatrices(BASE, OFF.neck).clone());
-        // Everyone fills a slot in every part, so instance k is always person k
-        // and their colours line up; the parts a person doesn't have are
-        // scaled to nothing.
-        const fem = crowd.people[k].fem;
-        put('head', fem ? GONE : OUT.multiplyMatrices(BASE, OFF.head).clone());
-        put('headF', fem ? OUT.multiplyMatrices(BASE, OFF.head).clone() : GONE);
-        put('hair', fem ? GONE : OUT.multiplyMatrices(BASE, OFF.hair).clone());
-        put('shell', fem ? OUT.multiplyMatrices(BASE, OFF.shell).clone() : GONE);
-        put('knot', fem ? OUT.multiplyMatrices(BASE, OFF.knot).clone() : GONE);
-
-        // Once someone is clear of the track they stop being an obstacle, so the
-        // scan does not carry fourteen people who are already in the car park.
-        if (w.gone >= total && w.proxy.userData.radius) {
-          w.proxy.userData.radius = 0;
-          const oi = obstacles.indexOf(w.proxy);
-          if (oi >= 0) obstacles.splice(oi, 1);
-        }
-      }
-      for (const key in crowd.parts) crowd.parts[key].instanceMatrix.needsUpdate = true;
-      return life > 0;
-    },
-    done: () => {
-      scene.remove(crowd.group);
-      for (const k in crowd.parts) crowd.parts[k].dispose();
-      for (const w of walkers) {
-        const oi = obstacles.indexOf(w.proxy);
-        if (oi >= 0) obstacles.splice(oi, 1);
-      }
-      Sound.duck(false);
-    }
-  });
-}
-
+const SILENT_DRAWS = 71;   // what the retired event drew, see startEvents
 function startEvents(mapKey) {
   // Run the teardown on anything still live rather than dropping the array.
   // Actors own real state: a crowd in the scene, entries in the obstacle list, a
-  // ducked master gain. Abandoning one used to leave the muzak quiet for the rest
-  // of the session, which nobody would ever have traced back to a fire drill.
+  // slippery patch on the floor. Abandoning one leaves it behind for the session.
   for (const a of eventActors) if (a.done) a.done();
   eventQueue = []; eventActors = []; printerJamT = 0;
   // hazards that actually threaten the racers, on every track
@@ -11711,23 +11500,12 @@ function startEvents(mapKey) {
   while (chosen.length < n && guard++ < 40) { chosen.push(pool[Math.floor(Math.random() * pool.length)]); }
   const gap = mapKey === 'hq' ? 12 : 20;   // events land more often on the campus
   chosen.forEach((type, k) => eventQueue.push({ type, at: 8 + k * gap + Math.random() * 8, done: false }));
-  // The drill is not in the pool and does not take a slot from it. Drawn from a
-  // ten-entry pool it turned up in roughly a third of races, which is not often
-  // enough for a fifteen second set piece to be part of what the game is, and
-  // taking a slot meant buying it with one of the ordinary hazards. It is an
-  // extra instead, so every race outside the campus gets one on top of the usual
-  // three or four.
-  //
-  // It gets its own time rather than a slot index. The ordinary slots land at
-  // 8 to 16, 28 to 36 and 48 to 56 seconds, so the drill goes in one of the two
-  // gaps between them, 17 to 27 or 37 to 47. Both are inside the first minute,
-  // so a short race still meets one, and neither starts on top of another event.
-  if (mapKey !== 'hq') {
-    const window = Math.random() < 0.5 ? 17 : 37;
-    eventQueue.push({ type: 'fireDrill', at: window + Math.random() * 10, done: false });
-    // Dispatch scans the whole queue every frame, so order is not required for
-    // correctness. It is here so that two events becoming due in the same frame
-    // draw from the shared hazard stream in the order a player would expect.
+  // Online, one silent slot. An event used to sit here, and players with an older
+  // copy of the game open still run it, drawing from the shared hazard stream.
+  // Drawing the same amount keeps later hazards on the same side for everyone.
+  if (netSession() && mapKey !== 'hq') {
+    const from = Math.random() < 0.5 ? 17 : 37;
+    eventQueue.push({ type: 'silent', at: from + Math.random() * 10, done: false });
     eventQueue.sort((a, b) => a.at - b.at);
   }
 }
@@ -11812,8 +11590,8 @@ function triggerEvent(type) {
     scene.add(rv); obstacles.push(rv);
     const dir = n.clone().multiplyScalar(-startSide); let travelled = 0;
     eventActors.push({ update: (dt) => { const spd = 3; rv.position.addScaledVector(dir, spd * dt); rv.rotation.y += dt * 2; travelled += spd * dt; return travelled < (TRACK_HALF + 5) * 2; }, done: () => { scene.remove(rv); const idx = obstacles.indexOf(rv); if (idx >= 0) obstacles.splice(idx, 1); } });
-  } else if (type === 'fireDrill') {
-    triggerFireDrill(p);
+  } else if (type === 'silent') {
+    for (let k = 0; k < SILENT_DRAWS; k++) Math.random();   // see startEvents
   } else if (type === 'printerJam') {
     for (let b = 0; b < 5; b++) { const wp = waypoints[(p.nextWp + b * 3) % WP_COUNT]; spawnPapers(wp.x, 2.6, wp.z, 14); }
     printerJamT = 3.2; Sound.paper();
