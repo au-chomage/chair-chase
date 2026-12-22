@@ -325,6 +325,21 @@ All three menu steps happen in the same cubicle, one option at a time. `MenuStag
 - A map model is built from the map's real plan and path, then baked. Keep the whole map
   step under about 400 draw calls.
 
+## The loading screen before a race
+
+A picture of the track, its name, one driving tip, and the track's outline filling in behind your
+chair. `Loader` near the top of `index.html` runs it. The screen shown when the site opens is separate.
+
+- **It may never cost time.** Pictures are fetched in the menus (`fetchLoadingArt`), never when a race
+  starts. One that has not arrived is replaced by the track's own colours.
+- **Only transforms and opacity may move**, set up front as animations, because building a track blocks
+  the page. The lap is timed from this machine's last load and closes when the track is ready.
+- **The pictures are real.** `node tools/loading-pictures.js [track]` takes them in the game, wide and tall.
+  Run it after changing a map, a chair or a character, look at the result, and bump the `?v=` in
+  `Loader.fetchArt`. A new track needs an entry in `SPOTS` (`--scout track` shows the whole lap to pick from).
+- Keep the chairs in the upper half of a picture: the name and the outline sit over the lower half.
+- Tips are useful, not funny. Online, everyone's chair rolls forward when their track has loaded.
+
 ## The break room (the online lobby)
 
 Where people wait for each other. `buildBreakRoom` makes the room and `Lounge` runs it. The
