@@ -43,6 +43,7 @@ function takeOver() {
   window.__next = []; window.requestAnimationFrame = f => { window.__next.push(f); return 1; };
   clock.getDelta = () => 1 / 30;
   Webcam.update = Webcam.draw = () => {};
+  Pace.tick = () => {};                    // no dropping to a softer picture on a slow machine
   const draw = Post.render.bind(Post), before = RayLook.before.bind(RayLook);
   let shot = null, live = false;
   Post.render = (...a) => { if (live) draw(...a); };
@@ -98,6 +99,11 @@ async function take(b, port, map) {
   await p.waitForFunction(() => window.__next.includes(animate), null, { polling: 50 });   // the frame already on its way
   const save = async (file, s, w, h, type, q) => {
     await p.setViewportSize({ width: w, height: h });
+    await p.waitForFunction(([w, h]) => {
+      if (innerWidth !== w || innerHeight !== h) return false;
+      renderer.setPixelRatio(1); dispatchEvent(new Event('resize'));
+      return renderer.domElement.width === w && renderer.domElement.height === h;
+    }, [w, h], { polling: 50 });
     const url = await p.evaluate(([s, type, q]) => takeShot(s, type, q), [s, type, q]);
     const buf = Buffer.from(url.split(',')[1], 'base64');
     if (file) { fs.writeFileSync(file, buf); console.log(path.relative(ROOT, file), Math.round(buf.length / 1024) + ' KB'); }
