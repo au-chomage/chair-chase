@@ -515,9 +515,9 @@
   #studio:hover { color:var(--honey); }
 
   /* ---- loading screen ----
-     Two faces. The site arriving: logo, and a small office chair scooting along
-     a lane by how much has downloaded. A track being built (.race): a picture of
-     the track, its name, one tip, and its outline filling in behind your chair.
+     One screen for both waits: the site arriving (logo, real progress through
+     the downloads) and a track being built (track name, a tip). A small office
+     chair scoots along a lane and leaves a clay streak behind it.
      Everything that moves is a transform or an opacity on an HTML element, never
      on SVG internals: those run on the compositor, so the chair keeps rolling
      while the main thread is busy building hundreds of meshes, which is exactly
@@ -531,59 +531,17 @@
   .ldLogo { width:min(560px,80vw); max-height:44vh; height:auto; object-fit:contain; display:block;
     filter:drop-shadow(0 14px 30px rgba(0,0,0,.5)); animation:ldPop .7s cubic-bezier(.2,.8,.3,1.2) both; }
   @keyframes ldPop { 0%{transform:scale(.86); opacity:0;} 60%{opacity:1;} 100%{transform:scale(1); opacity:1;} }
-  /* Race mode. The picture comes from loading/ (tools/loading-pictures.js takes it).
-     Until it has arrived, or if it never does, the track's own colours stand in. */
-  #ldRace { display:none; }
-  #loadVeil.race { background:linear-gradient(180deg, var(--ldTop, var(--ink-2)), var(--ldLow, var(--soot))); overflow:hidden; }
-  #loadVeil.race > :not(#ldRace) { display:none; }
-  #loadVeil.race > #ldRace { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:space-between; gap:28px;
-    padding:calc(28px + var(--sat)) calc(44px + var(--sar)) calc(40px + var(--sab)) calc(44px + var(--sal)); }
-  .ldArt, .ldShade { position:absolute; inset:0; }
-  .ldArt img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform-origin:50% 60%;
-    animation:ldFade .45s ease both, ldDrift 16s linear both; }
-  .ldArt img.late { animation-duration:1s, 16s; }
-  @keyframes ldFade { from { opacity:0; } }
-  @keyframes ldDrift { from { transform:scale(1.02); } to { transform:scale(1.12) translateX(-1.5%); } }
-  .ldShade { background:linear-gradient(0deg, rgba(var(--soot-rgb),.9) 0%, rgba(var(--soot-rgb),.62) 26%, rgba(var(--soot-rgb),0) 62%); }
-  .ldInfo { position:relative; min-width:0; max-width:560px; display:flex; flex-direction:column; align-items:flex-start; }
-  .ldKick { font-family:var(--f-body); font-stretch:100%; font-weight:600; font-size:14px; color:var(--honey); margin-bottom:10px; }
-  .ldKick:empty { display:none; }
+  /* Race mode: the track is the news, so the logo steps back to a small badge. */
+  .ldHead { display:none; flex-direction:column; align-items:center; text-align:center; }
+  #loadVeil.race .ldLogo { width:min(220px,46vw); max-height:20vh; margin-bottom:26px; animation:none; }
+  @media (max-height:560px) { #loadVeil.race .ldLogo { max-height:22vh; margin-bottom:12px; } #loadVeil.race .ldDesc { display:none; } }
+  #loadVeil.race .ldHead { display:flex; }
+  .ldKick { font-family:var(--f-body); font-stretch:100%; font-weight:600; font-size:12px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--honey); margin-bottom:10px; }
   .ldTrack { display:inline-block; font-size:var(--tape); font-weight:900; font-stretch:125%; line-height:1;
     color:var(--paper-ink); background:var(--paper); padding:.16em .7em .2em; border-radius:var(--r-m);
     transform:rotate(-1.6deg); filter:drop-shadow(0 4px 0 rgba(0,0,0,.38)); }
-  .ldTip { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:16px; line-height:1.4; color:var(--text); margin:18px 0 0;
-    min-height:1.4em; max-width:52ch; text-wrap:balance; }
-  /* The track outline: a dark casing, then one short lit piece per step of the lap.
-     The pieces fade in one after another and the chair is moved by transform. */
-  .ldMap { position:relative; flex:none; width:min(340px,34vw); height:min(250px,40vh); }
-  .ldMap svg.ldLoop { position:absolute; inset:0; width:100%; height:100%; overflow:visible; fill:none; stroke-linejoin:round; }
-  .ldMap i { position:absolute; left:0; top:0; height:7px; border-radius:var(--r-s); background:var(--clay-hi); transform-origin:0 50%; opacity:0; }
-  .ldMap .ldSeat { position:absolute; left:-15px; top:-29px; width:30px; height:33px; }
-  .ldSeat svg { display:block; width:100%; height:100%; overflow:visible; }
-  /* Online: everyone's chair, faint and hanging back until their track has loaded. */
-  .ldGrid { list-style:none; margin:20px 0 0; padding:0 0 7px; display:flex; flex-wrap:wrap; gap:8px 20px; }
-  .ldGrid:empty { display:none; }
-  .ldGrid li { display:flex; flex-direction:column; align-items:center; gap:5px; max-width:96px; font-family:var(--f-body); font-stretch:100%;
-    font-weight:600; font-size:13px; color:var(--text-2); }
-  .ldGrid li span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:.6; transition:opacity .3s; }
-  .ldGrid .ldSeat { width:44px; height:48px; opacity:.32; transform:translateX(-16px);
-    transition:transform .5s cubic-bezier(.2,.8,.3,1.2), opacity .3s; }
-  .ldGrid li.in .ldSeat { opacity:1; transform:none; }
-  .ldGrid li.in span { opacity:1; }
-  @media (max-height:560px) {
-    #loadVeil.race > #ldRace { padding:calc(14px + var(--sat)) calc(24px + var(--sar)) calc(20px + var(--sab)) calc(24px + var(--sal)); }
-    .ldMap { height:46vh; width:32vw; }
-    .ldTip { font-size:14px; margin-top:12px; }
-    .ldGrid { margin-top:12px; gap:6px 14px; }
-    .ldGrid .ldSeat { width:29px; height:32px; }
-  }
-  @media (orientation:portrait) and (max-width:700px) {
-    #loadVeil.race > #ldRace { flex-direction:column; justify-content:flex-end; align-items:center; gap:26px;
-      padding:calc(20px + var(--sat)) 22px calc(34px + var(--sab)); }
-    .ldInfo { align-items:center; text-align:center; }
-    .ldGrid { justify-content:center; }
-    .ldMap { width:min(270px,70vw); height:min(190px,26vh); }
-  }
+  .ldDesc { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; color:var(--muted); margin-top:14px; }
   /* The lane. --p is progress, 0 to 1. The rider is a full-width box slid by
      p of its own width, which puts the chair at p of the lane. */
   .ldLane { position:relative; width:min(360px,72vw); height:64px; margin-top:22px; --p:.08; }
@@ -602,6 +560,12 @@
   .ldWheel.a { left:6px; } .ldWheel.b { right:6px; }
   @keyframes ldSpin { to { transform:rotate(360deg); } }
   @keyframes ldBob { from { transform:translateY(0) rotate(0); } to { transform:translateY(-1.5px) rotate(-2deg); } }
+  /* Building a track cannot report progress (it is one long blocking call), so
+     there the chair laps the lane instead, streak chasing it. */
+  #loadVeil.race .ldRider { transition:none; animation:ldLap 1.5s cubic-bezier(.45,.05,.55,.95) infinite; }
+  #loadVeil.race .ldFill { transition:none; animation:ldStreak 1.5s cubic-bezier(.45,.05,.55,.95) infinite; }
+  @keyframes ldLap { 0% { transform:translateX(0); opacity:0; } 8% { opacity:1; } 90% { opacity:1; } 100% { transform:translateX(100%); opacity:0; } }
+  @keyframes ldStreak { 0% { transform:scaleX(0); opacity:1; } 85% { opacity:1; } 100% { transform:scaleX(1); opacity:0; } }
   .ldMsg { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; color:var(--text-2); margin:14px 0 0;
     min-height:1.4em; max-width:34ch; text-align:center; line-height:1.4; transition:opacity .25s; }
   .ldMsg.swap { opacity:0; }
@@ -612,9 +576,12 @@
     .ldLogo { max-height:38vh; }
     .ldLane { margin-top:12px; }
     .ldMsg { margin-top:8px; }
+    .ldDesc { margin-top:10px; }
   }
   @media (prefers-reduced-motion:reduce) {
     .ldLogo, .ldChair, .ldWheel { animation:none; }
+    #loadVeil.race .ldRider, #loadVeil.race .ldFill { animation:none; }
+    #loadVeil.race .ldLane { --p:.5; }
   }
 
   /* ---- mobile ---- */
@@ -1353,6 +1320,7 @@
      in, long before the game script and three.js have arrived. See Loader below. -->
 <div id="loadVeil" role="status" aria-live="polite">
   <img class="ldLogo" src="/logo.webp?v=2" alt="Chair Chase" width="800" height="471">
+  <div class="ldHead"><span class="ldKick" id="ldKick">Next stop</span><span class="ldTrack" id="ldTrack"></span><span class="ldDesc" id="ldDesc"></span></div>
   <div class="ldLane" id="ldLane" aria-hidden="true">
     <div class="ldRoad"><div class="ldFill"></div></div>
     <div class="ldRider"><div class="ldChair">
@@ -1366,16 +1334,7 @@
   </div>
   <p class="ldMsg" id="ldMsg">Unstacking the chairs…</p>
   <button class="go ldRetry" id="ldRetry" onclick="location.reload()">Try again</button>
-  <div id="ldRace">
-    <div class="ldArt" id="ldArt"></div><div class="ldShade"></div>
-    <div class="ldInfo">
-      <span class="ldKick" id="ldKick"></span><span class="ldTrack" id="ldTrack"></span>
-      <ul class="ldGrid" id="ldGrid"></ul>
-      <p class="ldTip" id="ldTip"></p>
-      <button class="go ldRetry" id="ldLeave">Leave the race</button>
-    </div>
-    <div class="ldMap" id="ldMap" aria-hidden="true"></div>
-  </div>
+  <button class="go ldRetry" id="ldLeave">Leave the race</button>
 </div>
 <script>
 // The loading screen's own few lines, run before anything else exists. The game
@@ -1396,8 +1355,8 @@ const Loader = (() => {
     'Your ability recharges during the race, so use it.',
     touch ? 'Tap POV for the view from the seat.' : 'Press F for the view from the seat.',
     'Clipping the walls costs more speed than a wider line does.'];
-  let booting = true, ji = 0, goneT = 0, doneT = 0, gotAll = 0, boot = 0;
-  const step = p => { if (p === .75) gotAll = performance.now(); lane.style.setProperty('--p', p); };
+  let booting = true, ji = 0, goneT = 0, doneT = 0;
+  const step = p => lane.style.setProperty('--p', p);
   const cycle = setInterval(() => {
     if (!booting) return;
     msg.classList.add('swap');
@@ -1423,84 +1382,9 @@ const Loader = (() => {
   });
   function hide() {
     if (booting) return;            // the title calls this on its way up
-    if (!el.classList.contains('off')) lapDone();
     el.classList.add('off');
     clearTimeout(goneT);
-    goneT = setTimeout(() => { el.classList.add('gone'); artEl.textContent = mapEl.textContent = gridEl.textContent = ''; }, 380);
-  }
-
-  // ---- a track being built ----
-  const id = k => document.getElementById(k);
-  const artEl = id('ldArt'), mapEl = id('ldMap'), gridEl = id('ldGrid'), tipEl = id('ldTip');
-  const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  // The pictures. Fetched while the track is only being looked at in a menu, so a
-  // race never waits for one: if it is not here when the build starts, the colours
-  // stay up and it fades in if it still can. Phones held upright get a tall one.
-  const art = {};
-  function fetchArt(key) {
-    const k = key + (innerHeight > innerWidth ? '-tall' : '');
-    if (art[k]) return art[k];
-    const im = new Image(), a = art[k] = { im, ready: false };
-    im.alt = ''; im.decoding = 'async'; im.fetchPriority = 'low';
-    im.onload = () => { a.ready = true; if (a.on) a.on(); };
-    im.onerror = () => { setTimeout(() => { delete art[k]; }, 10000); };      // offline for a moment: ask again later
-    im.src = '/loading/' + k + '.webp?v=2';
-    return a;
-  }
-  const seat = col => '<svg viewBox="0 0 40 44"><g style="stroke:var(--paper);fill:' + col + '" stroke-width="2" stroke-linejoin="round">'
-    + '<path d="M8 38.5 L20.5 34 L33 38.5" style="stroke:var(--paper)" stroke-width="3.4" stroke-linecap="round" fill="none"/><rect x="18.4" y="27" width="4.2" height="8"/>'
-    + '<path d="M5.5 4.5 Q5 2 7.5 2 L11 2.4 Q13.2 2.8 13 5 L12.2 22 L6.4 22 Z"/><rect x="6" y="20.5" width="28" height="7" rx="3.2"/>'
-    + '<path d="M14.5 15 H27.5 M26 15 V20.5" stroke-width="2.6" stroke-linecap="round" fill="none"/>'
-    + '<circle cx="8" cy="40" r="3.4"/><circle cx="33" cy="40" r="3.4"/></g></svg>';
-  // The build is one long blocking call, so nothing can report how far it has got.
-  // The lap is run from how long this machine took last time instead (for a first
-  // race, a guess from how long the game took to start): quick at first, slower
-  // towards the end, and never closed before the track is ready.
-  // Everything is handed to the browser up front as opacity and transform
-  // animations, which keep running while the main thread is busy.
-  const TIME_KEY = 'chairchase.loadtimes', K = 2.2, NEAR = .97;
-  let times = {}; try { times = JSON.parse(localStorage.getItem(TIME_KEY)) || {}; } catch (e) {}
-  let lap = null, shows = 0, gridWas = '';
-  function lapStart(key, pts, col) {
-    mapEl.textContent = ''; lap = null;
-    if (!pts) return;
-    const known = Object.values(times), T = times[key] || (known.length ? known.reduce((a, b) => a + b, 0) / known.length : Math.min(20000, Math.max(1500, boot * 3)));
-    const W = mapEl.clientWidth, H = mapEl.clientHeight, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 18;
-    const S = Math.min((W - pad * 2) / (x1 - x0), (H - pad * 2) / (y1 - y0));
-    const P = pts.map(p => [W / 2 + (p[0] - (x0 + x1) / 2) * S, H / 2 + (p[1] - (y0 + y1) / 2) * S]), n = P.length;
-    const d = 'M' + P.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z';
-    let h = '<svg class="ldLoop"><path d="' + d + '" stroke-width="13" style="stroke:rgba(var(--soot-rgb),.78)"/><path d="' + d + '" stroke-width="7" style="stroke:rgba(var(--paper-rgb),.3)"/></svg>';
-    for (let i = 0; i < n; i++) {
-      const a = P[i], b = P[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1];
-      h += '<i style="width:' + (Math.hypot(dx, dy) + 5).toFixed(1) + 'px;transform:translate(' + a[0].toFixed(1) + 'px,' + (a[1] - 3.5).toFixed(1) + 'px) rotate(' + Math.atan2(dy, dx).toFixed(3) + 'rad) translateX(-2.5px)"></i>';
-    }
-    mapEl.innerHTML = h + '<div class="ldSeat">' + seat(col) + '</div>';
-    const bits = [...mapEl.querySelectorAll('i')], chair = mapEl.querySelector('.ldSeat');
-    const when = p => -T / K * Math.log(1 - p * NEAR), end = when(1);
-    // The chair faces the way it is going. It turns round between two frames at the
-    // same moment, since a slow flip would leave it edge-on and out of sight.
-    let face = P[1][0] < P[0][0] ? -1 : 1;
-    const pose = [];
-    [...P, P[0]].forEach((p, i) => {
-      const put = () => pose.push({ at: i / n, transform: 'translate(' + p[0].toFixed(1) + 'px,' + p[1].toFixed(1) + 'px) scaleX(' + face + ')' });
-      put();
-      const dx = P[(i + 1) % n][0] - P[i % n][0];
-      if (i < n && Math.abs(dx) > 1.5 && dx * face < 0) { face = -face; put(); }
-    });
-    chair.style.transform = pose[0].transform;
-    lap = { t0: performance.now(), key, n, T, bits, chair, pose, run: bits.map((b, i) => b.animate([{ opacity: 0 }, { opacity: 1 }],
-      { delay: when((i + .5) / n), duration: 140, fill: 'both' })) };
-    if (!still) lap.roll = chair.animate(pose.map(k => ({ transform: k.transform, offset: Math.min(1, when(k.at) / end) })), { duration: end, fill: 'both' });
-  }
-  // The track is ready: close the lap in the moment the screen takes to fade.
-  function lapDone() {
-    if (!lap) return;
-    const L = lap, ms = performance.now() - L.t0; lap = null;
-    if (ms > 200) { times[L.key] = Math.round(ms); try { localStorage.setItem(TIME_KEY, JSON.stringify(times)); } catch (e) {} }
-    const at = Math.min(L.n - 1, Math.floor((1 - Math.exp(-K * ms / L.T)) / NEAR * L.n)), left = L.n - at;
-    for (let i = at; i < L.n; i++) { L.run[i].cancel(); L.bits[i].animate([{ opacity: 0 }, { opacity: 1 }], { delay: (i - at) / left * 240, duration: 60, fill: 'both' }); }
-    if (L.roll) { L.roll.cancel(); L.chair.animate({ transform: L.pose.filter(k => k.at >= at / L.n).map(k => k.transform) }, { duration: 280, fill: 'both' }); }
+    goneT = setTimeout(() => el.classList.add('gone'), 380);
   }
   step(.12);
   return {
@@ -1509,54 +1393,32 @@ const Loader = (() => {
     done() {
       if (!booting) return;
       booting = false; clearInterval(cycle);
-      boot = gotAll && performance.now() - gotAll;
       step(1);
       doneT = setTimeout(hide, 450);
     },
-    // A track is about to be built. key names its picture, pts is its outline as
-    // [x, y] pairs, chair your chair's colour, top and low the stand-in colours,
-    // kick a small line above the name when this is not simply the next race.
+    // A track is about to be built. kick is the small line above the name.
     show(o) {
       booting = false; clearInterval(cycle);
-      clearTimeout(goneT); clearTimeout(doneT); shows++;
+      clearTimeout(goneT); clearTimeout(doneT);
       el.classList.remove('fail', 'stuck');
       el.classList.add('race');
-      el.style.setProperty('--ldTop', o.top || ''); el.style.setProperty('--ldLow', o.low || '');
-      id('ldKick').textContent = o.kick || '';
-      id('ldTrack').textContent = o.name || '';
-      tipEl.textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
-      artEl.textContent = gridEl.textContent = ''; gridWas = '';
-      const mine = shows, a = fetchArt(o.key), put = late => { a.im.className = late ? 'late' : ''; artEl.replaceChildren(a.im); };
-      a.on = a.ready ? null : () => { if (mine === shows && !el.classList.contains('off')) put(true); };
-      if (a.ready) put(false);
-      const fresh = el.classList.contains('gone');
-      el.classList.remove('gone');
-      lapStart(o.key, o.pts, o.chair);
-      if (fresh) void el.offsetWidth;   // so the fade in actually runs
+      document.getElementById('ldKick').textContent = o.kick || 'Next stop';
+      document.getElementById('ldTrack').textContent = o.name || '';
+      document.getElementById('ldDesc').textContent = o.desc || '';
+      msg.classList.remove('swap');
+      msg.textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
+      if (el.classList.contains('gone')) {
+        el.classList.remove('gone');
+        void el.offsetWidth;            // so the fade in actually runs
+      }
       el.classList.remove('off');
-    },
-    fetchArt,
-    // Online: who is on the grid, [{ name, chair, in }]. A chair rolls up to the
-    // line when its owner's track has loaded.
-    grid(list) {
-      const was = list.map(p => p.name + p.chair + (p.in ? 1 : 0)).join('|');
-      if (was === gridWas) return;
-      gridWas = was;
-      while (gridEl.children.length > list.length) gridEl.lastChild.remove();
-      list.forEach((p, i) => {
-        let li = gridEl.children[i];
-        if (!li) { li = document.createElement('li'); li.append(document.createElement('div'), document.createElement('span')); li.firstChild.className = 'ldSeat'; gridEl.append(li); }
-        if (li.dataset.c !== p.chair) { li.dataset.c = p.chair; li.firstChild.innerHTML = seat(p.chair); }
-        li.lastChild.textContent = p.name;
-        li.classList.toggle('in', !!p.in);
-      });
     },
     // Our track is built and somebody else's is not: say who, and after a while
     // offer a way out, so nobody is trapped behind a machine that never finishes.
-    wait(text, stuck) { lapDone(); if (tipEl.textContent !== text) tipEl.textContent = text; el.classList.toggle('stuck', !!stuck); },
+    wait(text, stuck) { if (msg.textContent !== text) msg.textContent = text; el.classList.toggle('stuck', !!stuck); },
     // The track is built. Wait for the first frame of it to be drawn (that frame
     // compiles the shaders, the other slow part) and fade out over it.
-    after() { const mine = shows; requestAnimationFrame(() => requestAnimationFrame(() => { if (mine === shows) hide(); })); }
+    after() { requestAnimationFrame(() => requestAnimationFrame(hide)); }
   };
 })();
 </script>
@@ -10695,7 +10557,6 @@ function refreshMenu(dir) {
   const st = menuSteps[stepIdx];
   const key = st.keys[optIdx];
   st.set(key); savePicks();
-  fetchLoadingArt(st.keys === MAP_KEYS);
   const info = st.info(key);
   document.getElementById('menuTitleTxt').textContent = st.title;
   document.getElementById('menuName').textContent = info.name;
@@ -18198,25 +18059,8 @@ function makeRacer(chairKey, charCfg, isPlayer, gridSlot, charKey) {
 
 // The loading screen, showing the track that is about to be built.
 function showLoadVeil(kick) {
-  const m = MAPS[selMap], L = LIGHTING[selMap];
-  Loader.show({ kick, key: selMap, name: m.name, pts: trackOutline(selMap), chair: chairInk(selChair),
-    top: hexInk(_mixHex(L.sky, PAL.soot, 0.55)), low: hexInk(_mixHex(m.road, PAL.soot, 0.75)) });
-}
-const hexInk = h => '#' + h.toString(16).padStart(6, '0');
-const chairInk = k => hexInk((CHAIRS[k] || CHAIRS.gaming).color);
-// A track's shape in 105 even steps, for the loading screen.
-const _outlines = {};
-function trackOutline(key) {
-  return _outlines[key] || (_outlines[key] = buildWaypoints(MAPS[key].path).filter((_, i) => i % 4 === 0).map(p => [p.x, p.z]));
-}
-// The loading picture for the track now chosen, fetched while you are still in the
-// menus. Its neighbours follow, since browsing goes one track at a time.
-function fetchLoadingArt(near) {
-  const a = Loader.fetchArt(selMap);
-  if (!near || (navigator.connection && navigator.connection.saveData)) return;
-  const i = MAP_KEYS.indexOf(selMap), n = MAP_KEYS.length;
-  const more = () => { Loader.fetchArt(MAP_KEYS[(i + 1) % n]); Loader.fetchArt(MAP_KEYS[(i + n - 1) % n]); };
-  if (a.ready) more(); else a.im.addEventListener('load', more, { once: true });
+  const m = MAPS[selMap] || {};
+  Loader.show({ kick, name: m.name, desc: m.desc });
 }
 
 // Warm-up, run while the loading screen is still up. The browser prepares a
@@ -18305,7 +18149,7 @@ function startRace() {
   startPending = true;
   running = false;                   // freeze the old race during the gap, or
                                      // restarting would let it run on two frames
-  showLoadVeil();
+  showLoadVeil('Next stop');
   requestAnimationFrame(() => requestAnimationFrame(() => {
     // Leaving for the title during the gap clears the flag, and the build is
     // abandoned rather than dropping you into a race you already backed out of.
@@ -24537,7 +24381,6 @@ document.getElementById('lobbyAiBtn').onclick = () => {
   renderLobby();
 };
 function renderLobby() {
-  fetchLoadingArt();
   document.getElementById('lobbyCode').textContent = Net.code || '----';
   document.getElementById('lobbyLink').textContent = Net.code ? roomLink(Net.code) : '';
 
@@ -24715,12 +24558,6 @@ function buildFreeDriveNow() {
 // ---------- networked races ----------
 // The same track and the same chairs as free drive, but with a start everyone
 // counts down to, laps that mean something, and a finish settled by the server.
-// Everyone on the grid as chairs on the loading screen, in grid order.
-function showLoadGrid(grid, loaded) {
-  const list = grid.map(id => id === Net.myId ? { id, name: 'You', chairKey: selChair } : Net.peers.find(p => p.id === id)).filter(Boolean);
-  Loader.grid(list.length < 2 ? [] : list.map(p => ({ name: p.name || 'a colleague', chair: chairInk(p.chairKey), in: loaded.has(p.id) })));
-}
-
 // Waiting on the loading screen for the rest of the grid. Once every person still
 // in the room has said when they were ready, the countdown starts half a second
 // after the last of them, on the room clock, so it runs at the same moment
@@ -24740,12 +24577,10 @@ function updateNetHold() {
     // A time from before this race was called is left over from the last one.
     const called = netRaceInfo ? netRaceInfo.at / 1000 - 7 : 0, waiting = [];
     let last = netReadyAt;
-    const loaded = new Set([Net.myId]);
     for (const q of others) {
       const r = racers.find(x => x.netId === q.id), t = r && r.readyAt;
-      if (!t || t < called) waiting.push(q.name || 'a colleague'); else { last = Math.max(last, t); loaded.add(q.id); }
+      if (!t || t < called) waiting.push(q.name || 'a colleague'); else last = Math.max(last, t);
     }
-    showLoadGrid(netGrid, loaded);
     if (!waiting.length) h.goAt = last + 0.5 + NET_COUNT;
     else Loader.wait('Waiting for ' + (waiting.length > 2 ? waiting.length + ' people' : waiting.join(' and ')) + ' to load…', now - h.since > NET_HOLD_OUT);
   }
@@ -24779,8 +24614,7 @@ function startNetRace(race) {
   if (mapKey) selMap = mapKey;
   startPending = true;
   running = false;
-  showLoadVeil();
-  showLoadGrid(Array.isArray(race.grid) ? race.grid : [], new Set());
+  showLoadVeil('Next stop');
   afterPaint(() => {
     if (!startPending) { Loader.hide(); return; }
     try { buildNetRaceNow(race); } finally {
@@ -25230,7 +25064,7 @@ addEventListener('hashchange', () => {
 // A shared link goes straight to its room; everything else starts at the title.
 if (!joinFromHash()) showTitle();
 // Off with the loading screen once the first frame of the title has been drawn.
-requestAnimationFrame(() => requestAnimationFrame(() => { Loader.done(); fetchLoadingArt(); }));
+requestAnimationFrame(() => requestAnimationFrame(() => Loader.done()));
 </script>
 
 <!-- Cloudflare Web Analytics. Loads after the game script, is cookieless, and

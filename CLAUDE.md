@@ -10,6 +10,3 @@ A new world prop goes into `STYLED_PROPS` in `index.html` (it is then bevelled,
 thickened and snapped to the palette automatically) and into `PROPS` in
 `tools/style-check.js`. Take colours from `PAL`, and run `node tools/style-check.js`
 before opening the PR. UI colours are `var(--name)` from `UI_TOKENS` (see STYLE.md, "The interface").
-
-After changing how a map, chair or character looks, retake the loading screen pictures with
-`node tools/loading-pictures.js` (see STYLE.md, "The loading screen before a race").
