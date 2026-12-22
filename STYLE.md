@@ -108,12 +108,12 @@ must be added to `PROPS` in the script. The interface has no baseline: any raw
 colour, off-token corner or shadow edge, square icon end, stale palette copy or
 non-AI teal in the UI fails.
 
-## Rooms (the Open Office, The Startup, the Warehouse, Headquarters and Level -3)
+## Rooms (the Open Office, The Startup, the Warehouse, Headquarters, Level -3 and the AI Data Centre)
 
 These maps are one floor of a building, not a hall. `BUILDINGS` in `index.html` holds
 each floor's areas (`plan`) and the openings between them (`doors`). `buildRooms`
-furnishes the office, `buildLoft` the Startup, `buildShed` the Warehouse, `buildCampus` Headquarters
-and `buildDeck` the car park.
+furnishes the office, `buildLoft` the Startup, `buildShed` the Warehouse, `buildCampus` Headquarters,
+`buildDeck` the car park and `buildData` the data centre.
 
 - Each area has its own floor, ceiling height, wall colour and one thing it is known
   for (the living wall, the stage, the parcel aisles), all from the same materials.
@@ -184,3 +184,22 @@ the last office's furniture, the people who came with it, and the water at the b
 - Light is warm tubes over the lane, and it gets darker going down. `deckMood` brings the
   daylight in as you climb, so the street is the one bright, open place on the lap.
 - The jokes are painted on the walls or on a parking bay's sign.
+
+The AI Data Centre is dark, and that is what makes it look expensive. It has hundreds of
+machines in it, so the lighting has to be held back.
+
+- One lighting idea per room, and nothing else in there glows: a line of tubes over the rack
+  halls, the video wall in the control room, daylight through the fans in the cooling hall,
+  green shades in the library, the eye in the core, slots under the racks in the hot aisle.
+  To add a light to a room, take one away.
+- Teal belongs to the AI: its eye, the plinth and the traces on the core's floor, and its face
+  on the control room wall. No coolant, screen or status light may use it. Everything
+  else that shines is a warm white. No coloured strips, no purple.
+- A rack (`makeGPURack`) gets one thin line, a dot per chassis and one busy bar. There are about
+  three hundred of them, so anything more turns into a fairground.
+- Ceilings and walls are darker than the floor, so the lane is the first thing you see.
+  `DC_MOOD` holds each room's general light and fog, and `coreTick` blends between them.
+- The AI talks on its own screen and with `Sound.aiVoice`, never in a pop-up. It speaks when you
+  come in and once more over the way out. New remarks go in `CORE_SAYS`: a test, the words, a mood.
+- An opening marked `'glass'` in `DATA_DOORS` is a window: you see through it and can't drive
+  through it. The track itself is the original one, so lap times stay comparable.
