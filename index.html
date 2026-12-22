@@ -1717,7 +1717,7 @@ const Loader = (() => {
      swapped for the room's seeded stream, how many objects three happened to
      create (which depends on what this tab had already cached) shifted the
      stream and two players in the same room got different offices. -->
-<script src="/vendor/three.r128.min.js?v=uuid-rng" onload="Loader.step(.55)" onerror="Loader.fail()"></script>
+<script src="/vendor/three.r128.min.js?v=lift" onload="Loader.step(.55)" onerror="Loader.fail()"></script>
 <script src="/vendor/tone.14.8.49.js" onload="Loader.step(.75)" onerror="Loader.fail()"></script>
 <script>
 const LOGO_URI='/logo.webp?v=2';
@@ -1816,7 +1816,7 @@ const Sound = (() => {
         for (const m of p.mel) if (m[0] === e) mel.triggerAttackRelease(m[1], '8n', time, hum(0.55, 0.12));
       }
     },
-    // Level -2: dub in the car park. G minor, half-time one-drop, a deep round
+    // Level -3: dub in the car park. G minor, half-time one-drop, a deep round
     // bass that bounces off the concrete, offbeat chord skanks with a long echo
     // tail, and a lonely melodica line answered by its own repeats.
     carpark: {
@@ -2524,8 +2524,9 @@ const Sound = (() => {
       const sw = Math.sin(Math.PI * Math.min(1, ambSwell));   // rises then falls
       const drift = 1 + Math.sin(Tone.now() * 0.21) * ambMap.drift * 0.5 + Math.sin(Tone.now() * 0.077 + 1) * ambMap.drift * 0.5;
       try {
-        amb.bedGain.gain.value = ambMap.lvl * ambScale * ambLvl * drift * (1 + sw * 1.8);
-        amb.bedFilt.frequency.value = ambMap.cut * (1 + sw * 1.2);
+        const wet = ROOMS && ROOMS.building.mood ? deckDay : 0;   // the rain at street level: the same air, opened up
+        amb.bedGain.gain.value = ambMap.lvl * ambScale * ambLvl * drift * (1 + sw * 1.8 + wet * 0.9);
+        amb.bedFilt.frequency.value = ambMap.cut * (1 + sw * 1.2 + wet * 13);
         const nk = on && near ? NEAR[near.kind] : null;
         if (nk && amb.nearKind !== near.kind) {
           amb.nearKind = near.kind;
@@ -2828,10 +2829,11 @@ const MAPS = {
       [145.6,-69.6], [152,-86.4], [146.4,-100], [129.6,-107.2],
       [105.6,-104.8], [82.4,-96.8]
     ] },
-  carpark: { surface:'deck', name:'Level -2', desc:'Permit required. Nobody has one.', theme:'carpark',
+  carpark: { surface:'deck', name:'Level -3', rooms:true, desc:'Three floors down, through the car wash, and out in the rain', theme:'carpark',
             floor:0x6e6a64, wall:0x7d7972, road:0x57534d,
             ceil:'#4a4541', lightTile:'#ffd092', sky:0x2a2c30, fog:0x2a2c30,
-            path:[[123,66],[110.5,66],[97.9,66],[85.4,66],[72.9,66],[60.3,66],[47.8,66],[35.3,66],[22.8,66],[10.2,66],[-2.3,66],[-14.8,66],[-27.4,66],[-39.9,66],[-52.4,66],[-65,66],[-77.5,66],[-89.9,65.4],[-100.6,59.6],[-106.4,48.9],[-105.8,36.7],[-98.7,26.8],[-87.5,22.1],[-75,22],[-62.5,22],[-50,22],[-37.5,22],[-25,22],[-12.5,22],[0,22],[12.5,22],[25,22],[37.5,22],[50,22],[62.5,22],[75,22],[87.5,21.9],[98.7,17.2],[105.8,7.3],[106.4,-4.9],[100.6,-15.6],[89.9,-21.4],[77.5,-22],[65,-22],[52.5,-22],[40,-22],[27.5,-22],[15,-22],[2.5,-22],[-10,-22],[-22.5,-22],[-35,-22],[-47.5,-22],[-60,-22],[-72.5,-22],[-85,-22],[-96.7,-25.4],[-104.8,-34.5],[-106.9,-46.5],[-102.2,-57.7],[-92.3,-64.8],[-80,-66],[-67.5,-66],[-55,-66],[-42.5,-66],[-30,-66],[-17.5,-66],[-5,-66],[7.5,-66],[20,-66],[32.5,-66],[45,-66],[57.5,-66],[70,-66],[82.5,-66],[95.1,-66],[107.8,-66],[120.5,-66],[132.5,-63.8],[141.6,-55.7],[145,-44],[145,-31.4],[145,-18.9],[145,-6.3],[145,6.3],[145,18.9],[145,31.4],[145,44],[141.6,55.7],[132.5,63.8]] },
+            // the bosses | down | the wash | bikes | down | the store | Accounts | pumps | round and up | the street | down (see DECK_PLAN)
+            path:[[120,-124],[96,-124],[70,-125],[46,-124],[20,-122],[-6,-122],[-32,-122],[-58,-122],[-84,-121],[-110,-120],[-136,-119],[-158,-116],[-174,-106],[-181,-90],[-180,-72],[-170,-57],[-152,-51],[-132,-55],[-112,-60],[-94,-52],[-89,-35],[-98,-19],[-116,-13],[-136,-17],[-156,-18],[-173,-9],[-180,8],[-180,28],[-180,50],[-178,72],[-168,89],[-150,96],[-132,89],[-127,75],[-122,58],[-113,46],[-101,42],[-90,49],[-83,63],[-77,78],[-68,89],[-56,94],[-40,94],[-22,88],[-2,82],[18,84],[38,91],[58,92],[80,92],[100,92],[118,92],[136,86],[147,71],[148,53],[139,38],[122,31],[102,30],[80,30],[60,30],[40,29],[24,22],[17,7],[22,-10],[37,-20],[56,-22],[80,-19],[104,-17],[128,-15],[145,-16],[158,-23],[165.5,-37],[167,-54],[167,-72],[166.5,-92],[161,-108],[148,-120],[134,-123.6]] },
   hq: { surface:'lino', name:'Headquarters', rooms:true, desc:'A lap of the ring, and straight through the park', theme:'hq',
             floor:0x728e52, wall:0xc6cdc8, road:0xa19a91, lane:'putty-6',
             ceil:'#dfeef7', lightTile:'#ffffff', sky:0x9ed2ef, fog:0xdcdcd4,
@@ -2895,11 +2897,14 @@ const LIGHTING = {
     outdoor: true
   },
   carpark: {
-    fog:[26, 98], fogCol:0x2a2727, sky:0x2a2727,
-    hemi:[0x989390, 0x100f10, 0.21], amb:[0xa9a7a7, 0.05],
-    sun:[0xc5bdba, 0.156], lamp:[0xffa74e, 1.49, 30], lampDiv:11,
-    fill:0xa9b2d0, ceilMul:0.93, pool:0.9,
-    grade:{ lift:[0.0096, 0.0064, 0.0076], gain:[1.032, 0.996, 0.951], vig:0.304, sat:1.04 }
+    // Underground, by tube light. `day` is what it all turns into at street level, where it
+    // is a wet grey morning: deckMood moves between the two as you come up the ramp.
+    fog:[34, 150], fogCol:0x2a2624, sky:0x2a2624,
+    hemi:[0xb0a69c, 0x2a2622, 0.4], amb:[0xc4bab0, 0.09],
+    sun:[0xd8c8b6, 0.2], lamp:[0xffb468, 0.9, 30], lampDiv:11,
+    day:{ fog:[70, 300], fogCol:0xb9b8b6, hemi:[0xe6e8ea, 0x8a837a, 0.92], amb:0.16, sun:[0xfff0dc, 0.36] },
+    fill:0xa9b2d0,
+    grade:{ lift:[0.0096, 0.0064, 0.0076], gain:[1.03, 0.996, 0.955], vig:0.27, sat:1.05 }
   },
   rooftop: {
     // Sunset on the roof: a low amber sun, a peach haze over the city and a
@@ -3508,7 +3513,7 @@ function styleProp(root) {
 // The props that styleProp runs on: every world prop. Wrapping the builders here
 // (function declarations are hoisted, so this runs before anything is built)
 // means callers need no change and a new prop only needs adding to this list.
-const STYLED_PROPS = ['makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeSolarPanel', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBoomGate', 'makeBankerBoxes', 'makeEvictedDesk', 'makeCityTower', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
+const STYLED_PROPS = ['makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeTownFront', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeSolarPanel', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeCityTower', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
 for (const n of STYLED_PROPS) {
   const f = window[n];
   window[n] = function () { return styleProp(f.apply(this, arguments)); };
@@ -3587,7 +3592,6 @@ function lightPoolTexture() {
 // Shared clock for ambient animation that lives in shaders (motes, sway, screens),
 // so none of it needs per-object work on the CPU. Advanced in animate().
 const ambientTime = { value: 0 };
-let flickerLight = null;
 // Dust in the lamplight, or pollen outdoors. One Points draw. The vertex shader wraps
 // every mote into a 60-unit box around the camera, so the field follows you round
 // the lap without ever being rebuilt or popping.
@@ -6615,8 +6619,8 @@ function copilotPoolMat() {
   if (copilotPoolMat.m) return copilotPoolMat.m;
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: ambientTime, uCol: { value: new THREE.Color(0x5ce8f2) } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    uniforms: { uTime: ambientTime, uLift: { value: LIFT }, uCol: { value: new THREE.Color(0x5ce8f2) } },
+    vertexShader: LIFT_GLSL + 'varying vec2 vUv; void main(){ vUv = uv; vec3 transformed = position;\n#include <project_vertex>\n}',
     fragmentShader: `uniform float uTime; uniform vec3 uCol; varying vec2 vUv;
       void main(){ float d = length(vUv - 0.5) * 2.0;
         float a = smoothstep(1.0, 0.15, d) * 0.55 + smoothstep(0.62, 0.5, d) * smoothstep(0.38, 0.5, d) * 0.5;
@@ -7241,12 +7245,13 @@ function makeBatcher() {
     flush(target) {
       const v = new THREE.Vector3();
       for (const [id, c] of chunks) {
-        const box = new THREE.Box3(); const made = [];
+        const box = new THREE.Box3(); const made = []; let g0 = 1e9, g1 = -1e9;
         for (const b of c.values()) {
           const im = new THREE.InstancedMesh(b.geo, b.mat, b.mats.length);
           for (let i = 0; i < b.mats.length; i++) {
             im.setMatrixAt(i, b.mats[i]);
             box.expandByPoint(v.setFromMatrixPosition(b.mats[i]));
+            const gy = groundAt(v.x, v.z); g0 = Math.min(g0, gy); g1 = Math.max(g1, gy);
           }
           im.instanceMatrix.needsUpdate = true;
           applyTints(im, b.cols);
@@ -7258,8 +7263,8 @@ function makeBatcher() {
           // pad by the tallest thing we batch so a chunk is never culled while a
           // prop's upper half is still on screen
           batchChunks.push({
-            id, center: box.getCenter(new THREE.Vector3()),
-            radius: box.getSize(v).length() / 2 + (c.reach || 8),
+            id, center: box.getCenter(new THREE.Vector3()), gy: (g0 + g1) / 2,
+            radius: box.getSize(v).length() / 2 + (g1 - g0) / 2 + (c.reach || 8),
             meshes: made
           });
         }
@@ -7315,7 +7320,7 @@ function cullCrowdChunks() {
   _bFrustum.setFromProjectionMatrix(_bProj);
   for (let i = 0; i < crowdChunks.length; i++) {
     const ch = crowdChunks[i];
-    _bSphere.set(ch.center, ch.radius);
+    _bSphere.set(ch.center, ch.radius); if (LIFT.y) _bSphere.center.y += ch.gy - LIFT.x;
     ch.visible = _bFrustum.intersectsSphere(_bSphere) && !(ROOMS && roomHides(ch));
     for (let k = 0; k < ch.meshes.length; k++) ch.meshes[k].visible = ch.visible && !(ch.far && ch.meshes[k].userData.tiny);
     if (ROOMS && ch.visible) { roomCast(ch); chunkDetail(ch); }
@@ -7339,7 +7344,7 @@ function cullBatches(cam) {
   _bFrustum.setFromProjectionMatrix(_bProj);
   for (let i = 0; i < batchChunks.length; i++) {
     const ch = batchChunks[i];
-    _bSphere.set(ch.center, ch.radius);
+    _bSphere.set(ch.center, ch.radius); if (LIFT.y) _bSphere.center.y += ch.gy - LIFT.x;
     const vis = _bFrustum.intersectsSphere(_bSphere) && !(ROOMS && roomHides(ch));
     for (let k = 0; k < ch.meshes.length; k++) ch.meshes[k].visible = vis && !(ch.far && ch.meshes[k].userData.tiny);
     if (ROOMS && vis) {
@@ -8773,10 +8778,10 @@ function mapDiorama(key) {
     const cr = makeCRAC(); cr.scale.setScalar(0.32); cr.position.set(1.6, 0, 0.2); cr.rotation.y = -0.6; g.add(cr);
     const b = makeBankerBoxes(); b.scale.setScalar(0.6); b.position.set(-0.3, 0, 1.3); g.add(b);
   } else if (key === 'carpark') {
-    const car = makeParkedCar(0x2f4a6a); car.scale.setScalar(0.6); car.position.set(1.0, 0, -0.3); car.rotation.y = 0.55; g.add(car);
-    const pil = makePillar(); pil.scale.set(0.5, 0.4, 0.5); pil.position.set(-1.5, 0, 0.1); g.add(pil);
-    const cone = makeCone(); cone.position.set(0.1, 0, 1.4); g.add(cone);
-    const box = makeBankerBoxes(); box.scale.setScalar(0.8); box.position.set(-0.6, 0, 1.5); g.add(box);
+    // The CEO's other car, on its way through the wash.
+    const car = makeParkedCar(PAL.denim); car.scale.setScalar(0.6); car.position.set(1.0, 0, -0.3); car.rotation.y = 0.55; g.add(car);
+    for (const [x, z] of [[-1.4, 0.2], [-0.2, -2.2]]) { const b = makeWashBrush(2.4); b.scale.setScalar(0.36); b.traverse(o => { if (o.userData.tint) o.material = lam(o.userData.tint.color); }); b.position.set(x, 0, z); g.add(b); }
+    const suds = makeFoam(1); suds.scale.setScalar(0.5); suds.position.set(-0.3, 0, 1.5); g.add(suds);
   } else {
     const c1 = makeCrate(1.7); c1.position.set(-1.2, 0, 0.3); g.add(c1);
     const c2 = makeCrate(1.1); c2.position.set(-1.0, 1.7, 0.3); g.add(c2);
@@ -9384,7 +9389,7 @@ function makeDeliveryBot() {
   g.userData.radius = 0.8; return g;
 }
 
-// ---------- Level -2: car park props ----------
+// ---------- the car park: cars and what goes with them ----------
 // A hatchback rather than two stacked boxes: bevelled body, glasshouse that
 // steps in from the shoulders, wheels sunk into the sills with hubcaps,
 // bumpers, lights, mirrors and a plate.
@@ -9443,17 +9448,6 @@ function makeTicketMachine() {
   g.userData.radius = 0.6;
   return g;
 }
-function makeBoomGate() {
-  const g = new THREE.Group();
-  const post = new THREE.Mesh(BoxG(0.42, 1.6, 0.42), lam(0xcfa524)); post.position.y = 0.8; g.add(post);
-  // Permanently raised. A gate that cycled would just be the sliding door again.
-  const arm = new THREE.Mesh(BoxG(0.16, 4.6, 0.16), lam(0xe6e2d6)); arm.position.set(0, 3.2, 0); arm.rotation.z = 0.1; g.add(arm);
-  for (let i = 0; i < 4; i++) {
-    const st = new THREE.Mesh(BoxG(0.18, 0.5, 0.18), lam(0xb33a2c));
-    st.position.set(-0.1 * i, 1.9 + i * 1.06, 0); g.add(st);
-  }
-  g.userData.radius = 0.6; return g;
-}
 function makeBankerBoxes() {
   const g = new THREE.Group();
   const n = 2 + Math.floor(Math.random() * 3);
@@ -9478,17 +9472,14 @@ function decorate(mapKey, batcher, CHUNK) {
   const officeProps = [makeBigPlant, makePlant, makeWaterCooler, makeFilingCabinet, makePrinter, makeWhiteboard,
     makeCoffeeMachine, makeVendingMachine, makePhotocopier, makeBreakSofa, makeCoatRack, makeRecycleBins,
     makeServerRack, makeStandingFan, makeStrayChair, makeFloorLamp];
-  const carparkProps = [makeCone, makeWheelStop, makeBankerBoxes, makeRecycleBins, makeTicketMachine,
-    makeCrate, makeVendingMachine, makeStandingFan];
   const rooftopProps = [makeTreePlanter, makeBench, makeBigPlant, makeSolarPanel, makeLoungers, makeBench];
   const serverProps = [makeServerRack, makeBankerBoxes, makeCrate, makeStandingFan, makeCrate, makeServerRack];
   const makers = mapKey === 'office' ? officeProps
-    : mapKey === 'carpark' ? carparkProps
     : mapKey === 'rooftop' ? rooftopProps : serverProps;
   let lampBudget = 2;
   // Deliberately the lightest scatter of any map: the campus is composed by hand,
   // so loose props would only make it look cluttered.
-  const count = mapKey === 'office' ? 76 : mapKey === 'carpark' ? 34
+  const count = mapKey === 'office' ? 76
     : mapKey === 'rooftop' ? 30 : mapKey === 'servers' ? 24 : 58;
   for (let k = 0; k < count; k++) {
     const i = Math.floor(Math.random() * WP_COUNT);
@@ -9558,88 +9549,6 @@ function placePickups() {
     pk.position.copy(waypoints[i]).setY(0);
     scene.add(pk);
     pickups.push({ mesh: pk, baseY: 0, phase: Math.random() * 6.28, active: true, respawn: 0 });
-  }
-}
-
-// ---------- Level -2: handcrafted underground ----------
-function themeCarpark(batcher, CHUNK) {
-  const WP = WP_COUNT, at = f => Math.round(f * WP) % WP;
-  // Everything static goes through the batcher, exactly like the partition walls:
-  // the mesh becomes part of an instanced chunk and collision keeps only a point.
-  const put = (obj, i, side, off, faceTrack, collide) => {
-    const n = wpNormal(i);
-    obj.position.copy(waypoints[i]).addScaledVector(n, side * off);
-    obj.rotation.y = faceTrack ? Math.atan2(-n.x * side, -n.z * side) : Math.atan2(n.x * side, n.z * side);
-    batcher.add(obj, 'cp' + Math.floor(i / CHUNK));
-    if (collide) obstacles.push({ position: obj.position.clone(), userData: collide });
-    contactSpots.push({ x: obj.position.x, z: obj.position.z, r: Math.max(1.3, (obj.userData.radius || 1) * 1.45) });
-    return obj;
-  };
-
-  // Structural pillars line every aisle. Clip one and you spin.
-  for (let i = 3; i < WP; i += 9) {
-    if (turnAt(i, 3) > 0.26) continue;                       // keep the hairpins clear
-    for (const side of [-1, 1]) put(makePillar(), i, side, TRACK_HALF + 2.7, false, { radius: 1.15, crash: true });
-  }
-
-  // Cars nose-in to the bays behind the pillars, with gaps because it is late.
-  const cols = [0x8a8f96, 0x2f4a6a, 0x74302f, 0x2f5a3f, 0xd6d2c8, 0x35353d, 0x6a5a38];
-  for (let i = 1; i < WP; i += 5) {
-    if (turnAt(i, 3) > 0.3) continue;
-    for (const side of [-1, 1]) {
-      if (Math.random() < 0.38) continue;
-      // Bays sit clear of the pillars: a 9-unit car nose-in runs from ~11 to ~20,
-      // and the midpoint between aisles is 22.
-      put(makeParkedCar(cols[Math.floor(Math.random() * cols.length)]), i, side, TRACK_HALF + 9.4, false);
-      // Collision guards the road-facing half of the car rather than its centre.
-      const cn = wpNormal(i);
-      obstacles.push({ position: waypoints[i].clone().addScaledVector(cn, side * (TRACK_HALF + 7.4)),
-                       userData: { radius: 3.8 } });
-      if (Math.random() < 0.5) put(makeWheelStop(), i, side, TRACK_HALF + 5.0, false);
-    }
-  }
-
-  // Oil slicks: the coffee-spill system, finally somewhere it belongs. Left as real
-  // meshes because they are transparent decals and there are only a handful.
-  for (const f of [0.13, 0.37, 0.62, 0.86]) {
-    const i = at(f), pos = waypoints[i];
-    slicks.push({ x: pos.x, z: pos.z, r: 3.4 });
-    const oil = new THREE.Mesh(CircleG(3.4, 20), new THREE.MeshBasicMaterial({ color: 0x16161a, transparent: true, opacity: 0.75 }));
-    oil.rotation.x = -Math.PI / 2; oil.position.set(pos.x, 0.05, pos.z); scene.add(oil);
-    const sheen = new THREE.Mesh(CircleG(3.4, 20), new THREE.MeshBasicMaterial({ color: 0x6a4f9a, transparent: true, opacity: 0.18 }));
-    sheen.rotation.x = -Math.PI / 2; sheen.position.set(pos.x, 0.06, pos.z); scene.add(sheen);
-    slickSheens.push(sheen);
-  }
-
-  // Speed bumps reuse the rooftop ramp launcher for a small hop.
-  for (const f of [0.28, 0.72]) {
-    const i = at(f), p = waypoints[i], d = wpDir(i);
-    jumpPads.push({ x: p.x, z: p.z, r: 3.2 });
-    const grp = new THREE.Group();
-    grp.position.set(p.x, 0, p.z); grp.rotation.y = Math.atan2(d.x, d.z);
-    const bump = new THREE.Mesh(BoxG(TRACK_HALF * 2, 0.32, 1.5), lam(0xd6a92a)); bump.position.y = 0.16; grp.add(bump);
-    for (const sx of [-3.6, 0, 3.6]) {
-      const st = new THREE.Mesh(BoxG(1.2, 0.34, 1.54), lam(0x2b2b2e)); st.position.set(sx, 0.16, 0); grp.add(st);
-    }
-    batcher.add(grp, 'cp' + Math.floor(i / CHUNK));
-  }
-
-  // The office refuses to stay upstairs.
-  put(makeBoomGate(), at(0.02), -1, TRACK_HALF + 3.4, true, { radius: 0.9 });
-  put(makeTicketMachine(), at(0.05), 1, TRACK_HALF + 3.2, true, { radius: 0.9 });
-  put(makeEvictedDesk(), at(0.20), 1, TRACK_HALF + 7.2, true, { radius: 1.8 });
-  put(makeBankerBoxes(), at(0.33), -1, TRACK_HALF + 5.0, true, { radius: 1.1 });
-  put(makeBankerBoxes(), at(0.35), -1, TRACK_HALF + 6.5, true, { radius: 1.1 });
-  put(makeVendingMachine(), at(0.55), 1, TRACK_HALF + 4.0, true, { radius: 1.2 });
-  put(makeBankerBoxes(), at(0.68), 1, TRACK_HALF + 5.2, true, { radius: 1.1 });
-  put(makeEvictedDesk(), at(0.80), -1, TRACK_HALF + 7.2, true, { radius: 1.8 });
-  put(makeRecycleBins(), at(0.90), 1, TRACK_HALF + 4.4, true, { radius: 1.2 });
-
-  // The reserved bay, coned off, now functionally a chicane.
-  const ci = at(0.47);
-  for (let k = 0; k < 5; k++) {
-    const wi = (ci + k) % WP;
-    put(makeCone(), wi, (k % 2 ? 1 : -1), TRACK_HALF - 2.1, false, { radius: 0.5, soft: true });
   }
 }
 
@@ -10967,13 +10876,15 @@ function aiSteerAround(r, t) {
 
 // Which trap, if any, a rival is steering for. Decided once per trap per lap,
 // and only worth it with somebody close behind to catch.
+// In a building the trap may be round a corner. Steering for it through the wall wedges them.
+const trapInSight = (r, tp) => !ROOMS || !ROOMS.walls.some(w => wallBetween(w, r.pos, tp.trig, 1.2));
 function aiTrapTarget(r) {
   const ai = r.ai;
   if (!ai.trapSeen) { ai.trapSeen = {}; ai.trapAim = -1; }
   if (!traps.length) return null;
   if (ai.trapAim >= 0) {
     const tp = traps[ai.trapAim], ahead = (tp.i - r.nextWp + WP_COUNT) % WP_COUNT;
-    if (tp.armed && ahead > 1 && ahead < 24) return tp.trig;
+    if (tp.armed && ahead > 1 && ahead < 24) return trapInSight(r, tp) ? tp.trig : null;
     ai.trapAim = -1;
   }
   for (let k = 0; k < traps.length; k++) {
@@ -10986,7 +10897,7 @@ function aiTrapTarget(r) {
     ai.trapSeen[key] = true;
     let chaser = false;
     for (const o of racers) if (o !== r && !o.finished && r.progress - o.progress > 2 && r.progress - o.progress < 30) { chaser = true; break; }
-    if (chaser && Math.random() < 0.55) { ai.trapAim = k; return tp.trig; }
+    if (chaser && Math.random() < 0.55) { ai.trapAim = k; return trapInSight(r, tp) ? tp.trig : null; }
   }
   return null;
 }
@@ -11655,12 +11566,36 @@ function campusSeen(cam) {
   for (const k in ROOMS.loose) { const v = _seen.has(k); for (const m of ROOMS.loose[k]) m.visible = v; }
   return _seen;
 }
+// The car park goes down three floors and comes back up, on real ramps. In plan nothing
+// crosses, so a spot on the map has one height: DECK_LEVELS gives it, per area.
+const DECK_PLAN = {
+  boss: { x0: 18, x1: 190, z0: -150, z1: -96, h: 8.4, win: '' },
+  down1: { x0: -66, x1: 18, z0: -137, z1: -107, h: 8, win: '' },
+  wash: { x0: -200, x1: -66, z0: -150, z1: -84, h: 10, win: '' },
+  bikes: { x0: -200, x1: -66, z0: -84, z1: 16, h: 7.8, win: '' },
+  down2: { x0: -196, x1: -164, z0: 16, z1: 72, h: 8, win: '' },
+  store: { x0: -200, x1: -50, z0: 22, z1: 130, h: 13, win: '', parts: [[-200, -50, 72, 130], [-150, -50, 22, 72]] },
+  lost: { x0: -50, x1: 50, z0: 64, z1: 128, h: 7.6, win: '' },
+  pump: { x0: 50, x1: 108, z0: 74, z1: 112, h: 7.4, win: '' },
+  spiral: { x0: 108, x1: 158, z0: 18, z1: 104, h: 8, win: '' },
+  up: { x0: 50, x1: 108, z0: 16, z1: 44, h: 8, win: '' },
+  street: { x0: -20, x1: 186, z0: -58, z1: 50, h: 60, win: '', parts: [[-20, 50, -58, 50], [50, 186, -42, 6]] },
+  down0: { x0: 151, x1: 182, z0: -96, z1: -42, h: 8, win: '' }
+};
+const DECK_DOORS = [
+  ['boss', 'down1', 'z', 18, -131.5, -112.5, 6.6], ['down1', 'wash', 'z', -66, -131, -112, 6.6], ['wash', 'bikes', 'x', -84, -190, -171, 6.6],
+  ['bikes', 'down2', 'x', 16, -189.5, -170.5, 6.6], ['down2', 'store', 'x', 72, -188, -166, 6.6], ['store', 'lost', 'z', -50, 81, 105, 6.6],
+  ['lost', 'pump', 'z', 50, 82.5, 101.5, 6.4], ['pump', 'spiral', 'z', 108, 84, 101.5, 6.4], ['spiral', 'up', 'z', 108, 20.5, 38.4, 6.6],
+  ['up', 'street', 'z', 50, 19.5, 39, 6.8], ['street', 'down0', 'x', -42, 155.5, 178, 6.8], ['down0', 'boss', 'x', -96, 155.5, 176.5, 6.6]
+];
+const SPIRAL = { cx: 116, cz: 61, r: 31, in: 22.5, out: 41 };
 // `open` are the big desk floors, `plain` the areas whose bends carry no arrows, and
 // `city` where the windows are on each side and which way they look.
 const BUILDINGS = {
   office: { plan: OFFICE_PLAN, doors: OFFICE_DOORS, open: { desk: 1, sales: 1 }, plain: ['rec', 'cor', 'kit'], city: [['S', -20, -131, 0], ['W', -262, -40, Math.PI / 2], ['N', -20, 124, Math.PI], ['E', 236, -30, -Math.PI / 2]] },
   warehouse: { plan: SHED_PLAN, doors: SHED_DOORS, open: { dock: 1, bay: 1, belt: 1, ret: 1 }, plain: [], city: [], clearDoors: true, nearFirst: true, furnish: buildShed },
   hq: { plan: CAMPUS_PLAN, doors: [], open: { park: 1, front: 1, desks: 1 }, plain: [], city: [], nearFirst: true, furnish: buildCampus, where: campusArea, cell: campusCell, seen: campusSeen },
+  carpark: { plan: DECK_PLAN, doors: DECK_DOORS, open: { boss: 1, bikes: 1, store: 1, lost: 1, street: 1 }, plain: [], city: [], clearDoors: true, nearFirst: true, furnish: buildDeck, lift: true, mood: deckMood },
   startup: { plan: LOFT_PLAN, doors: LOFT_DOORS, open: { eng: 1, loop: 1 }, plain: [], night: true, furnish: buildLoft, city: [['S', 5, -126, 0], ['W', -170, 0, Math.PI / 2], ['E', 180, -30, -Math.PI / 2]] }
 };
 // The building being raced in. Set by enterBuilding, before anything asks which room it is in.
@@ -11678,20 +11613,81 @@ function areaAt(x, z) {
   for (const k in AREAS) for (const a of PLAN[k].parts || [AREAS[k]]) { const d = Math.hypot(Math.max(a[0] - x, 0, x - a[1]), Math.max(a[2] - z, 0, z - a[3])); if (d < bd) { bd = d; best = k; } }
   return best;
 }
+// ---- real slopes ----
+// Everything in the game is worked out on a flat floor: driving, collisions, traps, the
+// crowd, the online frames. A building with `lift` stays that way, and the picture is what
+// gets the hills: every vertex is raised by the height of the ground under it, measured
+// from the ground under the player, so the camera and the sun can stay where they are.
+// [area, height at one end, height at the other, the way it runs, from, to]; 'r' winds
+// round the middle of SPIRAL. Anywhere not listed is street level, 0.
+const DECK_LEVELS = [
+  ['boss', -8], ['down1', -8, -16, 'x', 7, -46], ['wash', -16], ['bikes', -16], ['down2', -16, -24, 'z', 20, 67], ['store', -24], ['lost', -24],
+  ['pump', -24], ['spiral', -24, -8, 'r'], ['up', -8, 0, 'x', 104, 54], ['down0', 0, -8, 'z', -47, -92]
+];
+const RAMP_EASE = 0.24;      // the share of a ramp, at each end, that bends into it
+const LIFT = { x: 0, y: 0 }; // x: the ground under the player. y: 1 while the race is being drawn.
+function rampAt(t) {
+  const e = RAMP_EASE; t = Math.max(0, Math.min(1, t));
+  return t < e ? t * t / (2 * e * (1 - e)) : t > 1 - e ? 1 - (1 - t) * (1 - t) / (2 * e * (1 - e)) : (t - e / 2) / (1 - e);
+}
+function levelOf(L, x, z) {
+  if (!L) return 0; if (!L[3]) return L[1];
+  const t = L[3] === 'r' ? 0.5 - Math.atan2(z - SPIRAL.cz, Math.max(x - SPIRAL.cx, 0.001)) / Math.PI : ((L[3] === 'x' ? x : z) - L[4]) / (L[5] - L[4]);
+  return L[1] + (L[2] - L[1]) * rampAt(t);
+}
+const _levelBox = L => (DECK_PLAN[L[0]].parts || [[DECK_PLAN[L[0]].x0, DECK_PLAN[L[0]].x1, DECK_PLAN[L[0]].z0, DECK_PLAN[L[0]].z1]]);
+const levelRow = (x, z) => ROOMS && ROOMS.building.lift ? DECK_LEVELS.find(L => _levelBox(L).some(b => x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3])) : null;
+const groundAt = (x, z) => levelOf(levelRow(x, z), x, z);
+// How steeply the ground climbs in the direction (dx, dz). Measured on the area you are
+// in, so the floor on the far side of a wall never counts.
+function slopeAt(x, z, dx, dz) {
+  const L = levelRow(x, z); if (!L || !L[3]) return 0;
+  return (levelOf(L, x + dx * 1.2, z + dz * 1.2) - levelOf(L, x - dx * 1.2, z - dz * 1.2)) / 2.4;
+}
+function liftOn(p) { LIFT.y = ROOMS && ROOMS.building.lift ? 1 : 0; LIFT.x = LIFT.y ? groundAt(p.x, p.z) : 0; }
+function liftOff() { LIFT.y = 0; }
+// The same table again, for the graphics card.
+const LIFT_GLSL = (() => {
+  const f = v => v.toFixed(2), P = 'p.x >= %0 && p.x <= %1 && p.y >= %2 && p.y <= %3', row = L => {
+    const ramp = !L[3] ? f(L[1]) : `${f(L[1])} + ${f(L[2] - L[1])} * rampAt(${L[3] === 'r' ? `0.5 - atan(p.y - ${f(SPIRAL.cz)}, max(p.x - ${f(SPIRAL.cx)}, 0.001)) / 3.14159265` : `(p.${L[3] === 'x' ? 'x' : 'y'} - ${f(L[4])}) / ${f(L[5] - L[4])}`})`;
+    return _levelBox(L).map(b => `if (${P.replace(/%(\d)/g, (_, i) => f(b[i]))}) return ${ramp};`).join('\n');
+  }, e = RAMP_EASE, k = f(1 / (2 * e * (1 - e)));
+  return `uniform vec2 uLift;
+float rampAt(float t) { t = clamp(t, 0.0, 1.0); return t < ${f(e)} ? t * t * ${(1 / (2 * e * (1 - e))).toFixed(5)} : t > ${f(1 - e)} ? 1.0 - (1.0 - t) * (1.0 - t) * ${(1 / (2 * e * (1 - e))).toFixed(5)} : (t - ${f(e / 2)}) * ${(1 / (1 - e)).toFixed(5)}; }
+float groundAt(vec2 p) {
+${DECK_LEVELS.map(row).join('\n')}
+return 0.0; }
+`;
+})();
+{
+  const C = THREE.ShaderChunk, S = THREE.ShaderLib;
+  for (const k in S) if (S[k].uniforms) S[k].uniforms.uLift = { value: LIFT };   // one plain object, so every material reads the same numbers
+  C.clipping_planes_pars_vertex = LIFT_GLSL + C.clipping_planes_pars_vertex;
+  C.project_vertex = C.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', `float liftY = 0.0;
+if (uLift.y > 0.5) liftY = groundAt((modelMatrix * mvPosition).xz) - uLift.x;
+mvPosition = modelViewMatrix * mvPosition; mvPosition.xyz += viewMatrix[1].xyz * liftY;`);
+  C.shadowmap_vertex = '#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS + NUM_SPOT_LIGHT_SHADOWS + NUM_POINT_LIGHT_SHADOWS > 0\nworldPosition.y += liftY;\n#endif\n' + C.shadowmap_vertex;
+  S.sprite.vertexShader = S.sprite.vertexShader.replace('vec4 mvPosition = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );', `$&
+if (uLift.y > 0.5) mvPosition.xyz += viewMatrix[1].xyz * (groundAt(modelMatrix[3].xz) - uLift.x);`);
+  // Three's own culling has to look where the thing will be drawn.
+  const F = THREE.Frustum.prototype, ball = new THREE.Sphere(), raise = () => { if (LIFT.y) { ball.center.y += groundAt(ball.center.x, ball.center.z) - LIFT.x; if (ball.radius > 5) ball.radius += 5; } };
+  F.intersectsObject = function (o) { const g = o.geometry; if (g.boundingSphere === null) g.computeBoundingSphere(); ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); raise(); return this.intersectsSphere(ball); };
+  F.intersectsSprite = function (o) { ball.center.set(0, 0, 0); ball.radius = 0.7071067811865476; ball.applyMatrix4(o.matrixWorld); raise(); return this.intersectsSphere(ball); };
+}
 const _v3a = new THREE.Vector3();
 const wpArea = i => { const w = waypoints[((i % WP_COUNT) + WP_COUNT) % WP_COUNT]; return areaAt(w.x, w.z); };
 const wpFirst = k => { for (let i = 1; i < WP_COUNT; i++) if (wpArea(i) === k && wpArea(i - 1) !== k) return i; return 0; };
 
-// The campus is round, so its walls are arcs about the middle of the map: from r0 to r1,
-// `ah` either side of the angle `am`. x0 to z1 is the box round one, for a quick no.
-function arcWall(r0, r1, a0, a1, low) {
-  const w = { arc: true, r0, r1, am: (a0 + a1) / 2, ah: (a1 - a0) / 2, low: !!low, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }, n = Math.max(2, Math.ceil((a1 - a0) / 0.03));
-  for (let k = 0; k <= n; k++) for (const r of [r0, r1]) { const a = a0 + (a1 - a0) * k / n, x = Math.cos(a) * r, z = Math.sin(a) * r; w.x0 = Math.min(w.x0, x); w.x1 = Math.max(w.x1, x); w.z0 = Math.min(w.z0, z); w.z1 = Math.max(w.z1, z); }
+// The campus is round, so its walls are arcs about the middle of the map (or about cx, cz):
+// from r0 to r1, `ah` either side of the angle `am`. x0 to z1 is the box round one, for a quick no.
+function arcWall(r0, r1, a0, a1, low, cx = 0, cz = 0) {
+  const w = { arc: true, cx, cz, r0, r1, am: (a0 + a1) / 2, ah: (a1 - a0) / 2, low: !!low, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }, n = Math.max(2, Math.ceil((a1 - a0) / 0.03));
+  for (let k = 0; k <= n; k++) for (const r of [r0, r1]) { const a = a0 + (a1 - a0) * k / n, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; w.x0 = Math.min(w.x0, x); w.x1 = Math.max(w.x1, x); w.z0 = Math.min(w.z0, z); w.z1 = Math.max(w.z1, z); }
   return w;
 }
 function arcSpot(w, x, z) {   // the nearest point of the wall
-  const a = w.am + Math.max(-w.ah, Math.min(w.ah, normAngle(Math.atan2(z, x) - w.am))), r = Math.max(w.r0, Math.min(w.r1, Math.hypot(x, z)));
-  return [Math.cos(a) * r, Math.sin(a) * r];
+  const a = w.am + Math.max(-w.ah, Math.min(w.ah, normAngle(Math.atan2(z - w.cz, x - w.cx) - w.am))), r = Math.max(w.r0, Math.min(w.r1, Math.hypot(x - w.cx, z - w.cz)));
+  return [w.cx + Math.cos(a) * r, w.cz + Math.sin(a) * r];
 }
 const inWall = (w, x, z, pad) => x > w.x0 - pad && x < w.x1 + pad && z > w.z0 - pad && z < w.z1 + pad && (!w.arc || (([p, q]) => Math.hypot(x - p, z - q) < Math.max(pad, 0.01))(arcSpot(w, x, z)));
 // How far along the line from p to q (0 to 1) it first comes within `pad` of the wall; 2 if it never does.
@@ -11721,8 +11717,8 @@ function roomCollide(r, abil) {
     let nx = x - cx, nz = z - cz, d = Math.hypot(nx, nz);
     if (d >= R) continue;
     if (d < 1e-4 && w.arc) {   // centre is inside a curved wall: out through the nearer face
-      const q = Math.hypot(x, z), out = q > (w.r0 + w.r1) / 2 ? 1 : -1, to = out > 0 ? w.r1 + R : w.r0 - R;
-      nx = x / q * out; nz = z / q * out; r.pos.x = x / q * to; r.pos.z = z / q * to;
+      const ux = x - w.cx, uz = z - w.cz, q = Math.hypot(ux, uz), out = q > (w.r0 + w.r1) / 2 ? 1 : -1, to = out > 0 ? w.r1 + R : w.r0 - R;
+      nx = ux / q * out; nz = uz / q * out; r.pos.x = w.cx + ux / q * to; r.pos.z = w.cz + uz / q * to;
     } else if (d < 1e-4) {          // centre is inside: leave by the nearest side
       const s = [[x - w.x0, -1, 0], [w.x1 - x, 1, 0], [z - w.z0, 0, -1], [w.z1 - z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
       nx = s[1]; nz = s[2]; r.pos.x += nx * (s[0] + R); r.pos.z += nz * (s[0] + R);
@@ -11754,9 +11750,12 @@ function roomWayBack(r, dt) {
   if ((ai.wayLook = (ai.wayLook || 0) - dt) <= 0) {
     ai.wayLook = 0.4; ai.wayTo = null; let bd = 1e9;
     const on = waypoints[(r.nextWp + ai.look) % WP_COUNT]; if (!ROOMS.walls.some(b => wallBetween(b, r.pos, on, 0.6))) return null;   // nothing in the way: carry on
-    for (let k = 1; k > -30; k--) {
-      const w = waypoints[(r.nextWp + k + WP_COUNT) % WP_COUNT], d = Math.hypot(w.x - r.pos.x, w.z - r.pos.z) - (k > -1 ? 6 : 0);
-      if (d < bd && d < 90 && !ROOMS.walls.some(b => wallBetween(b, r.pos, w, 1.2))) { bd = d; ai.wayTo = w; }
+    for (const pad of [1.2, 0.3]) {   // hard up against a wall, nothing is 1.2 clear of it
+      for (let k = 1; k > -30; k--) {
+        const w = waypoints[(r.nextWp + k + WP_COUNT) % WP_COUNT], d = Math.hypot(w.x - r.pos.x, w.z - r.pos.z) - (k > -1 ? 6 : 0);
+        if (d < bd && d < 90 && !ROOMS.walls.some(b => wallBetween(b, r.pos, w, pad))) { bd = d; ai.wayTo = w; }
+      }
+      if (ai.wayTo) break;
     }
   }
   return ai.wayTo;
@@ -11831,7 +11830,7 @@ function roomLights(p) {
   const L = ROOMS.lamps; if (!ROOMS.lights) return;
   for (const l of L) l.d = Math.hypot(l.x - p.x, l.z - p.z);
   L.sort((a, b) => a.d - b.d);
-  ROOMS.lights.forEach((pl, i) => { const l = L[i]; if (!l) { pl.intensity = 0; return; } pl.position.set(l.x, l.y, l.z); pl.distance = l.r; pl.intensity = l.k * Math.max(0, Math.min(1, ((L[ROOM_LIGHTS] ? Math.min(L[ROOM_LIGHTS].d, 100) : 100) - l.d) / 14)); });
+  ROOMS.lights.forEach((pl, i) => { const l = L[i]; if (!l) { pl.intensity = 0; return; } pl.position.set(l.x, l.y + (LIFT.y ? groundAt(l.x, l.z) - LIFT.x : 0), l.z); pl.color.setHex(l.c || 0xffcf98); pl.distance = l.r; pl.intensity = l.k * Math.max(0, Math.min(1, ((L[ROOM_LIGHTS] ? Math.min(L[ROOM_LIGHTS].d, 100) : 100) - l.d) / 14)); });
 }
 // Stretches with bare floor right across, where somebody can walk over the road.
 function findClearings() {
@@ -11903,6 +11902,45 @@ function cladPaint(recipe) {
     m.customProgramCacheKey = () => 'cladPaint'; return m;
   });
 }
+// Poured concrete with the level's colour painted round the bottom of it, in world space
+// like the brick: each floor of the car park has its own, so you can see how deep you are.
+function deckPaint(recipe) {
+  return _sharedMat('deckPaint' + recipe, () => {
+    const m = new THREE.MeshLambertMaterial({ color: 0xffffff, map: _roomTex('deckPour', 512, 512, (g, n, _, R) => {
+      _paintField(g, n, n, palStep('stone-4'), _fbm(256, [[3, 1], [9, 0.7], [30, 0.3]], 'deckPour'), 256, 0.12);
+      for (let k = 0; k < 26; k++) { const x = R() * n, w = 3 + R() * 16, l = g.createLinearGradient(0, 0, 0, n * (0.3 + R() * 0.6)); l.addColorStop(0, 'rgba(70,60,52,0.16)'); l.addColorStop(1, 'rgba(70,60,52,0)'); g.fillStyle = l; g.fillRect(x, 0, w, n); }
+      g.fillStyle = 'rgba(60,52,46,0.4)'; for (const p of [0, n / 2]) { g.fillRect(p, 0, 3, n); g.fillRect(0, p, n, 3); }
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.beginPath(); g.arc((i + 0.5) * n / 4, (j + 0.5) * n / 4, 5, 0, 7); g.fill(); }
+    }) });
+    const band = new THREE.Color(palStep(recipe));
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uBand = { value: band };
+      sh.vertexShader = 'varying float vDeckY;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        { vec4 dW = vec4(transformed, 1.0); vec3 dN = objectNormal;
+          #ifdef USE_INSTANCING
+            dW = instanceMatrix * dW; dN = mat3(instanceMatrix) * dN;
+          #endif
+          dW = modelMatrix * dW; dN = abs(mat3(modelMatrix) * dN);
+          vUv = (dN.x > dN.z ? dW.zy : dW.xy) / vec2(12.0, 8.0); vDeckY = dW.y; }`);
+      sh.fragmentShader = 'varying float vDeckY; uniform vec3 uBand;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { float lum = dot(diffuseColor.rgb, vec3(0.34)); float b = 1.0 - step(3.0, vDeckY), l = step(3.3, vDeckY) * (1.0 - step(3.62, vDeckY));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uBand * (0.55 + 0.75 * lum), max(b, l));
+          diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(0.0, 1.6, vDeckY)) * mix(1.0, 0.72, smoothstep(5.0, 9.0, vDeckY)); }`);
+    };
+    m.customProgramCacheKey = () => 'deckPaint'; return m;
+  });
+}
+// The underside of the floor above: ribs, and what has come through it.
+const deckCeil = () => _roomTex('deckCeil', 512, 512, (g, n, _, R) => {
+  _paintField(g, n, n, palStep('stone-24'), _fbm(256, [[4, 1], [14, 0.6]], 'deckCeil'), 256, 0.12);
+  for (let k = 0; k < 4; k++) { const x = k * 128, l = g.createLinearGradient(x, 0, x + 128, 0); l.addColorStop(0, 'rgba(255,248,236,0.16)'); l.addColorStop(0.24, 'rgba(255,248,236,0.12)'); l.addColorStop(0.26, 'rgba(30,26,24,0.42)'); l.addColorStop(1, 'rgba(30,26,24,0.16)'); g.fillStyle = l; g.fillRect(x, 0, 128, n); }
+  for (let k = 0; k < 5; k++) { const x = R() * n, y = R() * n, r = 14 + R() * 34, l = g.createRadialGradient(x, y, r * 0.3, x, y, r); l.addColorStop(0, 'rgba(110,78,48,0.2)'); l.addColorStop(0.86, 'rgba(110,78,48,0.3)'); l.addColorStop(1, 'rgba(110,78,48,0)'); g.fillStyle = l; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+});
+// A low wet sky.
+const rainSkyTex = () => _roomTex('rainSky', 512, 256, (g, w, h, R) => {
+  const l = g.createLinearGradient(0, 0, 0, h * 0.56); for (const [t, c] of [[0, 'grey+20'], [0.5, 'heather'], [1, 'stone+45']]) l.addColorStop(t, hexCss(palStep(c))); g.fillStyle = l; g.fillRect(0, 0, w, h);
+  g.filter = 'blur(9px)'; for (let k = 0; k < 46; k++) { const x = R() * w, y = 30 + R() * 95, rx = 26 + R() * 60; g.fillStyle = k % 3 ? 'rgba(92,92,98,0.2)' : 'rgba(244,240,230,0.22)'; for (const o of [-w, 0, w]) { g.beginPath(); g.ellipse(x + o, y, rx, rx * 0.22, 0, 0, 7); g.fill(); } }
+});
 // The underside of a big shed roof: decking, purlins, and one long rooflight to a tile.
 const shedRoofTex = () => _roomTex('shedRoof', 512, 512, (g, n) => {
   g.fillStyle = hexCss(palStep('stone-22')); g.fillRect(0, 0, n, n);
@@ -12822,6 +12860,208 @@ function makeRingModel() {
   g.userData.radius = 1.3; return g;
 }
 
+// ---- the car park: props ----
+// Turns round its own upright axis in the vertex shader, so any number of brushes is one draw.
+function spinMat(rate) {
+  return _sharedMat('spin' + rate, () => {
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uTime = ambientTime;
+      const turn = v => `mat2(cos(uTime * ${rate.toFixed(2)}), -sin(uTime * ${rate.toFixed(2)}), sin(uTime * ${rate.toFixed(2)}), cos(uTime * ${rate.toFixed(2)})) * ${v}.xz`;
+      sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nobjectNormal.xz = ${turn('objectNormal')};`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.xz = ${turn('transformed')};`);
+    };
+    m.customProgramCacheKey = () => 'spin' + rate; return m;
+  });
+}
+// The brush itself: shaggy all round, in broad stripes, standing on its origin.
+const brushGeo = (r, h) => _geo(function () {
+  const A = 36, S = 9, pos = [], col = [], idx = [], c = new THREE.Color(), R = _srng('brush' + r);
+  for (let j = 0; j <= S; j++) for (let i = 0; i <= A; i++) {
+    const a = i / A * Math.PI * 2 + j * 0.16, end = j === 0 || j === S ? 0.8 : 1, q = r * end * (i % 2 ? 1 : 0.74) * (0.94 + 0.12 * R());
+    pos.push(Math.cos(a) * q, j / S * h, Math.sin(a) * q); c.setHex(Math.floor(i % A / 6) % 2 ? PAL.terracotta : PAL.paper); if (!(i % 2)) c.multiplyScalar(0.72); col.push(c.r, c.g, c.b);
+    if (i < A && j < S) { const p = j * (A + 1) + i; idx.push(p, p + A + 1, p + 1, p + 1, p + A + 1, p + A + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}, 'brush', [r, h]);
+// Upright, on its own motor.
+function makeWashBrush(rate) {
+  const g = new THREE.Group(); _at(g, new THREE.Mesh(brushGeo(1.6, 5.4), spinMat(rate || 5)), 0, 0.5, 0);
+  _at(g, part.cyl(0.9, 1.05, 0.5, lam(PAL.graphite)), 0, 0.25, 0); _at(g, part.cyl(0.34, 0.34, 2.6, lam(PAL.graphite)), 0, 7.1, 0); _at(g, tbox(1.3, 0.8, 1.3, PAL.honey), 0, 8.2, 0);
+  g.userData.radius = 1.5; return g;
+}
+// The one overhead, in its frame. Straddles the lane along x.
+function makeWashRoller(span) {
+  const g = new THREE.Group(), b = new THREE.Mesh(brushGeo(1.25, 11), spinMat(7)); b.rotation.z = Math.PI / 2; _at(g, b, 5.5, 7.1, 0);
+  for (const s of [-1, 1]) { _at(g, tbox(0.9, 9.4, 1.3, PAL.denim), s * span / 2, 4.7, 0); _at(g, tbox(1.0, 1.2, 1.4, PAL.honey), s * span / 2, 7.1, 0); _at(g, tbox(1.1, 0.7, 1.5, PAL.graphite), s * span / 2, 0.35, 0); }
+  _at(g, tbox(span, 0.9, 1.3, PAL.denim), 0, 9.2, 0); g.userData.radius = span / 2; return g;
+}
+// Felt strips over the way in. They stop above head height.
+function makeWashCurtain(span) {
+  const g = new THREE.Group(), n = Math.round(span / 0.9); _at(g, tbox(span + 0.6, 0.5, 0.6, PAL.graphite), 0, 8.9, 0);
+  for (let k = 0; k < n; k++) { const m = new THREE.Mesh(BoxG(0.78, 1, 0.1), swayMat(k % 2 ? PAL.terracotta : PAL.paper, 3)); const h = 2.7 + (k % 3) * 0.35; m.scale.y = h; m.rotation.x = Math.PI; _at(g, m, (k + 0.5) * span / n - span / 2, 8.7 - h / 2, 0); }   // upside down: the sway grows upwards
+  g.userData.radius = span / 2; return g;
+}
+// Foam, wherever it lands.
+function makeFoam(seed) {
+  const g = new THREE.Group(), R = _srng('foam' + seed), m = lam(PAL.sneaker);
+  for (let k = 0; k < 9; k++) { const r = 0.35 + R() * 0.65, b = new THREE.Mesh(_geo(THREE.IcosahedronGeometry, 'ico', [1, 1]), m); b.scale.set(r, r * 0.8, r); _at(g, b, (R() - 0.5) * 3.6, r * 0.42, (R() - 0.5) * 2.2); }
+  g.userData.radius = 1.6; return g;
+}
+// The blower at the end. Faces +z.
+function makeDryer() {
+  const g = new THREE.Group();
+  _at(g, tbox(2.6, 1.0, 2.2, PAL.graphite), 0, 0.5, 0); _at(g, tbox(2.2, 5.0, 1.8, PAL.denim), 0, 3.4, 0); _at(g, tbox(2.4, 0.5, 2.0, PAL.honey), 0, 6.0, 0);
+  for (const y of [1.9, 3.5, 5.0]) { const n = part.cyl(0.62, 0.5, 1.1, lam(PAL.graphite)); n.rotation.x = Math.PI / 2; _at(g, n, 0, y, 1.2); const c = new THREE.Mesh(CircleG(0.48, 12), glowMat(0xffa860, 1.2)); _at(g, c, 0, y, 1.77); }
+  g.userData.radius = 1.5; return g;
+}
+// A sign on two legs. Faces +z.
+function makeBaySign(txt, w, bg, fg) {
+  const g = new THREE.Group(), h = 1.5; for (const s of [-1, 1]) _at(g, tbox(0.2, 3.4, 0.2, PAL.graphite), s * w * 0.36, 1.7, 0);
+  _at(g, part.box(w, h + 0.24, 0.24, lam(PAL[bg])), 0, 3.6, 0.1);
+  _at(g, new THREE.Mesh(PlaneG(w - 0.3, h), printMat('bay' + txt, 512, Math.round(512 * h / (w - 0.3)), (x, W, H) => { x.fillStyle = hexCss(PAL[bg]); x.fillRect(0, 0, W, H); x.fillStyle = hexCss(PAL[fg]); const L = txt.split('\n'); _font(x, H / L.length * 0.74, 850); L.forEach((t, i) => x.fillText(t, W / 2, H * (i + 0.54) / L.length, W - 30)); })), 0, 3.6, 0.23);
+  g.userData.radius = w / 2; return g;
+}
+// The CEO's boat, on its trailer. Points along +z.
+function makeBoat() {
+  const geo = _geo(function () {     // a hull: rows across, from the transom to the bow
+    const n = 12, prof = [[-1, 1.9], [-0.92, 1.0], [0, 0.0], [0.92, 1.0], [1, 1.9]], pos = [], idx = [];
+    for (let j = 0; j <= n; j++) { const t = j / n, w = 2.0 * Math.pow(Math.max(0, 1 - Math.pow(t, 3.2)), 0.75) + 0.04, up = 1.1 * Math.pow(t, 2.4); for (const [x, y] of prof) pos.push(x * w, y * (1 - up * 0.32) + up * 0.95, -5.4 + t * 11); if (j < n) for (let i = 0; i < 4; i++) { const p = j * 5 + i; idx.push(p, p + 5, p + 1, p + 1, p + 5, p + 6); } }
+    idx.push(0, 1, 2, 0, 2, 4, 2, 3, 4); const o = pos.length / 3; for (let j = 0; j <= n; j++) { const p = j * 5; pos.push(pos[p * 3], pos[p * 3 + 1] - 0.05, pos[p * 3 + 2], pos[p * 3 + 12], pos[p * 3 + 13] - 0.05, pos[p * 3 + 14]); if (j < n) idx.push(o + j * 2, o + j * 2 + 1, o + j * 2 + 2, o + j * 2 + 1, o + j * 2 + 3, o + j * 2 + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return f;
+  }, 'boathull', []);
+  const g = new THREE.Group(), hull = new THREE.Mesh(geo, _sharedMat('boatHull', () => new THREE.MeshLambertMaterial({ color: PAL.paper, side: THREE.DoubleSide }))); _at(g, hull, 0, 1.3, 0);
+  for (const s of [-1, 1]) { _at(g, tbox(0.16, 0.36, 7.6, PAL.navy), s * 1.99, 2.95, -1.6); _at(g, tbox(0.24, 0.3, 9, PAL.graphite), s * 1.2, 0.8, -0.4); const w = part.cyl(0.7, 0.7, 0.5, lam(PAL.soot)); w.rotation.z = Math.PI / 2; _at(g, w, s * 1.9, 0.7, -1.4); }
+  _at(g, tbox(3.0, 0.9, 2.6, PAL.camel), 0, 3.5, -3.0); _at(g, tbox(3.0, 1.0, 0.5, PAL.walnut), 0, 4.2, -4.2); const ws = part.box(3.2, 1.1, 0.12, lam(PAL.lightDenim)); ws.rotation.x = -0.5; _at(g, ws, 0, 3.8, 0.3); _at(g, tbox(0.9, 1.9, 0.9, PAL.graphite), 0, 2.6, -5.9); _at(g, tbox(0.3, 0.3, 4, PAL.graphite), 0, 0.8, 5.4);
+  for (const s of [-1, 1]) _at(g, new THREE.Mesh(PlaneG(4.6, 0.8), printMat('boatName', 512, 88, (x, w, h) => { x.fillStyle = hexCss(PAL.paper); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.navy); _font(x, 62, 850); x.fillText('OUT OF OFFICE', w / 2, h / 2 + 4, w - 20); })), s * 2.09, 2.5, -2.4, s * Math.PI / 2);
+  g.userData.radius = 5; return g;
+}
+// Where the CEO's horse goes. It is in a meeting.
+function makeHorseBay() {
+  const g = new THREE.Group(), hay = lam(PAL.honey), band = lam(PAL.brick);
+  for (const [x, y, z, r] of [[-1.1, 0.7, -2.4, 0], [1.3, 0.7, -2.3, 0.2], [0.1, 2.1, -2.4, -0.1]]) { const b = new THREE.Group(); _at(b, part.box(2.2, 1.35, 1.4, hay), 0, 0, 0); for (const s of [-0.6, 0.6]) _at(b, part.box(0.14, 1.4, 1.45, band), s, 0, 0); _at(g, b, x, y, z, r); }
+  _at(g, part.cyl(0.6, 0.48, 0.9, metal(PAL.steel)), 1.6, 0.45, 0.2); _at(g, part.cyl(0.52, 0.52, 0.06, lam(PAL.lightDenim)), 1.6, 0.88, 0.2);
+  for (const s of [-1, 1]) for (const t of [-1, 1]) _at(g, tbox(0.2, 2.2, 0.2, PAL.walnut), -1.2 + s * 0.4, 1.1, 0.4 + t * 0.8); _at(g, tbox(1.1, 0.26, 2.2, PAL.walnut), -1.2, 2.2, 0.4);
+  const sd = new THREE.Mesh(BevG(1.4, 0.5, 1.7, 0.22), lam(PAL.brown)); _at(g, sd, -1.2, 2.5, 0.4); _at(g, tbox(1.0, 0.5, 0.4, PAL.brown), -1.2, 2.85, -0.3);
+  g.userData.radius = 2.4; return g;
+}
+// What the Employee of the Month drives.
+function makeTrike() {
+  const g = new THREE.Group(), red = lam(PAL.brick), wh = (r, x, z) => { const w = part.cyl(r, r, 0.22, lam(PAL.soot)); w.rotation.z = Math.PI / 2; _at(g, w, x, r, z); const h = part.cyl(r * 0.5, r * 0.5, 0.26, lam(PAL.honey)); h.rotation.z = Math.PI / 2; _at(g, h, x, r, z); };
+  wh(0.55, 0, 0.9); wh(0.34, -0.55, -0.7); wh(0.34, 0.55, -0.7);
+  const f = part.box(0.2, 0.2, 1.7, red); f.rotation.x = -0.25; _at(g, f, 0, 0.8, 0.1); _at(g, part.box(0.18, 1.1, 0.18, red), 0, 1.15, 0.85); _at(g, part.box(1.2, 0.16, 0.16, lam(PAL.graphite)), 0, 1.7, 0.8); _at(g, part.box(0.7, 0.18, 0.7, lam(PAL.graphite)), 0, 1.15, -0.4); _at(g, part.box(0.9, 0.12, 0.12, red), 0, 0.34, -0.7);
+  g.userData.radius = 1; return g;
+}
+// A car under a sheet, for however long it has been.
+function makeCoveredCar(hue) {
+  const g = new THREE.Group(), c = cloth(PAL[hue || 'oat']);
+  _at(g, new THREE.Mesh(BevG(4.0, 1.6, 9.0, 0.5), c), 0, 0.9, 0); _at(g, new THREE.Mesh(BevG(3.6, 1.5, 5.2, 0.6), c), 0, 2.1, -0.7); _at(g, part.box(4.1, 0.16, 9.1, lam(PAL.brown)), 0, 0.2, 0);
+  for (const z of [-3, 2.8]) _at(g, tbox(4.06, 0.14, 0.2, PAL.walnut), 0, 1.72, z); g.userData.radius = 3.4; return g;
+}
+// The tube on every ceiling down here, hung from its own origin. `off` has gone.
+function makeDeckTube(len, off) {
+  const g = new THREE.Group(); _at(g, tbox(0.7, 0.24, len, PAL.putty), 0, -0.14, 0); _at(g, part.flat(0.34, 0.12, len - 0.4, off ? lam(PAL.stone) : glowMat(0xffe2b4, 1.9)), 0, -0.3, 0);
+  g.userData.radius = len / 2; return g;
+}
+// A bicycle, side on along z.
+function makeBicycle(hue, flat) {
+  const g = new THREE.Group(), fr = lam(PAL[hue]), dk = lam(PAL.soot), bar = (y0, z0, y1, z1, r, m) => { const l = Math.hypot(y1 - y0, z1 - z0), b = part.rod(r || 0.07, l, m || fr); b.rotation.x = Math.atan2(z1 - z0, y1 - y0); _at(g, b, 0, (y0 + y1) / 2, (z0 + z1) / 2); };
+  for (const z of [-1.05, 1.05]) { const w = new THREE.Mesh(TorusG(0.62, 0.075, 6, 18), dk); w.rotation.y = Math.PI / 2; _at(g, w, 0, flat && z > 0 ? 0.6 : 0.69, z); bar(0.69, z - 0.55, 0.69, z + 0.55, 0.035, lam(PAL.stone)); }
+  bar(0.69, -1.05, 1.5, -0.42); bar(0.69, -1.05, 0.62, -0.05); bar(0.62, -0.05, 1.75, -0.5); bar(0.62, -0.05, 1.55, 0.78); bar(1.5, -0.42, 1.55, 0.78); bar(0.69, 1.05, 1.95, 0.68);
+  _at(g, part.box(0.34, 0.16, 0.62, dk), 0, 1.82, -0.55); _at(g, part.box(1.0, 0.1, 0.12, dk), 0, 1.98, 0.68); g.userData.radius = 1; return g;
+}
+// The one nobody has asked about. Wheels 2.6 and 0.6 high.
+function makePennyFarthing() {
+  const g = new THREE.Group(), dk = lam(PAL.soot), br = lam(PAL.camel);
+  for (const [r, z] of [[1.55, 0.6], [0.42, -1.7]]) { const w = new THREE.Mesh(TorusG(r, 0.08, 6, 26), dk); w.rotation.y = Math.PI / 2; _at(g, w, 0, r + 0.08, z); for (let k = 0; k < 4; k++) { const s = part.rod(0.035, r * 2, br); s.rotation.x = k * Math.PI / 4; _at(g, s, 0, r + 0.08, z); } }
+  const b = part.rod(0.09, 3.6, br); b.rotation.x = 0.78; _at(g, b, 0, 1.85, -0.75); _at(g, part.box(0.4, 0.18, 0.7, dk), 0, 3.42, 0.2); _at(g, part.box(1.3, 0.1, 0.12, dk), 0, 3.6, 0.85); g.userData.radius = 1.6; return g;
+}
+// A length of cage: posts, rails and mesh.
+function makeCageRun(len) {
+  const g = new THREE.Group(), n = Math.round(len / 3);
+  for (let k = 0; k <= n; k++) _at(g, tbox(0.24, 5.2, 0.24, PAL.graphite), k * len / n - len / 2, 2.6, 0); for (const y of [0.3, 2.7, 5.1]) _at(g, tbox(len, 0.2, 0.2, PAL.graphite), 0, y, 0);
+  const m = new THREE.Mesh(PlaneG(len, 4.8), _sharedMat('cageMesh', () => { const t = _roomTex('cageMesh', 64, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = hexCss(PAL.stone); x.lineWidth = 7; for (const d of [-64, 0, 64]) { x.beginPath(); x.moveTo(d, 0); x.lineTo(d + 64, 64); x.moveTo(d + 64, 0); x.lineTo(d, 64); x.stroke(); } }); return new THREE.MeshLambertMaterial({ map: t, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }); }));
+  if (!m.geometry.userData.cage) { const u = m.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * len / 0.8, u.getY(i) * 6); m.geometry.userData.cage = true; }
+  _at(g, m, 0, 2.7, 0); g.userData.radius = len / 2; return g;
+}
+// A monitor from when they were furniture.
+function makeCRT(on) {
+  const g = new THREE.Group(), b = lam(PAL.linen); _at(g, new THREE.Mesh(BevG(1.7, 1.5, 0.9, 0.12), b), 0, 1.05, 0.3); _at(g, part.box(1.2, 1.1, 0.9, b), 0, 1.05, -0.45); _at(g, part.box(1.1, 0.24, 1.0, b), 0, 0.14, 0);
+  _at(g, part.flat(1.3, 1.02, 0.06, on ? glowMat(0xe0a84a, 0.85) : lam(PAL.charcoal)), 0, 1.1, 0.76); if (on) for (let k = 0; k < 4; k++) _at(g, part.flat(0.9 - (k * 7 % 3) * 0.22, 0.07, 0.03, lam(PAL.brown)), -0.12 + (k % 2) * 0.05, 1.42 - k * 0.2, 0.8);
+  g.userData.radius = 0.9; return g;
+}
+// What Facilities did with the last office: desks, drawers, screens and chairs in one pile.
+function makeOldPile(seed) {
+  const g = new THREE.Group(), R = _srng('pile' + seed), hues = ['walnut', 'camel', 'oat', 'heather', 'olive', 'grey'], hue = () => PAL[hues[Math.floor(R() * 6)]];
+  const desk = (x, y, z, ry, up) => { const d = new THREE.Group(), c = hue(); _at(d, tbox(4.2, 0.24, 2.1, c), 0, up ? 0.12 : 1.7, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) _at(d, tbox(0.24, 1.6, 0.24, PAL.graphite), sx * 1.85, up ? 1.0 : 0.8, sz * 0.8); if (!up) _at(d, tbox(1.1, 1.5, 1.8, c), 1.2, 0.85, 0); _at(g, d, x, y, z, ry); };
+  desk(0, 0, 0, (R() - 0.5) * 0.3); desk((R() - 0.5) * 0.6, 1.84, 0, (R() - 0.5) * 0.5, true); if (seed % 3) desk((R() - 0.5) * 1.2, 3.6, 0.1, 0.4 - R() * 0.8, seed % 2 === 0);
+  for (let k = 0; k < 2 + seed % 2; k++) { const c = tbox(1.2, 2.6, 1.4, hue()), h = new THREE.Group(); _at(h, c, 0, 1.3, 0); for (let j = 0; j < 3; j++) _at(h, tflat(0.5, 0.08, 0.06, PAL.graphite), 0, 0.6 + j * 0.8, 0.73); _at(g, h, (k ? 1 : -1) * (2.9 + k * 0.2), 0, (R() - 0.5) * 1.2, (R() - 0.5) * 0.6); }
+  const t = makeCRT(false); _at(g, t, -2.9, 2.6, 0, R() - 0.5); const s = makeStockChair(hue()); s.rotation.set(0.2, R() * 6, 2.6); _at(g, s, 1.2, seed % 3 ? 7.2 : 5.2, 0.2);
+  g.userData.radius = 3.2; return g;
+}
+// Rolls of carpet, standing in a corner being nobody's problem.
+function makeCarpetRolls(seed) {
+  const g = new THREE.Group(), R = _srng('rolls' + seed); ['burgundy', 'olive', 'denim', 'camel', 'plum'].forEach((c, k) => { const h = 5 + R() * 2.6, r = 0.42 + R() * 0.16, m = part.cyl(r, r, h, lam(PAL[c])); m.rotation.set((R() - 0.5) * 0.12, 0, (R() - 0.5) * 0.14); _at(g, m, (k - 2) * 0.95, h / 2, (R() - 0.5) * 0.7); });
+  g.userData.radius = 2.2; return g;
+}
+// The company mascot, retired. A stapler with a face, twelve feet tall.
+function makeOldMascot() {
+  const g = new THREE.Group(), r = felt(PAL.brick), d = lam(PAL.graphite), w = lam(PAL.paper);
+  _at(g, part.box(3.4, 0.8, 8.4, d), 0, 0.4, 0); _at(g, new THREE.Mesh(BevG(3.0, 1.0, 7.6, 0.3), lam(PAL.stone)), 0, 1.4, 0.1); const top = new THREE.Group(); _at(top, new THREE.Mesh(BevG(3.4, 1.9, 8.2, 0.7), r), 0, 0, 0); top.rotation.x = -0.3; _at(g, top, 0, 3.9, -0.1);
+  for (const s of [-1, 1]) { const e = new THREE.Group(); _at(e, new THREE.Mesh(SphG(0.75, 16, 12), w), 0, 0, 0); _at(e, new THREE.Mesh(SphG(0.34, 12, 10), lam(PAL.soot)), s * 0.1, -0.1, 0.52); _at(g, e, s * 0.95, 6.6, 2.9); }
+  const m = new THREE.Mesh(TorusG(0.8, 0.12, 8, 16, Math.PI), w); m.rotation.z = Math.PI; _at(g, m, 0, 5.1, 4.12); g.userData.radius = 3.6; return g;
+}
+// A desk that has been here since 1997, and so has whoever is at it. Faces +z.
+function makeOldDesk(k) {
+  const g = new THREE.Group(), w = wood(PAL.walnut), p = felt(PAL[['olive', 'camel', 'plum'][k % 3]]);
+  _at(g, part.box(4.4, 0.2, 2.2, w), 0, 1.5, 0); for (const s of [-1, 1]) _at(g, part.box(0.9, 1.4, 1.9, w), s * 1.6, 0.7, 0); _at(g, part.box(4.7, 3.0, 0.26, p), 0, 1.5, 1.25); const c = makeCRT(true); c.rotation.y = Math.PI; _at(g, c, -0.2, 1.6, 0.35); _at(g, tbox(1.4, 0.12, 0.5, PAL.linen), -0.2, 1.67, -0.7);
+  for (let j = 0; j < 3 + k % 4; j++) _at(g, tbox(0.9, 0.2, 1.1, j % 2 ? PAL.paper : PAL.oat), 1.55, 1.7 + j * 0.2, -0.1, (j * 7 % 5 - 2) * 0.08); _at(g, tbox(0.5, 0.36, 0.7, PAL.burgundy), -1.7, 1.78, -0.3); g.userData.radius = 2.4; return g;
+}
+// One of the pumps keeping Level -3 from being Level -4.
+function makePump() {
+  const g = new THREE.Group(); _at(g, tbox(4.6, 0.5, 2.6, PAL.graphite), 0, 0.25, 0); const b = part.cyl(1.1, 1.1, 2.8, lam(PAL.sage)); b.rotation.z = Math.PI / 2; _at(g, b, -0.5, 1.7, 0); for (const x of [-1.9, 0.9]) { const f = part.cyl(1.25, 1.25, 0.26, lam(PAL.graphite)); f.rotation.z = Math.PI / 2; _at(g, f, x, 1.7, 0); }
+  const w = part.cyl(1.3, 1.3, 0.3, lam(PAL.brick)); w.rotation.z = Math.PI / 2; _at(g, w, 1.9, 1.7, 0); _at(g, part.cyl(0.4, 0.4, 5, lam(PAL.rust)), -0.6, 4.9, 0); _at(g, part.cyl(0.6, 0.6, 0.3, lam(PAL.graphite)), -0.6, 3.0, 0); const d = part.cyl(0.42, 0.42, 0.2, lam(PAL.paper)); d.rotation.x = Math.PI / 2; _at(g, d, -0.6, 2.9, 1.0); g.userData.radius = 2.3; return g;
+}
+// For the lifeguard. There is a lifeguard.
+function makeLifeguardChair() {
+  const g = new THREE.Group(), w = lam(PAL.paper); for (const s of [-1, 1]) for (const t of [-1, 1]) { const l = part.box(0.24, 3.4, 0.24, w); l.rotation.set(t * 0.12, 0, -s * 0.1); _at(g, l, s * 1.0, 1.6, t * 0.9); } for (const y of [0.8, 1.7, 2.6]) _at(g, part.box(2.1, 0.18, 0.24, w), 0, y, 1.0 - y * 0.08);
+  _at(g, part.box(2.2, 0.24, 2.0, lam(PAL.brick)), 0, 3.3, 0); _at(g, part.box(2.2, 1.6, 0.24, lam(PAL.brick)), 0, 4.2, -0.95); const r = new THREE.Mesh(TorusG(0.62, 0.2, 8, 18), lam(PAL.signal)); _at(g, r, 0, 1.7, 1.2); g.userData.radius = 1.7; return g;
+}
+// The booth at the top of the ramp, with its light on. The window faces +z.
+function makeTollBooth() {
+  const g = new THREE.Group(), y = lam(PAL.honey), k = lam(PAL.graphite); _at(g, part.box(3.6, 0.3, 3.4, k), 0, 0.15, 0); _at(g, part.box(3.2, 1.9, 3.0, y), 0, 1.2, 0); for (const s of [-1, 1]) for (const t of [-1, 1]) _at(g, part.box(0.3, 2.2, 0.3, y), s * 1.45, 3.2, t * 1.35);
+  _at(g, part.flat(2.6, 2.0, 0.08, glowMat(0xffd9a0, 0.9)), 0, 3.15, -1.3); _at(g, part.box(4.0, 0.5, 3.8, k), 0, 4.5, 0); _at(g, part.box(2.8, 0.16, 0.8, lam(PAL.paper)), 0, 2.2, 1.6);
+  _at(g, new THREE.Mesh(PlaneG(2.9, 0.8), printMat('booth', 256, 70, (x, w, h) => { x.fillStyle = hexCss(PAL.graphite); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.honey); _font(x, 46, 850); x.fillText('NO CHANGE', w / 2, h / 2 + 3, w - 16); })), 0, 5.2, 1.7); _at(g, part.box(3.1, 1.0, 0.3, k), 0, 5.2, 1.5); g.userData.radius = 2.2; return g;
+}
+// The barrier, up. It reaches out along +x and never comes down in time.
+function makeRaisedBarrier() {
+  const g = new THREE.Group(), a = new THREE.Group(); _at(g, tbox(1.0, 2.3, 1.0, PAL.honey), 0, 1.15, 0); _at(g, tbox(1.1, 0.3, 1.1, PAL.graphite), 0, 2.4, 0);
+  for (let k = 0; k < 6; k++) _at(a, tbox(1.1, 0.34, 0.24, k % 2 ? PAL.paper : PAL.brick), k * 1.08 + 0.4, 0, 0); a.rotation.z = 1.12; _at(g, a, 0.2, 2.2, 0.62); g.userData.radius = 0.9; return g;
+}
+function makeBusStop() {
+  const g = new THREE.Group(), k = lam(PAL.graphite); for (const x of [-3, 3]) for (const z of [-1, 1]) _at(g, part.box(0.24, 5.2, 0.24, k), x, 2.6, z); _at(g, part.box(6.8, 0.3, 2.9, k), 0, 5.3, 0.1);
+  const gl = new THREE.Mesh(PlaneG(6, 4.2), roomGlass(0)); _at(g, gl, 0, 2.9, -1); _at(g, part.box(4.6, 0.2, 0.8, wood(PAL.oak)), 0.4, 1.2, -0.5); for (const x of [-1.6, 2.4]) _at(g, part.box(0.2, 1.1, 0.6, k), x, 0.6, -0.5);
+  _at(g, part.box(0.2, 7, 0.2, k), -4.2, 3.5, 1); _at(g, new THREE.Mesh(PlaneG(2.6, 1.5), printMat('busstop', 256, 148, (x, w, h) => { x.fillStyle = hexCss(PAL.brick); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.paper); _font(x, 62, 850); x.fillText('BUS', w / 2, 46); _font(x, 36, 800); x.fillText('IN THEORY', w / 2, 108, w - 20); })), -4.2, 6.6, 1.2); _at(g, part.box(2.8, 1.7, 0.2, k), -4.2, 6.6, 1.08); g.userData.radius = 3.4; return g;
+}
+function makeStreetLamp() {
+  const g = new THREE.Group(), k = lam(PAL.graphite); _at(g, part.cyl(0.34, 0.44, 0.9, k), 0, 0.45, 0); _at(g, part.cyl(0.13, 0.17, 9, k), 0, 4.9, 0); _at(g, part.box(0.2, 0.2, 2.4, k), 0, 9.3, 1.0); _at(g, part.box(0.8, 0.3, 1.5, k), 0, 9.3, 2.2); _at(g, part.flat(0.56, 0.06, 1.2, glowMat(0xffdca8, 1.7)), 0, 9.12, 2.2); g.userData.radius = 0.5; return g;
+}
+// Somebody's umbrella, up. Held over whoever stands at its origin.
+function makeUmbrella(hue) {
+  const g = new THREE.Group(), n = 8; const c = new THREE.Mesh(ConeG(1.75, 0.75, n, 1, true), _sharedMat('brolly' + hue, () => new THREE.MeshLambertMaterial({ color: PAL[hue], side: THREE.DoubleSide }))); _at(g, c, 0, 4.35, 0); _at(g, part.rod(0.05, 2.7, lam(PAL.graphite)), 0, 3.3, 0); g.userData.radius = 0.8; return g;
+}
+// The front of a building across a wet street: shop below, three floors above. Faces +z.
+function makeTownFront(w, h, k) {
+  const g = new THREE.Group(), hue = ['brick', 'camel', 'heather', 'rust', 'oat'][k % 5], wall = lam(PAL[hue]), tr = lam(PAL.linen), n = Math.max(2, Math.round(w / 4.2)), b = w / n;
+  _at(g, part.flat(w, h, 1, wall), 0, h / 2, -0.5); _at(g, part.box(w + 0.4, 0.7, 1.5, tr), 0, h, 0); _at(g, part.box(w, 0.5, 0.9, tr), 0, 6.1, 0.1);
+  for (let y = 8.4; y < h - 2.4; y += 5) for (let i = 0; i < n; i++) { const x = (i + 0.5) * b - w / 2, lit = (i * 5 + k * 3 + Math.round(y)) % 4 === 0; _at(g, part.flat(2.0, 3.0, 0.1, lit ? glowMat(0xffd08a, 0.75) : lam(PAL.denim)), x, y + 0.5, 0.04); _at(g, tbox(2.5, 0.3, 0.6, PAL.linen), x, y - 1.15, 0.15); _at(g, tflat(0.12, 3, 0.16, PAL.linen), x, y + 0.5, 0.06); }
+  const shop = ['CHAIR REPAIRS', 'SIT DOWN CAFE', 'KEYS CUT, HOPES RAISED', 'THE STANDING ROOM', 'LOST PROPERTY'][k % 5], sh = ['forest', 'burgundy', 'navy', 'plum', 'walnut'][k % 5];
+  _at(g, part.box(w - 1, 1.2, 0.5, lam(PAL[sh])), 0, 5.2, 0.2); _at(g, new THREE.Mesh(PlaneG(Math.min(w - 2, 10), 0.95), printMat('shop' + k, 768, 74, (x, W, H) => { x.fillStyle = hexCss(PAL[sh]); x.fillRect(0, 0, W, H); x.fillStyle = hexCss(PAL.paper); _font(x, 54, 850); x.fillText(shop, W / 2, H / 2 + 4, W - 20); })), 0, 5.2, 0.47);
+  _at(g, part.flat(w - 4.6, 3.2, 0.1, glowMat(0xffcf90, 0.8)), 1.4, 2.6, 0.05); _at(g, part.box(w - 4.2, 0.5, 0.6, lam(PAL[sh])), 1.4, 0.75, 0.2); _at(g, part.box(1.9, 4.2, 0.3, wood(PAL.walnut)), -w / 2 + 1.7, 2.1, 0.1);
+  const m = Math.floor((w - 3) / 1.1); for (let i = 0; i < m; i++) { const a = part.box(1.1, 0.14, 2.1, i % 2 ? tr : lam(PAL[sh])); a.rotation.x = 0.4; _at(g, a, (i + 0.5) * 1.1 - m * 0.55, 4.3, 1.1); }
+  g.userData.radius = w / 2; return g;
+}
+
 function buildRooms(batcher, people) {
   const P = PLAN, W = ROOMS.walls;
   let CH = 'rm:rec';
@@ -12865,7 +13105,7 @@ function buildRooms(batcher, people) {
     return loose(m);
   }
   const decal = (x, z, w, d, mat, y, ry) => { const m = new THREE.Mesh(PlaneG(1, 1), mat); m.scale.set(w, d, 1); m.rotation.set(-Math.PI / 2, 0, ry || 0); m.position.set(x, y || 0.07, z); m.renderOrder = 2; batcher.add(m, CH); };
-  const lampAt = (x, y, z, k, r) => ROOMS.lamps.push({ x, y, z, k, r });
+  const lampAt = (x, y, z, k, r, c) => ROOMS.lamps.push({ x, y, z, k, r, c });
   ROOMS.lights = []; for (let i = 0; i < ROOM_LIGHTS; i++) { const l = new THREE.PointLight(0xffcf98, 0, 40, 2); scene.add(l); ROOMS.lights.push(l); }
   // A window wall: sill, bars, a blind at a different height in every bay, and the
   // sun it lets in. It stands at `at` along the axis `ax`; `face` is the way indoors.
@@ -13774,6 +14014,267 @@ function buildCampus(K) {
 // Loading dock > the high bay, up one aisle of chairs and down another > the assembly
 // hall > returns > packing, which is the only low ceiling on the lap.
 // `K` is what buildRooms already knows how to do.
+// The car park. Every floor is laid out flat; the ramps are bent into place by DECK_LEVELS.
+// It gets stranger the deeper you go: carpet and brass for the CEO, then the car wash, the
+// bikes, everything the last office left behind, the people it left behind, and the water.
+function buildDeck(K) {
+  const { people, put, block, solid, wall, portal, loose, lampAt, letters, seated, ob, pt, free, claim, set, plant, lineLane, taken, E, T } = K, P = PLAN, lite = lowDetailWorld();
+  let CH = ''; const go = k => K.go(CH = k), at = (k, x, z) => { const a = AREAS[k]; K.at('rm:' + k + '#d' + Math.floor((x - a[0]) / 40) + '_' + Math.floor((z - a[2]) / 40)); };
+  const steel = lam(PAL.graphite), hz = lam(PAL.safety), white = lam(PAL.paper);
+  const sloped = k => DECK_LEVELS.some(L => L[0] === k && L[3]);
+  // A flat sheet with enough points in it to follow a ramp.
+  const sheet = (x0, x1, z0, z1, y, mat, per, up, step) => {
+    const nx = Math.max(1, Math.ceil((x1 - x0) / step)), nz = Math.max(1, Math.ceil((z1 - z0) / step)), g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz), uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (x0 + uv.getX(i) * (x1 - x0)) / per, (z0 + uv.getY(i) * (z1 - z0)) / per);
+    const m = new THREE.Mesh(g, mat); m.rotation.x = up ? -E : E; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.receiveShadow = !!up; return loose(m);
+  };
+  const lay = (k, tex, per, tint, ceil) => {
+    go(k); taken.length = 0; tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); const fm = new THREE.MeshLambertMaterial({ map: tex }), s = sloped(k) ? 1.5 : 60;
+    // kept off the middle of the walls, where the next floor's height begins
+    for (const a of P[k].parts || [AREAS[k]]) { sheet(a[0] + 0.02, a[1] - 0.02, a[2] + 0.02, a[3] - 0.02, 0.012, fm, per, true, s); if (tint) sheet(a[0] + 0.02, a[1] - 0.02, a[2] + 0.02, a[3] - 0.02, P[k].h, new THREE.MeshBasicMaterial({ map: ceil || deckCeil(), color: new THREE.Color(...tint) }), ceil ? 9 : 14, false, s); }
+  };
+  // One face of an area: `u0` to `u1` along a wall at `b`, the area lying towards `inn`.
+  const face = (k, ax, b, inn, u0, u1, m, h) => {
+    h = h || P[k].h; const step = sloped(k) ? 3 : 400, holes = DOORS.filter(d => (d[0] === k || d[1] === k) && d[2] === ax && d[3] === b && d[4] >= u0 && d[5] <= u1).sort((p, q) => p[4] - q[4]);
+    const bk = (a, c, y0, y1, d0, d1, mat, soft) => { const p = Math.min(b + inn * d0, b + inn * d1), q = Math.max(b + inn * d0, b + inn * d1); return ax === 'x' ? block(a, c, y0, y1, p, q, mat, soft) : block(p, q, y0, y1, a, c, mat, soft); };
+    const run = (a, c) => { if (c - a < 0.02) return; a += a === u0 ? 0.03 : 0; c -= c === u1 ? 0.03 : 0;   // a corner on the line would stand at the next floor's height
+      const n = Math.ceil((c - a) / step), w = (c - a) / n; for (let j = 0; j < n; j++) bk(a + j * w, a + (j + 1) * w, 0, h, 0.02, T, m); if (ax === 'x') solid(a, c, b - T, b + T); else solid(b - T, b + T, a, c); };
+    let c = u0; for (const d of holes) { run(c, d[4]); bk(d[4], d[5], d[6], h, 0.02, T, m); for (const [a, q] of [[d[4], d[4] + 0.9], [d[5] - 0.9, d[5]]]) { bk(a, q, 0, d[6] + 0.9, 0.02, 1.1, steel, true); for (let j = 0; j < 4; j++) bk(a - 0.04, q + 0.04, 0.2 + j * 0.9, 0.65 + j * 0.9, 0.02, 1.15, hz); if (ax === 'x') solid(a, q, b - 1.1, b + 1.1); else solid(b - 1.1, b + 1.1, a, q); } bk(d[4], d[5], d[6], d[6] + 0.9, 0.02, 1.1, hz, true); c = d[5]; }
+    run(c, u1);
+  };
+  const box = (k, m, h) => { const a = AREAS[k]; face(k, 'x', a[3], -1, a[0], a[1], m, h); face(k, 'x', a[2], 1, a[0], a[1], m, h); face(k, 'z', a[0], 1, a[2], a[3], m, h); face(k, 'z', a[1], -1, a[2], a[3], m, h); };
+  // Something printed or painted, standing up or lying on the floor.
+  const ink = (txt, w, h, col, x, y, z, ry, flat) => {
+    const m = _sharedMat('deckInk' + txt + col, () => new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, opacity: 0.92, map: printTex('deck' + txt + col, 1024, Math.max(64, Math.round(1024 * h / w)), (g, W, H) => { g.fillStyle = hexCss(PAL[col]); _font(g, H * 0.86, 850); g.fillText(txt, W / 2, H * 0.55, W * 0.97); }) }));
+    const p = new THREE.Mesh(flat ? PlaneG(1, 1, 6, 6) : PlaneG(1, 1), m); p.scale.set(w, h, 1); if (flat) { const g = new THREE.Group(); p.rotation.x = -E; _at(g, p, 0, 0, 0); p.renderOrder = 1; put(g, x, y, z, ry); } else put(p, x, y, z, ry);
+  };
+  const mark = (x, z, w, d, mat, y, ry) => { const g = new THREE.Group(), m = new THREE.Mesh(PlaneG(1, 1, 8, 8), mat); m.scale.set(w, d, 1); m.rotation.x = -E; m.renderOrder = 2; g.add(m); put(g, x, y || 0.07, z, ry); };
+  const line = (x0, x1, z0, z1, col) => mark((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, lam(PAL[col || 'paper']), 0.03);
+  // Tubes along the lane. `every` waypoints; one in `dead` has gone.
+  let tubes = 0; const lamps = (k, every, hex, pow, dead, r) => { for (let i = 0; i < WP_COUNT; i += every) { const w = waypoints[i], d = wpDir(i); if (wpArea(i) !== k) continue; const off = dead && tubes % dead === dead - 1; tubes++; at(k, w.x, w.z); put(makeDeckTube(6, off), w.x, P[k].h, w.z, Math.atan2(d.x, d.z)); if (off) continue; { const q = k === 'spiral' ? 13 : 22; mark(w.x, w.z, q, q, poolGlow(hex, 0.3 * pow), 0.07); } lampAt(w.x, Math.min(8, P[k].h - 1.4), w.z, pow, r || 34, hex); } go(k); };
+  const low = (o, x, z, ry, r) => { put(o, x, 0, z, ry, true); ob(x, z, r); claim(x, z, r + 0.4, r + 0.4); contactSpots.push({ x, z, r: r * 1.3 }); };
+  const crash = (o, x, z, r) => { put(o, x, 0, z, 0, true); obstacles.push({ position: new THREE.Vector3(x, 0, z), userData: { radius: r, crash: true } }); claim(x, z, r + 0.4, r + 0.4); contactSpots.push({ x, z, r: 2 }); };
+  const pillar = (k, x, z) => { if (!free(x, z, 0.8, 0.8, 1.2)) return; const o = makePillar(); o.scale.y = P[k].h / 7; at(k, x, z); crash(o, x, z, 1.15); };
+  // A car in its bay, nose to the wall. Solid from its tail to its middle.
+  const cars = ['denim', 'burgundy', 'forest', 'putty', 'charcoal', 'camel', 'steel', 'rust', 'navy'];
+  const car = (o, x, z, ry) => { put(o, x, 0, z, ry, true); const c = Math.cos(ry), s = Math.sin(ry); for (const u of [-2.6, 0, 2.6]) ob(x + s * u, z + c * u, 2); claim(x, z, Math.abs(c) > 0.7 ? 2.2 : 4.6, Math.abs(c) > 0.7 ? 4.6 : 2.2); contactSpots.push({ x, z, r: 4.6 }); };
+  const arrow = i => { const w = waypoints[i], d = wpDir(i), m = _sharedMat('deckArrow', () => new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, opacity: 0.8, map: printTex('deckArrow', 128, 256, g => { g.fillStyle = hexCss(PAL.paper); g.beginPath(); for (const [x, y] of [[64, 8], [116, 92], [82, 92], [82, 248], [46, 248], [46, 92], [12, 92]]) g.lineTo(x, y); g.fill(); }) })); mark(w.x, w.z, 2.6, 5.6, m, 0.035, Math.atan2(d.x, d.z) + Math.PI); };
+  const arrows = (k, fs) => { go(k); for (const f of fs) arrow(shedAt(k, f)); };
+  // Pipes under the ceiling, along x or z.
+  const pipe = (ax, u0, u1, v, y, r, col) => { const n = Math.max(1, Math.round((u1 - u0) / 10)), w = (u1 - u0) / n; for (let j = 0; j < n; j++) { const p = part.cyl(r, r, w, lam(PAL[col])), c = u0 + (j + 0.5) * w; if (ax === 'x') p.rotation.z = E; else p.rotation.x = E; put(p, ax === 'x' ? c : v, y, ax === 'x' ? v : c); const f = part.cyl(r * 1.3, r * 1.3, 0.22, steel); if (ax === 'x') f.rotation.z = E; else f.rotation.x = E; put(f, ax === 'x' ? c - w / 2 : v, y, ax === 'x' ? v : c - w / 2); } };
+  const concrete = c => surfaceTexture('concrete', palStep(c));
+
+  // ===== Level -1: the people who matter =====
+  {
+    const k = 'boss', A = AREAS[k], h = P[k].h;
+    lay(k, terrazzoTex(), 13, [0.6, 0.53, 0.45], plankCeil()); box(k, deckPaint('burgundy'));
+    // the carpet they walk in on
+    for (const [z, d] of [[-137.6, 3.2]]) { const m = new THREE.Mesh(PlaneG(1, 1), new THREE.MeshLambertMaterial({ map: surfaceTexture('felt', PAL.brick) })); m.scale.set(130, d, 1); m.rotation.x = -E; m.position.set(88, 0.03, z); m.receiveShadow = true; loose(m); for (const s of [-1, 1]) line(23, 153, z + s * d / 2 - 0.1, z + s * d / 2 + 0.1, 'honey'); }
+    const bay = (x, w, txt, bg, o, dz) => { at(k, x, -146); for (const s of [-1, 1]) line(x + s * w / 2 - 0.12, x + s * w / 2 + 0.12, -149, -139.6, 'honey'); const sg = makeBaySign(txt, Math.min(w - 0.8, 7.4), bg, 'paper'); put(sg, x, 1.6, -149.3, 0); if (o) o(x, dz || -144.4); taken.push([x - w / 2, x + w / 2, -150, -139.4]); };
+    bay(141, 8, 'CEO', 'burgundy', (x, z) => car(makeParkedCar(PAL.soot), x, z, Math.PI));
+    bay(130, 9, "CEO'S\nOTHER CAR", 'burgundy', (x, z) => car(makeParkedCar(PAL.honey), x, z, Math.PI));
+    bay(118, 10, "CEO'S BOAT", 'burgundy', (x, z) => { const b = makeBoat(); car(b, x, z + 0.4, 0); });
+    bay(105, 9, "CEO'S HORSE\n(IN A MEETING)", 'burgundy', (x, z) => low(makeHorseBay(), x, z, 0, 2.4));
+    bay(92.5, 9, "CEO'S CHAIR", 'burgundy', (x, z) => { put(part.cyl(3, 3.2, 0.7, lam(PAL.navy), 24), x, 0.35, z); const c = makeStockChair(PAL.honey); c.scale.setScalar(1.35); put(c, x, 0.7, z, 0.4, true); ob(x, z, 3); mark(x, z, 11, 11, poolGlow(0xffd9a0, 0.9), 0.08); });
+    bay(80, 9, "CEO'S GUESTS", 'burgundy', (x, z) => car(makeCoveredCar('burgundy'), x, z, Math.PI));
+    bay(68, 8, 'CFO', 'navy', (x, z) => car(makeParkedCar(PAL.forest), x, z, Math.PI));
+    bay(58, 8, 'HR\n(WE SAW THAT)', 'navy', (x, z) => car(makeParkedCar(PAL.putty), x, z, Math.PI));
+    bay(47, 7, 'EMPLOYEE OF\nTHE MONTH', 'forest', (x, z) => low(makeTrike(), x, z, Math.PI + 0.3, 1));
+    bay(39.8, 3.6, 'YOU', 'grey', (x, z) => low(makeRecycleBins(), x, z, 0, 1.2));
+    for (const x of [135.6, 111.5, 98.7, 86.2, 74, 52.4, 32, 24]) { at(k, x, -140); if (free(x, -147.6, 1, 1, 3)) plant(x, -147.6); }
+    // across the lane: lifts, a sofa, and the executives' own barista
+    at(k, 60, -98); for (const x of [56, 64]) put(makeLiftDoors(), x, 0, -96 - T - 0.1, Math.PI, true); ink('LIFTS TO YOUR OFFICE. STAIRS TO THEIRS.', 24, 1.5, 'paper', 60, 6.9, -96.45, Math.PI);
+    ink('LEVEL -1', 34, 4.2, 'paper', 104, 5.7, -96.45, Math.PI);
+    for (const x of [88, 128]) { at(k, x, -103); K.lounge(x, -104.4, E, PAL.burgundy); }
+    { at(k, 108, -100); const b = makeBrewBar(11); put(b, 108, 0, -99.4, Math.PI, true); solid(102, 114, -101.5, -97, true); claim(108, -99.4, 7, 3); people.push([105, -103.2, 0, 'coffee'], [111, -103.4, 0.2, 'coffee']); }
+    for (const x of [76, 40, 30, 46]) { at(k, x, -99); plant(x, -99.6); }
+    for (let x = 32; x < 156; x += 15.5) for (const z of [-134.6, -113.4]) { if (Math.abs(x - 60) < 8 && z > -120) continue; pillar(k, x, z); }
+    go(k); for (const z of [-124]) for (let x = 34; x < 160; x += 21) { at(k, x, z); put(makeRingPendant(2.6, 1.5), x, h, z); mark(x, z, 26, 26, poolGlow(0xffc88a, 0.42), 0.07); lampAt(x, 6, z, 0.95, 38, 0xffc88a); } go(k);
+    lampAt(167, 6, -108, 0.8, 34); put(makeRingPendant(2.6, 1.5), 167, h, -108); mark(167, -108, 22, 22, poolGlow(0xffc88a, 0.4), 0.07);
+    for (const x of [122, 96, 70]) for (const s of [-1]) people.push([x, -135.4, 0, x === 96 ? 'selfie' : 'cheer']);
+    arrows(k, [0.4, 0.8]); go(k);
+  }
+  // ===== the way down =====
+  const ramp = (k, col, words) => {
+    lay(k, concrete('stone-30'), 11, [0.5, 0.47, 0.44]); box(k, deckPaint(col));
+    const A = AREAS[k], L = DECK_LEVELS.find(q => q[0] === k), ax = L[3];
+    // ribs across the road, so it grips, and chevrons down both walls
+    const lo = Math.min(L[4], L[5]), hi = Math.max(L[4], L[5]), mid = ax === 'x' ? (A[2] + A[3]) / 2 : (A[0] + A[1]) / 2;
+    for (let u = lo + 2; u < hi; u += 2.2) ax === 'x' ? line(u - 0.16, u + 0.16, A[2] + 1.4, A[3] - 1.4, 'steel') : line(A[0] + 1.4, A[1] - 1.4, u - 0.16, u + 0.16, 'steel');
+    lamps(k, 7, 0xffb468, 0.95, 0, 30); arrows(k, [0.45]); go(k);
+    for (const [txt, w, h, u, y, s] of words) ax === 'x' ? ink(txt, w, h, 'paper', u, y, s > 0 ? A[3] - T - 0.06 : A[2] + T + 0.06, s > 0 ? Math.PI : 0) : ink(txt, w, h, 'paper', s > 0 ? A[1] - T - 0.06 : A[0] + T + 0.06, y, u, s > 0 ? -E : E);
+  };
+  ramp('down1', 'honey', [['DOWN', 9, 2, -4, 5.2, 1], ['DOWN', 9, 2, -4, 5.2, -1], ['FURTHER DOWN', 17, 2, -26, 5.2, 1], ['FURTHER DOWN', 17, 2, -26, 5.2, -1]]);
+  // ===== Level -2: the wash =====
+  {
+    const k = 'wash', A = AREAS[k], h = P[k].h;
+    lay(k, kitchenTex(), 12, [0.56, 0.52, 0.48]); box(k, deckPaint('denim'));
+    const i0 = wpFirst(k), way = u => { const i = (i0 + u) % WP_COUNT, w = waypoints[i], d = wpDir(i); return [w.x, w.z, Math.atan2(d.x, d.z), wpNormal(i), i]; };
+    const span = 17.6, across = (o, u) => { const [x, z, ry] = way(u); at(k, x, z); put(o, x, 0, z, ry, true); return [x, z, ry]; };
+    const legs = u => { const [x, z, , n] = way(u); for (const s of [-1, 1]) ob(x + n.x * s * span / 2, z + n.z * s * span / 2, 0.9); };
+    across(makeWashCurtain(span), 4);
+    for (const u of [8, 19]) { across(makeWashRoller(span), u); legs(u); }
+    // brushes stand in from the edges, one side then the other
+    for (const [u, s, o] of [[11, -1, 6.7], [11, 1, 8], [14, 1, 6.4], [14, -1, 8], [17, -1, 6.4], [17, 1, 8], [22, 1, 6.7], [22, -1, 8]]) { const [x, z, , n] = way(u); at(k, x, z); low(makeWashBrush(s > 0 ? 5 : -5), x + n.x * s * o, z + n.z * s * o, 0, 1.35); }
+    for (const [u, r] of [[13, 3.2], [20, 3.4]]) { const [x, z, , n] = way(u), s = u === 13 ? -1 : 1, sx = x + n.x * s * 2.4, sz = z + n.z * s * 2.4; slicks.push({ x: sx, z: sz, r }); at(k, x, z); mark(sx, sz, r * 2.2, r * 2.2, _sharedMat('suds', () => new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, map: _roomTex('suds', 256, 256, (g, n2, _, R) => { for (let q = 0; q < 420; q++) { const a = R() * 6.28, d = Math.pow(R(), 0.6) * 112, c = 4 + R() * 12 * (1 - d / 150); g.fillStyle = `rgba(250,250,252,${0.3 + R() * 0.4})`; g.beginPath(); g.arc(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, c, 0, 7); g.fill(); g.strokeStyle = 'rgba(150,170,196,0.5)'; g.stroke(); } }) })), 0.05); }
+    for (let u = 6; u < 27; u++) for (const s of [-1, 1]) { const [x, z, , n] = way(u), o = 9.4 + (u * 7 % 5) * 0.8, fx = x + n.x * s * o, fz = z + n.z * s * o; if ((u + (s > 0 ? 1 : 0)) % 3) continue; at(k, x, z); put(makeFoam(u % 4), fx, 0, fz, u); }
+    // hot air: it shoves you on down the lane
+    for (const s of [-1, 1]) { const [x, z, ry, n] = way(26); at(k, x, z); low(makeDryer(), x + n.x * s * 9, z + n.z * s * 9, ry + (s > 0 ? 0.5 : -0.5) * (n.x * Math.cos(ry) - n.z * Math.sin(ry) > 0 ? -1 : 1), 1.4); }
+    { const [x, z, , , i] = way(29), d = wpDir(i); extraWinds.push({ x, z, r: 11, nx: d.x, nz: d.z, strength: 9, steady: true }); for (const q of [-3.4, 0, 3.4]) { const n = wpNormal(i); mark(x + n.x * q, z + n.z * q, 0.5, 13, poolGlow(0xffb070, 0.5), 0.06, way(29)[2]); } }
+    // what it costs
+    const board = (key, x, y, z, ry, w, hh, draw) => { const g = new THREE.Group(); _at(g, part.box(w + 0.5, hh + 0.5, 0.3, steel), 0, 0, 0.15); _at(g, new THREE.Mesh(PlaneG(w, hh), printMat(key, 1024, Math.round(1024 * hh / w), draw, true)), 0, 0, 0.31); put(g, x, y, z, ry); };
+    go(k); board('washMenu', -78, 5.6, A[2] + T, 0, 13, 6.4, (g, w, hh) => { g.fillStyle = hexCss(palStep('burgundy-10')); g.fillRect(0, 0, w, hh); g.fillStyle = hexCss(PAL.paper); _font(g, 92, 850); g.fillText('CHAIR WASH', w / 2, 74); _font(g, 50, 750); [['BASIC', 'WET'], ['DELUXE', 'WET, TWICE'], ['PLATINUM', 'SOMEBODY SAYS SORRY']].forEach(([a, b], j) => { g.textAlign = 'left'; g.fillStyle = hexCss(PAL.honey); g.fillText(a, 60, 190 + j * 96); g.textAlign = 'right'; g.fillStyle = hexCss(PAL.paper); g.fillText(b, w - 60, 190 + j * 96); }); });
+    ink('KEEP ARMS AND LANYARDS INSIDE THE CHAIR', 40, 2, 'paper', -124, 6.8, A[3] - T - 0.06, Math.PI); ink('RINSE AND REPEAT', 24, 2.2, 'paper', A[0] + T + 0.06, 6.6, -124, E);
+    // the queue, and the ones drying off
+    for (const [x, z, r] of [[-82, -140, 0], [-96, -140, 0], [-110, -141, 0], [-138, -141, 0.1], [-152, -140, 0]]) if (free(x, z, 4.6, 2.2, 3)) { at(k, x, z); car(makeParkedCar(PAL[cars[Math.abs(x) % 9]]), x, z, E + r); }
+    for (const [x, z] of [[-76, -98], [-92, -92], [-108, -96], [-124, -91], [-142, -96], [-158, -91], [-190, -138], [-186, -128], [-192, -118]]) if (free(x, z, 1.4, 1.4, 3)) { at(k, x, z); low(Math.abs(x) % 4 ? makeStrayChair() : makeMopBucket(), x, z, x, 1.2); }
+    for (const [x, z, t] of [[-88, -103, 'cheer'], [-116, -102, 'selfie'], [-150, -101, 'cheer'], [-184, -140, 'coffee'], [-84, -134, 'sign']]) if (free(x, z, 0.8, 0.8, 1)) people.push([x, z, Math.atan2(waypoints[way(20)[4]].x - x, -120 - z), t]);
+    lamps(k, 8, 0xffd9ac, 0.95, 0, 36); pipe('x', A[0] + 1, A[1] - 1, A[2] + 2, 9, 0.4, 'denim'); pipe('x', A[0] + 1, A[1] - 1, A[3] - 2, 9, 0.4, 'honey');
+  }
+  // ===== Level -2: bikes =====
+  {
+    const k = 'bikes', A = AREAS[k];
+    lay(k, concrete('stone-26'), 12, [0.46, 0.44, 0.42]); box(k, deckPaint('sage'));
+    // the cage, in the crook of the bend
+    const [cx0, cx1, cz0, cz1] = [-166, -108, -42.5, -28.5]; taken.push([cx0 - 1, cx1 + 1, cz0 - 1, cz1 + 1]); solid(cx0, cx1, cz0, cz1);
+    for (let x = cx0 + 6; x < cx1; x += 11.6) for (const z of [cz0, cz1]) { at(k, x, z); put(makeCageRun(11.6), x - 0.2, 0, z); } for (const x of [cx0, cx1]) { at(k, x, -35); put(makeCageRun(14), x, 0, (cz0 + cz1) / 2, E); }
+    const hues = ['terracotta', 'denim', 'forest', 'honey', 'burgundy', 'putty', 'plum']; let q = 0;
+    for (const z of [-40, -31]) for (let x = cx0 + 3; x < cx1 - 2; x += 2.1) { if (q++ % 5 === 4 || x > -139 && x < -133 && z > -35) continue; at(k, x, z); const b = makeBicycle(hues[q % 7], q % 9 === 3); b.rotation.z = (q % 4 - 1.5) * 0.05; put(b, x, 0, z, (q % 3 - 1) * 0.08); }
+    at(k, -136, -31); put(makePennyFarthing(), -136, 0, -31.2, 0.3); { const b = makeBaySign('UNCLAIMED\nSINCE 1884', 5, 'olive', 'paper'); put(b, -136, 0.4, -34, 0); }
+    ink('BIKE STORE. BIKES STORED: YES. BIKES RETURNED: SOME.', 46, 1.7, 'paper', -132, 6.2, A[2] + T + 0.06, 0); ink('LEVEL -2', 34, 4.2, 'paper', -124, 5.2, A[3] - T - 0.06, Math.PI);
+    let j = 0; for (let x = A[0] + 8; x < A[1] - 5; x += 5.6) for (const [z, ry] of [[A[2] + 6, Math.PI], [A[3] - 6, 0], [-34.5, 0]]) { j++; if (j % 4 === 3 || !free(x, z, 2.2, 4.6, 2.6)) continue; at(k, x, z); for (const s of [-1, 1]) line(x + s * 2.8 - 0.1, x + s * 2.8 + 0.1, z - 5, z + 5); car(j % 7 === 2 ? makeCoveredCar(j % 2 ? 'oat' : 'sage') : makeParkedCar(PAL[cars[j * 5 % 9]]), x, z, ry); }
+    for (const [x, z] of [[-194, -78], [-160, 13]]) if (free(x, z, 1.4, 1.4, 1.5)) { at(k, x, z); low(makeTicketMachine(), x, z, z < 0 ? 0 : Math.PI, 1); }
+    for (const z of [-70, -30, -2]) for (let x = A[0] + 9; x < A[1]; x += 16) pillar(k, x, z);
+    for (const [x, z] of [[-71, -78], [-71, 10], [-194, -40]]) if (free(x, z, 1.6, 1.6, 2)) { at(k, x, z); low(makeVendingMachine(), x, z, x < -150 ? E : -E, 1.4); }
+    lineLane(k, 2.4, [[() => makeScooter(), 1.6], [() => makeBankerBoxes(), 1.6], [() => makeCone(), 1], [() => makeBikeRack(), 3.4]], 6, true); go(k);
+    lamps(k, 8, 0xffe0b8, 0.85, 4, 34); pipe('x', A[0] + 1, A[1] - 1, -66, 7, 0.34, 'brick'); pipe('z', A[2] + 1, A[3] - 1, -74, 7, 0.3, 'sage'); arrows(k, [0.12, 0.5, 0.9]); go(k);
+  }
+  ramp('down2', 'rust', [['STILL DOWN', 14, 2, 30, 5.2, 1], ['STILL DOWN', 14, 2, 30, 5.2, -1], ['ARE YOU SURE?', 17, 2, 52, 5.2, 1], ['ARE YOU SURE?', 17, 2, 52, 5.2, -1]]);
+  // ===== Level -3: everything the last office left =====
+  {
+    const k = 'store', h = P[k].h, m = deckPaint('rust-20');
+    lay(k, concrete('grey-10'), 12, [0.3, 0.27, 0.25]);
+    face(k, 'x', 130, -1, -200, -50, m); face(k, 'x', 72, 1, -200, -150, m); face(k, 'x', 22, 1, -150, -50, m); face(k, 'z', -200, 1, 72, 130, m); face(k, 'z', -150, 1, 22, 72, m); face(k, 'z', -50, -1, 22, 130, m); taken.push([-200, -150, 22, 73], [-72, -50, 60, 84], [-66, -50, 103, 112]);   // and nothing beside the way out, or rivals wedge there
+    ink('LEVEL -3', 40, 5, 'paper', -160, 8, 130 - T - 0.06, Math.PI); ink('IF YOU CAN READ THIS, WE HAVE MOVED', 46, 2.4, 'paper', -96, 8.4, 22 + T + 0.06, 0);
+    // the old mascot, lit by one lamp, looking at the way in
+    at(k, -150, 114); put(makeOldMascot(), -148, 0, 118, -2.3, true); ob(-148, 118, 4); claim(-148, 118, 5, 5); mark(-148, 118, 17, 17, poolGlow(0xffb060, 0.9), 0.08); lampAt(-152, 9, 112, 1.1, 30); people.push([-155, 113, 0.9, 'selfie']);
+    let j = 0; for (let x = -194; x < -52; x += 9.4) for (let z = 28; z < 128; z += 8.6) {
+      const q = Math.abs(Math.round(x * 3.1 + z * 1.7)) % 13, X = x + (q % 3 - 1), Z = z + (q % 4 - 1.5) * 0.7; j++; if (q > 10) continue; at(k, X, Z); const d = pt(X, Z);
+      if (d > 34 && (lite || j % 2)) continue;
+      if (q < 5) { if (free(X, Z, 3.2, 2.2, 2.4)) set(makeOldPile(q), X, Z, (q % 2) * Math.PI, 3.1, 1.6, false); }
+      else if (q === 5) { if (free(X, Z, 2.4, 1, 2)) low(makeCarpetRolls(j % 3), X, Z, q, 1.7); }
+      else if (q === 6) { if (free(X, Z, 3, 2, 2)) low(makeSheeted('pair'), X, Z, j, 2.4); }
+      else if (q === 7) { if (free(X, Z, 2.2, 1.6, 2)) low(makeSheeted('tall'), X, Z, j, 1.2); }
+      else if (q === 8) { if (free(X, Z, 3, 1.4, 2)) set(makeLibraryShelf(5), X, Z, 0, 2.7, 0.9, false); }
+      else if (q === 9) { if (free(X, Z, 2.4, 4.8, 2)) car(makeCoveredCar('heather'), X, Z, 0); }
+      else if (free(X, Z, 1.4, 1.4, 2)) low(makeServerRack(), X, Z, j, 1.2);
+    }
+    lineLane(k, 2.2, [[() => makeBankerBoxes(), 1.6], [() => makeFilingCabinet(), 1.4, 0], [() => makeCrateStack(), 3], [() => makeEvictedDesk(), 2.6]], 5, true); go(k);
+    for (let x = -192; x < -52; x += 22) for (const z of [84, 106]) pillar(k, x, z); go(k);
+    lamps(k, 9, 0xffa858, 1.05, 3, 32); pipe('x', -199, -51, 127, 11, 0.6, 'rust'); pipe('z', 74, 129, -196, 10, 0.5, 'graphite');
+  }
+  // ===== Level -3: Accounts, who were never told =====
+  {
+    const k = 'lost', A = AREAS[k], h = P[k].h;
+    lay(k, surfaceTexture('carpet', palStep('camel-24')), 7, [0.62, 0.55, 0.42], plankCeil()); box(k, wallPaint(palStep('oat-12')));
+    const put2 = (x, z, ry, n) => { at(k, x, z); put(makeOldDesk(n), x, 0, z, ry, true); solid(x - 2.4, x + 2.4, z - 1.6, z + 1.6, true); claim(x, z, 2.8, 3); if (n % 5 !== 3) seated(x, z + (ry ? 2.0 : -2.0), ry); };
+    let n = 0; for (let z = 69; z < 126; z += 7.2) for (let x = A[0] + 7; x < A[1] - 5; x += 6.6) if (free(x, z, 2.6, 3.2, 2.2)) { if (lite && n % 2) { n++; continue; } put2(x, z, n % 2 ? Math.PI : 0, n++); }
+    const banner = (txt, x, z, w) => { const g = new THREE.Group(); for (const s of [-1, 1]) { const p = new THREE.Mesh(PlaneG(w, 1.7), printMat('ban' + txt, 1024, Math.round(1024 * 1.7 / w), (c, W, H) => { c.fillStyle = hexCss(PAL.paper); c.fillRect(0, 0, W, H); [...txt].forEach((t, i) => { c.fillStyle = hexCss(PAL[['brick', 'forest', 'denim', 'mustard'][i % 4]]); _font(c, H * 0.72, 850); c.fillText(t, (i + 0.7) * W / (txt.length + 0.4), H * 0.55); }); })); p.rotation.y = s > 0 ? E : -E; _at(g, p, s * 0.03, 0, 0); p.rotation.y = s > 0 ? E : -E; } put(g, x, 6.3, z); };
+    at(k, -30, 92); banner('HAPPY NEW YEAR 1999', -22, waypoints[shedAt(k, 0.3)].z, 17);
+    go(k); ink('ACCOUNTS: BACK IN FIVE MINUTES', 30, 1.8, 'brown', 0, 5.6, A[3] - T - 0.06, Math.PI); ink('HAS ANYONE SEEN THE STAIRS?', 26, 1.6, 'brown', 6, 5.6, A[2] + T + 0.06, 0);
+    for (const [x, z] of [[-46, 70], [46, 70], [-46, 124], [46, 124]]) if (free(x, z, 1.4, 1.4, 2)) plant(x, z);
+    lineLane(k, 2.2, [[() => makeFilingCabinet(), 1.4, 0], [() => makeWaterCooler(), 1.2, 0], [() => makePrinter(), 1.6, 0]], 5, true); go(k);
+    lamps(k, 6, 0xffd488, 1, 5, 32);
+  }
+  // ===== Level -3 and a bit: the pumps =====
+  {
+    const k = 'pump', A = AREAS[k];
+    lay(k, concrete('grey-26'), 12, [0.26, 0.23, 0.22]); box(k, deckPaint('forest-30'));
+    // black water either side of a causeway
+    const wm = _sharedMat('deckWater', () => new THREE.MeshPhongMaterial({ color: palStep('forest-52'), specular: 0x8a7a5a, shininess: 60, transparent: true, opacity: 0.94 }));
+    for (const [z0, z1] of [[A[2], 83.4], [100.8, A[3]]]) { sheet(A[0] + 0.4, A[1] - 0.4, z0 + 0.3, z1 - 0.3, 0.09, wm, 10, true, 60); line(A[0] + 0.5, A[1] - 0.5, z0 < 80 ? z1 - 0.3 : z0 - 0.3 + 0.3, z0 < 80 ? z1 : z0 + 0.3, 'safety'); }
+    for (const [x, z, r] of [[58, 78, 0], [70, 77.6, 0], [84, 78, 0], [98, 77.6, 0], [64, 108, Math.PI], [92, 108, Math.PI]]) { low(makePump(), x, z, r, 1.8); }
+    put(makeLifeguardChair(), 78, 0, 106.4, Math.PI, true); ob(78, 106.4, 1.4); people.push([82.6, 104.6, Math.PI, 'coffee']);
+    for (const [x, z, r] of [[76, 80.6, 0.6], [79, 79.4, 1], [90, 81, 2.4], [72, 104, -1], [101, 104, 3]]) put(makeDuck(), x, 0.02, z, r);
+    ink('NO DIVING. NO SWIMMING. NO QUESTIONS.', 34, 1.8, 'paper', 79, 5.6, A[2] + T + 0.06, 0); ink('LEVEL -4 IS UNDER HERE SOMEWHERE', 32, 1.7, 'paper', 79, 5.6, A[3] - T - 0.06, Math.PI);
+    for (const [z, c, r] of [[85, 'brick', 0.36], [100, 'sage', 0.42], [98.6, 'rust', 0.26]]) pipe('x', A[0] + 0.5, A[1] - 0.5, z, 6.7, r, c);
+    lamps(k, 7, 0xff8a50, 1.0, 0, 28);
+    const w = waypoints[shedAt(k, 0.55)]; slicks.push({ x: w.x, z: w.z + 2.6, r: 2.8 }); mark(w.x, w.z + 2.6, 6, 5.4, _sharedMat('deckPuddle', () => new THREE.MeshPhongMaterial({ color: palStep('forest-52'), specular: 0x2a2620, shininess: 60, transparent: true, depthWrite: false, opacity: 0.8, map: null, alphaMap: _roomTex('puddle', 128, 128, (g, q) => { g.fillStyle = '#000'; g.fillRect(0, 0, q, q); g.filter = 'blur(5px)'; g.fillStyle = '#fff'; for (const [x, y, a, b] of [[62, 64, 40, 34], [40, 52, 22, 18], [88, 78, 24, 20]]) { g.beginPath(); g.ellipse(x, y, a, b, 0.4, 0, 7); g.fill(); } }) })), 0.05);
+  }
+  // ===== the way up: round and round =====
+  {
+    const k = 'spiral', A = AREAS[k], h = P[k].h, S = SPIRAL, m = deckPaint('rust'), m2 = deckPaint('sage');
+    go(k); taken.length = 0; const fm = new THREE.MeshLambertMaterial({ map: concrete('stone-30') }), cm = new THREE.MeshBasicMaterial({ map: deckCeil(), color: new THREE.Color(0.5, 0.46, 0.42) });
+    // the floor is cut either side of the core, where the bottom of the ramp meets the top of it
+    for (const [x0, x1, z0, z1] of [[A[0], S.cx, S.cz + S.in, A[3]], [A[0], S.cx, A[2], S.cz - S.in], [S.cx, A[1], A[2], A[3]]]) { sheet(x0 + 0.02, x1, z0, z1 - 0.02, 0.012, fm, 11, true, 1.5); sheet(x0 + 0.02, x1, z0, z1 - 0.02, h, cm, 14, false, 1.5); }
+    // curved walls: a colour for every few steps up
+    const bend = (r, side) => { const n = 60, pos = [], uv = [], nor = [], col = [], idx = [], c = new THREE.Color(); for (let i = 0; i <= n; i++) { const a = E - i / n * Math.PI; c.setHex(i / n < 0.5 ? _mixHex(PAL.rust, PAL.honey, i / n * 2) : _mixHex(PAL.honey, PAL.sage, i / n * 2 - 1)); for (const y of [0, 3.2, 3.2, h]) { pos.push(S.cx + Math.cos(a) * r, y, S.cz + Math.sin(a) * r); nor.push(Math.cos(a) * side, 0, Math.sin(a) * side); uv.push(i / n * Math.PI * r / 12, y / 8); } const w = 0.62; for (let q = 0; q < 2; q++) col.push(c.r, c.g, c.b); for (let q = 0; q < 2; q++) col.push(w, w * 0.97, w * 0.92); if (i < n) for (const o of [0, 2]) { const p = i * 4 + o; if (side < 0) idx.push(p, p + 1, p + 4, p + 1, p + 5, p + 4); else idx.push(p, p + 4, p + 1, p + 1, p + 4, p + 5); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); loose(new THREE.Mesh(g, _sharedMat('deckBend', () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: m.map })))); };
+    bend(S.in, 1); bend(S.out, -1); ROOMS.walls.push(arcWall(0, S.in, -E, E, false, S.cx, S.cz), arcWall(S.out, S.out + 8, -E, E, false, S.cx, S.cz));
+    face(k, 'z', A[0], 1, S.cz + S.in, S.cz + S.out, m); face(k, 'z', A[0], 1, S.cz - S.out, S.cz - S.in, m2);
+    for (const [z, inn] of [[S.cz + S.in, 1], [S.cz - S.in, -1], [S.cz + S.out, -1], [S.cz - S.out, 1]]) { block(A[0], S.cx, 0, h, Math.min(z, z + inn * T), Math.max(z, z + inn * T), z > S.cz ? m : m2); }
+    solid(A[0], S.cx, S.cz - S.in, S.cz + S.in); solid(A[0] - 1, S.cx + 1, S.cz + S.out, A[3] + 2); solid(A[0] - 1, S.cx + 1, A[2] - 2, S.cz - S.out);
+    // a rail and a kerb round the core, and a light over every few yards
+    for (let a = 84; a >= -84; a -= 6) { const q = a * DEG, r = S.in + 0.35; put(part.box(2.5, 0.5, 0.5, hz), S.cx + Math.cos(q) * r, 0.25, S.cz + Math.sin(q) * r, -q + E); }
+    ['-3', '-2', '-1', 'NEARLY'].forEach((t, i) => { const a = (62 - i * 40) * DEG, r = S.out - 0.35; ink(t, t.length > 2 ? 12 : 6, 3.4, 'paper', S.cx + Math.cos(a) * r, 5.2, S.cz + Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a))); });
+    lamps(k, 6, 0xffb060, 1, 0, 30); arrows(k, [0.3, 0.7]); go(k);
+  }
+  ramp('up', 'sage', [['DAYLIGHT', 14, 2.2, 88, 5.2, 1], ['DAYLIGHT', 14, 2.2, 88, 5.2, -1], ['ACT NORMAL', 14, 2, 68, 5.2, 1], ['ACT NORMAL', 14, 2, 68, 5.2, -1]]);
+  // ===== street level, in the rain =====
+  {
+    const k = 'street', wet = _sharedMat('deckRoad', () => new THREE.MeshPhongMaterial({ map: concrete('grey-22'), specular: 0x8f8f94, shininess: 26 }));
+    go(k); taken.length = 0; for (const a of P[k].parts) sheet(a[0], a[1], a[2], a[3], 0.012, wet, 14, true, 60);
+    // buildings all the way round; the way in and the way out go through the car park's own front
+    const row = (ax, b, inn, u0, u1, seed, hts) => { let u = u0, n = 0; while (u < u1 - 1) { let w = [13, 11, 15, 12][(n + seed) % 4]; if (u1 - u - w < 8) w = u1 - u; const hh = hts[(n + seed) % hts.length], c = u + w / 2; at(k, ax === 'x' ? c : b, ax === 'x' ? b : c); const f = makeTownFront(w, hh, n + seed); f.userData.reach = hh + 4; ax === 'x' ? put(f, c, 0, b + inn * 0.6, inn > 0 ? 0 : Math.PI, false) : put(f, b + inn * 0.6, 0, c, inn > 0 ? E : -E, false); u += w; n++; } if (ax === 'x') solid(u0, u1, Math.min(b, b + inn * 1.2), Math.max(b, b + inn * 1.2)); else solid(Math.min(b, b + inn * 1.2), Math.max(b, b + inn * 1.2), u0, u1); };
+    row('z', -20, 1, -58, 50, 0, [27, 23, 30]); row('x', -58, 1, -20, 50, 1, [24, 29, 22]); row('x', 50, -1, -20, 50, 3, [22, 28]); row('x', 6, -1, 50, 186, 2, [26, 22, 30, 24]); row('x', -42, 1, 50, 151, 4, [23, 27, 21]); row('z', 50, -1, -58, -42, 0, [23]); row('z', 186, -1, -42, 6, 1, [25, 29]);
+    const front = (ax, b, inn, u0, u1, txt, tu) => { const cm = deckPaint('honey'); face(k, ax, b, inn, u0, u1, cm, 14); const w = u1 - u0, c = (u0 + u1) / 2; const p = (o, u, y, d, ry) => ax === 'x' ? put(o, u, y, b + inn * d, ry) : put(o, b + inn * d, y, u, ry), ry = ax === 'x' ? (inn > 0 ? 0 : Math.PI) : inn > 0 ? E : -E;
+      p(part.box(w + 0.6, 1, 1.8, steel), c, 14, 0.5, ry); const g = new THREE.Group(); _at(g, part.box(4.2, 4.2, 0.6, lam(PAL.denim)), 0, 0, 0); _at(g, new THREE.Mesh(PlaneG(3.8, 3.8), printMat('bigP', 256, 256, (x, W, H) => { x.fillStyle = hexCss(PAL.denim); x.fillRect(0, 0, W, H); x.fillStyle = hexCss(PAL.paper); _font(x, 230, 850); x.fillText('P', W / 2, H / 2 + 12); }, true)), 0, 0, 0.32); p(g, tu, 11, 1, ry); ax === 'x' ? ink(txt, 13, 1.7, 'paper', tu + inn * 0 + (tu > c ? -9.6 : 9.6), 10.9, b + inn * (T + 0.08), ry) : ink(txt, 13, 1.7, 'paper', b + inn * (T + 0.08), 10.9, tu + (tu > c ? -9.6 : 9.6), ry); };
+    front('z', 50, -1, 14, 50, 'WAY OUT', 43); front('x', -42, 1, 151, 186, 'SPACES: 0', 181); face(k, 'z', 50, -1, 6, 14, deckPaint('honey'), 14);
+    // the corner the lane goes round
+    { const [x0, x1, z0, z1] = [33, 50, -5, 14]; at(k, 41, 5); block(x0, x1, 0, 21, z0, z1, lam(PAL.rust)); block(x0 - 0.4, x1, 21, 21.8, z0 - 0.4, z1 + 0.4, lam(PAL.linen), true); solid(x0, x1, z0, z1); taken.push([x0 - 1, x1, z0 - 1, z1 + 1]); put(makeTownFront(18.6, 20.6, 1), x0 - 0.1, 0, (z0 + z1) / 2, -E); put(makeTownFront(16.6, 20.6, 6), (x0 + x1) / 2, 0, z0 - 0.1, Math.PI); put(makeTownFront(16.6, 20.6, 3), (x0 + x1) / 2, 0, z1 + 0.1, 0); }
+    // out through the barrier
+    at(k, 46, 22); put(makeTollBooth(), 44.6, 0, 43.4, Math.PI, true); ob(44.6, 43.4, 2.2); claim(44.6, 43.4, 3, 3); put(makeRaisedBarrier(), 42, 0, 38.6, E, true); ob(42, 38.6, 0.9); claim(42, 38.6, 1, 1); people.push([40.4, 44.6, -2.2, 'boo']);
+    const lp = (x, z, ry) => { if (!free(x, z, 0.6, 0.6, 1.2)) return; at(k, x, z); put(makeStreetLamp(), x, 0, z, ry, true); ob(x, z, 0.6); claim(x, z, 0.8, 0.8); mark(x + Math.sin(ry) * 2.2, z + Math.cos(ry) * 2.2, 13, 13, poolGlow(0xffcf98, 0.34), 0.07); lampAt(x + Math.sin(ry) * 2.2, 8, z + Math.cos(ry) * 2.2, 0.7, 30, 0xffcf98); };
+    lp(8, 42, 2.4); lp(-8, 6, E); lp(6, -34, 0.6); lp(64, -34, 0); lp(92, -8, Math.PI); lp(116, -36, 0); lp(142, -10, Math.PI); lp(178, -30, -E);
+    at(k, -12, -20); { const b = makeBusStop(); put(b, -13, 0, -18, E, true); solid(-15.4, -10.6, -22.4, -13.6, true); claim(-13, -18, 3, 5); for (const [x, z, h2] of [[-9.2, -20.4, 'brick'], [-9.4, -17, 'navy'], [-9, -13.6, 'honey']]) { people.push([x, z, E, 'stand']); put(makeUmbrella(h2), x, 0, z); } }
+    at(k, 14, -50); put(makeFoodTruck(), 18, 0, -50, 0, true); solid(12, 24.4, -52.4, -47.6); claim(18, -50, 7, 4); for (const [x, h2] of [[14, 'forest'], [17.4, 'burgundy']]) { people.push([x, -44.6, Math.PI, 'coffee']); put(makeUmbrella(h2), x, 0, -44.6); }
+    // a taxi, and what else is parked at the kerb
+    const taxi = () => { const c = makeParkedCar(PAL.honey), g = part.box(1.5, 0.5, 0.7, glowMat(0xffd48a, 1.5)); _at(c, g, 0, 3.0, -0.7); return c; };
+    for (const [x, z, ry, t] of [[72, -34.6, E, 1], [86, -34.6, E, 0], [104, -36, E, 0], [130, -36, E, 1], [74, -4.4, -E, 0], [104, -5, -E, 1], [122, -5.4, -E, 0], [-8, 28, 0.0, 0], [-8, 40, 0, 1]]) if (free(x, z, Math.cos(ry) > 0.5 ? 2.2 : 4.6, Math.cos(ry) > 0.5 ? 4.6 : 2.2, 1.6)) { at(k, x, z); car(t ? taxi() : makeParkedCar(PAL[cars[Math.abs(x) % 9]]), x, z, ry); }
+    for (const [x, z] of [[2, 14], [-6, -36], [58, -4], [160, -4], [176, -8], [30, -50]]) if (free(x, z, 1.6, 1.6, 2)) { at(k, x, z); low(makeTreePlanter(), x, z, 0, 1.6); }
+    for (const [x, z, h2, t] of [[60, -34, 'plum', 'cheer'], [97, -10.4, 'sage', 'cheer'], [148, -10, 'brick', 'selfie'], [4, 4, 'denim', 'cheer'], [12, -30, 'mustard', 'boo'], [178, -20, 'navy', 'stand'], [96, -33, 'forest', 'sign']]) if (free(x, z, 0.8, 0.8, 0.8)) { const w = waypoints.reduce((a, b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a); at(k, x, z); people.push([x, z, Math.atan2(w.x - x, w.z - z), t]); if (t !== 'sign' && t !== 'cheer') put(makeUmbrella(h2), x, 0, z); }
+    // puddles, two of them deep enough to matter
+    const pud = _sharedMat('streetPuddle', () => new THREE.MeshPhongMaterial({ color: palStep('heather-44'), specular: 0x9a9aa0, shininess: 60, transparent: true, depthWrite: false, opacity: 0.72, alphaMap: _roomTex('puddle', 128, 128, (g, q) => { g.fillStyle = '#000'; g.fillRect(0, 0, q, q); g.filter = 'blur(5px)'; g.fillStyle = '#fff'; for (const [x, y, a, b] of [[62, 64, 40, 34], [40, 52, 22, 18], [88, 78, 24, 20]]) { g.beginPath(); g.ellipse(x, y, a, b, 0.4, 0, 7); g.fill(); } }) }));
+    const i0 = wpFirst(k); [6, 15, 24, 33, 41, 50, 58, 68, 76].forEach((u, j) => { const i = (i0 + u) % WP_COUNT, w = waypoints[i], n = wpNormal(i), s = [2.6, -8, 3, 9, -2.4, 7.6, -8.4, 2, -7.6][j], x = w.x + n.x * s, z = w.z + n.z * s, r = j === 0 || j === 4 || j === 7 ? 6.6 : 5; at(k, x, z); mark(x, z, r, r * 0.8, pud, 0.045, j); if (j === 4 || j === 7) slicks.push({ x, z, r: 2.7 }); });
+    arrows(k, [0.3, 0.75]); go(k);
+    // the rain: one draw, falling in the shader
+    { const N = lite ? 900 : 2400, g = new THREE.InstancedBufferGeometry(), b = new THREE.PlaneGeometry(0.05, 1.7); g.index = b.index; g.attributes.position = b.attributes.position; g.attributes.uv = b.attributes.uv; g.attributes.normal = b.attributes.normal; const o = new Float32Array(N * 3), R = _srng('rain'), a = P[k].parts;
+      for (let i = 0; i < N; i++) { const q = a[i % 20 < 11 ? 0 : 1]; o.set([q[0] + 1.5 + R() * (q[1] - q[0] - 3), R() * 26, q[2] + 1.5 + R() * (q[3] - q[2] - 3)], i * 3); } g.setAttribute('drop', new THREE.InstancedBufferAttribute(o, 3)); g.instanceCount = N;
+      const m = new THREE.MeshBasicMaterial({ color: PAL.sky, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }); m.onBeforeCompile = sh => { sh.uniforms.uTime = ambientTime; sh.vertexShader = 'uniform float uTime; attribute vec3 drop;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec2 sd = normalize(vec2(cameraPosition.z - drop.z, drop.x - cameraPosition.x) + 0.0001); float sw = position.x * clamp(distance(cameraPosition.xz, drop.xz) / 16.0, 0.12, 1.25); vec3 transformed = vec3(drop.x + sw * sd.x + position.y * 0.05, mod(drop.y - uTime * 30.0, 26.0) + position.y, drop.z + sw * sd.y);'); }; m.customProgramCacheKey = () => 'rain';
+      const r = new THREE.Mesh(g, m); r.frustumCulled = false; r.renderOrder = 3; loose(r); }
+    { const s = new THREE.Mesh(SphG(400, 32, 20), new THREE.MeshBasicMaterial({ map: rainSkyTex(), side: THREE.BackSide, fog: false, depthWrite: false })); s.renderOrder = -3000; s.frustumCulled = false; loose(s); skyDome = s; }
+  }
+  ramp('down0', 'burgundy', [['WELCOME BACK', 16, 2, -62, 5.2, 1], ['WELCOME BACK', 16, 2, -62, 5.2, -1], ['MIND THE BOAT', 16, 2, -80, 5.2, 1], ['MIND THE BOAT', 16, 2, -80, 5.2, -1]]);
+
+  // a steel joint in the floor of every doorway, where one slab stops and the next begins
+  for (const [a, , ax, at0, lo, hi] of DOORS) { go(a); ax === 'x' ? line(lo, hi, at0 - 0.35, at0 + 0.35, 'graphite') : line(at0 - 0.35, at0 + 0.35, lo, hi, 'graphite'); }
+
+  // A speed bump at the top of the first ramp. You land some way down it.
+  { const i = (wpFirst('down1') + 3) % WP_COUNT, w = waypoints[i], d = wpDir(i), g = new THREE.Group(); jumpPads.push({ x: w.x, z: w.z, r: 3.4 }); go('down1'); for (let q = -5; q <= 5; q++) _at(g, tbox(1.1, 0.34, 1.6, q % 2 ? PAL.soot : PAL.safety), q * 1.1, 0.14, 0); put(g, w.x, 0, w.z, Math.atan2(d.x, d.z)); }
+}
+// How much daylight there is where the player is: the haze, the sky's light and the sun all
+// follow it, so coming up the last ramp your eyes adjust.
+let deckDay = 0;
+function deckMood(dt) {
+  const p = racers[playerIdx].pos, k = areaAt(p.x, p.z), g = groundAt(p.x, p.z), D = LIGHTING.carpark.day, N = LIGHTING.carpark, u = scene.userData;
+  const want = k === 'street' ? 1 : k === 'up' || k === 'down0' ? Math.pow(Math.max(0, 1 + g / 8), 2) * 0.9 : 0;
+  if (!u.deck) { u.deck = { hemi: scene.children.find(o => o.isHemisphereLight), amb: scene.children.find(o => o.isAmbientLight), a: new THREE.Color(), b: new THREE.Color() }; deckDay = want; }
+  deckDay += (want - deckDay) * Math.min(1, dt * 3.5);
+  const q = u.deck, t = deckDay, mix = (c, x, y) => c.setHex(x).lerp(q.b.setHex(y), t), num = (x, y) => x + (y - x) * t;
+  mix(q.hemi.color, N.hemi[0], D.hemi[0]); mix(q.hemi.groundColor, N.hemi[1], D.hemi[1]); q.hemi.intensity = num(N.hemi[2], D.hemi[2]);
+  q.amb.intensity = num(N.amb[1], D.amb); mix(sunLight.color, N.sun[0], D.sun[0]); sunLight.intensity = num(N.sun[1], D.sun[1]);
+  mix(scene.fog.color, N.fogCol, D.fogCol); scene.background.copy(scene.fog.color); scene.fog.far = num(N.fog[1], D.fog[1]); if (printerJamT <= 0) scene.fog.near = num(N.fog[0], D.fog[0]);
+}
 function buildShed(K) {
   const { people, put, block, solid, wall, portal, loose, slab, decal, lampAt, ob, pt, free, claim, set, plant, lineLane, taken, E, T } = K, P = PLAN, lite = lowDetailWorld();
   let CH = ''; const go = k => K.go(CH = k), at = (k, x, z) => { const a = AREAS[k]; K.at('rm:' + k + '#p' + Math.floor((x - a[0]) / 46) + '_' + Math.floor((z - a[2]) / 46)); };   // small patches, so only what is near is drawn in full
@@ -13937,8 +14438,6 @@ function buildScene(mapKey) {
     skyDome.renderOrder = -1;
     scene.add(skyDome);
   }
-  // Level -2 is underground: the tight fog is both the look and the reason this
-  // map renders less of the world than any other.
   scene.userData.grade = L.grade || null;
   scene.fog = new THREE.Fog(L.fogCol !== undefined ? L.fogCol : M.fog, L.fog[0], L.fog[1]);
 
@@ -13946,13 +14445,12 @@ function buildScene(mapKey) {
   // at L.fog[1]. Everything between the two was being drawn and then painted over
   // with solid fog colour - real draw calls and real geometry for pixels nobody
   // can see. Pulling the plane in to just past the fog culls that for free, with
-  // no visual change at all. It matters most on the compact maps: Level -2 fogs
-  // out at 98 and The Startup at 150, so both were rendering several times the
-  // world they actually show.
+  // no visual change at all. It matters most on the compact maps: The Startup
+  // fogs out at 200, so it was rendering several times the world it actually shows.
   // The sky dome rides with the camera at a constant radius of 400, so any map
   // that has one has to keep the plane outside it.
   // Capped at the old 500 so the open campus, which fogs out at 470, is untouched.
-  camera.far = Math.min(500, Math.max(L.fog[1] * 1.15 + 20, skyDome ? 440 : 0));
+  camera.far = Math.min(500, Math.max((L.day ? L.day.fog[1] : L.fog[1]) * 1.15 + 20, skyDome || L.day ? 440 : 0));
   camera.updateProjectionMatrix();
 
   // Warm key against cool fill. Previously the sky, the ground bounce, the ambient and
@@ -14009,8 +14507,7 @@ function buildScene(mapKey) {
     map: lightPoolTexture(), transparent: true, depthWrite: false, fog: false,
     blending: THREE.AdditiveBlending, color: new THREE.Color(L.lamp[0]).multiplyScalar(L.pool)
   }) : null;
-  const poolR = mapKey === 'carpark' ? 18 : mapKey === 'servers' ? 12 : 16;
-  flickerLight = null;
+  const poolR = mapKey === 'servers' ? 12 : 16;
   for (let i = 0; (outdoor || ROOMS) ? false : i < WP_COUNT; i += lampStep) {   // the rooms bring their own
     const p = waypoints[i];
     // Fixture geometry is static, so it goes into the instanced batches rather
@@ -14043,7 +14540,6 @@ function buildScene(mapKey) {
       lightAcc -= 1;
       const pl = new THREE.PointLight(L.lamp[0], L.lamp[1], L.lamp[2], 2);
       pl.position.set(p.x, 5.2, p.z); scene.add(pl);
-      if (mapKey === 'carpark' && !flickerLight && i > WP_COUNT * 0.3) { flickerLight = pl; pl.userData.base = pl.intensity; }
     }
   }
 
@@ -14173,9 +14669,8 @@ function buildScene(mapKey) {
     if (!ROOMS) buildPerimeter(mapKey, batcher);
   }
   for (let i = 0; i < WP_COUNT; i += 2) {
-    // Level -2 uses pillars and parked cars as its edge, the roof has its parapet and
-    // the data centre its racks. None of them wants office partitions down both sides.
-    if (ROOMS || mapKey === 'carpark' || mapKey === 'rooftop' || mapKey === 'servers') break;
+    // The roof has its parapet and the data centre its racks. Neither wants office partitions down both sides.
+    if (ROOMS || mapKey === 'rooftop' || mapKey === 'servers') break;
     if (turnAt(i, 3) > 0.26) continue; // skip walls through tight corners so they don't overlap
     const d = wpDir(i), n = wpNormal(i);
     const ang = Math.atan2(d.x, d.z);
@@ -14228,7 +14723,7 @@ function buildScene(mapKey) {
   const cubDensity = 90;
   const cubStep = Math.max(4, Math.round(WP_COUNT / (cubDensity * (lowDetailWorld() ? 0.5 : 1))));
   const fillChance = mapKey === 'office' ? 0.88
-    : (mapKey === 'carpark' || mapKey === 'hq' || mapKey === 'rooftop' || mapKey === 'servers') ? 0 : 0.68;
+    : (mapKey === 'hq' || mapKey === 'rooftop' || mapKey === 'servers') ? 0 : 0.68;
   for (let i = 3; ROOMS ? false : i < WP_COUNT; i += cubStep) {
     if (turnAt(i, 3) > 0.3) continue; // skip the tightest corners
     const n = wpNormal(i), ang = Math.atan2(n.x, n.z);
@@ -14257,8 +14752,7 @@ function buildScene(mapKey) {
   // Theming must land before the flush, or anything it batches goes into a
   // batcher that has already been emptied into the scene. It also has to precede
   // buildContactShadows() further down, which consumes contactSpots.
-  if (mapKey === 'carpark') themeCarpark(batcher, CHUNK);
-  else if (mapKey === 'rooftop') themeRooftop(batcher, CHUNK);
+  if (mapKey === 'rooftop') themeRooftop(batcher, CHUNK);
   else if (mapKey === 'servers') themeServers(batcher, CHUNK);
   batcher.flush(scene);
   scene.add(makeMotes(L));
@@ -14268,7 +14762,7 @@ function buildScene(mapKey) {
   crowdChunks = [];
   const crowdChunkMap = new Map();
   const BEHAVIORS = ['cheer', 'cheer', 'cheer', 'airplane', 'selfie', 'coffee', 'sign', 'boo'];
-  const crowdStep = (mapKey === 'carpark' || mapKey === 'hq' || mapKey === 'servers') ? (lowDetailWorld() ? 52 : 26)
+  const crowdStep = (mapKey === 'hq' || mapKey === 'servers') ? (lowDetailWorld() ? 52 : 26)
     : mapKey === 'rooftop' ? (lowDetailWorld() ? 30 : 15) : Math.max(3, Math.round(WP_COUNT / (lowDetailWorld() ? 55 : 115)));
   const ANIM_PART_KEYS = ['plane', 'cup', 'splash', 'flash', 'sign'];
   const addPerson = (cfg, type, px, pz, rotY, chunkId) => {
@@ -14350,6 +14844,7 @@ function buildScene(mapKey) {
     }
     ch.center = ch.box.getCenter(new THREE.Vector3()); ch.center.y = 1.6;
     ch.radius = ch.box.getSize(new THREE.Vector3()).length() / 2 + 8;
+    ch.gy = groundAt(ch.center.x, ch.center.z);
     ch.visible = true; ch.dirty = true;
     crowdChunks.push(ch);
     ch.id = id;
@@ -14384,7 +14879,7 @@ function buildScene(mapKey) {
     if (!isCorner(i) || (ROOMS && ROOMS.building.plain.includes(wpArea(i)))) continue;
     const d = wpDir(i);
     const chev = new THREE.Mesh(PlaneG(3.6, 3.6), chevMat.clone());
-    chev.position.copy(waypoints[i]).addScaledVector(wpNormal(i), TRACK_HALF + 2.2).setY(3.1);
+    chev.position.copy(waypoints[i]).addScaledVector(wpNormal(i), TRACK_HALF + (ROOMS && wpArea(i) === 'spiral' ? 1 : 2.2)).setY(3.1);
     chev.rotation.y = Math.atan2(d.x, d.z) + Math.PI;
     chev.scale.x = -1;
     scene.add(chev);
@@ -16151,7 +16646,10 @@ function updateRacer(r, dt, controlsOn) {
   const boosting = r.boostT > 0 || r.driftBoostT > 0;
   const abil = abilityOf(r);
   const accelM = (abil && abil.accel) || 1;
-  const maxS = S.maxSpeed * (boosting ? 1.45 : 1) * speedMod(r);
+  // Ramps: downhill you gather speed and top out higher, uphill you lose some of both.
+  const hill = ROOMS && ROOMS.building.lift ? slopeAt(r.pos.x, r.pos.z, Math.sin(r.dir), Math.cos(r.dir)) : 0;
+  if (hill && controlsOn) r.speed -= hill * 15 * dt;
+  const maxS = S.maxSpeed * (boosting ? 1.45 : 1) * speedMod(r) * (1 - hill * 0.6);
   const steerM = (abil && abil.steer) || 1, gripAb = !!(abil && abil.grip);
   // Hovering, so a coffee spill is just a reflection underneath.
   const slick = !S.hover && onSlick(r.pos);
@@ -16343,7 +16841,7 @@ function updateRacer(r, dt, controlsOn) {
   // have opened a boost window since then, and the old value would have clamped
   // the payout straight back off again.
   const ceilNow = S.maxSpeed * ((r.boostT > 0 || r.driftBoostT > 0) ? 1.45 : 1)
-                  * speedMod(r);
+                  * speedMod(r) * (1 - hill * 0.6);
   r.speed = Math.max(-8, Math.min(ceilNow, r.speed));
 
   // rooftop launch ramp
@@ -16469,8 +16967,7 @@ function updateRacer(r, dt, controlsOn) {
   const distNext = Math.sqrt(dwx*dwx + dwz*dwz);
 
   // Progress used to require passing within 9 units of all 420 waypoints in
-  // strict order. Get shoved wide - which happens a lot on Level -2, the one map
-  // with no walls, only pillars and parked cars - and the chain stalls behind
+  // strict order. Get shoved wide - which happens a lot on the open maps - and the chain stalls behind
   // you. Rejoin further along and the lap silently never completes.
   //
   // So look a short way up the chain and resync to the first waypoint actually
@@ -17248,9 +17745,9 @@ function updateTrail(tr, r, emit, dt) {
 function fxShell(tint) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(2.3, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2),
     new THREE.ShaderMaterial({
-      uniforms: { uCol: { value: new THREE.Color(tint).multiplyScalar(1.6) }, uOp: { value: 0 }, uT: { value: 0 } },
-      vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vY;\n' +
-        'void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vY = position.y; gl_Position = projectionMatrix * mv; }',
+      uniforms: { uCol: { value: new THREE.Color(tint).multiplyScalar(1.6) }, uOp: { value: 0 }, uT: { value: 0 }, uLift: { value: LIFT } },
+      vertexShader: LIFT_GLSL + 'varying vec3 vN; varying vec3 vV; varying float vY;\n' +
+        'void main(){ vec3 transformed = position;\n#include <project_vertex>\nvN = normalize(normalMatrix * normal); vV = normalize(-mvPosition.xyz); vY = position.y; }',
       fragmentShader: 'uniform vec3 uCol; uniform float uOp; uniform float uT; varying vec3 vN; varying vec3 vV; varying float vY;\n' +
         'void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);\n' +
         ' float band = smoothstep(0.82, 1.0, sin(vY * 5.0 - uT * 4.0) * 0.5 + 0.5) * 0.35;\n' +
@@ -18206,6 +18703,7 @@ const Webcam = (() => {
     t.snap = false;
     t.cam.position.copy(t.pos); t.cam.up.set(0, 1, 0); t.cam.lookAt(t.look);
     t.cam.rotateZ(shake * 0.6);
+    if (LIFT.y) t.cam.position.y += groundAt(r.pos.x, r.pos.z) - LIFT.x;   // on the floor its racer is on
     t.cam.updateMatrixWorld();
   }
 
@@ -18374,6 +18872,7 @@ const SpeedLines = (() => {
   };
 })();
 let povMode = false;   // F toggles the seated view
+let camHill = 0;       // the slope under the camera, smoothed
 function updateCamera(dt) {
   const p = racers[playerIdx];
   const speedK = Math.min(Math.abs(p.speed) / p.stats.maxSpeed, 1);
@@ -18435,6 +18934,10 @@ function updateCamera(dt) {
     lerpPos = 6.5; lerpLook = 8;
   }
 
+  // On a ramp the camera leans with the ground: up behind you going down, low coming up.
+  const run = ROOMS && ROOMS.building.lift ? slopeAt(p.pos.x, p.pos.z, Math.sin(p.dir), Math.cos(p.dir)) : 0;
+  camHill = camInit ? camHill + (run - camHill) * Math.min(dt * 5, 1) : run;
+  if (finishFxT <= 0) { target.y -= camHill * (povMode ? 0 : 6); lookTarget.y += camHill * (povMode ? 16 : 6); }
   if (!camInit) { camPos.copy(target); camLook.copy(lookTarget); camInit = true; }
   else if (povMode && finishFxT <= 0) {
     // The seat view is bolted to the chair. Chasing a moving target with a lerp
@@ -18828,11 +19331,6 @@ function animate() {
   if (blinkMats.length) updateBlinkMats(elapsed);
   if (mistPuffs.length) updateMist(dt);
   if (dcBoards.length) updateDataCentre(dt, elapsed);
-  if (flickerLight) {
-    // A tired tube on Level -2: mostly steady, with a stutter every few seconds.
-    const f = elapsed % 5.3;
-    flickerLight.intensity = flickerLight.userData.base * (f < 0.5 && Math.sin(f * 90) > 0 ? 0.15 : 1);
-  }
 
   if (mode === 'title' || mode === 'menu') {
     if (menuRoomKind === 'break') {
@@ -19065,12 +19563,15 @@ function animate() {
    }
   }
   if (mode !== 'race') SpeedLines.update(1, 0, camLook);   // never leave streaks over a menu
+  liftOn(racers[playerIdx].pos);
+  if (ROOMS && ROOMS.building.mood) ROOMS.building.mood(dt);
   updateSunShadow();
   cullBatches();
   if (skyDome) skyDome.position.copy(camera.position);   // sky travels with you
   RayLook.before(scene, camera);
   Post.render(scene, camera);
   Webcam.draw(rdt);
+  liftOff();
   AbilNotes.draw();
 }
 animate();
