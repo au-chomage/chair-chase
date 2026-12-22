@@ -213,6 +213,28 @@ machines in it, so the lighting has to be held back.
 - An opening marked `'glass'` in `DATA_DOORS` is a window: you see through it and can't drive
   through it. The track itself is the original one, so lap times stay comparable.
 
+## The racers' chairs
+
+The chairs are what the game is about, so they are built the way real ones are and must survive
+being looked at from half a metre away in the menu.
+
+- **Everything is joined.** Every part ends inside another part: a leg goes into its caster's
+  socket, a rail runs into both legs, an armrest has a bracket down to the seat. No square bar ends,
+  no parts floating next to each other, no tube that stops in the air.
+- **Two ways to make a part.** Upholstery is a smooth shell (`shellGeometry`). Hardware (tubes,
+  hubs, wheels, casters, levers, blades, bent sheets) comes from `ChairHardware`: `tube` bends round
+  its corners and caps its ends, `lathe` turns a profile, `sheet` presses or bends a panel. Don't use
+  `BoxG` or `CylG` on a racer's chair.
+- **One mesh for all of a chair's hardware** (`hardMesh`), coloured in its vertices, so detail costs
+  triangles on the player's chair and not draw calls. Rivals get fewer sides from the same code.
+- **Finishes come from `HW`** (black, rubber, dark, steel, chrome, brass). Gloss over 1 is bare metal,
+  which reflects the room's light. No brushed or wood-like texture on metal.
+- **Room for the legs.** A seat, tray or body stops at z 0.55, behind the rider's shins, and the
+  seat's front edge falls away. Feet sit at y 0.65: anything meant to carry them has its top there.
+- A seam is pressed in at least 0.05 wide, or the mesh turns it into dashes, and it fades out
+  (`SH.seam`'s last argument) instead of being cut off by an `if`.
+- Swivel chairs share `raceBase` and `seatMech`; every caster is a `raceCaster`.
+
 ## Words on the maps
 
 Few written jokes: about two or three on a whole map, never two in view at once. Humour comes from
