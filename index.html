@@ -2872,9 +2872,9 @@ const LIGHTING = {
   startup: {
     // After hours in an old brick factory. The overheads are off: neon, bulb strings,
     // desk lamps and monitors do the lighting, and the rooms bring their own lamps.
-    fog:[60, 240], fogCol:0x2b252c, sky:0x2b252c,
-    hemi:[0xd0b8b0, 0x33282c, 0.36], amb:[0xffe0c4, 0.1],
-    sun:[0xffc896, 0.3], lamp:[0xffb871, 0.89, 26], lampDiv:16,
+    fog:[45, 200], fogCol:0x1d1a24, sky:0x1d1a24,
+    hemi:[0x9c94b4, 0x2c2430, 0.26], amb:[0xc8bcd0, 0.06],
+    sun:[0xb9b4d8, 0.13], lamp:[0xffb871, 0.89, 26], lampDiv:16,
     fill:0xa9b2d0,
     grade:{ lift:[0.0104, 0.0064, 0.0108], gain:[1.028, 0.996, 0.955], vig:0.292, sat:1.05 }
   },
@@ -12577,12 +12577,12 @@ function makeCanteenTable() {
   addMug(g, 0.75, 1.53, 0.5); _at(g, part.cyl(0.34, 0.34, 0.05, lam(PAL.paper)), -0.7, 1.55, 0.5);
   g.userData.radius = 1.6; return g;
 }
-function makeDomePendant(hex, drop, r) {
+function makeDomePendant(hex, drop, r, off) {
   // Hung from its own origin, so it is placed at ceiling height.
   const g = new THREE.Group();
   _at(g, part.rod(0.035, drop, lam(PAL.graphite)), 0, -drop / 2, 0);
-  const sh = new THREE.Mesh(SphG(r, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), _sharedMat('dome' + hex, () => new THREE.MeshLambertMaterial({ color: hex, side: THREE.DoubleSide, emissive: hex, emissiveIntensity: 0.16 }))); sh.scale.y = 0.72; _at(g, sh, 0, -drop - r * 0.6, 0);
-  _at(g, new THREE.Mesh(SphG(r * 0.36, 12, 8), glowMat(0xfff0cf, 2.4)), 0, -drop - r * 0.52, 0);
+  const sh = new THREE.Mesh(SphG(r, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), _sharedMat('dome' + hex + (off ? 'off' : ''), () => new THREE.MeshLambertMaterial({ color: hex, side: THREE.DoubleSide, emissive: hex, emissiveIntensity: off ? 0 : 0.16 }))); sh.scale.y = 0.72; _at(g, sh, 0, -drop - r * 0.6, 0);
+  _at(g, new THREE.Mesh(SphG(r * 0.36, 12, 8), off ? lam(PAL.stone) : glowMat(0xfff0cf, 2.4)), 0, -drop - r * 0.52, 0);
   g.userData.radius = r; return g;
 }
 function makeRingPendant(r, drop) {
@@ -12797,7 +12797,7 @@ function makeHackDesk(n, k) {
     const x = (i - (n - 1) / 2) * W, j = (i * 2 + (s > 0 ? 1 : 0) + k * 3) % 8;
     for (const o of j % 3 === 0 ? [-0.55, 0.55] : [0]) {
       _at(g, part.box(j % 3 ? 1.3 : 1.02, 0.8, 0.1, gr), x + o, 2.1, s * 0.4); _at(g, part.flat(0.14, 0.4, 0.1, gr), x + o, 1.66, s * 0.34);
-      _at(g, new THREE.Mesh(PlaneG(1, 1), codeScreen((j + (o > 0 ? 1 : 0)) % 4)), x + o, 2.1, s * 0.46, s > 0 ? 0 : Math.PI).scale.set(j % 3 ? 1.18 : 0.9, 0.68, 1);
+      _at(g, new THREE.Mesh(PlaneG(1, 1), (j * 5 + k) % 8 < 3 ? codeScreen((j + (o > 0 ? 1 : 0)) % 4) : lam(PAL.ink)), x + o, 2.1, s * 0.46, s > 0 ? 0 : Math.PI).scale.set(j % 3 ? 1.18 : 0.9, 0.68, 1);
     }
     _at(g, part.flat(0.86, 0.06, 0.3, lam(PAL.charcoal)), x, 1.53, s * 1.08);
     for (let c = 0; c < j % 4; c++) _at(g, part.cyl(0.1, 0.1, 0.3, lam(PAL[cans[(c + j) % 4]])), x + 0.92 + (c % 2) * 0.24, 1.65, s * (0.72 + c * 0.2));
@@ -13447,8 +13447,9 @@ function buildRooms(batcher, people) {
 // The openings here are black steel, the walls brick, the light low and warm.
 // `K` is what buildRooms already knows how to do.
 function buildLoft(K) {
-  const { people, put, block, solid, wall, portal, loose, slab, decal, lampAt, glazing, letters, seated, chair, ob, pt, free, claim, set, plant, lineLane, fillDesks, lounge, column, E, T, go, taken } = K, P = PLAN;
-  const raw = brickPaint('rust-34', 'cork-52'), white = brickPaint('stone-8', 'stone-36'), dark = brickPaint('ink+10', 'soot'), navy = brickPaint('navy+8', 'navy-35'), green = brickPaint('forest-10', 'forest-45'), plum = brickPaint('plum-25', 'plum-55'), steel = lam(PAL.graphite), night = [0.2, 0.17, 0.155];
+  const { people, put, block, solid, wall, portal, loose, slab, decal, glazing, letters, seated, chair, ob, pt, free, claim, set, plant, lineLane, fillDesks, lounge, column, E, T, go, taken } = K, P = PLAN;
+  const raw = brickPaint('rust-34', 'cork-52'), white = brickPaint('stone-8', 'stone-36'), dark = brickPaint('ink+10', 'soot'), navy = brickPaint('navy+8', 'navy-35'), green = brickPaint('forest-10', 'forest-45'), plum = brickPaint('plum-25', 'plum-55'), steel = lam(PAL.graphite), night = [0.105, 0.09, 0.092];
+  const lampAt = (x, y, z, k, r) => K.lampAt(x, y, z, k * 0.75, r * 0.72);      // tight pools, with dark between them
   // One face of one area, from a0 to a1, with whichever openings fall in it.
   const face = (k, sd, m, at, a0, a1) => {
     const A = AREAS[k], ax = sd === 'N' || sd === 'S' ? 'x' : 'z', b = { N: A[3], S: A[2], W: A[0], E: A[1] }[sd]; if (at === undefined) { at = b; a0 = ax === 'x' ? A[0] : A[2]; a1 = ax === 'x' ? A[1] : A[3]; }
@@ -13457,7 +13458,7 @@ function buildLoft(K) {
     for (const [u, v, top] of holes) {
       portal(ax, at, u, v, top, steel, 2.0);
       const s = inward ? 1.02 : -1.02;                    // a line of light over every way through
-      if (ax === 'x') block(u + 0.6, v - 0.6, top + 0.2, top + 0.32, at + s - 0.04, at + s + 0.04, glowMat(0xffb066, 1.7)); else block(at + s - 0.04, at + s + 0.04, top + 0.2, top + 0.32, u + 0.6, v - 0.6, glowMat(0xffb066, 1.7));
+      if (ax === 'x') block(u + 0.6, v - 0.6, top + 0.2, top + 0.32, at + s - 0.04, at + s + 0.04, glowMat(0xffb066, 0.8)); else block(at + s - 0.04, at + s + 0.04, top + 0.2, top + 0.32, u + 0.6, v - 0.6, glowMat(0xffb066, 0.8));
     }
   };
   const windows = (k, sd, sill, top, m) => { const A = AREAS[k], ax = sd === 'N' || sd === 'S' ? 'x' : 'z'; glazing(ax, { N: A[3], S: A[2], W: A[0], E: A[1] }[sd], sd === 'S' || sd === 'W' ? 1 : -1, ax === 'x' ? A[0] : A[2], ax === 'x' ? A[1] : A[3], sill, top, P[k].h, m, 4.6, 0, true); };
@@ -13474,8 +13475,10 @@ function buildLoft(K) {
     const wash = new THREE.Mesh(PlaneG(1, 1), poolGlow(col, 0.5)); wash.scale.set(w * 1.35, h * 2.6, 1); put(wash, x - Math.sin(ry) * 0.05, y, z - Math.cos(ry) * 0.05, ry);   // what it does to the wall
   };
   const truss = (k, step, along) => { const A = AREAS[k], h = P[k].h - 1.95; if (along === 'x') for (let z = A[2] + step / 2; z < A[3]; z += step) put(makeTruss(A[1] - A[0] - 0.8), (A[0] + A[1]) / 2, h, z); else for (let x = A[0] + step / 2; x < A[1]; x += step) put(makeTruss(A[3] - A[2] - 0.8), x, h, (A[2] + A[3]) / 2, E); };
-  const bulbs = (x, y, z, span, ry, sag) => put(makeBulbString(span, sag), x, y, z, ry || 0);
-  const pend = (k, x, z, hex, drop, r, pool) => { put(makeDomePendant(hex, drop, r), x, P[k].h, z); decal(x, z, pool, pool, poolGlow(0xffb871, 0.6)); };
+  const bulbs = (x, y, z, span, ry, sag) => strung++ % 2 || put(makeBulbString(span, sag), x, y, z, ry || 0);
+  // After hours: most of the domes are switched off, and one in three has been left on.
+  let hung = 0, strung = 0;
+  const pend = (k, x, z, hex, drop, r, pool) => { const on = hung++ % 3 === 0; put(makeDomePendant(hex, drop, r, !on), x, P[k].h, z); if (on) { decal(x, z, pool * 1.1, pool * 1.1, poolGlow(0xffb871, 1)); K.lampAt(x, P[k].h - drop - r, z, 1.2, 24); } };
   const screen = (key, x, y, z, ry, w, h, draw) => { const m = new THREE.Group(); _at(m, part.box(w + 0.5, h + 0.5, 0.3, lam(PAL.soot)), 0, 0, 0.15); _at(m, new THREE.Mesh(PlaneG(w, h), printMat(key, 1024, Math.round(1024 * h / w), draw, true)), 0, 0, 0.31); put(m, x, y, z, ry); };
   const low = (o, x, z, ry, r) => { put(o, x, 0, z, ry, true); ob(x, z, r); claim(x, z, r + 0.4, r + 0.4); contactSpots.push({ x, z, r: r * 1.3 }); };
   const bag = (x, z, hex, ry) => { const b = makeBeanBag(hex); if (pt(x, z) > 9) b.traverse(m => { if (m.isMesh) m.geometry = farGeo(m.geometry, 0.5); }); put(b, x, 0, z, ry === undefined ? x : ry, true); ob(x, z, 0.8); claim(x, z, 1, 1); contactSpots.push({ x, z, r: 1.2 }); };
@@ -13615,7 +13618,7 @@ function buildLoft(K) {
     face(k, 'W', white, -90, -56, -44); face(k, 'S', white, -44, -106, -90); face(k, 'W', white, -106, -44, -34); face(k, 'S', white, -34, -116, -106);
     taken.length = 0; for (const t of [[-116, -106, -56, -34], [-106, -90, -56, -44]]) taken.push(t);
     // sawtooth skylights: the night, and the glow of the city on it
-    const sky = printMat('skylight', 192, 320, (g, w, hh, R) => { const l = g.createLinearGradient(0, 0, 0, hh); l.addColorStop(0, hexCss(palStep('navy+10'))); l.addColorStop(1, hexCss(palStep('plum+12'))); g.fillStyle = l; g.fillRect(0, 0, w, hh); for (let j = 0; j < 46; j++) { g.fillStyle = 'rgba(255,240,215,' + (0.3 + R() * 0.6) + ')'; g.beginPath(); g.arc(R() * w, R() * hh, 0.6 + R() * 0.9, 0, 7); g.fill(); } }, true);
+    const sky = printMat('skylight', 192, 320, (g, w, hh, R) => { const l = g.createLinearGradient(0, 0, 0, hh); l.addColorStop(0, hexCss(palStep('navy-20'))); l.addColorStop(1, hexCss(palStep('plum-20'))); g.fillStyle = l; g.fillRect(0, 0, w, hh); for (let j = 0; j < 46; j++) { g.fillStyle = 'rgba(255,240,215,' + (0.3 + R() * 0.6) + ')'; g.beginPath(); g.arc(R() * w, R() * hh, 0.6 + R() * 0.9, 0, 7); g.fill(); } }, true);
     for (const x of [-96, -68, -40, -12, 16]) for (const z of [-36, -10, 16]) { const p = new THREE.Mesh(PlaneG(1, 1), sky); p.scale.set(12, 20, 1); p.rotation.x = E; put(p, x, h - 0.05, z); p.position.y = h - 0.05; for (const s of [-1, 1]) { block(x - 6.3, x + 6.3, h - 0.5, h, z + s * 10.1 - 0.2, z + s * 10.1 + 0.2, steel); block(x + s * 6.1 - 0.2, x + s * 6.1 + 0.2, h - 0.5, h, z - 10.1, z + 10.1, steel); } for (const o of [-2, 2]) block(x + o - 0.1, x + o + 0.1, h - 0.3, h - 0.06, z - 10, z + 10, steel); }
     // the pivot graveyard
     { const turf = new THREE.Mesh(PlaneG(46, 15), new THREE.MeshLambertMaterial({ map: (() => { const t = surfaceTexture('grass', PAL.leafDark).clone(); t.needsUpdate = true; t.repeat.set(5, 1.7); return t; })() })); turf.rotation.x = -E; turf.position.set(-50, 0.03, -18.5); turf.receiveShadow = true; loose(turf);
@@ -13651,7 +13654,7 @@ function buildLoft(K) {
   // ===== the nap room =====
   {
     const k = 'nap';
-    lay(k, surfaceTexture('carpet', PAL.sage), 6, 'carpet', [0.13, 0.13, 0.17]); taken.length = 0;
+    lay(k, surfaceTexture('carpet', PAL.sage), 6, 'carpet', [0.06, 0.06, 0.085]); taken.length = 0;
     face(k, 'W', green); face(k, 'N', green); face(k, 'S', green); windows(k, 'E', 0.9, 6.2, green);
     neon('WELLNESS', 14, 2.6, PAL.blush, 118, 4.9, 76 - T - 0.12, Math.PI); neon('IS MANDATORY', 9, 1.3, PAL.blush, 132, 4.8, 76 - T - 0.12, Math.PI); neon('SHHH', 8, 2.6, PAL.honey, 80 + T + 0.12, 4.9, 14, E);
     let j = 0; for (const x of [112, 118, 124, 130, 136, 142]) set(makeNapPod(), x, 71, Math.PI, 1.8, 2.2);

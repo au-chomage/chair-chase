@@ -135,7 +135,8 @@ factory at night:
 - Walls are `brickPaint` in world units, so bricks are one size everywhere: raw rust
   outside, painted inside, one paint per room. Windows have small factory panes.
 - Roofs are dark planks on steel trusses, with bulb strings and big dome lamps. The
-  light comes in warm pools with real dark between them.
+  light comes in warm pools with real dark between them. It is after hours: only one
+  dome in three is on (`pend` decides), and most monitors are asleep. Do not fill it in.
 - The jokes are neon on the brick (`neon`) or on a screen, two per room at most from
   any one seat. Colours come from `PAL`, never pure pink or green.
 - Areas may be L-shaped: give them `parts`, and build each wall face with `face`.
