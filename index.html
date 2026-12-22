@@ -7025,7 +7025,7 @@ class KitHardware extends ChairHardware {
     for (const q of rim) { const a = q * Math.PI / 2; R.push([lv === 2 ? 0 : e * (1 - Math.cos(a)), Math.sin(a) * h / 2, q < -0.6 ? 0.7 : q < 0.1 ? 0.88 : 1]); }
     const s = o.seam ? Math.min(0.8, o.seam / S) : 0;
     if (s && !lv) for (const [q, y, c] of [[-0.035, 0, 1], [0, -0.03, 0.62], [0.035, 0, 1]]) R.push([e + s * S + q, top(s) + y, c, 1]);
-    if (lv < 2) R.push([-0.55, top(0.55), 1]);
+    if (lv < 2) { const in_ = 1 - (s && !lv ? e + s * S + 0.035 : e) / S, t = in_ > 0.6 ? 0.55 : in_ * 0.6; R.push([-t, top(1 - t), 1]); }   // always inside the seam
     const pos = [], idx = [], col = [], n = R.length;
     const put = (x, y, z, c) => { const f = o.fall ? o.fall * _smoothstep(d * 0.1, d * 0.5, z) : 0; pos.push(x, y - f + (o.bend ? o.bend(x, z) : 0), z); col.push(c); };
     for (const [q, y, c] of R) for (const [x, z] of q > 0 ? this.outline(w / 2 - q, d / 2 - q, Math.max(r - q, Math.min(0.07, r)), cs, mid) : L) put(q < 0 ? x * (1 + q) : x, y, q < 0 ? z * (1 + q) : z, c);
@@ -7386,6 +7386,8 @@ KitHardware.prototype.plate = function (pts, th, M, hex, gloss, edge) {
 };
 // A ball: fruit, heads, pool balls.
 KitHardware.prototype.ball = function (r, M, hex, gloss, sy) { const n = this.lv === 2 ? 2 : this.lv ? 3 : 6, p = []; for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * Math.PI; p.push([Math.cos(a) * r, Math.sin(a) * r * (sy || 1)]); } this.lathe(p, M, hex, gloss, this.round(20)); };
+// Turns what fn makes inside out: the inside of a shade, a cone, a bowl.
+KitHardware.prototype.inside = function (fn) { const a = this.N.length, b = this.I.length; fn(); for (let i = a; i < this.N.length; i++) this.N[i] *= -1; for (let i = b; i < this.I.length; i += 3) { const t = this.I[i]; this.I[i] = this.I[i + 1]; this.I[i + 1] = t; } };
 const KIT_GLOW = 9;   // a gloss that means lit from inside: 9 is as bright as its colour, 10 twice that
 // A pull standing off a door or drawer, along x, or up it.
 function kitPull(H, x, y, z, w, fin, up) {
@@ -8282,22 +8284,18 @@ function makeFilingCabinet() {
 }
 function makePrinter() {
   const g = new THREE.Group();
-  const shell = lam(0xd8dce0), trim = lam(0x3a3d45), paper = lam(0xf4f2ec);
-  // A cabinet with a door, not a plank.
-  const stand = new THREE.Mesh(BevG(1.2, 0.8, 1.0, 0.04), wood(0x7c5a38)); stand.position.y = 0.4; g.add(stand);
-  const seam = boxM(0.03, 0.62, 0.03, trim); seam.position.set(0, 0.42, 0.505); g.add(seam);
-  for (const s of [-1, 1]) { const k = boxM(0.05, 0.16, 0.05, trim); k.position.set(s * 0.1, 0.5, 0.52); g.add(k); }
-  const body = new THREE.Mesh(BevG(1.2, 0.52, 0.95, 0.08), shell); body.position.y = 1.06; g.add(body);
-  // Paper in at the back, paper out at the front.
-  const inTray = boxM(0.9, 0.04, 0.42, lam(0xc4c8cd)); inTray.position.set(0, 1.42, -0.42); inTray.rotation.x = 0.55; g.add(inTray);
-  const inPaper = boxM(0.78, 0.03, 0.36, paper); inPaper.position.set(0, 1.45, -0.4); inPaper.rotation.x = 0.55; g.add(inPaper);
-  const slot = boxM(0.9, 0.06, 0.04, trim); slot.position.set(0, 1.16, 0.47); g.add(slot);
-  const outTray = boxM(0.84, 0.03, 0.36, lam(0xc4c8cd)); outTray.position.set(0, 1.0, 0.62); g.add(outTray);
-  const sheet = boxM(0.7, 0.02, 0.3, paper); sheet.position.set(0, 1.025, 0.62); g.add(sheet);
-  const pad = boxM(0.32, 0.04, 0.2, trim); pad.position.set(0.36, 1.34, 0.26); g.add(pad);
-  const led = boxM(0.06, 0.03, 0.06, glowMat(0x7fe08f, 1.4)); led.position.set(0.44, 1.37, 0.26); g.add(led);
-  g.userData.radius = 1.1;
-  return g;
+  g.add(kitMesh('printer', H => {
+    H.slab(1.08, 0.88, 0.08, 0.02, hAt(0, 0.04, -0.02), ...HW.black, { open: true });
+    H.shade(0.05, 0.6, 0.8, () => H.slab(1.2, 1.0, 0.72, 0.03, hAt(0, 0.44, 0), PAL.oak, 0.25, { b: 0.02 }));
+    for (const s of [-1, 1]) { kitFront(H, s * 0.295, 0.43, 0.525, 0.58, 0.62, PAL.camel, 0.25); kitPull(H, s * 0.08, 0.55, 0.53, 0.2, HW.dark, true); }
+    H.slab(1.2, 0.95, 0.5, 0.09, hAt(0, 1.06, 0), PAL.paper, 0.45, { b: 0.05 }); H.slab(1.12, 0.86, 0.07, 0.08, hAt(0, 1.34, -0.02), PAL.putty, 0.45, { b: 0.025 });
+    H.slab(0.94, 0.16, 0.06, 0.02, hAt(0, 1.13, 0.468, H_X), ...HW.black, { open: true, b: 0.01 });   // where the paper comes out
+    H.slab(0.84, 0.4, 0.035, 0.04, hAt(0, 1.07, 0.62, 0.12), PAL.putty, 0.35, { b: 0.01 }); H.slab(0.66, 0.36, 0.02, 0.01, hAt(0, 1.105, 0.63, 0.12, 0.03), PAL.paper, 0.05, { sharp: true, open: true });
+    H.slab(0.9, 0.5, 0.035, 0.04, hAt(0, 1.52, -0.42, 1.05), PAL.putty, 0.35, { b: 0.01 }); H.slab(0.68, 0.46, 0.025, 0.01, hAt(0, 1.56, -0.39, 1.05), PAL.paper, 0.05, { sharp: true });
+    H.slab(0.36, 0.22, 0.05, 0.03, hAt(0.34, 1.39, 0.28, 0.3), ...HW.black, { b: 0.012, open: true });
+    if (H.lv < 2) { H.slab(0.2, 0.12, 0.01, 0.01, hAt(0.3, 1.42, 0.28, 0.3), PAL.sky, KIT_GLOW, { open: true, sharp: true }); H.disc(0.028, 0.012, 0.004, hAt(0.46, 1.42, 0.28, 0.3), PAL.leaf, KIT_GLOW, 12); H.slab(0.94, 0.012, 0.02, 0, hAt(0, 0.92, 0.47, H_X), ...HW.grey, { open: true, sharp: true }); }
+  }));
+  g.userData.radius = 1.1; return g;
 }
 function makeFloorLamp(withLight) {
   const g = new THREE.Group();
@@ -8317,27 +8315,30 @@ function makeFloorLamp(withLight) {
   g.userData.radius = 0.6;
   return g;
 }
+// On a wheeled frame, with half a plan on it.
 function makeWhiteboard() {
-  const g = new THREE.Group();
-  const board = boxM(3.2, 1.9, 0.1, lam(0xf3f4f2));
-  board.position.y = 2.1; g.add(board);
-  const frame = boxM(3.4, 2.1, 0.06, metal(0xb8bcc2));
-  frame.position.set(0, 2.1, -0.04); g.add(frame);
-  for (let i = 0; i < 4; i++) {
-    const scrib = new THREE.Mesh(BoxG(0.6 + Math.random()*1.4, 0.05, 0.02),
-      lam([0x2f6fb0, 0xb03030, 0x2f8f4a, 0x333][i % 4]));
-    scrib.position.set(-1 + Math.random()*2, 1.4 + Math.random()*1.3, 0.06); g.add(scrib);
-  }
-  const tray = boxM(2.4, 0.05, 0.16, metal(0xb8bcc2)); tray.position.set(0, 1.12, 0.1); g.add(tray);
-  for (const [x, c] of [[-0.5, 0x2f6fb0], [-0.3, 0xb03030], [0.6, 0x2a2624]]) {
-    const pen = boxM(0.22, 0.05, 0.05, lam(c)); pen.position.set(x, 1.17, 0.12); g.add(pen);
-  }
-  for (const s of [-1, 1]) {
-    const leg = boxM(0.08, 1.2, 0.08, metal(0x8a9199)); leg.position.set(s*1.4, 0.6, 0); g.add(leg);
-    const foot = boxM(0.1, 0.06, 0.8, metal(0x8a9199)); foot.position.set(s*1.4, 0.03, 0); g.add(foot);
-  }
-  g.userData.radius = 1.7;
-  return g;
+  const g = new THREE.Group(), v = Math.random() < 0.5 ? 0 : 1; for (let i = 0; i < 11; i++) Math.random();   // seeded tracks count these
+  g.add(kitMesh('whiteboard' + v, H => {
+    const F = 0.052, line = (x0, y0, x1, y1, c, w) => H.slab(Math.hypot(x1 - x0, y1 - y0) + 0.02, w || 0.028, 0.004, 0, hAt((x0 + x1) / 2, (y0 + y1) / 2, F, H_X, Math.atan2(y1 - y0, x1 - x0)), PAL[c], 0.1, { open: true, sharp: true });
+    H.slab(3.24, 1.94, 0.09, 0.02, hAt(0, 2.1, 0, H_X), PAL.paper, 0.75, { sharp: true });
+    for (const s of [-1, 1]) {
+      H.tube([[-1.63, 2.1 + s * 0.98, 0], [1.63, 2.1 + s * 0.98, 0]], 0.05, ...HW.steel, { sides: 10, flat: [1, 1.2] }); H.tube([[s * 1.63, 1.1, 0], [s * 1.63, 3.1, 0]], 0.05, ...HW.steel, { sides: 10 });
+      H.tube([[s * 1.42, 1.16, -0.03], [s * 1.42, 0.2, -0.03]], 0.045, ...HW.dark, { sides: 10, cap: false }); H.tube([[s * 1.42, 0.2, -0.44], [s * 1.42, 0.2, 0.44]], 0.045, ...HW.dark, { sides: 10 });
+      for (const z of [-0.38, 0.38]) kitCaster(H, s * 1.42, z, 0.07, 0.2, s + z);
+    }
+    H.tube([[-1.42, 0.55, -0.03], [1.42, 0.55, -0.03]], 0.035, ...HW.dark, { cap: false, sides: 8 });
+    H.slab(2.4, 0.17, 0.035, 0.02, hAt(0, 1.07, 0.12), ...HW.steel, { b: 0.012 });
+    [[-0.5, 'denim'], [-0.22, 'brick'], [0.62, 'ink']].forEach(([x, c], k) => H.tube([[x - 0.1, 1.105, 0.12 + k * 0.012], [x + 0.1, 1.105, 0.12]], 0.02, PAL[c], 0.5, { sides: 8 })); H.slab(0.2, 0.09, 0.07, 0.02, hAt(0.18, 1.12, 0.12), PAL.navy, 0.1, { b: 0.01 });
+    if (v) {   // boxes and arrows
+      for (const [x, y, c] of [[-1.15, 2.55, 'denim'], [-0.1, 2.62, 'brick'], [-0.6, 1.75, 'denim']]) { for (const s of [-1, 1]) { line(x - 0.32, y + s * 0.2, x + 0.32, y + s * 0.2, c); line(x + s * 0.32, y - 0.2, x + s * 0.32, y + 0.2, c); } line(x - 0.2, y + 0.05, x + 0.18, y + 0.05, 'ink'); line(x - 0.2, y - 0.06, x + 0.06, y - 0.06, 'ink'); }
+      line(-0.8, 2.57, -0.45, 2.6, 'ink'); line(-0.45, 2.6, -0.55, 2.67, 'ink'); line(-0.2, 2.4, -0.45, 1.98, 'ink'); line(-0.45, 1.98, -0.33, 2.03, 'ink');
+    } else {       // a chart that goes up, mostly
+      line(-1.3, 1.5, -1.3, 2.75, 'ink'); line(-1.3, 1.5, 0.1, 1.5, 'ink'); [[-1.2, 1.7], [-0.9, 2.0], [-0.62, 1.88], [-0.3, 2.35], [0.05, 2.66]].reduce((a, b) => { line(...a, ...b, 'brick', 0.04); return b; });
+    }
+    for (let k = 0; k < 4; k++) line(0.5, 2.72 - k * 0.17, 1.2 - (k * 5 % 3) * 0.17, 2.72 - k * 0.17, k ? 'ink' : 'denim', k ? 0.028 : 0.05);
+    [['honey', 0.62, 1.65], ['blush', 0.95, 1.7], ['sage', 1.28, 1.62]].forEach(([c, x, y], k) => H.slab(0.27, 0.27, 0.012, 0, hAt(x, y, F, H_X, 0.12 - k * 0.1), PAL[c], 0.05, { open: true, sharp: true }));
+  }));
+  g.userData.radius = 1.7; return g;
 }
 // Boxes sit in their own bays now instead of being dropped at random x and
 // sinking into each other.
@@ -10942,30 +10943,23 @@ function makePhotocopier() {
 }
 // The break-room sofa: base, back and rolled arms as one upholstered piece,
 // two seat cushions and two back cushions that swell and crease where they meet.
+// Two seats: a sprung base on turned legs, rolled arms, loose cushions with a pressed seam.
 function makeBreakSofa() {
-  const g = new THREE.Group();
-  const col = [0x3f6f8f, 0x7f5f8f, 0x6f7f4f][Math.floor(Math.random() * 3)];
-  const legM = wood(0x5a3c22);
-  // It used to hover 0.3 off the floor with nothing under it.
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const leg = new THREE.Mesh(CylG(0.06, 0.045, 0.26, 6), legM); leg.position.set(sx * 1.3, 0.13, sz * 0.42); g.add(leg);
-  }
-  const hex = palSnap(col);
-  g.add(shellMesh(shellGeometry('sofa|' + hex, () => {
-    const f = (x, y, z) => {
-      const ax = Math.abs(x);
-      let frame = SDF.rbox(x, y, z, 0, 0.43, 0, 1.45, 0.17, 0.55, 0.08);
-      frame = SDF.smin(frame, SDF.rbox(x, y, z, 0, 0.96, -0.42, 1.45, 0.44, 0.15, 0.1), 0.06);
-      frame = SDF.smin(frame, SDF.rbox(ax, y, z, 1.32, 0.85, 0, 0.15, 0.31, 0.55, 0.13), 0.06);
-      const seat = SH.pillow(ax - 0.62, y - 0.69, z - 0.1, 0.59, 0.1, 0.43, 0.09, 0.045);
-      const [by, bz] = SH.tilt(y, z, 1.03, -0.2, -0.12);
-      const back = SH.pillow(ax - 0.62, bz, by, 0.57, 0.09, 0.28, 0.09, 0.045);
-      return Math.min(frame, seat, back);
-    };
-    return { f, paint: () => [hex, 0], lo: [-1.65, 0.2, -0.75], hi: [1.65, 1.5, 0.75], cell: 0.075 };
-  }), shellMatte(clothTexture(0xffffff), 'cloth')));
-  g.userData.radius = 1.5;
-  return g;
+  const g = new THREE.Group(), hex = palSnap([0x3f6f8f, 0x7f5f8f, 0x6f7f4f][Math.floor(Math.random() * 3)]);
+  g.add(kitMesh('sofa', H => {
+    for (const x of [-1, 1]) for (const z of [-1, 1]) H.lathe([[0, 0], [0.042, 0], [0.068, 0.27], [0, 0.27]], hAt(x * 1.26, 0, z * 0.4), PAL.walnut, 0.35, 14);
+    H.shade(0.2, 0.75, 0.72, () => {
+      H.slab(2.6, 1.02, 0.3, 0.05, hAt(0, 0.41, 0), KIT_TINT, 0.04, { b: 0.045 });
+      H.slab(2.62, 1.0, 0.24, 0.12, hAt(0, 0.88, -0.45, H_X - 0.06), KIT_TINT, 0.04, { b: 0.08, cs: 3 });
+      for (const s of [-1, 1]) H.slab(1.1, 0.86, 0.26, 0.15, hAt(s * 1.36, 0.7, 0, H_X, 0, H_X), KIT_TINT, 0.04, { b: 0.075, cs: 4 });
+    });
+    for (const s of [-1, 1]) {
+      H.pad(1.2, 0.94, 0.23, 0.1, hAt(s * 0.608, 0.665, 0.1), KIT_TINT, 0.06, { crown: 0.05, seam: 0.07 });
+      H.pad(1.18, 0.62, 0.22, 0.13, hAt(s * 0.6, 1.08, -0.25, H_X - 0.17), KIT_TINT, 0.06, { crown: 0.04, seam: 0.05 });
+    }
+    H.pad(0.52, 0.5, 0.16, 0.09, hAt(0.86, 1.04, 0.03, H_X - 0.32, 0, 0.16), PAL.oat, 0.04, { crown: 0.06 });
+  }, hex));
+  g.userData.radius = 1.5; return g;
 }
 function makeCoatRack() {
   const g = new THREE.Group();
@@ -12518,17 +12512,16 @@ let traps = [], trapSeq = 0, trapLastIdx = -1;
 
 function makeMopBucket() {
   const g = new THREE.Group();
-  const yellow = lam(0xf2c230), grey = lam(0x3a3d45);
-  const pail = new THREE.Mesh(CylG(0.5, 0.42, 0.7, 14), yellow); pail.position.y = 0.45; g.add(pail);
-  const water = new THREE.Mesh(CircleG(0.44, 14), lam(0x6f8f9c)); water.rotation.x = -Math.PI / 2; water.position.y = 0.79; g.add(water);
-  const wringer = boxM(0.7, 0.2, 0.3, grey); wringer.position.set(0, 0.9, -0.12); g.add(wringer);
-  for (const [x, z] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) {
-    const w = new THREE.Mesh(CylG(0.08, 0.08, 0.06, 8), grey); w.rotation.z = Math.PI / 2; w.position.set(x, 0.08, z); g.add(w);
-  }
-  const stick = new THREE.Mesh(CylG(0.04, 0.04, 2.0, 6), wood(0xb08a5a)); stick.position.set(0.12, 1.5, 0.1); stick.rotation.z = -0.2; g.add(stick);
-  const sign = new THREE.Group();
-  for (const s of [-1, 1]) { const p = boxM(0.6, 0.9, 0.03, yellow); p.position.set(0, 0.45, s * 0.14); p.rotation.x = s * 0.28; sign.add(p); }
-  sign.position.set(0.9, 0, 0.3); g.add(sign);
+  g.add(kitMesh('mopBucket', H => {
+    const Y = PAL.safety;
+    H.lathe([[0, 0.14], [0.38, 0.14], [0.42, 0.18], [0.5, 0.74], [0.54, 0.76], [0.54, 0.8], [0.47, 0.8], [0.44, 0.66]], null, Y, 0.4, H.round(28)); H.lathe([[0, 0.67], [0.46, 0.67], [0.46, 0.66]], null, PAL.denim, 0.8, H.round(24));
+    for (const x of [-1, 1]) for (const z of [-1, 1]) kitCaster(H, x * 0.29, z * 0.29, 0.065, 0.17, x * 2 + z);
+    // the wringer hung on the rim, and its lever
+    H.slab(0.72, 0.36, 0.26, 0.05, hAt(0, 0.86, -0.2), ...HW.grey, { b: 0.025 }); if (H.lv < 2) H.slab(0.56, 0.2, 0.02, 0.03, hAt(0, 0.995, -0.2), ...HW.black, { open: true }); H.tube([[0.4, 0.86, -0.2], [0.46, 1.36, -0.34]], 0.028, ...HW.steel, { sides: 10 }); H.ball(0.05, hAt(0.46, 1.38, -0.345), ...HW.black);
+    H.tube([[0.02, 0.7, 0.12], [0.34, 2.46, 0.02]], 0.034, PAL.camel, 0.35, { sides: 10 });
+    // the wet floor sign: two boards hinged at the top
+    H.at(hAt(0.95, 0, 0.3, 0, 0.35), () => { for (const s of [-1, 1]) { H.slab(0.6, 0.94, 0.03, 0.06, hAt(0, 0.46, s * 0.14, H_X - s * 0.27), Y, 0.35, { b: 0.01 }); H.slab(0.07, 0.3, 0.008, 0.02, hAt(0, 0.56, s * 0.135, H_X - s * 0.27), ...HW.black, { b: 0.003 }); } H.tube([[-0.2, 0.92, 0], [0.2, 0.92, 0]], 0.028, ...HW.black, { sides: 8 }); });
+  }));
   return g;
 }
 function makeSprinkler() {
@@ -13129,19 +13122,24 @@ function makeInfieldPlant() {
   return g;
 }
 
+// Three felt-lined booths in one shell: a lamp, a shelf and a stool behind each door frame.
 function makePhoneBooths() {
-  const g = new THREE.Group();
-  for (let i = 0; i < 3; i++) {
-    const x = (i - 1) * 1.75;
-    const b = new THREE.Mesh(BoxG(1.5, 2.6, 1.5), lam(0x2b2d33));
-    b.position.set(x, 1.3, 0); g.add(b);
-    for (const s of [-1, 1]) {
-      const win = new THREE.Mesh(PlaneG(1.0, 1.5), glowMat(0xffd6a0, 1.3));
-      win.position.set(x, 1.5, s * 0.79);
-      if (s < 0) win.rotation.y = Math.PI;
-      g.add(win);
-    }
-  }
+  const g = new THREE.Group(), W = 1.75, h = 3.0;
+  g.add(kitMesh('phoneBooths', H => {
+    H.slab(3 * W, 1.44, 0.1, 0.05, hAt(0, 0.05, 0), ...HW.black); H.slab(3 * W, 1.5, 0.16, 0.1, hAt(0, h, 0), PAL.navy, 0.25, { b: 0.05 });
+    for (let k = 0; k < 4; k++) H.slab(1.48, h - 0.14, 0.12, 0.04, hAt((k - 1.5) * (W - 0.04), h / 2, 0, H_X, 0, H_X), PAL.navy, 0.25, { b: 0.025 });
+    H.slab(3 * W - 0.1, h - 0.2, 0.08, 0, hAt(0, h / 2, -0.68, H_X), PAL.navy, 0.25, { sharp: true }); if (H.lv < 2) for (let k = 0; k < 15; k++) H.slab(0.1, h - 0.3, 0.05, 0.02, hAt((k - 7) * 0.34, h / 2, -0.735, -H_X), palStep('navy+10'), 0.2, { b: 0.015, open: true });
+    for (let i = -1; i < 2; i++) H.at(hAt(i * (W - 0.03), 0, 0), () => {
+      H.slab(1.56, h - 0.24, 0.05, 0, hAt(0, h / 2, -0.6, H_X), PAL.honey, 8.95, { open: true, sharp: true });   // lit felt
+      for (const s of [-1, 1]) H.slab(1.1, h - 0.24, 0.02, 0, hAt(s * 0.78, h / 2, -0.05, H_X, 0, s * H_X), PAL.camel, 8.8, { sharp: true });
+      H.slab(1.5, 1.1, 0.03, 0, hAt(0, h - 0.12, -0.05), 0xffe2b0, 10, { sharp: true });
+      H.slab(1.3, 0.42, 0.07, 0.05, hAt(0, 1.32, -0.38), PAL.oak, 0.3, { b: 0.02 });
+      H.lathe([[0.26, 0.1], [0.26, 0.13], [0.05, 0.17], [0.045, 0.78], [0, 0.78]], hAt(0, 0, 0.08), ...HW.dark, 18); H.lathe([[0, 0.76], [0.27, 0.77], [0.3, 0.83], [0.27, 0.9], [0, 0.92]], hAt(0, 0, 0.08), PAL.terracotta, 0.1, 22);
+      // the door's frame and its pull
+      for (const s of [-1, 1]) H.slab(0.11, h - 0.2, 0.08, 0.02, hAt(s * 0.75, h / 2, 0.68, H_X), PAL.oak, 0.3, { b: 0.015 });
+      for (const y of [0.17, h - 0.16]) H.slab(1.42, 0.13, 0.08, 0.02, hAt(0, y, 0.68, H_X), PAL.oak, 0.3, { b: 0.015 }); kitPull(H, 0.75, 1.5, 0.72, 0.6, HW.brass, true);
+    });
+  }));
   return g;
 }
 
@@ -14034,17 +14032,24 @@ function makeLowTable() {
   g.userData.radius = 1.3; return g;
 }
 function makeLiftDoors() {
-  const g = new THREE.Group(), st = lam(PAL.stone), m = metal(PAL.steel);
-  for (const s of [-1, 1]) {
-    _at(g, part.box(0.55, 5.4, 0.7, st), s * 2.05, 2.7, 0.2);
-    _at(g, part.box(1.7, 4.5, 0.12, m), s * 0.87, 2.3, 0.14);
-    _at(g, part.flat(0.05, 4.2, 0.02, lam(PAL.graphite)), s * 0.35, 2.3, 0.21);
-  }
-  _at(g, part.box(4.65, 0.7, 0.7, st), 0, 5.05, 0.2);
-  _at(g, part.flat(0.05, 4.5, 0.14, lam(PAL.soot)), 0, 2.3, 0.15);
-  _at(g, part.flat(0.9, 0.34, 0.04, glowMat(0xffb35a, 1.7)), 0, 5.05, 0.57);
-  _at(g, part.flat(0.34, 0.62, 0.06, metal(PAL.steel)), 2.05, 2.1, 0.57);
-  for (const y of [2.0, 2.25]) _at(g, part.flat(0.13, 0.13, 0.04, glowMat(0xffd9a0, 1.4)), 2.05, y, 0.61);
+  const g = new THREE.Group();
+  g.add(kitMesh('lift', H => {
+    const ST = [PAL.steel, 1.1];
+    H.slab(3.6, 4.8, 0.05, 0, hAt(0, 2.4, 0.04, H_X), ...HW.black, { open: true, sharp: true });
+    for (const s of [-1, 1]) {
+      H.slab(0.6, 5.42, 0.7, 0.03, hAt(s * 2.03, 2.71, 0.2, H_X), PAL.stone, 0.25, { b: 0.03 });
+      H.slab(0.13, 4.7, 0.5, 0.02, hAt(s * 1.68, 2.35, 0.24, H_X), ...HW.dark, { b: 0.02 });   // a steel reveal inside the stone
+      H.slab(1.585, 4.56, 0.1, 0.01, hAt(s * 0.805, 2.34, 0.13, H_X), ...ST, { b: 0.012 });
+      if (H.lv < 2) for (const x of [0.3, 1.28]) H.slab(0.025, 4.3, 0.012, 0, hAt(s * x, 2.34, 0.186, H_X), palStep('steel-22'), 0.6, { open: true, sharp: true });
+    }
+    H.slab(4.66, 0.78, 0.7, 0.03, hAt(0, 5.05, 0.2, H_X), PAL.stone, 0.25, { b: 0.03 }); H.slab(3.4, 0.13, 0.5, 0.02, hAt(0, 4.63, 0.24, H_X), ...HW.dark, { b: 0.02 });
+    H.slab(3.3, 0.36, 0.05, 0.01, hAt(0, 0.025, 0.36), ...HW.steel, { b: 0.012 }); if (!H.lv) for (const z of [0.27, 0.35, 0.43]) H.slab(3.2, 0.02, 0.006, 0, hAt(0, 0.053, z), ...HW.black, { open: true, sharp: true });
+    // which floor it is on, and the way it is going
+    H.slab(1.24, 0.42, 0.06, 0.08, hAt(0, 5.05, 0.57, H_X), ...HW.black, { b: 0.018 });
+    H.at(hAt(0, 5.05, 0.606), () => { H.plate([[-0.42, -0.09], [-0.16, -0.09], [-0.29, 0.11]], 0.008, null, 0xffb35a, 9.7); for (const [x, y, w, h] of [[0.18, 0.11, 0.18, 0.035], [0.18, 0, 0.18, 0.035], [0.18, -0.11, 0.18, 0.035], [0.27, 0.055, 0.035, 0.13], [0.09, -0.055, 0.035, 0.13]]) H.slab(w, h, 0.008, 0, hAt(x, y, 0, H_X), 0xffb35a, 9.7, { open: true, sharp: true }); });
+    // the call plate
+    H.slab(0.32, 0.74, 0.04, 0.06, hAt(2.05, 2.08, 0.565, H_X), ...HW.steel, { b: 0.012 }); for (const y of [1.94, 2.22]) { H.disc(0.085, 0.02, 0.008, hAt(2.05, y, 0.59, H_X), ...HW.chrome, 20); H.disc(0.055, 0.02, 0.006, hAt(2.05, y, 0.6, H_X), 0xffd9a0, y > 2 ? 9.4 : 8.7, 16); }
+  }));
   g.userData.radius = 2.2; return g;
 }
 function makeSpeedGate() {
@@ -14058,11 +14063,14 @@ function makeSpeedGate() {
   g.userData.radius = 1.2; return g;
 }
 function makeWallClock(r) {
-  const g = new THREE.Group(), ring = part.cyl(r, r, 0.2, lam(PAL.graphite)); ring.rotation.x = Math.PI / 2; g.add(ring);
-  _at(g, new THREE.Mesh(CircleG(r * 0.9, 32), lam(PAL.paper)), 0, 0, 0.11);
-  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, t = part.flat(r * (k % 3 ? 0.05 : 0.09), r * 0.17, 0.02, lam(PAL.graphite)); _at(g, t, Math.sin(a) * r * 0.74, Math.cos(a) * r * 0.74, 0.13); t.rotation.z = -a; }
-  for (const [a, l, w, c] of [[-0.9, 0.44, 0.09, PAL.graphite], [2.2, 0.66, 0.06, PAL.terracotta]]) { const h = part.flat(r * w, r * l, 0.03, lam(c)); _at(g, h, Math.sin(a) * r * l * 0.45, Math.cos(a) * r * l * 0.45, 0.16); h.rotation.z = -a; }
-  g.userData.radius = r; return g;
+  const g = new THREE.Group(), m = kitMesh('clock', H => {
+    const F = [PAL.graphite, 0.6];
+    H.lathe([[0.86, -0.08], [1, -0.08], [1, 0.06], [0.97, 0.1], [0.92, 0.1], [0.9, 0.04]], hAt(0, 0, 0, H_X), ...F, H.round(56)); H.lathe([[0, 0.045], [0.91, 0.045], [0.91, 0.03]].reverse(), hAt(0, 0, 0, H_X), PAL.paper, 0.3, H.round(40));
+    for (let k = 0; k < (H.lv ? 12 : 60); k++) { const five = H.lv || k % 5 === 0, q = H.lv ? k : k / 5, a = q / 12 * Math.PI * 2, l = five ? 0.17 : 0.05, d = 0.82 - l / 2; H.slab(five ? (q % 3 ? 0.045 : 0.085) : 0.012, l, 0.014, 0, hAt(Math.sin(a) * d, Math.cos(a) * d, 0.05, H_X, -a), ...F, { open: true, sharp: true }); }
+    const hand = (a, l, w, z, c) => H.slab(w, l * 1.22, 0.018, w * 0.45, hAt(Math.sin(a) * l * 0.39, Math.cos(a) * l * 0.39, z, H_X, -a), PAL[c], 0.4, { open: true, b: 0.005 });
+    hand(-0.9, 0.46, 0.075, 0.065, 'graphite'); hand(2.2, 0.68, 0.055, 0.08, 'graphite'); hand(0.55, 0.74, 0.02, 0.092, 'terracotta'); H.disc(0.055, 0.024, 0.01, hAt(0, 0, 0.09, H_X), PAL.terracotta, 0.5, 18);
+  });
+  m.scale.setScalar(r); g.add(m); g.userData.radius = r; return g;
 }
 // Art in a deep frame: big flat shapes, like the posters an office actually buys.
 const ART = {
@@ -14073,9 +14081,13 @@ const ART = {
   dusk(g, w, h) { g.fillStyle = hexCss(PAL.terracotta); g.fillRect(0, 0, w, h); g.fillStyle = hexCss(PAL.honey); g.beginPath(); g.arc(w * 0.5, h * 0.4, w * 0.27, 0, 7); g.fill(); ['burgundy', 'plum', 'navy'].forEach((c, k) => { g.fillStyle = hexCss(PAL[c]); g.fillRect(0, h * (0.52 + k * 0.17), w, h); }); }
 };
 function makeWallArt(kind, w, h) {
+  // the print sits back inside its frame
   const g = new THREE.Group();
-  _at(g, part.box(w, h, 0.18, wood(PAL.walnut)), 0, 0, 0.09);
-  _at(g, new THREE.Mesh(PlaneG(w - 0.3, h - 0.3), printMat('art' + kind, 256, Math.round(256 * h / w), ART[kind])), 0, 0, 0.19);
+  g.add(kitWood('art' + w + '_' + h, H => {
+    for (const s of [-1, 1]) { H.slab(w, 0.17, 0.2, 0.01, hAt(0, s * (h / 2 - 0.085), 0.1, H_X), PAL.walnut, 0.35, { b: 0.025 }); H.slab(0.17, h - 0.33, 0.2, 0.01, hAt(s * (w / 2 - 0.085), 0, 0.1, H_X), PAL.walnut, 0.35, { b: 0.025, turn: true }); }
+    H.slab(w - 0.2, h - 0.2, 0.08, 0, hAt(0, 0, 0.05, H_X), PAL.oat, 0.05, { open: true, sharp: true });
+  }));
+  _at(g, new THREE.Mesh(PlaneG(w - 0.3, h - 0.3), printMat('art' + kind, 256, Math.round(256 * h / w), ART[kind])), 0, 0, 0.11);
   g.userData.radius = w / 2; return g;
 }
 function makeMeetingTable(len) {
@@ -14113,7 +14125,10 @@ function kitLaptop(H, x, y, z, ry) {
 }
 function makeWallScreen(kind) {
   const g = new THREE.Group();
-  _at(g, part.box(5.0, 2.9, 0.16, lam(PAL.soot)), 0, 0, 0.08);
+  g.add(kitMesh('wallScreen', H => {
+    H.slab(5.0, 2.9, 0.1, 0.06, hAt(0, 0, 0.11, H_X), ...HW.black, { b: 0.025 }); H.slab(3.0, 1.6, 0.1, 0.05, hAt(0, 0, 0.05, H_X), ...HW.dark, { open: true });
+    H.slab(1.5, 0.12, 0.12, 0.04, hAt(0, -1.52, 0.1, H_X), ...HW.dark, { b: 0.02 }); if (H.lv < 2) H.disc(0.02, 0.01, 0.004, hAt(2.3, -1.39, 0.16, H_X), PAL.leaf, KIT_GLOW, 10);
+  }));
   _at(g, new THREE.Mesh(PlaneG(4.76, 2.66), printMat('scr' + kind, 512, 288, (x, w, h) => {
     x.fillStyle = hexCss(palStep('paper')); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.navy); _font(x, 34, 850); x.textAlign = 'left';
     x.fillText(['Chairs per hour', 'Sales by region', 'This quarter'][kind], 28, 42);
@@ -14271,17 +14286,28 @@ function makeCanteenTable() {
   g.userData.radius = 1.6; return g;
 }
 function makeDomePendant(hex, drop, r, off) {
-  // Hung from its own origin, so it is placed at ceiling height.
+  // Hung from its own origin, so it is placed at ceiling height. One shade and one cord,
+  // stretched to fit, so every hanging lamp on a floor is the same two pieces.
   const g = new THREE.Group();
-  _at(g, part.rod(0.035, drop, lam(PAL.graphite)), 0, -drop / 2, 0);
-  const sh = new THREE.Mesh(SphG(r, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), _sharedMat('dome' + hex + (off ? 'off' : ''), () => new THREE.MeshLambertMaterial({ color: hex, side: THREE.DoubleSide, emissive: hex, emissiveIntensity: off ? 0 : 0.16 }))); sh.scale.y = 0.72; _at(g, sh, 0, -drop - r * 0.6, 0);
-  _at(g, new THREE.Mesh(SphG(r * 0.36, 12, 8), off ? lam(PAL.stone) : glowMat(0xfff0cf, 2.4)), 0, -drop - r * 0.52, 0);
+  const cord = kitMesh('lampCord', H => { H.lathe([[0.15, 0], [0.15, -0.03], [0.11, -0.055], [0, -0.055]], null, ...HW.dark, 18); H.tube([[0, -0.03, 0], [0, -1, 0]], 0.026, ...HW.dark, { cap: false, sides: 8 }); }); cord.scale.y = drop; g.add(cord);
+  const sh = kitMesh('dome' + (off ? 'Off' : ''), H => {
+    const arc = k => Array.from({ length: 9 }, (_, i) => { const a = 0.1 + i / 8 * (Math.PI / 2 - 0.1); return [Math.sin(a) * k, Math.cos(a) * 0.72 * k - 0.6]; });
+    H.lathe([...arc(1), [1.015, -0.615], [1, -0.63], [0.97, -0.62]], null, KIT_TINT, 0.45, H.round(44)); H.inside(() => H.lathe(arc(0.97), null, off ? PAL.oat : 0xffe0ae, off ? 0.2 : 9.15, H.round(44)));
+    H.lathe([[0.12, 0.09], [0.12, 0.16], [0.06, 0.2], [0.05, 0.3], [0, 0.3]], null, ...HW.brass, 18);
+    H.lathe([[0.13, -0.05], [0.13, -0.25], [0, -0.25]], null, ...HW.dark, 14); H.ball(0.34, hAt(0, -0.5, 0), off ? PAL.stone : 0xfff0cf, off ? 0.4 : 10.4);
+  }, hex); sh.scale.setScalar(r); _at(g, sh, 0, -drop - r * 0.1, 0);
   g.userData.radius = r; return g;
 }
 function makeRingPendant(r, drop) {
-  const g = new THREE.Group(), t = new THREE.Mesh(TorusG(r, 0.13, 8, 40), glowMat(0xfff0d2, 1.9)); t.rotation.x = Math.PI / 2; _at(g, t, 0, -drop, 0);
-  const o = new THREE.Mesh(TorusG(r + 0.05, 0.2, 8, 40), lam(PAL.camel)); o.rotation.x = Math.PI / 2; _at(g, o, 0, -drop + 0.16, 0);
-  for (let k = 0; k < 3; k++) { const a = k * 2.094; _at(g, part.rod(0.035, drop, lam(PAL.graphite)), Math.cos(a) * r, -drop / 2, Math.sin(a) * r); }
+  // an oak hoop with a lit channel round the inside and underneath
+  const g = new THREE.Group();
+  g.add(kitMesh('ring' + r + '_' + drop, H => {
+    const n = H.round(Math.round(46 + r * 14)), M = hAt(0, -drop, 0);
+    H.lathe([[r - 0.02, 0.33], [r + 0.22, 0.33], [r + 0.25, 0.3], [r + 0.25, -0.03], [r + 0.22, -0.06], [r + 0.14, -0.06]], M, PAL.camel, 0.3, n);
+    H.inside(() => H.lathe([[r - 0.02, 0.33], [r - 0.02, 0.17]], M, PAL.camel, 0.3, n)); H.lathe([[r + 0.14, -0.05], [r - 0.06, -0.09], [r - 0.13, -0.02], [r - 0.13, 0.11], [r - 0.02, 0.17]], M, 0xfff0d2, 9.9, n);
+    H.lathe([[0.3, 0], [0.3, -0.05], [0.24, -0.09], [0, -0.09]], null, ...HW.dark, 22);
+    for (let k = 0; k < 3; k++) { const a = k * 2.094, c = Math.cos(a), s = Math.sin(a); H.tube([[c * 0.2, -0.05, s * 0.2], [c * (r + 0.1), 0.3 - drop, s * (r + 0.1)]], 0.022, ...HW.dark, { cap: false, sides: 7 }); if (!H.lv) H.disc(0.05, 0.04, 0.012, hAt(c * (r + 0.1), 0.35 - drop, s * (r + 0.1)), ...HW.brass, 12); }
+  }));
   g.userData.radius = r; return g;
 }
 // A wall of plants in an oak frame. Its own fixed shuffle, no Math.random.
@@ -14385,16 +14411,19 @@ function makeLowCabinet(len) {
 // A department's name, hung from the ceiling; its origin is where the wires start.
 function makeHangingSign(txt) {
   const g = new THREE.Group();
-  for (const x of [-1.9, 1.9]) _at(g, part.rod(0.035, 1.5, lam(PAL.graphite)), x, -0.75, 0);
-  _at(g, part.box(5.2, 1.15, 0.24, wood(PAL.oak)), 0, -2.05, 0);
-  for (const s of [-1, 1]) _at(g, new THREE.Mesh(PlaneG(4.9, 0.86), printMat('hang' + txt, 512, 90, (x, w, h) => { x.fillStyle = hexCss(PAL.forest); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.paper); _font(x, 58, 850); x.fillText(txt, w / 2, h / 2 + 4, w - 30); })), 0, -2.05, s * 0.13, s > 0 ? 0 : Math.PI);
+  g.add(kitWood('hangSign', H => { for (const s of [-1, 1]) { H.slab(5.24, 0.15, 0.26, 0.02, hAt(0, -2.05 + s * 0.51, 0, H_X), PAL.oak, 0.3, { b: 0.025 }); H.slab(0.15, 0.88, 0.26, 0.02, hAt(s * 2.545, -2.05, 0, H_X), PAL.oak, 0.3, { b: 0.025, turn: true }); } }));
+  g.add(kitMesh('hangSign', H => { H.slab(4.96, 0.9, 0.2, 0, hAt(0, -2.05, 0, H_X), PAL.forest, 0.2, { sharp: true }); for (const s of [-1, 1]) { H.tube([[s * 1.9, 0, 0], [s * 1.9, -1.42, 0]], 0.028, ...HW.dark, { cap: false, sides: 8 }); H.lathe([[0.12, 0], [0.12, -0.03], [0.08, -0.05], [0, -0.05]], hAt(s * 1.9, 0, 0), ...HW.dark, 14); H.slab(0.16, 0.3, 0.13, 0.02, hAt(s * 1.9, -1.46, 0), ...HW.brass, { b: 0.015 }); } }));
+  for (const s of [-1, 1]) _at(g, new THREE.Mesh(PlaneG(4.9, 0.86), printMat('hang' + txt, 512, 90, (x, w, h) => { x.fillStyle = hexCss(PAL.forest); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.paper); _font(x, 58, 850); x.fillText(txt, w / 2, h / 2 + 4, w - 30); })), 0, -2.05, s * 0.106, s > 0 ? 0 : Math.PI);
   g.userData.radius = 2.6; return g;
 }
 // A linear light on two wires, hung from its own origin.
 function makeBaffleLight(len) {
-  const g = new THREE.Group();
-  for (const s of [-1, 1]) _at(g, part.rod(0.035, 1.5, lam(PAL.graphite)), s * len * 0.38, -0.75, 0);
-  _at(g, part.box(len, 0.34, 0.5, wood(PAL.oak)), 0, -1.6, 0); _at(g, part.flat(len - 0.3, 0.05, 0.3, glowMat(0xffe9c6, 1.9)), 0, -1.79, 0);
+  const g = new THREE.Group(), L = Math.round(len * 10) / 10;
+  g.add(kitWood('baffle' + L, H => { for (const s of [-1, 1]) H.slab(L, 0.1, 0.36, 0.01, hAt(0, -1.62, s * 0.2), PAL.oak, 0.3, { b: 0.02 }); H.slab(L - 0.04, 0.4, 0.08, 0, hAt(0, -1.49, 0), PAL.oak, 0.3, { sharp: true }); }));
+  g.add(kitMesh('baffle' + L, H => {
+    H.slab(L - 0.06, 0.3, 0.04, 0, hAt(0, -1.73, 0), 0xffe9c6, 9.9, { sharp: true }); if (!H.lv) for (let k = 1, n = Math.round(L / 0.6); k < n; k++) H.slab(0.03, 0.3, 0.06, 0, hAt((k / n - 0.5) * L, -1.77, 0), PAL.camel, 0.2, { sharp: true });
+    for (const s of [-1, 1]) { H.slab(0.05, 0.5, 0.36, 0.01, hAt(s * L / 2, -1.62, 0), ...HW.dark, { b: 0.012 }); H.tube([[s * L * 0.38, 0, 0], [s * L * 0.38, -1.46, 0]], 0.024, ...HW.dark, { cap: false, sides: 7 }); H.slab(0.2, 0.14, 0.04, 0.02, hAt(s * L * 0.38, -1.44, 0), ...HW.brass, { sharp: H.lv > 0, b: 0.01 }); }
+  }));
   g.userData.radius = len / 2; return g;
 }
 // Shelves of printer paper, every ream wrapped.
@@ -14419,27 +14448,69 @@ function makePaperShelf(len) {
 }
 // Post for everybody on the floor. Origin at the bottom of the back, faces +z.
 function makePigeonholes(w, h) {
-  const g = new THREE.Group(), nx = Math.round(w / 0.75), ny = Math.round(h / 0.6), R = _srng('holes' + w + h);
-  _at(g, part.flat(w, h, 0.1, lam(PAL.walnut)), 0, h / 2, 0.05);
-  for (let i = 0; i <= nx; i++) _at(g, part.flat(0.07, h, 0.7, wood(PAL.oak)), i * w / nx - w / 2, h / 2, 0.38);
-  for (let j = 0; j <= ny; j++) _at(g, part.flat(w, 0.07, 0.7, wood(PAL.oak)), 0, j * h / ny, 0.38);
-  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if (R() < 0.68) _at(g, part.flat(0.5, 0.12 + R() * 0.24, 0.5, lam(PAL[['paper', 'oat', 'paper', 'terracotta', 'lightDenim'][Math.floor(R() * 5)]])), (i + 0.5) * w / nx - w / 2, j * h / ny + 0.17, 0.42);
+  const g = new THREE.Group(), nx = Math.round(w / 0.75), ny = Math.round(h / 0.6), key = 'holes' + w + '_' + h, cw = w / nx, ch = h / ny;
+  g.add(kitWood(key, H => {
+    H.slab(w, h, 0.08, 0, hAt(0, h / 2, 0.05, H_X), palStep('camel-20'), 0.15, { open: true, sharp: true });
+    for (let j = 1; j < ny; j++) H.slab(w, 0.05, 0.68, 0, hAt(0, j * ch, 0.385, H_X), PAL.oak, 0.3, { open: true, sharp: true });
+    for (const s of [-1, 1]) { H.slab(0.12, h + 0.12, 0.76, 0.02, hAt(s * w / 2, h / 2, 0.4, H_X), PAL.oak, 0.3, { b: 0.025, turn: true }); H.slab(w + 0.12, 0.12, 0.78, 0.02, hAt(0, h / 2 + s * h / 2, 0.4, H_X), PAL.oak, 0.3, { b: 0.025 }); }
+  }));
+  g.add(kitMesh(key, H => {
+    const R = _srng('holes' + w + h), pale = ['paper', 'terracotta', 'paper', 'honey', 'lightDenim'];
+    for (let i = 1; i < nx; i++) H.slab(0.05, h, 0.66, 0, hAt(i * cw - w / 2, h / 2, 0.38, H_X), PAL.oak, 0.25, { open: true, sharp: true });
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const full = R() < 0.72, x = (i + 0.5) * cw - w / 2, y = j * ch + 0.03, n = 1 + Math.floor(R() * 4), parcel = R() < 0.22, c = Math.floor(R() * 5), t = R();
+      if (H.lv < 2) H.slab(0.26, 0.055, 0.01, 0.01, hAt(x, y - 0.028, 0.73, H_X), ...HW.brass, { open: true, sharp: true });
+      if (!full) continue;
+      if (parcel) { H.slab(0.46, 0.44, 0.24 + t * 0.08, 0.02, hAt(x, y + 0.14, 0.42, 0, t * 0.3 - 0.15), PAL.camel, 0.08, { b: 0.015 }); if (H.lv < 2) H.slab(0.08, 0.45, 0.25 + t * 0.08, 0, hAt(x, y + 0.14, 0.42, 0, t * 0.3 - 0.15), PAL.honey, 0.4, { sharp: true }); }
+      else if (H.lv) H.slab(0.54, 0.46, n * 0.08, 0, hAt(x, y + n * 0.04, 0.45), PAL[pale[c]], 0.05, { open: true, sharp: true });
+      else for (let k = 0; k < n; k++) H.slab(0.52, 0.44, 0.07, 0.01, hAt(x + ((k * 7 + c) % 3 - 1) * 0.02, y + 0.036 + k * 0.08, 0.45 + (k * 5 + c) % 3 * 0.02, 0, ((k * 11 + c) % 5 - 2) * 0.04), PAL[k ? pale[(c + k) % 5] : pale[c]], 0.05, { open: true, sharp: true });
+    }
+  }));
   g.userData.radius = w / 2; return g;
 }
 // Big oak steps to sit on, facing +z, four deep.
+// Timber steps to sit on: boarded treads with a rounded nosing, a strip of light under each.
 function makeBleachers(len) {
-  const g = new THREE.Group(), hue = ['terracotta', 'denim', 'honey', 'sage'], R = _srng('steps' + len);
-  for (let k = 0; k < 4; k++) {
-    const h = 0.95 * (k + 1); _at(g, part.box(len, h, 2.3, wood(PAL.oak)), 0, h / 2, 3.45 - k * 2.3); _at(g, part.flat(len - 0.3, 0.06, 0.1, lam(PAL.walnut)), 0, h - 0.18, 4.62 - k * 2.3);
-    for (let x = -len / 2 + 1.4; x < len / 2 - 1; x += 2.3) if (R() < 0.45) _at(g, part.box(1.2, 0.18, 1.1, felt(PAL[hue[Math.floor(R() * 4)]])), x, h + 0.08, 3.2 - k * 2.3, (R() - 0.5) * 0.3);
-  }
+  const g = new THREE.Group();
+  g.add(kitWood('steps' + len, H => {
+    for (let k = 0; k < 4; k++) {
+      const h = 0.95 * (k + 1), z = 3.45 - k * 2.3;
+      for (let b = 0; b < (H.lv ? 1 : 4); b++) { const d = H.lv ? 2.34 : 0.575; H.slab(len + 0.06, d, 0.12, 0.01, hAt(0, h - 0.06, H.lv ? z : z + 0.88 - b * 0.585), PAL.oak, 0.35, { b: 0.025, open: true, u: k * 0.3 + b * 0.17 }); }
+      for (let x = 0, n = 10; x < n; x++) H.slab(len / n - (H.lv === 2 ? 0 : 0.03), 0.84, 0.06, 0, hAt((x + 0.5 - n / 2) * len / n, h - 0.53, z + 1.09, H_X), PAL.camel, 0.25, { open: true, sharp: true, u: x * 0.23 + k });
+    }
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const h = 0.95 * (k + 1) - 0.12; H.slab(0.08, 2.3, h, 0, hAt(s * (len / 2 - 0.02), h / 2, 3.45 - k * 2.3), PAL.oak, 0.3, { sharp: true }); }
+  }));
+  g.add(kitMesh('steps' + len, H => {
+    const hue = ['terracotta', 'denim', 'honey', 'sage'], R = _srng('steps' + len);
+    for (let k = 0; k < 4; k++) {
+      const h = 0.95 * (k + 1), z = 3.45 - k * 2.3; H.slab(len - 0.1, 0.86, 0.04, 0, hAt(0, h - 0.53, z + 1.04, H_X), PAL.graphite, 0.1, { open: true, sharp: true });
+      H.slab(len - 0.4, 0.045, 0.03, 0, hAt(0, h - 0.15, z + 1.12, H_X), 0xffd49a, 9.2, { open: true, sharp: true });
+      for (let x = -len / 2 + 1.4; x < len / 2 - 1; x += 2.3) if (R() < 0.45) H.slab(1.24, 1.12, 0.17, 0.12, hAt(x, h + 0.085, 3.2 - k * 2.3, 0, (R() - 0.5) * 0.3), PAL[hue[Math.floor(R() * 4)]], 0.05, { b: 0.07, cs: 2, open: true });
+    }
+  }));
   g.userData.radius = len / 2; return g;
 }
 function makeStage(len) {
-  const g = new THREE.Group();
-  _at(g, part.box(len, 0.9, 8, wood(PAL.walnut)), 0, 0.45, 0); _at(g, part.box(len + 0.2, 0.14, 8.2, wood(PAL.oak)), 0, 0.96, 0); _at(g, part.flat(len - 0.6, 0.1, 0.06, glowMat(0xffd49a, 1.5)), 0, 0.72, 4.05);
-  _at(g, part.box(1.4, 2.1, 1.0, wood(PAL.oak)), len * 0.3, 2.05, 1.6, -0.3); _at(g, part.box(1.6, 0.12, 1.2, wood(PAL.walnut)), len * 0.3, 3.14, 1.6, -0.3); _at(g, part.rod(0.04, 0.7, lam(PAL.graphite)), len * 0.3, 3.5, 1.5);
-  for (const s of [-1, 1]) { _at(g, part.box(1.3, 2.6, 1.1, lam(PAL.soot)), s * (len / 2 - 1.1), 2.3, -2.4, -s * 0.3); _at(g, part.cyl(0.42, 0.42, 0.06, lam(PAL.graphite)), s * (len / 2 - 1.1), 2.3, -1.8).rotation.x = Math.PI / 2; }
+  const g = new THREE.Group(), LX = len * 0.3;
+  g.add(kitWood('stage' + len, H => {
+    if (H.lv) H.slab(len + 0.2, 8.2, 0.14, 0.02, hAt(0, 0.96, 0), PAL.oak, 0.45, { b: 0.03, open: true }); else for (let b = 0; b < 10; b++) H.slab(len + 0.2, 0.81, 0.14, 0.01, hAt(0, 0.96, (b - 4.5) * 0.82), PAL.oak, 0.45, { b: 0.012, open: true, u: b * 0.37 });
+    const n = Math.round(len / 0.5); if (H.lv === 2) H.slab(len - 0.2, 0.78, 0.1, 0, hAt(0, 0.45, 3.93, H_X), PAL.walnut, 0.3, { open: true, sharp: true }); else for (let k = 0; k < n; k++) H.slab(len / n - 0.07, 0.78, 0.1, 0.01, hAt((k + 0.5 - n / 2) * (len - 0.2) / n, 0.45, 3.93, H_X), PAL.walnut, 0.3, { open: true, sharp: true, turn: true, u: k * 0.19 });
+    // the lectern
+    H.at(hAt(LX, 1.03, 1.6, 0, -0.3), () => { H.slab(1.5, 1.1, 0.1, 0.03, hAt(0, 0.05, 0), PAL.walnut, 0.35); H.slab(1.24, 0.8, 1.94, 0.04, hAt(0, 1.05, -0.05), PAL.oak, 0.35, { b: 0.03, turn: true }); H.slab(1.66, 1.16, 0.09, 0.05, hAt(0, 2.12, 0, -0.22), PAL.walnut, 0.4, { b: 0.025 }); });
+  }));
+  g.add(kitMesh('stage' + len, H => {
+    H.slab(len, 7.9, 0.8, 0, hAt(0, 0.45, -0.02), PAL.graphite, 0.1, { sharp: true, open: true }); H.slab(len - 0.5, 0.07, 0.04, 0, hAt(0, 0.74, 4.0, H_X), 0xffd49a, 9.5, { open: true, sharp: true });
+    H.at(hAt(LX, 1.03, 1.6, 0, -0.3), () => {   // a mark on its front, a microphone, the notes
+      H.disc(0.3, 0.02, 0.01, hAt(0, 1.3, 0.36, H_X), ...HW.brass, 28); H.disc(0.23, 0.022, 0.008, hAt(0, 1.3, 0.362, H_X), PAL.forest, 0.3, 24);
+      H.tube([[0.5, 2.1, 0.3], [0.5, 2.5, 0.34], [0.22, 2.86, -0.1]], 0.02, ...HW.dark, { fil: 0.2, sides: 8 }); H.tube([[0.22, 2.86, -0.1], [0.14, 2.94, -0.22]], 0.045, ...HW.black, { sides: 12 }); H.slab(0.62, 0.8, 0.02, 0.01, hAt(-0.1, 2.18, 0.02, -0.22, 0.06), PAL.paper, 0.05, { open: true, sharp: true });
+    });
+    for (const s of [-1, 1]) H.at(hAt(s * (len / 2 - 1.1), 1.03, -2.4, 0, -s * 0.3), () => {   // speakers: a horn over two cones, behind a rim
+      H.slab(1.34, 1.14, 2.6, 0.06, hAt(0, 1.34, 0), ...HW.black, { b: 0.04 }); for (const x of [-0.5, 0.5]) for (const z of [-0.4, 0.4]) H.lathe([[0.08, 0], [0.09, 0.06], [0, 0.06]], hAt(x, 0, z), ...HW.rubber, 10);
+      for (const y of [0.68, 1.56]) { H.lathe([[0.48, 0], [0.48, 0.05], [0.43, 0.06], [0.4, 0.02]], hAt(0, y, 0.565, H_X), ...HW.grey, H.round(30)); H.inside(() => H.lathe([[0.4, 0.03], [0.14, -0.06]].map(p => [p[0], p[1] + 0.07]), hAt(0, y, 0.52, H_X), PAL.graphite, 0.3, H.round(26))); H.ball(0.15, hAt(0, y, 0.56), PAL.graphite, 0.7, 1); }
+      H.slab(0.9, 0.4, 0.05, 0.05, hAt(0, 2.3, 0.58, H_X), ...HW.grey, { b: 0.02, open: true }); H.slab(0.74, 0.25, 0.02, 0.03, hAt(0, 2.3, 0.612, H_X), ...HW.black, { open: true, b: 0.005 });
+    });
+    for (const x of [-len * 0.16, len * 0.1]) H.at(hAt(x, 1.03, 3.1), () => { H.slab(1.2, 0.72, 0.42, 0.04, hAt(0, 0.24, 0, -0.5), ...HW.black, { b: 0.03 }); if (H.lv < 2) H.slab(1.06, 0.6, 0.02, 0.04, hAt(0, 0.43, -0.105, -0.5), PAL.graphite, 0.15, { open: true, b: 0.006 }); });   // the monitors facing whoever is talking
+  }));
   g.userData.radius = len / 2; return g;
 }
 function makeLockerRun(len) {
@@ -14500,11 +14571,18 @@ function makePoolTable() {
 }
 // Rung for every sale.
 function makeGong() {
-  const g = new THREE.Group(), oak = wood(PAL.walnut);
-  for (const s of [-1, 1]) { _at(g, part.box(0.24, 4.2, 0.24, oak), s * 1.7, 2.1, 0); _at(g, part.box(0.3, 0.24, 1.6, oak), s * 1.7, 0.12, 0); }
-  _at(g, part.box(4.0, 0.26, 0.3, oak), 0, 4.1, 0);
-  for (const s of [-1, 1]) _at(g, part.rod(0.035, 0.8, lam(PAL.soot)), s * 0.6, 3.65, 0);
-  const d = part.cyl(1.25, 1.25, 0.16, metal(PAL.honey)); d.rotation.x = Math.PI / 2; _at(g, d, 0, 2.3, 0); const b = part.cyl(0.42, 0.5, 0.14, metal(PAL.honey)); b.rotation.x = Math.PI / 2; _at(g, b, 0, 2.3, 0.12);
+  const g = new THREE.Group();
+  g.add(kitWood('gong', H => {
+    for (const s of [-1, 1]) { H.slab(0.26, 0.26, 4.0, 0.03, hAt(s * 1.7, 2.15, 0), PAL.walnut, 0.4, { b: 0.03, turn: true }); H.slab(0.36, 1.7, 0.2, 0.05, hAt(s * 1.7, 0.1, 0), PAL.walnut, 0.4, { b: 0.04, turn: true }); for (const z of [-1, 1]) H.slab(0.12, 0.66, 0.12, 0.01, hAt(s * 1.7, 0.42, z * 0.36, z * 0.82), PAL.walnut, 0.4, { sharp: true, turn: true }); }
+    H.slab(4.5, 0.36, 0.26, 0.05, hAt(0, 4.12, 0), PAL.walnut, 0.4, { b: 0.04 }); H.slab(3.2, 0.16, 0.18, 0.02, hAt(0, 0.62, 0), PAL.walnut, 0.4);
+  }));
+  g.add(kitMesh('gong', H => {
+    const G = [PAL.honey, 1.3], n = H.round(56), M = hAt(0, 2.3, 0, H_X);
+    H.lathe([[1.16, -0.12], [1.25, -0.1], [1.25, 0.05], [1.2, 0.09], [0.92, 0.04], [0.88, 0.07], [0.45, 0.08], [0.4, 0.15], [0.25, 0.23], [0, 0.25]], M, ...G, n); H.lathe([[0, -0.06], [1.16, -0.1], [1.16, -0.12]], M, palStep('honey-25'), 0.9, n);
+    if (H.lv < 2) for (const r of [0.6, 0.74]) H.lathe([[r - 0.012, 0.074], [r, 0.084], [r + 0.012, 0.074]], M, palStep('honey-25'), 0.9, n);
+    for (const s of [-1, 1]) { H.tube([[s * 0.6, 3.98, 0.06], [s * 0.52, 3.36, 0.04]], 0.03, PAL.oat, 0.1, { cap: false, sides: 8 }); H.tube([[s * 0.6, 3.98, 0], [s * 0.6, 4.28, 0]], 0.045, PAL.oat, 0.1, { sides: 8 }); H.lathe([[0, -0.15], [0.16, -0.12], [0.16, 0.12], [0, 0.15]], hAt(s * 2.28, 4.12, 0, 0, 0, H_X), ...HW.brass, 14); }
+    H.tube([[1.92, 0.75, 0.12], [1.92, 2.35, 0.12]], 0.035, PAL.camel, 0.35, { sides: 10 }); H.ball(0.17, hAt(1.92, 2.42, 0.12), PAL.terracotta, 0.05, 1.1); H.tube([[1.72, 1.7, 0.14], [1.92, 1.7, 0.2], [2.0, 1.7, 0.12]], 0.022, ...HW.brass, { fil: 0.05, sides: 8 });
+  }));
   g.userData.radius = 1.9; return g;
 }
 function makeSortingTable(len) {
@@ -14538,9 +14616,21 @@ function makeMailTrolley() {
 // Roller door to the loading bay. Faces +z.
 function makeShutterDoor(w) {
   const g = new THREE.Group();
-  for (const s of [-1, 1]) { _at(g, part.box(0.5, 5.4, 0.5, lam(PAL.graphite)), s * (w / 2 + 0.25), 2.7, 0.2); for (let k = 0; k < 4; k++) _at(g, part.flat(0.52, 0.34, 0.52, lam(PAL.safety)), s * (w / 2 + 0.25), 0.3 + k * 0.68, 0.21); }
-  _at(g, part.box(w + 1, 0.8, 0.9, lam(PAL.graphite)), 0, 5.6, 0.36);
-  for (let k = 0; k < 13; k++) _at(g, part.box(w, 0.39, 0.16, metal(PAL.steel)), 0, 0.22 + k * 0.4, 0.1);
+  g.add(kitMesh('shutter' + w, H => {
+    const top = 5.25, y0 = 0.24, n = 13, st = [2, 2, 1][H.lv], p = (top - y0) / n, pos = [], nrm = [], idx = [];
+    // curved slats that lock into each other
+    for (let k = 0; k < n; k++) for (let i = 0; i < st * 2; i++) { const o = pos.length / 3; for (const q of [i, i + 1]) { const t = q / (st * 2), a = t * Math.PI, y = y0 + (k + t) * p; for (const s of [-1, 1]) { pos.push(s * w / 2, y, 0.08 + Math.sin(a) * 0.1); nrm.push(0, -Math.cos(a) * 0.8, 1); } } idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+    H.add(pos, nrm, idx, PAL.steel, 0.9); if (H.lv < 2) for (let k = 1; k < n; k++) H.slab(w, 0.025, 0.02, 0, hAt(0, y0 + k * p, 0.085, H_X), palStep('steel-30'), 0.2, { open: true, sharp: true });
+    H.slab(w - 0.02, 0.2, 0.2, 0.03, hAt(0, 0.16, 0.12, H_X), ...HW.dark, { b: 0.02 }); H.slab(w - 0.04, 0.12, 0.08, 0.02, hAt(0, 0.04, 0.12), ...HW.rubber, { open: true }); H.tube([[-0.3, 0.2, 0.2], [-0.3, 0.2, 0.3], [0.3, 0.2, 0.3], [0.3, 0.2, 0.2]], 0.026, ...HW.steel, { fil: 0.05, sides: 8, cap: false });
+    for (const s of [-1, 1]) {
+      const x = s * (w / 2 + 0.25); H.slab(0.5, 0.5, 5.4, 0.04, hAt(x, 2.7, 0.2), ...HW.dark, { b: 0.03 }); H.slab(0.1, 5.2, 0.3, 0, hAt(s * (w / 2 + 0.02), 2.6, 0.16, H_X), ...HW.black, { sharp: true });
+      for (let k = 0; k < 4; k++) H.slab(0.53, 0.53, 0.34, 0.04, hAt(x, 0.3 + k * 0.68, 0.2), PAL.safety, 0.35, { b: 0.012 });
+    }
+    // the drum the door rolls up on, in its hood
+    H.slab(w + 1.04, 0.9, 0.84, 0.16, hAt(0, 5.62, 0.36, 0, 0, 0), ...HW.dark, { b: 0.1 }); if (H.lv < 2) for (const x of [-0.25, 0.25]) H.slab(0.06, 0.92, 0.86, 0.1, hAt(x * w, 5.62, 0.36), ...HW.grey, { b: 0.08 });
+    // up, down and stop
+    const cx = w / 2 + 0.25; H.slab(0.3, 0.62, 0.12, 0.04, hAt(cx, 3.35, 0.5, H_X), PAL.putty, 0.4, { b: 0.02 }); [['leaf', 0.17], ['paper', 0], ['brick', -0.17]].forEach(([c, y]) => H.disc(0.06, 0.025, 0.01, hAt(cx, 3.35 + y, 0.575, H_X), PAL[c], 0.6, 14));
+  }));
   g.userData.radius = w / 2; return g;
 }
 function makeLibraryShelf(len) {
@@ -14645,9 +14735,18 @@ function makeBarrelTable() {
 }
 // A plan, in sticky notes. Origin at the bottom of the back, faces +z.
 function makeStickyWall(w, h) {
-  const g = new THREE.Group(), R = _srng('sticky' + w), c = ['honey', 'terracotta', 'sage', 'blush', 'lightDenim'];
-  _at(g, part.box(w, h, 0.2, wood(PAL.oak)), 0, h / 2, 0.1); _at(g, part.flat(w - 0.4, h - 0.4, 0.06, lam(PAL.paper)), 0, h / 2, 0.21);
-  for (let x = -w / 2 + 0.75; x < w / 2 - 0.4; x += 0.78) for (let y = 0.7; y < h - 0.4; y += 0.76) if (R() < 0.74) { const s = part.flat(0.56, 0.56, 0.03, lam(PAL[c[Math.floor(R() * 5)]])); _at(g, s, x, y, 0.26); s.rotation.z = (R() - 0.5) * 0.24; }
+  const g = new THREE.Group(), key = 'sticky' + w + '_' + h;
+  g.add(kitWood(key, H => { for (const s of [-1, 1]) { H.slab(w, 0.2, 0.24, 0.02, hAt(0, h / 2 + s * (h / 2 - 0.1), 0.12, H_X), PAL.oak, 0.3, { b: 0.025 }); H.slab(0.2, h - 0.4, 0.24, 0.02, hAt(s * (w / 2 - 0.1), h / 2, 0.12, H_X), PAL.oak, 0.3, { b: 0.025, turn: true }); } }));
+  g.add(kitMesh(key, H => {
+    const R = _srng('sticky' + w), c = ['honey', 'terracotta', 'sage', 'blush', 'lightDenim']; H.slab(w - 0.3, h - 0.3, 0.14, 0, hAt(0, h / 2, 0.08, H_X), PAL.paper, 0.5, { open: true, sharp: true });
+    for (let x = -w / 2 + 0.75; x < w / 2 - 0.5; x += 0.78) for (let y = 0.7; y < h - 0.5; y += 0.76) if (R() < 0.74) {
+      const hex = PAL[c[Math.floor(R() * 5)]], a = (R() - 0.5) * 0.24;
+      H.at(hAt(x, y, 0.158, 0, 0, a), () => {   // stuck along the top, lifting at the bottom
+        const lift = H.lv === 2 ? [[0.28, 0], [-0.28, 0.05]] : [[0.28, 0], [0.02, 0.008], [-0.28, 0.07]], pos = [], nrm = [], idx = []; lift.forEach(([v, z], k) => { for (const s of [-1, 1]) { pos.push(s * 0.28, v, z); nrm.push(0, k * 0.16, 1); } if (k) idx.push(k * 2 - 2, k * 2 - 1, k * 2, k * 2 - 1, k * 2 + 1, k * 2); }); H.add(pos, nrm, idx, hex, 0.05);
+        if (!H.lv) for (let l = 0, n = 1 + (Math.round(x * 7 + y * 5) & 1) * 2; l < n; l++) H.slab(0.34 - (l * 5 % 3) * 0.06, 0.03, 0.004, 0, hAt(-0.02, 0.15 - l * 0.09, 0.012 + l * 0.004, H_X), PAL.ink, 0.05, { open: true, sharp: true });
+      });
+    }
+  }));
   g.userData.radius = w / 2; return g;
 }
 // The slide out of the top floor. Runs down along +z, 11 long.
