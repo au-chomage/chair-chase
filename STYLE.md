@@ -60,16 +60,6 @@ actions, honey for highlights, the cream label-tape titles.
 - The logo is the denim-blue lettering on its dark outline; the favicons, the
   iPhone icon and the social preview use the same blue. Don't hue-shift it again.
 
-### The loading screens
-
-- **Complete in the first paint.** Building a track blocks the page for seconds, and Safari then
-  finishes no image and starts no delayed or fading animation. So nothing on these screens waits
-  for a download, starts invisible or needs an animation to be readable. The rolling chair is a
-  plain CSS `transform` loop, which keeps moving.
-- **A track gets its own wall colour**: `LOAD_WALL` in `index.html`, a `PAL` recipe dark enough for
-  white text. The outline is drawn from the track's path, so a new map needs only that entry.
-- One tip, and it is useful. No jokes and no second line about the track.
-
 ## How to build a prop
 
 Every world prop is listed in `STYLED_PROPS` in `index.html`. Its builder is
