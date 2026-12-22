@@ -1444,7 +1444,7 @@ const Loader = (() => {
     im.alt = ''; im.decoding = 'async'; im.fetchPriority = 'low';
     im.onload = () => { a.ready = true; if (a.on) a.on(); };
     im.onerror = () => { setTimeout(() => { delete art[k]; }, 10000); };      // offline for a moment: ask again later
-    im.src = '/loading/' + k + '.webp?v=1';
+    im.src = '/loading/' + k + '.webp?v=2';
     return a;
   }
   const seat = col => '<svg viewBox="0 0 40 44"><g style="stroke:var(--paper);fill:' + col + '" stroke-width="2" stroke-linejoin="round">'
@@ -2940,16 +2940,18 @@ const TIGHTS = 0x2b2a33;   // dark tights under a skirt
 // The racers are office tribes. Each keeps the one thing that marks
 // out who has which ability at a glance (the manager's tie, the intern's cap,
 // IT's glasses, the founder's gilet and AirPods).
+// How a garment is finished (trim, collar, cut, turnup) and the labels on it (chest,
+// back, print) are listed at BODY_TRIMS and MARKS.
 const CHARACTERS = {
-  manager: { name:'The Manager',   desc:'Pinstripes and big deadlines',        shirt:W_.sky, cardigan:W_.navy, outerPat:'pin', pants:W_.navy, pantsPat:'pin', tie:W_.burgundy, shoes:W_.brown, hair:0x6b4a2f },
-  intern:  { name:'The Intern',    desc:'Varsity jacket, runs on free coffee', shirt:W_.white, cardigan:W_.forest, outerSleeves:W_.ecru, pants:W_.lightDenim, cap:W_.brick, shoes:W_.sneaker, hair:0x2a2a2a },
-  itguy:   { name:'IT Support',    desc:'Flannel on, chair off and on again',  shirt:W_.charcoal, cardigan:W_.brick, outerPat:'plaid', pants:W_.denim, hair:0x1d1d1d, glasses:true },
-  founder: { name:'The Co-Founder', desc:'Hoodie, gilet, disrupting chairs',   shirt:W_.heather, shirtPat:'knit', turtle:true, vest:W_.navy, outerPat:'quilt', pants:W_.ink, shoes:W_.sneaker, airpods:true, hair:0x3a2a1a },
+  manager: { name:'The Manager',   desc:'Pinstripes and big deadlines',        shirt:W_.sky, cardigan:W_.navy, outerPat:'pin', trim:'tailored', collar:'shirt', trimCol:W_.white, pants:W_.navy, pantsPat:'pin', cut:'slim', tie:W_.burgundy, socks:W_.burgundy, shoes:W_.brown, hair:0x6b4a2f },
+  intern:  { name:'The Intern',    desc:'Studio jacket, runs on free coffee',  shirt:W_.white, cardigan:W_.forest, outerSleeves:W_.ecru, trim:'rib', collar:'stand', trimCol:W_.forest, ink:W_.ecru, chest:'studioSmall', back:'studio', pants:W_.lightDenim, cut:'wide', turnup:true, socks:W_.white, cap:W_.brick, shoes:W_.sneaker, sole:W_.forest, hair:0x2a2a2a },
+  itguy:   { name:'IT Support',    desc:'Flannel on, chair off and on again',  shirt:W_.charcoal, cardigan:W_.brick, outerPat:'plaid', trim:'work', trimCol:W_.ecru, collar:'stand', print:'prompt', pants:W_.denim, turnup:true, socks:W_.mustard, shoes:W_.brown, shoeKind:'boot', hair:0x1d1d1d, glasses:true },
+  founder: { name:'The Co-Founder', desc:'Hoodie, gilet, disrupting chairs',   shirt:W_.heather, vest:W_.navy, outerPat:'quilt', trim:'hoodie', collar:'hood', trimCol:W_.white, chest:'swivelSmall', back:'swivel', pants:W_.ink, cut:'slim', socks:W_.white, shoes:W_.sneaker, sole:W_.rust, airpods:true, hair:0x3a2a1a },
   // Three women, each with her own marker: the CEO's long coat and shades, the
   // freelancer's beanie and tote, the consultant's lanyard and tablet.
-  ceo:        { name:'The CEO',        desc:'Long coat, dark shades, owns the room',  fem:true, skin:0xc68d62, shirt:W_.ink, shirtPat:'knit', turtle:true, cardigan:W_.camel, coat:true, pants:W_.charcoal, shoes:W_.ink, shades:true, hairStyle:'bun', hair:0x1d1d1d },
-  freelancer: { name:'The Freelancer', desc:'Beanie, tote, works from anywhere',      fem:true, skin:0x9c6644, shirt:W_.mustard, shirtPat:'knit', cardigan:W_.denim, pants:W_.olive, shoes:W_.sneaker, beanie:W_.rust, tote:W_.oat, hairStyle:'curly', hair:0x2a2a2a },
-  consultant: { name:'The Consultant', desc:'Plum blazer, lanyard, a slide for it',   fem:true, skin:0xf1c9a5, shirt:W_.white, cardigan:W_.plum, skirt:W_.grey, pantsPat:'plaid', legs:TIGHTS, shoes:W_.ink, lanyard:0x2f8f8a, tablet:true, hairStyle:'bob', hair:0x6b4a2f }
+  ceo:        { name:'The CEO',        desc:'Long coat, dark shades, owns the room',  fem:true, skin:0xc68d62, shirt:W_.ink, shirtPat:'knit', turtle:true, cardigan:W_.camel, coat:true, trim:'tailored', pants:W_.ink, cut:'wide', shoes:W_.ink, shades:true, hairStyle:'bun', hair:0x1d1d1d },
+  freelancer: { name:'The Freelancer', desc:'Beanie, tote, works from anywhere',      fem:true, skin:0x9c6644, shirt:W_.mustard, shirtPat:'knit', cardigan:W_.denim, trim:'work', trimCol:W_.ecru, collar:'stand', pants:W_.olive, cut:'wide', turnup:true, socks:W_.ecru, shoes:W_.sneaker, sole:W_.tan, beanie:W_.rust, tote:W_.oat, toteMark:'librairie', toteInk:W_.forest, hairStyle:'curly', hair:0x2a2a2a },
+  consultant: { name:'The Consultant', desc:'Plum blazer, lanyard, a slide for it',   fem:true, skin:0xf1c9a5, shirt:W_.white, cardigan:W_.plum, trim:'tailored', collar:'shirt', trimCol:W_.blush, skirt:W_.grey, pantsPat:'plaid', legs:TIGHTS, shoes:W_.brown, lanyard:0x2f8f8a, tablet:true, hairStyle:'bob', hair:0x6b4a2f }
 };
 // The order on the character screen: the women mixed in among the men rather
 // than all at the end. Only the menu uses this.
@@ -3168,14 +3170,14 @@ const LAPS = 5;
 // drawn per person in pickSpectator, so the colours here only matter for the
 // janitors, who are built straight from JANITOR_CFGS.
 const SPECTATORS = [
-  { shirt:W_.white, cardigan:W_.navy, pants:W_.tan, shoes:W_.brown },                         // navy blazer and chinos
+  { shirt:W_.white, cardigan:W_.navy, trim:'tailored', trimCol:W_.white, pants:W_.tan, shoes:W_.brown },                         // navy blazer and chinos
   { shirt:W_.sage, shirtPat:'gingham', pants:W_.charcoal },                                   // gingham shirt
   { shirt:W_.rust, shirtPat:'knit', turtle:true, pants:W_.grey, pantsPat:'tweed', glasses:true },  // roll neck and tweed
   { shirt:W_.white, shirtPat:'breton', pants:W_.denim, shoes:W_.sneaker },                    // breton and jeans
-  { shirt:W_.mustard, sleeves:W_.navy, pants:W_.olive, headphones:true, shoes:W_.sneaker },   // colour-blocked raglan
+  { shirt:W_.mustard, sleeves:W_.navy, print:'caster', ink:W_.navy, pants:W_.olive, headphones:true, turnup:true, socks:W_.white, shoes:W_.sneaker },   // raglan from the caster people
   { shirt:W_.sky, shirtPat:'stripe', cardigan:W_.burgundy, outerPat:'knit', pants:W_.charcoal, glasses:true },
-  { shirt:W_.white, cardigan:W_.grey, outerPat:'pin', pants:W_.grey, pantsPat:'pin', tie:W_.forest, shoes:W_.brown },  // grey suit
-  { shirt:W_.forest, shirtPat:'plaid', pants:W_.tan, cap:W_.rust },                           // flannel and a cap
+  { shirt:W_.white, cardigan:W_.grey, outerPat:'pin', trim:'tailored', trimCol:W_.white, pants:W_.grey, pantsPat:'pin', tie:W_.forest, shoes:W_.brown },  // grey suit
+  { shirt:W_.oat, trim:'hoodie', trimCol:W_.forest, print:'lumbar', ink:W_.forest, pants:W_.charcoal, socks:W_.white, cap:W_.rust, shoes:W_.sneaker },   // sweatshirt and a cap
   { shirt:0x3a6f9c, pants:0x33628c, cap:0x214a6b, hair:0x2a2a2a, janitor:true },
   { shirt:0x3a6f9c, pants:0x33628c, cap:0x214a6b, hair:0x3a2a1a, janitor:true }
 ];
@@ -3183,15 +3185,15 @@ const SPECTATORS = [
 // shirt's colour), and trousers too. Same palette as the men's, so a crowd
 // still reads as one office.
 const WOMEN_OUTFITS = [
-  { shirt:W_.ecru, shirtPat:'knit', cardigan:W_.camel, pants:W_.charcoal, shoes:W_.brown },   // camel blazer, cream knit
+  { shirt:W_.ecru, shirtPat:'knit', cardigan:W_.camel, trim:'tailored', trimCol:W_.ecru, pants:W_.charcoal, shoes:W_.brown },   // camel blazer, cream knit
   { shirt:W_.brick, shirtPat:'gingham', skirt:W_.brick, pantsPat:'gingham' },                 // gingham dress
   { shirt:W_.white, shirtPat:'breton', skirt:W_.mustard, shoes:W_.sneaker },                  // breton and a mustard skirt
   { shirt:W_.sage, shirtPat:'knit', turtle:true, skirt:W_.burgundy, pantsPat:'plaid' },       // roll neck and tartan skirt
-  { shirt:W_.white, cardigan:W_.navy, outerPat:'pin', pants:W_.navy, pantsPat:'pin', glasses:true },  // pinstripe trouser suit
-  { shirt:W_.oat, cardigan:W_.rust, outerPat:'knit', pants:W_.denim },                        // rust cardigan and jeans
-  { shirt:W_.plum, sleeves:W_.blush, pants:W_.oat, headphones:true, shoes:W_.sneaker },       // colour-blocked top
+  { shirt:W_.white, cardigan:W_.navy, outerPat:'pin', trim:'tailored', trimCol:W_.white, pants:W_.navy, pantsPat:'pin', glasses:true },  // pinstripe trouser suit
+  { shirt:W_.white, cardigan:W_.denim, trim:'work', trimCol:W_.ecru, print:'chair', ink:W_.burgundy, pants:W_.oat, turnup:true, socks:W_.rust, shoes:W_.sneaker },   // denim jacket over a chair tee
+  { shirt:W_.plum, sleeves:W_.blush, print:'swivel', ink:W_.blush, pants:W_.oat, headphones:true, shoes:W_.sneaker },       // colour-blocked top
   { shirt:W_.forest, skirt:W_.forest, cardigan:W_.ecru, outerPat:'knit', glasses:true },      // forest dress, cream cardigan
-  { shirt:W_.charcoal, shirtPat:'knit', turtle:true, vest:W_.mustard, outerPat:'quilt', pants:W_.denim, cap:W_.forest },  // puffer gilet
+  { shirt:W_.charcoal, shirtPat:'knit', turtle:true, vest:W_.mustard, outerPat:'quilt', chest:'swivelSmall', back:'swivel', ink:W_.charcoal, pants:W_.denim, cap:W_.forest },  // puffer gilet
   { shirt:0x3a6f9c, pants:0x33628c, cap:0x214a6b, janitor:true, fem:true, hairStyle:'pony', hair:0x5a3a2a }
 ];
 const HAIR_COLOURS = [0x1d1d1d, 0x2a2a2a, 0x3a2a1a, 0x5a3a2a, 0x6b4a2f, 0x8a5a32, 0xb08a52, 0x8e8a84];
@@ -3204,7 +3206,7 @@ const HAIR_WOMEN = ['bob', 'bob', 'long', 'long', 'long', 'pony', 'pony', 'bun',
 function partyWear(cfg, x, z) {
   const k = Math.abs(Math.round(x * 3 + z * 7)); if (k % 4 === 0) return cfg;
   const c = [PAL.coral, PAL.honey, W_.white, W_.sky, W_.blush, W_.sage][k % 6];
-  return Object.assign({}, cfg, { cardigan: undefined, vest: undefined, tie: undefined, turtle: undefined, sleeves: undefined, shirt: c, shirtPat: ['stripe', undefined, 'gingham'][k % 3] }, cfg.skirt === cfg.shirt ? { skirt: c, pantsPat: ['stripe', undefined, 'gingham'][k % 3] } : null);
+  return Object.assign({}, cfg, { cardigan: undefined, vest: undefined, trim: undefined, print: undefined, tie: undefined, turtle: undefined, sleeves: undefined, shirt: c, shirtPat: ['stripe', undefined, 'gingham'][k % 3] }, cfg.skirt === cfg.shirt ? { skirt: c, pantsPat: ['stripe', undefined, 'gingham'][k % 3] } : null);
 }
 // One person for the crowd, the walkers or a desk: a woman or a man, an outfit,
 // a skin tone, a haircut and colour, and a beard or bare legs. Always exactly
@@ -5067,9 +5069,6 @@ function outfitMats(cfg) {
   const shoe = lam(cfg.shoes || 0x2a2420);
   return { skin, shirt, pants, skirt, outer, sleeve, shoe, neck: cfg.turtle ? shirt : skin };
 }
-// The neck: skin, or a roll neck a little wider and taller in the top's colour.
-const neckG = (cfg, lod) => cfg.turtle ? CylG(0.16, 0.18, 0.26, lod ? 8 : 12) : CylG(0.13, 0.15, 0.22, lod ? 8 : 10);
-const shoeMesh = (geo, M, cfg) => { const m = new THREE.Mesh(geo, M.shoe); m.userData.shoe = cfg.shoes || 0x2a2420; return m; };
 
 // ---------- the body plan: one set of measurements every outfit is fitted to ----------
 // Everything worn on the torso (open jackets, a tie, a lanyard, a bag strap) is
@@ -5083,39 +5082,40 @@ const shoeMesh = (geo, M, cfg) => { const m = new THREE.Mesh(geo, M.shoe); m.use
 //   layer      an open jacket / cardigan / blazer over it, worn open: two
 //              fronts with the top showing between them.
 //   vest       a sleeveless layer, a little shorter than the top.
-// Seated bodies are a touch deeper (the chair back pushes the jacket out) and
-// tipped back 0.14 rad.
 const TORSO = {
-  stand: { y: 2.12, z: 0, rx: 0, dd: 0 },
-  sit:   { y: 2.05, z: -0.12, rx: -0.14, dd: 0.02 },
-  top:   { w: 0.95, h: 1.05, d: 0.5, r: 0.2 },
-  layer: { w: 1.01, h: 1.06, d: 0.56, r: 0.2, gap: 0.05 },
-  vest:  { w: 1.03, h: 0.86, d: 0.56, r: 0.2, dy: -0.07 }
+  y: 2.24,
+  top:   { w: 0.88, h: 0.95, d: 0.45, r: 0.19 },
+  layer: { w: 0.94, h: 0.96, d: 0.5, r: 0.19 },
+  vest:  { w: 0.96, h: 0.8, d: 0.52, r: 0.19, dy: -0.055 }
 };
+// The torso narrows from the chest to the waist: how wide it is at height y (in its
+// own frame) as a share of the chest. A tailored jacket is cut in, a casual one hangs.
+const bodyTaper = cfg => (cfg.trim === 'tailored' ? 0.86 : cfg.cardigan ? 0.94 : cfg.vest ? 0.93 : 0.88) - (cfg.fem ? 0.05 : 0);
+const taperAt = (k, y) => { const t = Math.max(0, Math.min(1, (0.2 - y) / 0.46)); return 1 - (1 - k) * t * t * (3 - 2 * t); };
 // The outermost surface at the chest, in the torso's frame (half sizes).
-function torsoShell(cfg, seated) {
-  const shW = cfg.fem ? 0.91 : 1, dd = seated ? TORSO.sit.dd : 0;
+function torsoShell(cfg) {
+  const shW = cfg.fem ? 0.91 : 1;
   const L = cfg.vest ? TORSO.vest : cfg.cardigan ? TORSO.layer : TORSO.top;
-  return { hx: L.w / 2 * shW, hy: L.h / 2, hz: (L.d + dd) / 2, r: L.r, cy: L.dy || 0 };
+  return { hx: L.w / 2 * shW, hy: L.h / 2, hz: L.d / 2, r: L.r, cy: L.dy || 0, k: bodyTaper(cfg) };
 }
 // The point on a rounded-box shell nearest p, pushed out by off; n gets the normal.
 function onShell(sh, p, off, n) {
   const e = [sh.hx - sh.r, sh.hy - sh.r, sh.hz - sh.r];
-  const q = [p.x, p.y - sh.cy, p.z];
+  const k = taperAt(sh.k, p.y), q = [p.x / k, p.y - sh.cy, p.z];
   const c = q.map((v, i) => Math.max(-e[i], Math.min(e[i], v)));
   let d = q.map((v, i) => v - c[i]), L = Math.hypot(d[0], d[1], d[2]);
   if (L < 1e-6) {            // inside the core: leave by the nearest face
-    const h = [sh.hx, sh.hy, sh.hz], k = [0, 1, 2].reduce((a, i) => (h[i] - Math.abs(q[i])) < (h[a] - Math.abs(q[a])) ? i : a, 0);
-    d = [0, 0, 0]; d[k] = Math.sign(q[k]) || 1; L = 1;
+    const h = [sh.hx, sh.hy, sh.hz], j = [0, 1, 2].reduce((a, i) => (h[i] - Math.abs(q[i])) < (h[a] - Math.abs(q[a])) ? i : a, 0);
+    d = [0, 0, 0]; d[j] = Math.sign(q[j]) || 1; L = 1;
   }
   n.set(d[0] / L, d[1] / L, d[2] / L);
-  return new THREE.Vector3(c[0], c[1] + sh.cy, c[2]).addScaledVector(n, sh.r + off);
+  const out = new THREE.Vector3(c[0], c[1] + sh.cy, c[2]).addScaledVector(n, sh.r + off); out.x *= k; return out;
 }
 // A flat strap of width w and thickness t laid along the shell through the
 // given waypoints (torso frame). Cached by shape, so a crowd shares one.
 const _ribbonCache = {};
 function ribbonG(sh, way, w, t, extra) {
-  const key = [sh.hx, sh.hy, sh.hz, sh.cy, w, t].concat(...way.map(v => [v.x, v.y, v.z])).concat(extra ? [...extra.map(v => [v.x, v.y, v.z])].flat() : []).map(v => Math.round(v * 1000)).join(',');
+  const key = [sh.hx, sh.hy, sh.hz, sh.cy, sh.k, w, t].concat(...way.map(v => [v.x, v.y, v.z])).concat(extra ? [...extra.map(v => [v.x, v.y, v.z])].flat() : []).map(v => Math.round(v * 1000)).join(',');
   if (_ribbonCache[key]) return _ribbonCache[key];
   const pts = [], nrm = [];
   for (let i = 0; i < way.length - 1; i++) {
@@ -5153,52 +5153,26 @@ function ribbonG(sh, way, w, t, extra) {
   return (_ribbonCache[key] = g);
 }
 const _v3 = (x, y, z) => new THREE.Vector3(x, y, z);
-// The torso and everything worn on it, on one group in the torso's frame.
-// parent is the body (standing) or the upper body (seated, oy = -1.45).
-function dressTorso(parent, cfg, M, lod, seated, oy, smooth) {
-  const P = seated ? TORSO.sit : TORSO.stand, dd = P.dd, shW = cfg.fem ? 0.91 : 1;
-  const T = new THREE.Group();
-  T.position.set(0, P.y + (oy || 0), P.z); T.rotation.x = P.rx;
-  parent.add(T);
-  // userData.part names what each piece is, for the fit check (see FIT below)
+// What is worn on the torso, on one group in the torso's frame. The body is its own
+// torso and paints its clothes on (see buildSmoothBody): these are the trims and straps.
+function dressTorso(parent, cfg) {
+  const T = new THREE.Group(), sh = torsoShell(cfg);
+  T.position.set(0, TORSO.y, 0); parent.add(T);
+  // userData.part names what each piece is, for the fit check
   const put = (geo, mat, x, y, z, part) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.userData.part = part || 'torso'; T.add(m); return m; };
-  const top = TORSO.top, fz = (top.d + dd) / 2;       // front of the top
-  // A smooth body (see buildSmoothBody) is its own torso and paints the
-  // layers on; only the trims and straps are built here.
-  if (!smooth) put(partG(top.w, top.h, top.d + dd, top.r, lod), M.shirt, 0, 0, 0).scale.x = shW;
   if (cfg.vest) {
     const V = TORSO.vest;
-    if (!smooth) put(partG(V.w, V.h, V.d + dd, V.r, lod), M.outer, 0, V.dy, 0).scale.x = shW;
     // the zip runs down the flat of the front, not past the rounded hem and collar
-    put(BoxG(0.05, V.h - 2 * V.r + 0.08, 0.02), lam(0xb8bec4), 0, V.dy, (V.d + dd) / 2 + 0.005, 'trim');
-  } else if (cfg.cardigan && !smooth) {
-    // Two fronts with a gap, the top showing between their rounded edges. (Used
-    // to be one block with a strip of shirt stuck on the front, which stood
-    // proud of the jacket as a flat slab at the hem and collar.)
-    const L = TORSO.layer, hw = (L.w - L.gap) / 2;
-    for (const s of [-1, 1]) {
-      const f = put(partG(hw, L.h, L.d + dd, L.r, lod), M.outer, s * (L.gap + hw) / 2 * shW, 0, 0);
-      f.scale.x = shW;
-    }
-    // and one back: a panel across the split behind, so it only opens at the front
-    put(partG(0.5, L.h - 0.02, (L.d + dd) / 2, 0.12, lod), M.outer, 0, 0, -(L.d + dd) / 4);
-  }
-  const sh = torsoShell(cfg, seated);
-  if (cfg.tie && !smooth) {
-    // On the top, in the opening of the jacket, knot tucked under the collar.
-    put(BoxG(0.13, 0.6, 0.04), lam(cfg.tie), 0, 0.07, fz + 0.02, 'trim');
+    put(BoxG(0.035, V.h - 2 * V.r + 0.1, 0.02), lam(0xb8bec4), 0, V.dy, V.d / 2 + 0.005, 'trim');
   }
   if (cfg.lanyard) {
-    // A cord from behind the neck, over the collarbones, down to the badge.
-    // On the top itself, so over an open jacket it goes in under the lapels at
-    // the collar and hangs in the opening, badge flat on the shirt.
-    const lm = lam(cfg.lanyard), by = -0.08;
-    // on a smooth body the opening is painted, so the cord lies on the layer itself
-    const tsh = smooth ? sh : { hx: top.w / 2 * shW, hy: top.h / 2, hz: fz, r: top.r, cy: 0 }, fzz = smooth ? sh.hz + 0.004 : fz;
+    // A cord from behind the neck, over the collarbones, down to the badge. The
+    // opening of a jacket is painted, so the cord lies on the layer itself.
+    const lm = lam(cfg.lanyard), by = -0.1, fz = sh.hz + 0.004;
     for (const s of [-1, 1])
-      put(ribbonG(tsh, [_v3(s * 0.15, sh.hy, -0.05), _v3(s * 0.13, sh.hy, fzz), _v3(s * 0.05, by + 0.15, fzz)], 0.045, 0.014), lm, 0, 0, 0, 'strap');
-    put(BoxG(0.2, 0.26, 0.03), lam(0xf6f4ef), 0, by, fzz + 0.016, 'trim');
-    put(BoxG(0.16, 0.06, 0.035), lm, 0, by + 0.1, fzz + 0.02, 'trim');
+      put(ribbonG(sh, [_v3(s * 0.15, sh.hy, -0.05), _v3(s * 0.12, sh.hy, fz), _v3(s * 0.045, by + 0.13, fz)], 0.035, 0.012), lm, 0, 0, 0, 'strap');
+    put(RBoxG(0.16, 0.21, 0.026, 0.012, 3), lam(0xf6f4ef), 0, by, fz + 0.014, 'trim');
+    put(BoxG(0.12, 0.045, 0.03), lm, 0, by + 0.07, fz + 0.016, 'trim');
   }
   T.userData.shell = sh;
   return T;
@@ -5211,7 +5185,7 @@ function crossStrap(T, mat, seated, tail) {
   const sh = T.userData.shell, lo = -sh.hy + 0.22;
   const way = seated
     ? [_v3(sh.hx * 0.5, lo, -sh.hz), _v3(sh.hx, lo, 0), _v3(sh.hx - 0.1, lo, sh.hz), _v3(-0.05, 0.18, sh.hz), _v3(-sh.hx * 0.55, sh.hy, 0.02), _v3(-0.05, 0.18, -sh.hz), _v3(sh.hx * 0.5, lo, -sh.hz)]
-    : [_v3(0.5, lo, -sh.hz), _v3(sh.hx, lo, 0), _v3(sh.hx - 0.1, lo, sh.hz), _v3(-0.05, 0.18, sh.hz), _v3(-sh.hx * 0.55, sh.hy, 0.02), _v3(-0.05, 0.18, -sh.hz), _v3(0.02, lo, -sh.hz)];
+    : [_v3(0.45, lo, -sh.hz), _v3(sh.hx, lo, 0), _v3(sh.hx - 0.1, lo, sh.hz), _v3(-0.05, 0.18, sh.hz), _v3(-sh.hx * 0.55, sh.hy, 0.02), _v3(-0.05, 0.18, -sh.hz), _v3(0.02, lo, -sh.hz)];
   const m = new THREE.Mesh(ribbonG(sh, way, 0.07, 0.025, tail), mat);
   m.userData.part = 'strap'; T.add(m); return m;
 }
@@ -5321,46 +5295,81 @@ function meshSDF(f, lo, hi, c) {
 //   bind   the arms are bound held a little away from the body (an A pose), so
 //          the skin under the arm never belongs to the torso
 const BODY = {
-  hipY: 1.5, hipX: 0.22, kneeDrop: 0.7, shinLen: 0.63,
-  thighR: [0.168, 0.148], shinR: [0.148, 0.118],
-  shY: 2.49, armLen: 0.886, armR: [0.113, 0.103, 0.09], bindOut: 0.34,
-  neckY: 2.58, neckTop: 2.82, headUp: 0.4,
-  pelvis: { y: 1.57, hx: 0.41, hy: 0.18, hz: 0.215, r: 0.15 },
-  hemY: 1.6,           // where a jacket ends at the hip
-  seat: { y: 1.45, z: 0.02, recline: -0.14, neck: 0.3, kneeBack: 0.1 }
+  hipY: 1.68, hipX: 0.2, kneeDrop: 0.78, shinLen: 0.73,
+  shY: 2.56, armLen: 0.886, armR: [0.106, 0.095, 0.083], bindOut: 0.34,
+  neckY: 2.65, neckTop: 2.88, headUp: 0.4,
+  pelvis: { y: 1.74, hx: 0.345, hy: 0.17, hz: 0.2, r: 0.145 },
+  hemY: 1.77,          // where a jacket ends at the hip
+  waistY: 1.83, cuffY: 1.84, tieTop: 2.64, tieKnot: 2.55, tieEnd: 1.9,
+  // the lap, and how a pair of legs rests with nothing said about the chair (see SEAT_FIT)
+  seat: { y: 1.45, z: 0.02, recline: -0.14, neck: 0.3 }
 };
+// Trousers by cut: [thigh at the hip, at the knee], [shin at the knee, at the hem].
+const LEG_CUTS = {
+  slim:     [[0.155, 0.122], [0.122, 0.1]],
+  straight: [[0.16, 0.138], [0.138, 0.126]],
+  wide:     [[0.164, 0.15], [0.15, 0.158]],
+  bare:     [[0.15, 0.115], [0.112, 0.078]]     // tights, or nothing
+};
+// How high the hem hangs over the floor. Turned-up trousers stop above the ankle.
+const legHem = cfg => cfg.skirt ? 0 : cfg.turnup ? 0.27 : 0.135;
 // Shoulders sit into the rounded top of the torso, not out beside it.
-const bodyShX = cfg => cfg.fem ? 0.47 : 0.51;
+const bodyShX = cfg => cfg.fem ? 0.43 : 0.475;
 const _smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // What changes the shape of a body (everything else is paint), as a cache key.
 function bodyShapeKey(cfg) {
   return [cfg.fem ? 'f' : 'm', cfg.vest ? 'v' : cfg.cardigan ? 'c' : 't', cfg.coat ? 'C' : '', cfg.skirt ? 'S' : '',
-    cfg.turtle ? 'T' : '', cfg.tie ? 'i' : '', cfg.cardigan ? bodyOpen(cfg).join(',') : ''].join('');
+    cfg.turtle ? 'T' : '', cfg.tie ? 'i' : '', cfg.cardigan ? bodyOpen(cfg).join(',') : '', cfg.far ? 'F' + cfg.far : '',
+    '|', cfg.cut || '', cfg.turnup ? 'u' : '', cfg.trim || '', cfg.collar || ''].join('');
 }
 // The opening down the front of an open layer, as [width at the hem, width at
 // the collar, height the lapels start to open, height they are fully open].
 // A blazer or a suit opens in a V; casual jackets and cardigans hang open.
 function bodyOpen(cfg) {
-  if (cfg.coat) return [0.055, 0.16, 1.95, 2.5];
-  if (cfg.tie || cfg.outerPat === 'pin') return [0.05, 0.19, 1.92, 2.5];
-  if (cfg.lanyard) return [0.06, 0.17, 1.95, 2.5];
-  return [0.075, 0.12, 2.0, 2.5];
+  if (cfg.coat) return [0.055, 0.15, 2.05, 2.58];
+  if (cfg.trim === 'tailored') return [0.03, 0.16, 2.02, 2.58];
+  return [0.07, 0.115, 2.12, 2.58];
 }
 const _openW = (o, y) => o[0] + (o[1] - o[0]) * _smoothstep(o[2], o[3], y);
 // The tie: a knot under the collar and a blade that widens to a point.
 function _tieW(y, ax) {
-  if (y > 2.56 || y < 1.72) return -1;
-  if (y > 2.46) return 0.058;
-  const w = 0.036 + 0.032 * _smoothstep(2.4, 1.86, y);
-  return y < 1.72 + 0.6 * ax + 0.06 ? -1 : w;
+  const B = BODY;
+  if (y > B.tieTop || y < B.tieEnd) return -1;
+  if (y > B.tieKnot) return 0.05;
+  const w = 0.03 + 0.028 * _smoothstep(2.48, 2.02, y);
+  return y < B.tieEnd + 0.6 * ax + 0.05 ? -1 : w;
+}
+// Where the lapel of a tailored jacket folds back to, from the middle: nothing at
+// the button, widest at the notch.
+const LAPEL = { y0: 2.02, y1: 2.5, w: 0.115 };
+const _lapelW = (o, y) => y > LAPEL.y0 && y < 2.6 ? _openW(o, y) + LAPEL.w * _smoothstep(LAPEL.y0 - 0.02, LAPEL.y0 + 0.3, y) : -1;
+// A collar standing round the neck, higher behind than in front.
+//   shirt   folded over, two points at the front
+//   stand   a jacket's: a band, open where the jacket is
+//   hood    a hood, down on the shoulders
+function _collar(cfg, x, y, z, open) {
+  const ax = Math.abs(x), rn = Math.sqrt(x * x + (z + 0.01) * (z + 0.01)), h = y + 0.26 * z;
+  if (cfg.collar === 'hood') {
+    const back = _smoothstep(0.16, -0.16, z), t = 0.05 + 0.045 * back, q = Math.hypot(rn - 0.2 - 0.015 * back, (y - 2.7 - 0.1 * z) * (1 - 0.2 * back));
+    return q - t;
+  }
+  if (cfg.collar === 'shirt') {
+    const u = 2.735 - h, d = _smax(Math.abs(rn - 0.142 - u * 0.3) - 0.017, Math.abs(h - 2.685) - 0.05, 0.02);
+    return z > 0 ? _smax(d, 0.012 + u * 0.35 - ax, 0.02) : d;
+  }
+  const d = _smax(Math.abs(rn - 0.18) - 0.034, Math.abs(h - 2.69) - 0.065, 0.045);
+  return z > 0 ? _smax(d, (open ? 0.1 : 0.02) - ax, 0.03) : d;
 }
 // The shape: f(x,y,z) is the signed distance, parts(x,y,z,out) fills each
 // primitive's distance for the skin weights.
 function bodyShape(cfg, seated) {
-  const B = BODY, shW = cfg.fem ? 0.91 : 1, shX = bodyShX(cfg), legK = cfg.legK || 1;
+  const B = BODY, shW = cfg.fem ? 0.91 : 1, shX = bodyShX(cfg), legK = cfg.legK || 1, tap = bodyTaper(cfg);
+  // a coarse grid loses anything much thinner than its cells, so far limbs have a least thickness
+  const least = cfg.far ? [0, 0.1, 0.122][cfg.far] : 0, AR = B.armR.map(r => Math.max(r, cfg.far === 2 ? 0.112 : 0));
+  const LR = LEG_CUTS[cfg.skirt ? 'bare' : cfg.cut || 'straight'].map(p => p.map(r => Math.max(r * legK, least))), hemL = cfg.far ? 0 : legHem(cfg);
   const T = TORSO, top = T.top;
   const L = cfg.vest ? T.top : cfg.cardigan ? T.layer : T.top;
-  const tx = L.w / 2 * shW, ty = 2.12, ty2 = L.h / 2, tz = L.d / 2, tr = L.r;
+  const tx = L.w / 2 * shW, ty = T.y, ty2 = L.h / 2, tz = L.d / 2, tr = L.r;
   const V = cfg.vest ? T.vest : null;
   const open = cfg.cardigan ? bodyOpen(cfg) : null;
   const P = B.pelvis, hx = B.hipX, hipY = B.hipY;
@@ -5369,12 +5378,12 @@ function bodyShape(cfg, seated) {
   // arms bound in an A pose
   const a = B.bindOut, sh = [shX, B.shY, 0], dir = [Math.sin(a), -Math.cos(a), 0];
   const elb = sh.map((v, i) => v + dir[i] * B.armLen / 2), wri = sh.map((v, i) => v + dir[i] * (B.armLen - 0.05));
-  const neckR = cfg.turtle ? [0.172, 0.16] : [0.138, 0.128];
+  const neckR = cfg.turtle ? [0.165, 0.152] : [0.13, 0.12];
   const nk0 = [0, B.neckY - 0.06, -0.01], nk1 = [0, B.neckTop, 0];
   // skirt: an A-line from the waist to above the knee, a little oval, with soft folds
-  const sk = cfg.skirt && !seated ? { y0: 1.74, y1: 0.93, r0: 0.43 * (cfg.fem ? 1 : 1.05), r1: 0.6, zs: 0.8 } : null;
+  const sk = cfg.skirt && !seated ? { y0: 1.9, y1: 1.02, r0: 0.36, r1: 0.54, zs: 0.8 } : null;
   // coat tails: the same idea, longer and hollow, open down the front
-  const ct = cfg.coat && !seated ? { y0: 1.97, y1: 0.6, r0: 0.44 * shW, r1: 0.6, zs: 0.6, th: cfg.coatTh || 0.042 } : null;
+  const ct = cfg.coat && !seated ? { y0: 2.1, y1: 0.56, r0: 0.4 * shW, r1: 0.55, zs: 0.6, th: cfg.coatTh || 0.058 } : null;
   // Seated, a skirt or coat isn't a tube round straight legs: it lies on the
   // lap. These shapes are made where the thighs will be once they swing
   // forward, and hang from the hips, which don't move when sitting.
@@ -5390,7 +5399,12 @@ function bodyShape(cfg, seated) {
   // 0 torso, 1 pelvis, 2 thigh, 3 shin, 4 upper arm, 5 forearm, 6 neck, 7 skirt/coat, 8 vest
   const eval_ = (x, y, z, out) => {
     const ax = Math.abs(x);
-    let dT = SDF.rbox(x, y, z, 0, ty, 0, tx, ty2, tz, tr);
+    const kx = taperAt(tap, y - ty);
+    // the shoulders slope away from the neck
+    const drop = ax > 0.12 && y > ty ? 0.45 * (ax - 0.12) * (ax - 0.12) : 0;
+    let dT = SDF.rbox(x / kx, y + drop, z, 0, ty, 0, tx, ty2, tz, tr) * kx;
+    if (cfg.trim === 'rib') dT += 0.022 * _smoothstep(1.92, 1.84, y);   // gathered into its hem
+    if (open && cfg.trim === 'tailored' && z > 0 && !cfg.far) dT -= 0.012 * _smoothstep(_lapelW(open, y) + 0.012, _lapelW(open, y) - 0.012, ax);
     if (open && z > 0) {
       // the shirt sits back in the opening, the layer's edge stands proud
       const m = _smoothstep(_openW(open, y) + 0.018, _openW(open, y) - 0.018, ax) * _smoothstep(B.hemY - 0.05, B.hemY + 0.05, y);
@@ -5398,15 +5412,22 @@ function bodyShape(cfg, seated) {
     }
     if (cfg.tie && z > 0) {
       const w = _tieW(y, ax);
-      if (w > 0) dT -= 0.012 * _smoothstep(w + 0.01, w - 0.01, ax) * (y > 2.46 ? 1.6 : 1);
+      if (w > 0) dT -= 0.012 * _smoothstep(w + 0.01, w - 0.01, ax) * (y > B.tieKnot ? 1.6 : 1);
     }
+    if (cfg.collar) dT = SDF.smin(dT, _collar(cfg, x, y, z, open), cfg.collar === 'hood' ? 0.05 : 0.02);
     let dV = 9;
-    if (V) dV = SDF.rbox(x, y, z, 0, ty + V.dy, 0, V.w / 2 * shW, V.h / 2, V.d / 2, V.r);
-    const dP = SDF.rbox(x, y, z, 0, P.y, 0, P.hx * (cfg.fem ? 1.04 : 1), P.hy, P.hz, P.r);
-    const dTh = SDF.cap(ax, y, z, hip, knee, B.thighR[0] * legK, B.thighR[1] * legK);
-    const dSh = SDF.cap(ax, y, z, knee, ankle, B.shinR[0] * legK, B.shinR[1] * legK);
-    const dU = SDF.cap(ax, y, z, sh, elb, B.armR[0], B.armR[1]);
-    const dF = SDF.cap(ax, y, z, elb, wri, B.armR[1], B.armR[2]);
+    if (V) dV = SDF.rbox(x / kx, y, z, 0, ty + V.dy, 0, V.w / 2 * shW, V.h / 2, V.d / 2, V.r) * kx;
+    const dP = SDF.rbox(x, y, z, 0, P.y, 0, P.hx * (cfg.fem ? 1.03 : 1), P.hy, P.hz, P.r);
+    const dTh = SDF.cap(ax, y, z, hip, knee, LR[0][0], LR[0][1]);
+    let dSh = SDF.cap(ax, y, z, knee, ankle, LR[1][0], LR[1][1]);
+    if (hemL) {
+      // the trouser leg is cut off at its hem, and a sock goes on down into the shoe
+      if (cfg.turnup) dSh -= 0.012 * _smoothstep(hemL + 0.115, hemL + 0.095, y);
+      dSh = _smax(dSh, hemL - y, 0.035);
+      dSh = Math.min(dSh, SDF.cap(ax, y, z, [hx, hemL + 0.1, 0], ankle, 0.07, 0.068));
+    }
+    const dU = SDF.cap(ax, y, z, sh, elb, AR[0], AR[1]);
+    const dF = SDF.cap(ax, y, z, elb, wri, AR[1], AR[2]);
     const dN = SDF.cap(x, y, z, nk0, nk1, neckR[0], neckR[1]);
     let dS = 9;
     if (sk) { const q = flare(sk, x, y, z); dS = -SDF.smin(-q.rad, -(q.cap - 0.02), 0.06); }
@@ -5422,25 +5443,25 @@ function bodyShape(cfg, seated) {
     if (lap || tails) {
       // cloth over the thighs where they will be (forward from the hip), a
       // little proud of them, not under them, ending above the knee
-      const th = SDF.cap(ax, y, z, [hx, hipY, -0.05], [hx, hipY, 0.62], B.thighR[0] + 0.04, B.thighR[1] + 0.035);
-      const clip = Math.max(hipY - 0.15 - y, z - 0.6);
+      const th = SDF.cap(ax, y, z, [hx, hipY, -0.05], [hx, hipY, 0.7], 0.16 + 0.04, 0.14 + 0.035);
+      const clip = Math.max(hipY - 0.15 - y, z - 0.68);
       if (lap) {
         // a skirt bridges the two legs, dipping a little between them
-        const both = SDF.smin(th, SDF.cap(-ax, y, z, [hx, hipY, -0.05], [hx, hipY, 0.62], B.thighR[0] + 0.04, B.thighR[1] + 0.035), 0.16);
+        const both = SDF.smin(th, SDF.cap(-ax, y, z, [hx, hipY, -0.05], [hx, hipY, 0.7], 0.16 + 0.04, 0.14 + 0.035), 0.16);
         dS = Math.max(both, clip);
       } else {
         // a coat's fronts lie on the outer half of each thigh, open between
         // the legs, and fall over the outside towards the seat
-        const fall = SDF.rbox(ax, y, z, hx + B.thighR[0] + 0.02, hipY - 0.06, 0.25, 0.035, 0.15, 0.36, 0.03);
-        dS = Math.max(SDF.smin(th, fall, 0.08), Math.max(0.1 - ax, z - 0.62, hipY - 0.22 - y));
+        const fall = SDF.rbox(ax, y, z, hx + 0.16 + 0.02, hipY - 0.06, 0.29, 0.035, 0.15, 0.4, 0.03);
+        dS = Math.max(SDF.smin(th, fall, 0.08), Math.max(0.1 - ax, z - 0.7, hipY - 0.22 - y));
       }
     }
     if (out) { out[0] = dT; out[1] = dP; out[2] = dTh; out[3] = dSh; out[4] = dU; out[5] = dF; out[6] = dN; out[7] = dS; out[8] = dV; }
     let d = SDF.smin(dT, dV, 0.02);
     d = SDF.smin(d, dP, 0.1);
-    d = SDF.smin(d, SDF.smin(dTh, dSh, 0.06), 0.09);
+    d = SDF.smin(d, SDF.smin(dTh, dSh, 0.03), 0.09);
     // shoulders melt in; further down the arm stays its own shape
-    d = SDF.smin(d, SDF.smin(dU, dF, 0.05), y > 2.34 ? 0.06 : 0.0);
+    d = SDF.smin(d, SDF.smin(dU, dF, 0.05), y > 2.42 ? 0.06 : 0.0);
     d = SDF.smin(d, dN, 0.07);
     if (sk || lap) d = SDF.smin(d, dS, 0.03);
     if (ct || tails) d = SDF.smin(d, dS, ct ? 0.08 : 0.03);
@@ -5450,7 +5471,7 @@ function bodyShape(cfg, seated) {
   const zr = sk ? sk.r1 * sk.zs + 0.08 : 0.45;
   const lo = [-(sh[0] + Math.sin(a) * B.armLen + 0.16), ankle[1] - 0.16, -zr];
   const hi = [-lo[0], nk1[1] + 0.18, zr];
-  if (seated) hi[2] = 0.75;
+  if (seated) hi[2] = 0.84;
   return { f, eval: eval_, parts, lo, hi, seated: !!seated, joints: { sh, elb, wri, hip, knee, ankle, shX, nk0, nk1 } };
 }
 // Bones, in the order of the skeleton.
@@ -5477,7 +5498,7 @@ function bodyWeights(shape, pos) {
     }
     { // skirts and coat tails hang from the hips and swing with the thighs: the
       // left half with the left leg, the right with the right, the middle with both
-      const es = e(7), down = shape.seated ? 0 : _smoothstep(1.72, 1.3, y), lr = _smoothstep(-0.16, 0.16, x);
+      const es = e(7), down = shape.seated ? 0 : _smoothstep(1.9, 1.48, y), lr = _smoothstep(-0.16, 0.16, x);
       w[BONE.hips] += es * (1 - down);
       w[BONE.th] += es * down * (1 - lr); w[BONE.th + 1] += es * down * lr;
     }
@@ -5512,7 +5533,7 @@ function bodyAO(f, pos, nrm) {
 const _bodyGeo = {};
 function bodyGeometry(cfg, lod, seated) {
   seated = !!seated && !!(cfg.skirt || cfg.coat);
-  const cell = [0.05, 0.14, 0.2][lod || 0], key = bodyShapeKey(cfg) + '|' + cell + (seated ? 's' : '');
+  const cell = [0.05, 0.14, 0.17][lod || 0], key = bodyShapeKey(cfg) + '|' + cell + (seated ? 's' : '');
   if (_bodyGeo[key]) return _bodyGeo[key];
   const S = bodyShape(cfg, seated), m = meshSDF(S.f, S.lo, S.hi, cell);
   const W = bodyWeights(S, m.pos), ao = bodyAO(S.f, m.pos, m.nrm);
@@ -5537,6 +5558,69 @@ function bodyGeometry(cfg, lod, seated) {
 // point sits on the standing body (the mesh's own rest position), so every
 // edge (a lapel, a cuff, a hem, a tie) is crisp at any size and a pattern runs
 // on across the whole garment instead of restarting on every part.
+// How a garment is finished, drawn by the shader:
+//   rib        varsity and bomber jackets: knitted cuffs, hem and collar with a stripe, snaps
+//   tailored   suits, blazers, long coats: lapels, buttons, pockets, a pressed crease
+//   work       overshirts and denim jackets: chest pockets, a buttoned front, stitching
+//   hoodie     drawcords and a pouch pocket on the top itself
+const BODY_TRIMS = ['rib', 'tailored', 'work', 'hoodie'];
+// ---------- labels ----------
+// The brands people wear, all from inside the game's own world: the studio that
+// made it, the makers of the chairs and what goes under them, the shops on the Paris street
+// and the places you race through. One small sheet of white shapes, 4 across and
+// 8 down; the shader inks them in the outfit's own colour. A chest mark, a print
+// across the front and one across the back are each an entry here, by name.
+const MARKS = ['', 'studio', 'studioSmall', 'chair', 'swivel', 'swivelSmall', 'caster', 'lumbar', 'prompt', 'chair2', 'level3', 'cafe', 'disques', 'librairie', 'casterSmall', 'lumbarSmall'];
+const markId = k => Math.max(0, MARKS.indexOf(k || ''));
+const MARK_DRAW = {
+  word(g, txt, px, wt, y, sp) { g.font = `${wt || 800} ${px}px Archivo, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (sp) txt = txt.split('').join('\u200a'); g.fillText(txt, 128, y || 66, 236); },
+  // a swivel chair from the side, in five strokes
+  icon(g, x, y, k) {
+    g.save(); g.translate(x, y); g.scale(k, k); g.lineCap = g.lineJoin = 'round'; g.lineWidth = 9;
+    for (const L of [[[-20, -40], [-15, 4], [22, 4]], [[2, 4], [2, 26]], [[-22, 34], [2, 24], [26, 34]]]) { g.beginPath(); L.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); }
+    for (const q of [-22, 26]) { g.beginPath(); g.arc(q, 41, 6, 0, 7); g.fill(); }
+    g.restore();
+  },
+  studio(g) { this.word(g, 'au chômage', 48, 850, 44); this.word(g, 'studios', 48, 850, 92); },
+  studioSmall(g) { this.word(g, 'ac', 118, 900, 56); },
+  chair(g) { this.icon(g, 128, 62, 1.15); },
+  swivel(g) { this.word(g, 'swivel', 76, 800, 62); g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.ellipse(128, 70, 118, 46, -0.06, 0.35, 2.7); g.stroke(); },
+  swivelSmall(g) { g.lineWidth = 15; g.lineCap = 'round'; g.beginPath(); g.arc(128, 64, 42, 0.6, 5.4); g.stroke(); g.beginPath(); g.arc(128, 64, 14, 0, 7); g.fill(); },
+  caster(g) { this.word(g, 'CASTER', 62, 900, 66); },
+  casterSmall(g) { g.lineWidth = 13; g.beginPath(); g.arc(128, 72, 34, 0, 7); g.stroke(); g.beginPath(); g.arc(128, 72, 11, 0, 7); g.fill(); g.lineCap = 'round'; g.beginPath(); g.moveTo(84, 66); g.arc(128, 66, 46, Math.PI, Math.PI * 1.75); g.stroke(); },
+  lumbar(g) { this.word(g, 'lumbar', 72, 750, 64); },
+  lumbarSmall(g) { g.lineWidth = 15; g.lineCap = 'round'; g.beginPath(); g.moveTo(118, 16); g.bezierCurveTo(170, 48, 86, 78, 136, 112); g.stroke(); },
+  prompt(g) { g.lineWidth = 16; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(76, 32); g.lineTo(114, 62); g.lineTo(76, 92); g.moveTo(134, 94); g.lineTo(184, 94); g.stroke(); },
+  chair2(g) { this.word(g, 'CHAIR 2', 58, 850, 66); },
+  level3(g) { g.lineWidth = 9; g.strokeRect(58, 14, 140, 100); this.word(g, '-3', 84, 900, 68); },
+  cafe(g) { this.word(g, 'CAFÉ', 50, 850, 42); this.word(g, 'DE LA PLACE', 32, 750, 88); },
+  disques(g) { g.lineWidth = 6; for (const q of [54, 38, 22]) { g.beginPath(); g.arc(60, 64, q, 0, 7); g.stroke(); } g.beginPath(); g.arc(60, 64, 9, 0, 7); g.fill(); g.save(); g.translate(56, 0); this.word(g, 'DISQUES', 30, 850, 66); g.restore(); },
+  librairie(g) { this.word(g, 'LIBRAIRIE', 44, 850, 50); g.fillRect(28, 84, 200, 6); }
+};
+let _markTex = null;
+function markTex() {
+  if (_markTex) return _markTex;
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d');
+  const draw = () => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 1024); g.fillStyle = g.strokeStyle = '#fff';
+    MARKS.forEach((k, i) => { if (!k) return; g.save(); g.beginPath(); g.rect((i % 4) * 256, (i >> 2) * 128, 256, 128); g.clip(); g.translate((i % 4) * 256, (i >> 2) * 128); MARK_DRAW[k](g); g.restore(); });
+  };
+  draw();
+  const t = _markTex = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 4;
+  // the lettering again once the typeface is in, if it wasn't yet
+  if (document.fonts && document.fonts.load) document.fonts.load('850 48px Archivo', 'ô').then(() => { draw(); t.needsUpdate = true; }).catch(() => {});
+  return t;
+}
+// The same marks on something that isn't the body (a tote bag): a decal to lay on it.
+function markDecal(name, w, ink) {
+  const i = markId(name), m = _sharedMat('mark' + name + ink, () => new THREE.MeshLambertMaterial({ color: ink, alphaMap: markTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const g = _partGeo['mark' + name + w] || (_partGeo['mark' + name + w] = (() => {
+    const p = new THREE.PlaneGeometry(w, w / 2), uv = p.attributes.uv;
+    for (let k = 0; k < 4; k++) uv.setXY(k, ((i % 4) + uv.getX(k)) / 4, ((i >> 2) + 1 - uv.getY(k)) / 8);
+    return p;
+  })());
+  return new THREE.Mesh(g, m);
+}
 // Every smooth body's clothes as one row of a small palette texture: skin,
 // top, layer, sleeves, trousers, skirt, legs, tie, shoes, which pattern each
 // cloth has, and the cut (layer, roll neck, tie, skirt, coat, the opening).
@@ -5552,19 +5636,24 @@ const BodyPal = (() => {
     const skin = cfg.skin || DEFAULT_SKIN, pants = cfg.pants || 0x3a3f4d;
     const cols = [skin, cfg.shirt, cfg.cardigan || cfg.vest || cfg.shirt,
       cfg.cardigan ? (cfg.outerSleeves || cfg.cardigan) : cfg.sleeves || cfg.shirt,
-      pants, cfg.skirt || pants, cfg.skirt ? (cfg.legs || skin) : pants, cfg.tie || 0, cfg.shoes || 0x2a2420];
+      pants, cfg.skirt || pants, cfg.skirt ? (cfg.legs || skin) : cfg.socks || 0x34363c, cfg.tie || 0, cfg.shoes || 0x2a2420];
+    // trim: ribbing, buttons, a pocket square. ink: whatever is printed or sewn on.
+    const late = [cfg.trimCol || cfg.shirt, cfg.ink || 0xf2ede2];
     const sleeveTile = cfg.cardigan ? (cfg.outerSleeves ? 0 : tile(cfg.outerPat)) : cfg.sleeves ? 0 : tile(cfg.shirtPat);
     const open = cfg.cardigan ? bodyOpen(cfg) : [0, 0, 2, 2.5];
     const extra = [tile(cfg.shirtPat), tile(cfg.outerPat), tile(cfg.pantsPat), sleeveTile,
       cfg.vest ? 2 : cfg.cardigan ? 1 : 0, cfg.turtle ? 1 : 0, cfg.tie ? 1 : 0, cfg.skirt ? 1 : 0,
-      cfg.coat ? 1 : 0, cfg.outerSleeves ? 1 : 0, 0, 0,
+      cfg.coat ? 1 : 0, cfg.outerSleeves ? 1 : 0, 1 + BODY_TRIMS.indexOf(cfg.trim), Math.round(legHem(cfg) * 200),
       Math.round(open[0] * 1000), Math.round(open[1] * 1000), Math.round((open[2] - 1.5) * 200), Math.round((open[3] - 1.5) * 200)];
-    const key = cols.join(',') + '|' + extra.join(',');
+    const marks = [markId(cfg.chest), markId(cfg.back), markId(cfg.print), cfg.turnup ? 1 : 0];
+    const key = cols.join(',') + '|' + extra.join(',') + '|' + late.join(',') + '|' + marks.join(',');
     if (rows.has(key)) return rows.get(key);
     const r = rows.size % H;   // wraps only past 512 different outfits
     const o = r * W * 4;
     cols.forEach((h, i) => { data[o + i * 4] = h >> 16 & 255; data[o + i * 4 + 1] = h >> 8 & 255; data[o + i * 4 + 2] = h & 255; data[o + i * 4 + 3] = 255; });
     extra.forEach((v, i) => { data[o + 36 + i] = Math.max(0, Math.min(255, v)); });
+    late.forEach((h, i) => data.set([h >> 16 & 255, h >> 8 & 255, h & 255, 255], o + 52 + i * 4));
+    data.set(marks, o + 60);
     tex.needsUpdate = true;
     rows.set(key, r);
     return r;
@@ -5583,9 +5672,9 @@ function bodyMaterial(cfg, mode) {
   const key = mode + row;
   if (_bodyMats[key]) return _bodyMats[key];
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, skinning: mode === 'skin' });
-  const U = { uPal: { value: BodyPal.tex }, uAtlas: { value: null }, uRow: { value: row } };
+  const U = { uPal: { value: BodyPal.tex }, uAtlas: { value: null }, uMarks: { value: null }, uRow: { value: row } };
   m.onBeforeCompile = sh => {
-    U.uAtlas.value = clothAtlasMat().map;
+    U.uAtlas.value = clothAtlasMat().map; U.uMarks.value = markTex();
     Object.assign(sh.uniforms, U);
     const defs = (mode === 'crowd' ? '#define BODY_CROWD\n' : '') + (mode !== 'skin' ? '#define BODY_BAKED\n' : '');
     sh.vertexShader = defs + `uniform float uRow;
@@ -5616,7 +5705,7 @@ varying vec4 vRest; varying vec4 vRestN; varying vec4 vPart; varying float vRow;
   return (_bodyMats[key] = m);
 }
 const BODY_PAINT_GLSL = `
-uniform sampler2D uPal, uAtlas;
+uniform sampler2D uPal, uAtlas, uMarks;
 varying vec4 vRest; varying vec4 vRestN; varying vec4 vPart; varying float vRow;
 vec4 pal(float k) { return texture2D(uPal, vec2((k + 0.5) / ${'16.0'}, (vRow + 0.5) / ${'512.0'})); }
 vec4 palB(float k) { return floor(pal(k) * 255.0 + 0.5); }
@@ -5645,15 +5734,30 @@ vec3 cloth(float t, vec3 col) {
 float edge(float d) { return smoothstep(-gPix, gPix, d); }
 float edgeW(float d, float w) { w = max(w, 1e-4); return smoothstep(-w, w, d); }
 float seam(float d) { float w = gPix; return 1.0 - 0.22 * (1.0 - smoothstep(0.0, w * 1.5 + 0.006, abs(d))); }
-float tieW(float y) { return y > 2.46 ? 0.058 : 0.036 + 0.032 * smoothstep(2.4, 1.86, y); }
+float tieW(float y) { return y > ${BODY.tieKnot.toFixed(3)} ? 0.05 : 0.03 + 0.028 * smoothstep(2.48, 2.02, y); }
+// a label (see MARKS) w wide and half as tall, centred on c; s is -1 on the back, where left is right
+float mark(float id, vec2 c, float w, float s) {
+  if (id < 0.5) return 0.0;
+  vec2 k = vec2(s / w, -2.0 / w), q = (vRest.xy - c) * k + 0.5;
+  if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return 0.0;
+  vec2 u = (vec2(mod(id, 4.0), floor(id / 4.0)) + q) / vec2(4.0, 8.0), sc = k / (1.15 * vec2(4.0, 8.0));
+#if __VERSION__ >= 300
+  return textureGrad(uMarks, u, gPx.xy * sc, gPy.xy * sc).r;
+#else
+  return texture2D(uMarks, u).r;
+#endif
+}
+float dotAt(vec2 p, vec2 c, float r) { return edge(r - length(p - c)); }
+// a stitched line round a box: half size h, centred on c
+float boxSeam(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) - h; return seam(max(q.x, q.y)); }
 vec3 bodyPaint() {
   vec3 P = vRest.xyz; float ax = abs(P.x);
   gPx = dFdx(P * 1.15); gPy = dFdy(P * 1.15);
   gPix = max(max(length(gPx), length(gPy)) / 1.15, 1e-4);
   gWPart = fwidth(vPart); gWVest = fwidth(vRest.w);
   vec3 uSkin = pal(0.0).rgb, uShirt = pal(1.0).rgb, uOuter = pal(2.0).rgb, uSleeve = pal(3.0).rgb, uPants = pal(4.0).rgb,
-       uSkirt = pal(5.0).rgb, uLegs = pal(6.0).rgb, uTie = pal(7.0).rgb, uShoe = pal(8.0).rgb;
-  vec4 tiles = palB(9.0), kind = palB(10.0), kind2 = palB(11.0), op = palB(12.0);
+       uSkirt = pal(5.0).rgb, uLegs = pal(6.0).rgb, uTie = pal(7.0).rgb, uShoe = pal(8.0).rgb, uTrim = pal(13.0).rgb, uInk = pal(14.0).rgb;
+  vec4 tiles = palB(9.0), kind = palB(10.0), kind2 = palB(11.0), op = palB(12.0), mk = palB(15.0);
   vec4 uOpen = vec4(op.x / 1000.0, op.y / 1000.0, 1.5 + op.z / 200.0, 1.5 + op.w / 200.0);
   float vest = vRest.w, id = 0.0;
 #ifdef BODY_BAKED
@@ -5666,37 +5770,109 @@ vec3 bodyPaint() {
   }
 #endif
   float arm = vPart.x, leg = vPart.y, shell = vPart.z, neck = vPart.w;
-  float layer = kind.x, turtle = kind.y, tie = kind.z, skirt = kind.w, coat = kind2.x, plainSleeves = kind2.y;
+  float layer = kind.x, turtle = kind.y, tie = kind.z, skirt = kind.w, coat = kind2.x, trim = kind2.z, hem = kind2.w / 200.0;
+  bool rib = trim > 0.5 && trim < 1.5, tailored = trim > 1.5 && trim < 2.5, work = trim > 2.5 && trim < 3.5, hoodie = trim > 3.5;
+  bool front = P.z > 0.0;
   vec3 shirt = cloth(tiles.x, uShirt), outer = cloth(tiles.y, uOuter), pants = cloth(tiles.z, uPants);
   vec3 col, shade = vec3(1.0);
-  float waist = 1.66;
+  float waist = ${BODY.waistY.toFixed(2)}, hemY = ${BODY.hemY.toFixed(2)};
+  vec3 knit = cloth(${CLOTH_TILES.indexOf('knit').toFixed(1)}, uTrim);
   vec3 low = skirt > 0.5 ? cloth(tiles.z, uSkirt) : pants;
   col = mix(low, shirt, edge(P.y - waist));
   float waistSeam = seam(P.y - waist);
   if (layer > 0.5 && layer < 1.5) {
     float w = uOpen.x + (uOpen.y - uOpen.x) * smoothstep(uOpen.z, uOpen.w, P.y);
-    float inOpen = P.z > 0.0 ? edge(w - ax) : 0.0;
-    float cov = (1.0 - inOpen) * edge(P.y - ${BODY.hemY.toFixed(2)});
-    col = mix(col, outer, cov);
-    if (P.z > 0.0 && P.y > ${BODY.hemY.toFixed(2)}) shade *= mix(1.0, seam(ax - w), step(abs(ax - w), 0.03));
-    if (coat < 0.5) shade *= seam(P.y - ${BODY.hemY.toFixed(2)});
+    float inOpen = front ? edge(w - ax) : 0.0;
+    float cov = (1.0 - inOpen) * edge(P.y - hemY);
+    vec3 lay = outer;
+    float ls = 1.0;
+    if (rib) {
+      // the knitted hem, with a stripe round it, and snaps down one front
+      float h = P.y - (hemY + 0.105);
+      lay = mix(knit, outer, edge(h));
+      lay = mix(lay, uInk, edge(0.012 - abs(P.y - hemY - 0.055)));
+      ls *= seam(h);
+      if (front) {
+        for (int i = 0; i < 5; i++) lay = mix(lay, uInk, dotAt(P.xy, vec2(w + 0.04, 1.97 + 0.125 * float(i)), 0.017));
+        ls *= mix(1.0, seam(ax - 0.27 + 0.25 * (P.y - 2.0)), step(abs(P.y - 2.02), 0.075));      // slanted pockets
+      }
+    } else if (tailored && front) {
+      float lw = P.y > ${LAPEL.y0.toFixed(2)} ? w + ${LAPEL.w} * smoothstep(${(LAPEL.y0 - 0.02).toFixed(2)}, ${(LAPEL.y0 + 0.3).toFixed(2)}, P.y) : 0.0;
+      ls *= mix(1.0, seam(ax - lw), step(0.001, lw) * step(P.y, 2.6));
+      // the notch, a breast pocket with a square in it, two flap pockets, two buttons
+      ls *= mix(1.0, seam(P.y - 2.5 - 0.35 * (ax - w)), step(w, ax) * step(ax, lw));
+      vec2 q = P.xy - vec2(0.275, 2.315); q.y -= 0.12 * q.x;
+      float sq = step(abs(q.x), 0.05) * edge(q.y) * edge(0.034 - q.y - 0.35 * abs(q.x));
+      ls *= mix(1.0, seam(q.y), step(abs(q.x), 0.065));
+      if (coat < 0.5) lay = mix(lay, uTrim, sq);
+      ls *= mix(1.0, seam(P.y - 1.965), step(abs(ax - 0.27), 0.085)) * mix(1.0, boxSeam(vec2(ax, P.y), vec2(0.27, 1.935), vec2(0.085, 0.03)), step(abs(ax - 0.27), 0.1));
+      float bt = max(dotAt(P.xy, vec2(w + 0.045, 2.0), 0.019), dotAt(P.xy, vec2(w + 0.045, 1.88), 0.019));
+      lay = mix(lay, uOuter * 0.35, bt);
+    } else if (work) {
+      // a stitched hem, a placket with buttons, two flapped chest pockets
+      ls *= seam(P.y - hemY - 0.05);
+      if (front) {
+        ls *= seam(ax - w - 0.075);
+        vec2 p2 = vec2(ax, P.y);
+        ls *= mix(1.0, boxSeam(p2, vec2(0.28, 2.29), vec2(0.078, 0.095)), step(length((p2 - vec2(0.28, 2.29)) / vec2(0.12, 0.13)), 1.3));
+        ls *= mix(1.0, seam(P.y - 2.335 + 0.25 * (0.078 - abs(ax - 0.28))), step(abs(ax - 0.28), 0.078));
+        lay = mix(lay, uTrim, dotAt(p2, vec2(0.28, 2.33), 0.015));
+        for (int i = 0; i < 5; i++) lay = mix(lay, uTrim, dotAt(P.xy, vec2(w + 0.038, 1.9 + 0.14 * float(i)), 0.016));
+      } else ls *= seam(P.y - 2.42) * mix(1.0, seam(ax - 0.17 - 0.1 * (P.y - 1.8)), step(P.y, 2.42));          // a yoke
+    }
+    lay = mix(lay, uInk, front ? mark(mk.x, vec2(0.265, 2.36), 0.19, 1.0) : mark(mk.y, vec2(0.0, 2.3), 0.62, -1.0));
+    col = mix(col, lay, cov);
+    shade *= mix(1.0, ls, cov);
+    if (front && P.y > hemY) shade *= mix(1.0, seam(ax - w), step(abs(ax - w), 0.03));
+    if (coat < 0.5) shade *= seam(P.y - hemY);
     waistSeam = mix(waistSeam, 1.0, cov);
   }
   if (skirt < 0.5) shade *= waistSeam;
-  if (tie > 0.5 && P.z > 0.0) {
-    float tw = tieW(P.y), inT = min(min(tw - ax, 2.56 - P.y), P.y - (1.78 + 0.6 * ax));
+  if (front && layer < 1.5 && mk.z > 0.5) col = mix(col, layer > 0.5 ? mix(col, uInk, step(ax, uOpen.y)) : uInk, mark(mk.z, vec2(0.0, 2.3), layer > 0.5 ? 0.3 : 0.4, 1.0));
+  if (hoodie && front && layer < 0.5) {
+    vec2 p2 = vec2(ax, P.y);
+    shade *= mix(1.0, seam(P.y - 2.06), step(ax, 0.17)) * mix(1.0, seam(ax - 0.17 - 0.45 * (2.06 - P.y)), step(1.88, P.y) * step(P.y, 2.06));
+  }
+  if (tie > 0.5 && front) {
+    float tw = tieW(P.y), inT = min(min(tw - ax, ${BODY.tieTop.toFixed(2)} - P.y), P.y - (${(BODY.tieEnd + 0.04).toFixed(2)} + 0.6 * ax));
     float m = edge(inT);
     col = mix(col, uTie, m);
     shade *= mix(1.0, seam(inT), step(-0.03, inT));
-    shade *= mix(1.0, 1.0 - 0.1 * edge(P.y - 2.46), m);
+    shade *= mix(1.0, 1.0 - 0.1 * edge(P.y - ${BODY.tieKnot.toFixed(3)}), m);
   }
+  // what stands round the neck: the shirt's collar inside a jacket, or the jacket's own
   float rn = length(vec2(P.x, P.z + 0.01));
-  if (turtle < 0.5 && P.y > 2.5) col = mix(col, shirt * 1.04, edge(0.25 - rn) * edge(P.y - 2.52));
-  col = mix(col, outer, edgeW(vest - 0.5, gWVest));
+  if (turtle < 0.5 && P.y > 2.55) {
+    float in1 = rib || work ? 0.17 : 0.215;
+    col = mix(col, shirt * 1.04, edge(in1 - rn) * edge(P.y - 2.6) * (tie > 0.5 && front ? 1.0 - edge(tieW(P.y) - ax) : 1.0));
+  }
+  if (rib) col = mix(col, knit, edge(P.y - 2.655 + 0.26 * P.z) * edge(rn - 0.15) * edge(0.23 - rn) * (front ? edge(ax - uOpen.y) : 1.0));
+  // a gilet: its quilting comes with the cloth, the label is sewn on the chest
+  vec3 gil = outer;
+  if (layer > 1.5) gil = mix(outer, uInk, front ? mark(mk.x, vec2(0.25, 2.34), 0.2, 1.0) : mark(mk.y, vec2(0.0, 2.3), 0.5, -1.0));
+  col = mix(col, gil, edgeW(vest - 0.5, gWVest));
+  if (hoodie && front) {       // drawcords
+    float dc = edge(0.011 - abs(ax - 0.075 - 0.02 * sin(P.y * 9.0))) * edge(P.y - (mk.z > 0.5 ? 2.42 : 2.3)) * edge(2.62 - P.y);
+    col = mix(col, uTrim, dc);
+  }
   vec3 sleeve = cloth(tiles.w, uSleeve);
-  if (layer > 0.5 && layer < 1.5) sleeve = mix(sleeve, shirt, edge(1.78 - P.y));
+  float cuffY = ${BODY.cuffY.toFixed(2)};
+  if (layer > 0.5 && layer < 1.5) {
+    if (rib) { sleeve = mix(sleeve, knit, edge(cuffY + 0.02 - P.y)); sleeve = mix(sleeve, uInk, edge(0.011 - abs(P.y - cuffY + 0.03))); }
+    else if (work) sleeve *= mix(1.0, seam(P.y - cuffY), step(0.5, arm));
+    else sleeve = mix(sleeve, shirt, edge(cuffY - 0.035 - P.y));
+  } else sleeve *= mix(1.0, seam(P.y - cuffY), step(0.5, arm));
   col = mix(col, sleeve, edgeW(arm - 0.5, gWPart.x));
-  col = mix(col, skirt > 0.5 ? uLegs : pants, edgeW(leg - 0.5, gWPart.y));
+  // legs: trousers down to the hem, then the sock
+  vec3 lg = pants;
+  if (skirt < 0.5) {
+    float turn = mk.w;
+    if (turn > 0.5) { lg = mix(lg, min(uPants * 1.28 + 0.03, vec3(1.0)), edge(hem + 0.105 - P.y)); lg *= seam(P.y - hem - 0.105); }
+    else if (!tailored) lg *= seam(P.y - hem - 0.045);
+    if (tailored && front) lg *= mix(1.0, seam(ax - ${BODY.hipX.toFixed(2)}), step(P.y, 1.6));   // a pressed crease
+    lg = mix(uLegs, lg, edge(P.y - hem + 0.004));
+  } else lg = uLegs;
+  col = mix(col, lg, edgeW(leg - 0.5, gWPart.y));
   vec3 sh = coat > 0.5 ? outer : cloth(tiles.z, uSkirt);
   float inner = coat > 0.5 ? step(dot(normalize(vRestN.xz), normalize(P.xz + vec2(0.0001))), 0.0) : 0.0;
   col = mix(col, sh * mix(1.0, 0.72, inner), edgeW(shell - 0.5, gWPart.z));
@@ -5726,16 +5902,63 @@ function mittenGeo(inward, c) {
     return SDF.smin(palm, thumb, 0.04);
   }, [-0.15, -0.17, -0.14], [0.15, 0.13, 0.2], c);
 }
-// In the shin's frame with the ankle at the origin and the floor 0.17 below.
-function shoeGeo(c) {
-  c = c || 0.036;
-  return _sdfGeo('shoe' + c, (x, y, z) => {
-    const upper = SDF.rbox(x, y, z, 0, -0.095, 0.1, 0.13, 0.075, 0.235, 0.075);
-    const ankle = SDF.cap(x, y, z, [0, -0.09, -0.03], [0, 0.0, -0.03], 0.118, 0.112);
-    return Math.max(SDF.smin(upper, ankle, 0.06), -0.155 - y);
-  }, [-0.2, -0.2, -0.2], [0.2, 0.08, 0.4], c);
+// In the shin's frame with the ankle at the origin and the floor 0.17 below. The sole is
+// the shoe's own outline, a little proud of it, so the two read as one shoe.
+//   low    trainers, loafers, derbies: cut below the ankle
+//   boot   up over the ankle
+function shoeGeo(kind) {
+  const c = 0.034; kind = kind === 'boot' ? 'boot' : 'low';
+  return _sdfGeo('shoe' + kind + c, _shoe(kind === 'boot'), [-0.18, -0.2, -0.2], [0.18, 0.24, 0.38], c);
 }
-const soleGeo = () => RBoxG(0.276, 0.044, 0.49, 0.02, 3);
+const _shoe = boot => (x, y, z) => {
+  const t = Math.max(0, Math.min(1, (z + 0.045) / 0.25)), r = 0.09 + 0.022 * t, up = (y + 0.13) * (1.05 + 0.4 * t);
+  const last = Math.hypot(x, z + 0.045 - 0.25 * t, up) - r;
+  const cuff = SDF.cap(x, y, z, [0, -0.1, -0.03], [0, boot ? 0.1 : -0.03, -0.012], 0.09, boot ? 0.094 : 0.086);
+  return Math.max(SDF.smin(last, cuff, 0.09), -0.14 - y);
+};
+// Across the room: the same shoe in about eighty triangles, sole and all.
+function farShoeGeo() {
+  if (_partGeo.farShoe) return _partGeo.farShoe;
+  const n = 10, pos = [], idx = [], rings = [[0, 0.004], [0.5, 0], [0.88, 0.022], [1, 0.06]];
+  rings.forEach(([k, q], j) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i + 0.5) / n * Math.PI * 2, toe = Math.sin(a) > 0, R = (toe ? 0.12 : 0.1) - q, z = (toe ? 0.205 : -0.045) + Math.sin(a) * R;
+      pos.push(Math.cos(a) * R, -0.17 + k * (0.115 + 0.075 * _smoothstep(0.16, 0.0, z)), z);
+      if (j) { const e = (i + 1) % n, o = j * n; idx.push(o + i, o + e, o - n + i, o + e, o - n + e, o - n + i); }
+    }
+  });
+  const o = 3 * n; for (let i = 1; i < n - 1; i++) idx.push(o, o + i + 1, o + i);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+  return (_partGeo.farShoe = g);
+}
+// The sole is that outline as a slab with soft edges, as [height, how far in]. A
+// trainer's laces are cut from the same rubber, so they cost no extra draw.
+function soleGeo(kind) {
+  const fat = kind === 'chunky', key = 'sole' + fat;
+  if (_partGeo[key]) return _partGeo[key];
+  const h = fat ? 0.07 : 0.045, out = fat ? 0.02 : 0.012, n = 22, pos = [], idx = [], rings = [[0, 0.014], [0.012, 0], [h - 0.012, 0], [h, 0.014], [h, 0.06]];
+  rings.forEach(([y, q], j) => {
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, toe = Math.sin(a) > 0, R = (toe ? 0.112 : 0.09) + out - q, z = (toe ? 0.205 : -0.045) + Math.sin(a) * R;
+      pos.push(Math.cos(a) * R, -0.17 + y, z);
+      if (j) { const e = (i + 1) % n, o = j * n; idx.push(o + i, o + e, o - n + i, o + e, o - n + e, o - n + i); }
+    }
+  });
+  for (let i = 1; i < n - 1; i++) idx.push(0, i, i + 1);
+  if (fat) {
+    const f = _shoe(false), top = (x, z) => { let y = 0.1; while (y > -0.12 && f(x, y, z) > 0) y -= 0.003; return y; };
+    for (const z of [0.07, 0.11, 0.15]) {
+      const o = pos.length / 3, xs = [-0.052, -0.026, 0, 0.026, 0.052];
+      xs.forEach((x, k) => { const e = k === 0 || k === 4 ? -0.004 : 0.011; for (const [dz, dy] of [[-0.012, -0.006], [-0.007, e], [0.007, e], [0.012, -0.006]]) pos.push(x, top(x, z + dz) + dy, z + dz); });
+      for (let k = 0; k < 4; k++) for (let q = 0; q < 3; q++) { const a = o + k * 4 + q; idx.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+  return (_partGeo[key] = g);
+}
+const shoeKind = cfg => cfg.shoeKind || (cfg.shoes === W_.sneaker ? 'chunky' : 'low');
 
 // An arm: shoulder pivot (what the animation turns), its rest direction on an
 // inner group (the upper-arm bone), the elbow (the forearm bone) and the hand.
@@ -5753,6 +5976,51 @@ function rigArm(parent, at, s, skinM, lod) {
 }
 const _armRest = (s, to) => new THREE.Quaternion().setFromUnitVectors(_limbUp, to.clone().normalize());
 
+// ---------- sitting in a particular chair ----------
+// Where each chair wants its rider: foot is [height, distance forward] of the sole
+// under the ankle, hand is [out, height, forward] of the fist: on top of the armrests, or on
+// the thighs where there are none. Everything else follows from the lengths of
+// the limbs, so nobody's feet dangle and nobody's hands hover.
+const SEAT_FIT = {
+  ergo:       { foot: [0.47, 0.72], hand: [0.8, 1.66, 0.24] },
+  gaming:     { foot: [0.47, 0.72], hand: [0.82, 1.69, 0.26] },
+  boardroom:  { foot: [0.47, 0.72], hand: [0.85, 1.695, 0.24] },
+  folding:    { foot: [0.47, 0.72], hand: [0.25, 1.665, 0.45] },
+  wheelchair: { foot: [0.615, 0.74], hand: [0.68, 1.62, 0.24] },
+  copilot:    { foot: [0.655, 0.72], hand: [0.8, 1.76, 0.28] },
+  throne:     { foot: [0.625, 0.76], hand: [0.84, 1.86, 0.2] }
+};
+// Two bones from the hip to the ankle: the thigh's and the knee's angles.
+const LEG_BACK = 0.16;   // how far back a racer's shin may swing from rest
+function poseLegs(legs, foot) {
+  const B = BODY, a = B.kneeDrop, b = B.shinLen, dz = foot[1] - B.seat.z, dy = B.seat.y - foot[0] - (B.hipY - a - b);
+  const D = Math.min(a + b - 0.01, Math.hypot(dz, dy));
+  const up = Math.acos((a * a + D * D - b * b) / (2 * a * D)), knee = Math.PI - Math.acos((a * a + b * b - D * D) / (2 * a * b));
+  for (const L of legs) { L.thigh.rotation.x = L.rest = -(Math.atan2(dz, dy) + up); L.shin.rotation.x = knee; }
+}
+// And from the shoulder to the hand, as the shoulder's swing and lift and the elbow's
+// bend: the resting pose animateRider starts from (ud.rest).
+function seatFit(rider, key) {
+  const ud = rider.userData, F = SEAT_FIT[key] || SEAT_FIT.ergo, H = BODY.armLen / 2;
+  if (!ud.legRig) return;
+  poseLegs(ud.legRig, F.foot);
+  rider.updateMatrixWorld(true);
+  const body = ud.arms[0].parent, inv = new THREE.Matrix4().copy(body.matrixWorld).invert().multiply(rider.matrixWorld), p = new THREE.Vector3();
+  ud.rest = ud.arms.map((arm, i) => {
+    const to = new THREE.Vector3((i ? 1 : -1) * F.hand[0], F.hand[1], F.hand[2]).applyMatrix4(inv), D = Math.min(2 * H - 0.004, to.distanceTo(arm.position));
+    const e = -Math.acos(Math.max(-1, Math.min(1, D * D / (2 * H * H) - 1))), inner = arm.children[0];
+    const at = (x, z) => p.set(0, -H - H * Math.cos(e), -H * Math.sin(e)).applyQuaternion(inner.quaternion).applyEuler(new THREE.Euler(x, 0, z)).add(arm.position).sub(to);
+    let x = 0, z = 0;
+    for (let it = 0; it < 12; it++) {
+      const r = at(x, z).clone(), jx = at(x + 0.01, z).clone().sub(r).multiplyScalar(100), jz = at(x, z + 0.01).clone().sub(r).multiplyScalar(100);
+      const a = jx.dot(jx) + 1e-4, b = jx.dot(jz), c = jz.dot(jz) + 1e-4, u = jx.dot(r), v = jz.dot(r), k = a * c - b * b;
+      x -= Math.max(-0.4, Math.min(0.4, (c * u - b * v) / k)); z -= Math.max(-0.4, Math.min(0.4, (a * v - b * u) / k));
+    }
+    arm.rotation.set(x, 0, z); arm.userData.elbow.rotation.x = e;
+    return { x, z, e };
+  });
+}
+
 // The smooth body. seated poses it on a chair (thighs forward, shins down,
 // leaning back into the backrest); otherwise it stands. Returns the same
 // userData as the block bodies did: legs, arms, head, torso, upper.
@@ -5767,12 +6035,12 @@ function buildSmoothBody(cfg, seated, lod) {
   for (const s of [-1, 1]) {
     const hip = grp(hips, s * B.hipX, B.hipY, 0), thigh = grp(hip);
     const knee = grp(thigh, 0, -B.kneeDrop, 0.012), shin = grp(knee);
-    const shoe = new THREE.Mesh(shoeGeo(lod ? 0.075 : 0), M.shoe); shoe.userData.shoe = cfg.shoes || 0x2a2420; shoe.position.y = -B.shinLen; shin.add(shoe);
+    const shoe = new THREE.Mesh(lod ? farShoeGeo() : shoeGeo(shoeKind(cfg)), M.shoe); shoe.userData.shoe = cfg.shoes || 0x2a2420; shoe.position.y = -B.shinLen; shin.add(shoe);
     // far away the sole is too thin to see
-    if (!lod) { const sole = new THREE.Mesh(soleGeo(), lam(_soleHex(cfg.shoes))); sole.userData.sole = true; sole.position.set(0, -B.shinLen - 0.152, 0.1); shin.add(sole); }
+    if (!lod) { const sole = new THREE.Mesh(soleGeo(shoeKind(cfg)), lam(cfg.sole || _soleHex(cfg.shoes))); sole.userData.sole = true; sole.position.set(0, -B.shinLen, 0); shin.add(sole); }
     legs.push({ hip, thigh, knee, shin });
   }
-  const T = dressTorso(body, cfg, M, lod, false, 0, true);
+  const T = dressTorso(body, cfg);
   const arms = [-1, 1].map(s => rigArm(body, new THREE.Vector3(s * shX, B.shY, 0), s, M.skin, lod));
   const neck = grp(body, 0, B.neckY, -0.01), headFix = grp(neck);
   const head = personHead(headFix, cfg, B.headUp, 0, lod);
@@ -5781,31 +6049,31 @@ function buildSmoothBody(cfg, seated, lod) {
   g.updateMatrixWorld(true);
   const bones = [hips, body, neck, head, arms[0].children[0], arms[1].children[0], arms[0].userData.elbow, arms[1].userData.elbow,
     legs[0].thigh, legs[1].thigh, legs[0].shin, legs[1].shin];
-  const mesh = new THREE.SkinnedMesh(bodyGeometry(lod ? farShape(cfg) : cfg, lod, seated), bodyMaterial(cfg));
+  const mesh = new THREE.SkinnedMesh(bodyGeometry(lod ? farShape(cfg, lod) : cfg, lod, seated), bodyMaterial(cfg));
   mesh.userData.anim = true; mesh.castShadow = true;
   if (!lod) mesh.userData.lowGeo = () => bodyGeometry(farShape(cfg), 1, seated);
   g.add(mesh); mesh.bind(new THREE.Skeleton(bones));
   // and into the pose it lives in
   if (seated) {
     hips.position.set(0, S.y - B.hipY, S.z);
-    for (const L of legs) { L.thigh.rotation.x = -Math.PI / 2; L.shin.rotation.x = Math.PI / 2 + S.kneeBack; }
+    poseLegs(legs, SEAT_FIT.ergo.foot);
     chest.rotation.x = S.recline; neck.rotation.x = S.neck; headFix.rotation.x = -(S.recline + S.neck);
     // hands forward to the armrests and the lap, as the block racer's were:
     // the same target, measured in the reclined chest's frame
     const inv = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -S.recline);
     for (const [i, a] of arms.entries()) {
       const s = i ? 1 : -1, sh = new THREE.Vector3(s * shX, B.shY - B.hipY, 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), S.recline);
-      const to = new THREE.Vector3(s * (shX + 0.24), 1.66 - 1.45, 0.3).sub(sh).applyQuaternion(inv);
+      const to = new THREE.Vector3(s * (shX + 0.24), 0.21, 0.3).sub(sh).applyQuaternion(inv);
       a.children[0].quaternion.copy(_armRest(s, to));
     }
   } else {
-    for (const [i, a] of arms.entries()) { const s = i ? 1 : -1; a.children[0].quaternion.copy(_armRest(s, new THREE.Vector3(s * 0.1, 1.62 - B.shY, 0.04))); }
+    for (const [i, a] of arms.entries()) { const s = i ? 1 : -1; a.children[0].quaternion.copy(_armRest(s, new THREE.Vector3(s * 0.1, -0.87, 0.04))); }
   }
   const ud = g.userData;
   ud.smooth = mesh; ud.arms = arms; ud.head = head; ud.torso = T;
   ud.legs = legs.map(L => seated ? L.knee : L.hip);
   ud.knees = legs.map(L => L.knee);
-  ud.headChain = [headFix, neck];
+  ud.headChain = [headFix, neck]; ud.legRig = legs;
   if (seated) { ud.upper = upper; upper.userData.collapse = body; }
   ud.person = true;
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -5821,7 +6089,7 @@ function showUpper(u, on) {
 // Far away (crowds, desk workers) the small differences in shape (a tie, a
 // roll neck, how far a jacket opens) don't show, and the paint still draws
 // them, so far bodies share a handful of shapes and batch together.
-const farShape = cfg => ({ fem: cfg.fem, vest: cfg.vest, cardigan: cfg.cardigan && !cfg.vest ? 1 : 0, coat: cfg.coat, coatTh: 0.1, skirt: cfg.skirt, legK: 0.88 });
+const farShape = (cfg, lod) => ({ fem: cfg.fem, vest: cfg.vest, cardigan: cfg.cardigan && !cfg.vest ? 1 : 0, coat: cfg.coat, coatTh: 0.1, skirt: cfg.skirt, legK: 0.9, far: lod || 1 });
 
 // A far body posed once and frozen: the skinned mesh, its hands, shoes and
 // soles become one plain mesh (cached per shape and pose) that instances
@@ -5917,7 +6185,8 @@ function smoothRider(cfg, lod) {
     const tm = clothP(cfg.tote);
     crossStrap(ud.torso, tm, true);
     const bag = new THREE.Mesh(partG(0.36, 0.12, 0.3, 0.05, 0), tm);
-    bag.position.set(0.24, 1.68, 0.44); g.add(bag);
+    bag.position.set(0.22, 1.67, 0.46); g.add(bag);
+    if (cfg.toteMark) { const d = markDecal(cfg.toteMark, 0.3, cfg.toteInk || PAL.ink); d.rotation.set(-Math.PI / 2, 0, 0); d.position.y = 0.063; bag.add(d); }
   }
   if (cfg.tablet) {
     // on the lap, screen up
@@ -5935,7 +6204,8 @@ function smoothStanding(cfg, pose, lod) {
     const tm = clothP(cfg.tote);
     crossStrap(ud.torso, tm, false);
     const bag = new THREE.Mesh(partG(0.6, 0.6, 0.14, 0.05, 0), tm);
-    bag.position.set(0.26, 1.56, -(TORSO.layer.d / 2 + 0.065)); bag.rotation.x = 0.12; g.add(bag);
+    bag.position.set(0.22, 1.7, -(TORSO.layer.d / 2 + 0.075)); bag.rotation.x = 0.08; g.add(bag);
+    if (cfg.toteMark) { const d = markDecal(cfg.toteMark, 0.46, cfg.toteInk || PAL.ink); d.rotation.y = Math.PI; d.position.z = -0.073; bag.add(d); }
   }
   const P = ARM_POSES[pose] || ARM_POSES.stand;
   arms[0].rotation.set(P[0], 0, P[1]); arms[1].rotation.set(P[2], 0, P[3]);
@@ -7651,7 +7921,7 @@ function buildChair(spec, riderCfg, lod) {
   if (ud.hover) { ud.cpGlow = top.userData.cpGlow; ud.cpPool = base.userData.cpPool; ud.cpDots = top.userData.cpDots; }
   RayLook.glossChair(g);
   if (riderCfg) {
-    const rider = buildRider(riderCfg); top.add(rider);
+    const rider = buildRider(riderCfg); top.add(rider); seatFit(rider, key); ud.rest = rider.userData.rest; ud.legRig = rider.userData.legRig;
     ud.legs = rider.userData.legs; ud.upper = rider.userData.upper;
     ud.arms = rider.userData.arms; ud.head = rider.userData.head; ud.torso = rider.userData.torso;
     ud.keepOut = chairKeepOut(top, rider);
@@ -18379,17 +18649,20 @@ function animateRider(r, dt) {
   const lastPlace = r.finished && r.place > 1 && r.place === racers.length;
 
   // ---- legs and torso ----
-  let legA = 0, legB = 0, upX = 0;
+  let legA = 0, legB = 0, liftA = 0, liftB = 0, swing = 0, upX = 0;
   if (r.finished) {
     upX = r.place === 1 ? -0.12 : lastPlace ? 0.28 : -0.05;
   } else if (r.boostT > 0) {
     // coasting on boost: recline into the chair and kick the legs up
     legA = -0.85; legB = -0.7; upX = -0.26;
   } else if (spd > 0.4) {
-    const amp = Math.min(0.9, 0.4 + spd * 0.03);
-    const ph = elapsed * (5 + spd * 0.6) + r.legPhase;
-    legA = 0.55 + Math.sin(ph) * amp;
-    legB = 0.55 + Math.sin(ph + Math.PI) * amp;
+    // Heels reach out in front, dig in and pull back, stopping short of the seat
+    // (LEG_BACK): any further and the shin is inside the cushion. The knee lifts as
+    // the foot swings out again.
+    const amp = Math.min(0.56, 0.3 + spd * 0.02), ph = elapsed * (5 + spd * 0.6) + r.legPhase;
+    swing = Math.sin(ph) * amp;
+    legA = LEG_BACK - amp + swing; legB = LEG_BACK - amp - swing;
+    liftA = Math.max(0, -Math.cos(ph)) * amp * 0.4; liftB = Math.max(0, Math.cos(ph)) * amp * 0.4;
     upX = Math.min(spd / 45, 1) * 0.08;   // a little hunch into the pace
   } else {
     // waiting on the grid: idle feet
@@ -18397,6 +18670,7 @@ function animateRider(r, dt) {
   }
   if (spd > 0.4 && r.boostT <= 0 && !r.finished) { r.legs[0].rotation.x = legA; r.legs[1].rotation.x = legB; }
   else { r.legs[0].rotation.x = lerp(r.legs[0].rotation.x, legA); r.legs[1].rotation.x = lerp(r.legs[1].rotation.x, legB); }
+  if (ud.legRig) [liftA, liftB].forEach((l, i) => { const L = ud.legRig[i]; L.thigh.rotation.x = lerp(L.thigh.rotation.x, L.rest - l); });
   if (upper) {
     // Springs rather than eases: the torso overshoots and settles, and launches
     // and braking push it back and forward on top of the pose.
@@ -18408,8 +18682,11 @@ function animateRider(r, dt) {
 
   // ---- arms ----
   if (arms) {
-    let ax0 = 0, az0 = 0, ax1 = 0, az1 = 0;
+    // at rest the hands are on the armrests, or the lap (see seatFit)
+    const R = ud.rest;
+    let ax0 = R ? R[0].x : 0, az0 = R ? R[0].z : 0, ax1 = R ? R[1].x : 0, az1 = R ? R[1].z : 0;
     if (r.finished) {
+      ax0 = az0 = ax1 = az1 = 0;
       if (r.place === 1) { az0 = -2.3 + Math.sin(T * 9) * 0.25; az1 = 2.3 - Math.sin(T * 9 + 1) * 0.25; ax0 = ax1 = -0.6; }
       else if (lastPlace) { ax0 = ax1 = 0.25; }
       else { az1 = 2.0 + Math.sin(T * 6) * 0.35; ax1 = -0.7; }
@@ -18417,9 +18694,9 @@ function animateRider(r, dt) {
       ax0 = ax1 = -1.4; az0 = -1.0; az1 = 1.0;   // arms out, wheee
     } else if (spd > 0.4) {
       // arms counter the legs, like running in a seat
-      ax0 = -(legA - 0.55) * 0.45; ax1 = -(legB - 0.55) * 0.45;
+      ax0 -= swing * 0.6; ax1 += swing * 0.6;
       // the inside hand reaches for the armrest in a hard turn
-      if (r._turn > 0.3) az1 = r._turn * 0.25; else if (r._turn < -0.3) az0 = r._turn * 0.25;
+      if (r._turn > 0.3) az1 += r._turn * 0.25; else if (r._turn < -0.3) az0 += r._turn * 0.25;
     }
     if (dazed) { az0 -= 0.5 + Math.sin(T * 8) * 0.2; az1 += 0.5 + Math.sin(T * 8 + 2) * 0.2; }
     arms[0].rotation.x = lerp(arms[0].rotation.x, ax0); arms[0].rotation.z = lerp(arms[0].rotation.z, az0);
@@ -18511,7 +18788,7 @@ function fidgetProps(fig, key, seated) {
   // Held things sit against the fist, gripped, not through the middle of it.
   if (key === 'intern') { pr.cup = holdInHand(arms[1], makeCup(), -0.04, 0.18); pr.cup.rotation.x = Math.PI / 2; }
   if (key === 'ceo') { pr.phone = holdInHand(arms[1], makePhone(), -0.13, 0.1); pr.phone.rotation.x = -Math.PI / 2; }
-  if (key === 'freelancer') { pr.laptop = makeLaptop(); pr.laptop.position.set(0, seated ? 1.66 : 1.78, seated ? 0.8 : 0.66); fig.add(pr.laptop); }
+  if (key === 'freelancer') { pr.laptop = makeLaptop(); pr.laptop.position.set(0, seated ? 1.66 : 1.84, seated ? 0.8 : 0.64); fig.add(pr.laptop); }
   for (const k in pr) pr[k].visible = false;
 }
 
@@ -18690,7 +18967,7 @@ function _armPen(arm, Tinv, sh, head) {
   for (let i = 0; i < 2; i++) {
     const rad = i ? KEEP_R.hand : KEEP_R.fore;
     _kP.copy(_kPts[i]).applyMatrix4(Tinv);
-    const qx = Math.abs(_kP.x) - (sh.hx - sh.r), qy = Math.abs(_kP.y - sh.cy) - (sh.hy - sh.r), qz = Math.abs(_kP.z) - (sh.hz - sh.r);
+    const qx = Math.abs(_kP.x) / taperAt(sh.k, _kP.y) - (sh.hx - sh.r), qy = Math.abs(_kP.y - sh.cy) - (sh.hy - sh.r), qz = Math.abs(_kP.z) - (sh.hz - sh.r);
     const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - sh.r;
     pen = Math.max(pen, rad - d);
     if (head) pen = Math.max(pen, 0.34 - _kQ.copy(_kPts[i]).distanceTo(head));   // into hair is fine, not into the skull
@@ -18895,7 +19172,8 @@ function riderPersonality(r, dt, T, spd) {
   // Elbows when nothing else wants them: soft at rest, pumping a little with
   // the legs when rolling, nearly straight with the arms out on a boost.
   const pump = spd > 0.4 ? Math.sin(elapsed * (5 + spd * 0.6) + (r.legPhase || 0)) : 0;
-  const baseE = r.boostT > 0 ? [-0.15, -0.15] : spd > 0.4 ? [-0.55 - 0.25 * pump, -0.55 + 0.25 * pump] : [-0.4, -0.4];
+  const R = r.finished ? null : ud.rest, re = R ? [R[0].e, R[1].e] : [-0.4, -0.4];
+  const baseE = r.boostT > 0 ? [-0.15, -0.15] : spd > 0.4 ? [re[0] - 0.12 - 0.25 * pump, re[1] - 0.12 + 0.25 * pump] : re;
   let P = null;
   if (r.act !== undefined) P = r.act;      // waiting in the break room (see Lounge)
   else if (r.finished && r.place === 1 && PODIUM_POSE[r.charKey]) P = PODIUM_POSE[r.charKey](T);
