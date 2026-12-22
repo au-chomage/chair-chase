@@ -16048,6 +16048,7 @@ function updateRacer(r, dt, controlsOn) {
     const fast = Math.abs(r.speed) > 8, tough = abil && abil.impact ? abil.impact : 0;
     r.speed *= 1 - 0.6 * Math.max(0.15, into) * (1 - tough);
     if (!fast) continue;
+    if (r.hrCd <= 0) { r.hr++; r.hrCd = 0.7; }   // somebody is filing about this
     if (s.flinchT <= 0) s.flinchT = 1.1;
     if (r.isPlayer) { Sound.crash(); camKick = 0.03; Haptics.crash(0.4); if (elapsed > crowdOohCd) { crowdOohCd = elapsed + 1.2; Sound.ooh(); } }
   }
