@@ -9992,11 +9992,18 @@ const Post = (() => {
     varying vec2 vUv;
     void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
+  // False for a colour that is not a number, or is infinite.
+  const OKAY = `
+    bool okay(vec3 c){ float s = c.r + c.g + c.b; return s >= 0.0 && s < 1.0e6; }`;
+
   const BRIGHT_FRAG = `
     uniform sampler2D tDiffuse; uniform float threshold, knee;
     varying vec2 vUv;
+${OKAY}
     void main(){
       vec3 c = texture2D(tDiffuse, vUv).rgb;
+      // One invalid pixel in the scene would be blurred into a black square.
+      if (!okay(c)) c = vec3(0.0);
       float br = max(c.r, max(c.g, c.b));
       float k = threshold * knee + 1e-5;
       float soft = clamp(br - threshold + k, 0.0, 2.0 * k);
@@ -17903,7 +17910,8 @@ function buildDeck(K) {
     for (const a of P[k].parts) sheet(a[0], a[1], a[2], a[3], 0.012, slabs, 12, true, 60);
     // the carriageway follows the lane: setts between two granite kerbs, wide enough on the boulevard to park along
     const wide = x => { const t = Math.max(0, Math.min(1, Math.min((x - 52) / 14, (152 - x) / 12))); return 8.6 + 4.6 * t * t * (3 - 2 * t); };
-    { const pts = [], i0 = wpFirst(k), strip = (a, b, y, mat) => { const pos = [], uv = [], ix = []; pts.forEach(([x, z, n, w], i) => { for (const o of [a, b]) { const X = Math.min(x < 60 && z > 6 ? 49.97 : 185.97, x + n.x * (o < 0 ? o - w : o + w)), Z = Math.max(-41.97, z + n.z * (o < 0 ? o - w : o + w)); pos.push(X, y, Z); uv.push(X / 6, Z / 6); } if (i) { const j = i * 2; ix.push(j - 2, j - 1, j, j, j - 1, j + 1); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; g.setIndex(ix); g.computeVertexNormals(); } const m = new THREE.Mesh(g, mat); m.receiveShadow = true; loose(m); };
+    { const pts = [], i0 = wpFirst(k), strip = (a, b, y, mat) => { const pos = [], uv = [], ix = []; pts.forEach(([x, z, n, w], i) => { for (const o of [a, b]) { const X = Math.min(x < 60 && z > 6 ? 49.97 : 185.97, x + n.x * (o < 0 ? o - w : o + w)), Z = Math.max(-41.97, z + n.z * (o < 0 ? o - w : o + w)); pos.push(X, y, Z); uv.push(X / 6, Z / 6); } if (i) { const j = i * 2; ix.push(j - 2, j - 1, j, j, j - 1, j + 1); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; g.setIndex(ix); } const N = g.attributes.normal; for (let i = 0; i < N.count; i++) N.setXYZ(i, 0, 1, 0);   // the ends are squashed flat against the doorways, where a worked-out normal is zero and draws as a broken pixel
+        const m = new THREE.Mesh(g, mat); m.receiveShadow = true; loose(m); };
       let n = 0; while (wpArea(i0 + n) === k) n++; for (let i = i0 - 4; i < i0 + n + 4; i++) { const q = (i + WP_COUNT) % WP_COUNT, w = waypoints[q]; pts.push([w.x, w.z, wpNormal(q).clone(), wide(w.x)]); }
       strip(-1e-6, 1e-6, 0.03, setts); strip(-0.55, -1e-6, 0.05, kerb); strip(1e-6, 0.55, 0.05, kerb); }
     // One row of houses along a wall. list: [width, shop number or -1 for a house, plaster?]
