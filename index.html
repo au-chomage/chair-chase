@@ -104,6 +104,7 @@
           --tAbil:clamp(46px,16vh,64px); --tStick:clamp(84px,30vh,124px);
           --tMap:clamp(88px,30vh,118px); --tEdge:clamp(10px,3vh,18px); }
   #game { position:fixed; inset:0; }
+  #game canvas { touch-action:none; }
   .screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(var(--ink-rgb),.93); color:var(--white); z-index:10; padding:20px; }
   .hidden { display:none !important; }
   /* Screen titles are a cream label, the same cream the logo's tagline is
@@ -10930,7 +10931,7 @@ const MenuStage = (() => {
   const BOARD = { x: 0.05, y: 1.72, z: -2.1, w: 3.3, d: 2.1 };
   const grp = new THREE.Group(), cache = new Map();
   let cur = null, kindNow = null, lastPress = -9, clockT = 0, shake = 0, jolt = 0, drag = 0;
-  let puffs = [], cups = [], table = null, cupN = 0, preT = 0;
+  let puffs = [], cups = [], table = null, cupN = 0, preT = 0, hold = null;
   const ease = u => 1 - Math.pow(1 - u, 2.2), clamp1 = u => Math.max(0, Math.min(1, u));
 
   // ---- the frame: what part of the screen is free, and where the camera goes for it ----
@@ -10987,6 +10988,21 @@ const MenuStage = (() => {
     founder: { d: 1.8, f: t => { const a = _win(t % 0.9, 0, 0.45, 0.12), b = _win((t + 0.45) % 0.9, 0, 0.45, 0.12); return pose(-1.45 - 0.12 * a, 0.12, -1.45 - 0.12 * b, -0.12, -0.12, -0.12, { hx: -0.12, lean: -0.06, face: 'win' }); } }   // finger guns
   };
   const PACE = { intern: 0.8, ceo: 1.1 };
+  // Showing off the outfit: once settled in, and now and then after that, they turn right
+  // round on their feet. `d` is how long they take over it, `way` which shoulder leads and
+  // `p` how they hold themselves; t runs 0 to 1. Dragging them round uses the same hold.
+  const SHOW = {
+    manager: { d: 3.4, way: 1, p: () => pose(-0.3, -0.1, -0.3, 0.1, -1.75, -1.75, Object.assign(TW(0.75, -0.75), { face: 'smile' })) },   // holding the jacket closed
+    ceo: { d: 3.6, way: -1, p: () => pose(1.03, -0.84, 0, 0.1, -1.75, -0.12, Object.assign(TW(0.51, 0), { hx: -0.12, face: 'smug' })) },   // a hand on the hip
+    intern: { d: 2.7, way: 1, p: t => pose(-0.1, -0.7 - 0.12 * Math.sin(t * 19), -0.1, 0.7 + 0.12 * Math.sin(t * 19), -0.3, -0.3, { hx: -0.05, face: 'win' }) },   // arms out, delighted
+    freelancer: { d: 3.2, way: -1, p: () => pose(0.12, -0.16, 1.03, 0.84, -0.2, -1.75, Object.assign(TW(0, -0.51), { face: 'smile' })) },
+    itguy: { d: 2.9, way: 1, p: () => pose(0.05, -0.12, 0.05, 0.12, -0.35, -0.35, { hx: 0.12, face: 'focus' }) },   // if he must
+    consultant: { d: 3.3, way: -1, p: () => pose(0.25, -0.62, 0.25, 0.62, -1.55, -1.55, Object.assign(TW(1.35, -1.35), { hx: -0.06, face: 'smug' })) },   // the deck held to her chest
+    founder: { d: 2.6, way: 1, p: t => pose(-0.15, -0.95, -0.15, 0.95, -0.55, -0.55, { hx: -0.1, face: 'cheer' }) }
+  };
+  const TAU = Math.PI * 2, SHOW_FIRST = 0.35, SHOW_EVERY = 3;      // seconds after arriving; then every so many fidgets
+  // Round to the back, a moment there to be looked at, and round again.
+  const showTurn = u => TAU * (0.46 * _sm(u / 0.43) + 0.08 * clamp1((u - 0.4) / 0.2) + 0.46 * _sm((u - 0.57) / 0.43));
 
   function charIn(a, u, dt) {
     const e = ease(u), x = a.x0 * (1 - e), z = a.z0 + (SPOT_Z - a.z0) * e;
@@ -11004,17 +11020,58 @@ const MenuStage = (() => {
     return d;
   }
   function charIdle(a, dt) {
-    const act = ARRIVE[a.key], ud = a.fig.userData, t = a.t - a.dur;
-    const P = act && t < act.d ? act.f(t) : null;
-    if (a.state === 'in') { a.state = 'idle'; a.go(1); if (REDUCED_MOTION) a.root.rotation.y = 0; }   // on the spot, however few frames the walk got
+    const act = ARRIVE[a.key], show = SHOW[a.key], ud = a.fig.userData, t = a.t - a.dur, held = hold && hold.a === a;
+    if (a.state === 'in') { a.state = 'idle'; a.go(1); if (REDUCED_MOTION) a.root.rotation.y = 0; a.base = a.root.rotation.y; }   // on the spot, however few frames the walk got
+    if (held) a.acted = true;
+    let P = act && !a.acted && t < act.d ? act.f(t) : null;
+    if (!P) a.acted = true;
+    const was = a.spin;
+    if (held) {                                      // your hand turns them
+      a.turn = null; a.away = true;
+      a.spin += (hold.s0 + (hold.px - hold.x0) * hold.k - a.spin) * Math.min(dt * 16, 1);
+      if (dt > 0) a.spinV = Math.max(-7, Math.min(7, (a.spin - was) / dt));
+      a.home = TAU * Math.round((a.spin + a.spinV * 0.12) / TAU);
+    } else if (a.turn !== null) {                    // showing you the outfit
+      a.turn += dt / show.d; a.spin = show.way * showTurn(a.turn);
+      if (a.turn >= 1) { a.turn = null; a.spin = 0; }
+    } else if (a.away) {                             // let go: back round to face you
+      springTo(a, 'spin', a.home, 0.6, 1, dt);
+      if (Math.abs(a.spin - a.home) < 0.02 && Math.abs(a.spinV) < 0.1) { a.spin = a.spinV = 0; a.away = false; }
+    } else if (!P) {
+      a.clk += dt;
+      if (!REDUCED_MOTION && a.clk > a.next) { a.turn = 0; a.next = a.clk + SHOW_EVERY * FIDGETS[a.key].per; }
+    }
+    if (held) a.next = Math.max(a.next, a.clk + SHOW_EVERY * FIDGETS[a.key].per);     // they have just been seen all round
+    const showing = held || a.away || a.turn !== null;
+    if (showing) {
+      P = show.p(a.turn || 0);
+      // their eyes stay on you as long as a neck allows, then find you over the other shoulder
+      if (a.turn !== null) P.hy = Math.max(-1.05, Math.min(1.05, normAngle(-a.spin)));
+      else P.hy = 0;
+    }
     ud.act = P;
-    const T = P ? t : t - (act ? act.d : 0);
+    const T = P && !showing ? t : a.clk;
     ud._lt = T - dt; animatePerson(a.fig, T, false);
+    shuffle(a, normAngle(a.spin - was), dt);      // a finished turn goes from a full circle to 0
     a.fig.position.y += (0 - a.fig.position.y) * Math.min(dt * 12, 1);
-    const ry = P && P.ry !== undefined ? P.ry : Math.sin(t * 0.55) * 0.42;
-    a.root.rotation.y += (ry - a.root.rotation.y) * Math.min(dt * 7, 1);
+    const ry = showing ? 0 : P && P.ry !== undefined ? P.ry : Math.sin(a.clk * 0.55) * 0.42;
+    a.base += (ry - a.base) * Math.min(dt * 7, 1);
+    a.root.rotation.y = a.base + a.spin;
     if (a.key === 'intern' && !a.did && t > 0.38) { a.did = true; coffee(a); }
     if (a.key === 'itguy') { const g = t > 0.7 && t < 1.7; eotmScreen.material.color.setScalar(g ? (t < 1.15 ? (Math.sin(t * 60) > 0 ? 1.2 : 0.25) : 0.04) : 1); }
+  }
+  // Nobody turns like a statue on a plate: the feet lift and step round, as fast as the turn.
+  function shuffle(a, dth, dt) {
+    const ud = a.fig.userData, rate = dt > 0 ? Math.abs(dth) / dt : 0;
+    a.feet += (clamp1(rate / 1.4) - a.feet) * Math.min(dt * 10, 1);
+    if (a.feet < 0.01 || !ud.legs) return;
+    a.ph += Math.min(rate * 3.6, 15) * dt;
+    const sw = Math.sin(a.ph);
+    for (const i of [0, 1]) {
+      const up = Math.max(0, i ? -sw : sw) * a.feet;
+      ud.legs[i].rotation.x -= up * 0.36; if (ud.knees) ud.knees[i].rotation.x += up * 0.72;
+    }
+    a.fig.rotation.z += sw * 0.025 * a.feet;         // weight over the foot that is down
   }
   // The intern leaves you one. Come back for more: up to three will fit.
   function coffee(a) {
@@ -11114,6 +11171,7 @@ const MenuStage = (() => {
     if (cur && cur !== a) leave(cur, dir, hurry && cur.kind === kind);
     const back = a.state === 'out' && kind !== 2;       // called back before it had left
     a.state = 'in'; a.out = false; a.t = 0; a.did = false; a.side = dir; a.root.visible = true;
+    a.spin = a.spinV = a.base = a.clk = a.feet = a.ph = 0; a.turn = null; a.away = a.acted = false; a.next = SHOW_FIRST; hold = null; drag = 0;
     a.x0 = back ? a.root.position.x : edge(dir, FRONT_Z); a.z0 = back ? a.root.position.z : FRONT_Z;
     a.fig.rotation.set(0, 0, 0); a.fig.position.set(0, 0, 0); a.root.rotation.set(0, 0, 0);
     a.root.position.set(a.x0, 0, a.z0); a.px = a.x0; a.pz = a.z0; a.head = Math.atan2(-a.x0, SPOT_Z - a.z0);
@@ -11146,7 +11204,7 @@ const MenuStage = (() => {
     a.t += dt;
     if (a.kind === 2) return mapPose(a, dt);
     const u = clamp1(a.t / a.dur);
-    if (a.kind === 1) { if (u < 1) charIn(a, u, dt); else charIdle(a, dt); if (u >= 1) a.root.position.x += (drag - a.root.position.x) * Math.min(dt * 12, 1); return; }
+    if (a.kind === 1) { if (u < 1) charIn(a, u, dt); else charIdle(a, dt); return; }
     const R = RIDE[a.key];
     if (u < 1) R.f(a, u);
     else {
@@ -11251,9 +11309,20 @@ const MenuStage = (() => {
     // back to the title, or off to the break room: nobody is left standing about
     clear() { for (const a of cache.values()) off(a); if (cur && eotmScreen) eotmScreen.material.color.setScalar(1); cur = null; kindNow = null; for (const c of cups) c.g.visible = false; },
     room(brk) { grp.visible = !brk; lightTick(0, true); L.lamp.distance = brk ? 15 : 9; if (brk) L.lamp.position.set(0, 5.2, 0.6); else L.lamp.position.set(1.15, 3.1, -2.3); if (brk) { Object.assign(cam, { ox: 0, oy: 0 }); mCam.clearViewOffset(); Object.assign(cam, { x: mCam.position.x, y: mCam.position.y, z: mCam.position.z }); } else Object.assign(cam, { x: mCam.position.x, y: mCam.position.y, z: mCam.position.z }); },
-    // a finger on the pick pulls it along before it lets go
-    drag(px) { drag = px * 2 * TAN * Math.max(3, goal.z - SPOT_Z) / innerHeight * 0.6; },
-    get state() { return { cur: cur && cur.id, state: cur && cur.state, t: cur && cur.t, dur: cur && cur.dur, free, cam, cached: cache.size }; }
+    // A finger or the mouse on the pick. A person turns under it, all the way round and
+    // back to face you when it lets go (null); anything else is pulled along a little.
+    drag(px) {
+      if (cur && cur.kind === 1) {
+        if (px === null) hold = null;
+        else if (!hold) hold = { a: cur, x0: px, px, s0: cur.spin, k: TAU / Math.max(200, Math.min(460, (free.r - free.l) * 0.7)) };
+        else hold.px = px;
+        return;
+      }
+      drag = (px || 0) * 2 * TAN * Math.max(3, goal.z - SPOT_Z) / innerHeight * 0.6;
+    },
+    // is this point of the screen on the person standing there?
+    over(x, y) { return !!cur && cur.kind === 1 && y > free.t && y < free.b && Math.abs(x - (free.l + free.r) / 2) < 1.3 * innerHeight / (2 * TAN * Math.max(3, goal.z - SPOT_Z)); },
+    get state() { return { cur: cur && cur.id, turn: cur && cur.turn, spin: cur && cur.spin, state: cur && cur.state, t: cur && cur.t, dur: cur && cur.dur, free, cam, cached: cache.size }; }
   };
 })();
 
@@ -24176,25 +24245,34 @@ function checkOrientation() {
 addEventListener('resize', checkOrientation);
 addEventListener('orientationchange', () => setTimeout(checkOrientation, 120));
 
-// Swiping the showcase browses options, which is what a thumb reaches for before
-// it finds the arrows.
-(function initMenuSwipe() {
-  const el = document.getElementById('menuUI');
-  if (!el) return;
-  let x0 = 0, y0 = 0, live = false;
-  el.addEventListener('touchstart', e => {
-    if (e.target.closest('button')) { live = false; return; }
-    const t = e.changedTouches[0]; x0 = t.clientX; y0 = t.clientY; live = true;
-  }, { passive: true });
-  el.addEventListener('touchmove', e => { if (live) MenuStage.drag(e.changedTouches[0].clientX - x0); }, { passive: true });
-  el.addEventListener('touchcancel', () => { live = false; MenuStage.drag(0); }, { passive: true });
-  el.addEventListener('touchend', e => {
-    MenuStage.drag(0);
-    if (!live) return;
-    live = false;
-    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+// A quick swipe across the scene browses options, which is what a thumb reaches for before
+// it finds the arrows. On the character step a slower drag turns the person round instead,
+// and so does the mouse. Listens on the picture itself: the menu's layer lets touches through.
+(function initMenuDrag() {
+  const el = renderer.domElement, FLICK = 400;      // ms, start to finish
+  let id = null, x0 = 0, y0 = 0, t0 = 0, moved = false;
+  const cursor = e => { el.style.cursor = e.pointerType === 'mouse' && mode === 'menu' && (moved || MenuStage.over(e.clientX, e.clientY)) ? (moved ? 'grabbing' : 'grab') : ''; };
+  const drop = () => { id = null; moved = false; MenuStage.drag(null); };
+  el.addEventListener('pointerdown', e => {
+    if (mode !== 'menu' || id !== null || e.button || (e.pointerType === 'mouse' && !MenuStage.over(e.clientX, e.clientY))) return;
+    id = e.pointerId; x0 = e.clientX; y0 = e.clientY; t0 = e.timeStamp; moved = false;
+    el.setPointerCapture(id);
+  });
+  el.addEventListener('pointermove', e => {
+    if (e.pointerId === id) {
+      if (mode !== 'menu') drop();
+      else if (moved || Math.abs(e.clientX - x0) > 6) { moved = true; MenuStage.drag(e.clientX - x0); }
+    }
+    cursor(e);
+  });
+  el.addEventListener('pointercancel', e => { if (e.pointerId === id) drop(); });
+  el.addEventListener('pointerup', e => {
+    if (e.pointerId !== id) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0, quick = e.timeStamp - t0 < FLICK;
+    drop(); cursor(e);
+    if (mode !== 'menu' || e.pointerType === 'mouse' || (stepIdx === 1 && !quick)) return;
     if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.6) cycleOption(dx < 0 ? 1 : -1);
-  }, { passive: true });
+  });
 })();
 
 // ---------- pause ----------

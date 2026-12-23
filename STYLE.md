@@ -435,6 +435,11 @@ All three menu steps happen in the same cubicle, one option at a time. `MenuStag
   pinned up about the pick: the room is funny through what people and chairs do.
 - **Scrolling is never made to wait.** An entrance takes about a second, a new press cuts it
   short, and the name and stats change at once. Reduced motion skips entrances.
+- **People show their outfit themselves.** Once settled they turn right round on their feet,
+  and again every few fidgets (`SHOW`: pace, direction, how they hold themselves). Never spin
+  a person like an object. Dragging turns them by hand and they come back round to face you.
+- **On touch, quick is browse and slow is turn.** A quick swipe across the scene changes the
+  option on every step; on the character step a slower drag turns the person.
 - **All the buttons are one block that never moves**: arrows, then Back and Next, bottom right
   (bottom centre when held upright). Text grows upwards from it.
 - **Nothing covers the pick.** `measure()` finds the space the text and buttons leave free
@@ -442,7 +447,7 @@ All three menu steps happen in the same cubicle, one option at a time. `MenuStag
 - **One light idea per map.** The room's light leans toward the map on the desk (`MOODS`).
   The music does not change.
 - **A new option needs its own entry.** A chair: `RIDE` (how it rolls in).
-  A character: `ARRIVE` (what they do on arrival). A map: `MODEL_LOOK`,
+  A character: `ARRIVE` (what they do on arrival) and `SHOW` (their outfit turn). A map: `MODEL_LOOK`,
   `MODEL_SETS` (its landmarks) and `MOODS`.
 - A map model is built from the map's real plan and path, then baked. Keep the whole map
   step under about 400 draw calls.
