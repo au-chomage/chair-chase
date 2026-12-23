@@ -353,10 +353,6 @@
   #startCount span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; line-height:1; color:var(--paper); opacity:0; transition:opacity .16s ease; }
   #startCount span.go { font-size:.72em; color:var(--honey); }
   #startCount span.in { opacity:1; }
-  #results .standings { list-style:none; font-size:17px; margin-top:10px; }
-  /* Same row as the leaderboard: one list style for every list of racers. */
-  #results .standings li { padding:8px 18px 8px 14px; border-radius:var(--r-m); margin:6px 0; background:rgba(var(--ink-2-rgb),.72); border-left:4px solid rgba(var(--clay-rgb),.4); min-width:min(420px,80vw); max-width:min(600px,92vw); }
-  #results .standings li.you { background:rgba(var(--clay-rgb),.2); border-left-color:var(--sticky); }
   /* ---- touch controls: analog stick left, action pad right ---- */
   #touch { position:fixed; inset:0; z-index:6; display:none; pointer-events:none;
     padding:0 calc(18px + var(--sal)) calc(18px + var(--sab)) calc(18px + var(--sal)); }
@@ -442,50 +438,159 @@
   #tPov { touch-action:none; color:var(--text-2); font:inherit; font-size:clamp(9px,2.1vh,11px); letter-spacing:.5px; }
   #tPov.on { border-color:var(--honey); color:var(--honey); background:rgba(var(--clay-deep-rgb),.7); }
   #pauseBtn:hover { background:rgba(var(--clay-deep-rgb),.75); }
-  #pause { background:rgba(var(--soot-rgb),.72); }
-  /* Cards are frozen while paused, so they would just sit over the menu. */
-  body:has(#pause:not(.hidden)) #abilNotes { visibility:hidden; }
-  .pauseBtns { display:flex; flex-direction:column; gap:14px; align-items:center; }
-  .pauseBtns .go { margin-top:0; width:260px; max-width:80vw; }
-  /* Team call / Vibration are settings, not places to go: lighter and smaller. */
-  .pauseBtns .go.tog { font-size:15px; padding-top:10px; padding-bottom:10px; min-height:0; background:transparent; box-shadow:none; }
-  .pauseBtns .go.tog:hover { transform:none; box-shadow:none; }
   .go.alt { background:var(--ink-2); color:var(--text); border:2px solid var(--line); }
   .go.alt:hover { background:var(--ink-3); border-color:rgba(var(--clay-rgb),.5); }
-  /* ---- ability card (pause menu) ---- */
-  /* Near-solid, so the pause buttons underneath do not ghost through it. */
-  #abilityCard { background:var(--soot); }
-  #abilNote { margin:-4px 0 14px; max-width:60ch; text-align:center; font-family:var(--f-body); font-stretch:100%;
-    font-weight:normal; font-size:13px; line-height:1.45; color:var(--muted-hi); }
-  .abilScroll { width:min(820px,94vw); max-height:min(60vh,560px); overflow-y:auto; overscroll-behavior:contain;
-    -webkit-overflow-scrolling:touch; padding:0 4px; }
-  #abilList { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:8px 12px; }
-  #abilList li { text-align:left; padding:10px 14px 11px; background:rgba(var(--ink-2-rgb),.72); border-left:4px solid var(--c);
-    border-radius:0 var(--r-m) var(--r-m) 0; }
-  #abilList li.you { background:rgba(var(--clay-rgb),.16); }
-  #abilList .ah { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
-  #abilList .an { color:var(--c); font-weight:800; font-size:15px; }
-  #abilList .ac { color:var(--muted); font-family:var(--f-body); font-stretch:100%; font-size:12px; }
-  #abilList .yt { font-size:11px; letter-spacing:.5px; color:var(--ink); background:var(--sticky); border-radius:var(--r-s); padding:1px 6px; }
-  #abilList p { margin:0; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; line-height:1.45; color:var(--text-2); }
-  #abilList p.w { color:var(--muted-hi); }
+  /* ---- panels in the world ----
+     Results, pause and About leave the picture alone and put what they say on one solid
+     card at the side of it, with the screen's label taped over the top edge. Upright
+     phones get the card along the bottom instead. */
+  .screen.side { background:none; align-items:flex-end; justify-content:center; padding:calc(26px + var(--sat)) calc(clamp(14px,4vw,64px) + var(--sar)) calc(18px + var(--sab)) calc(clamp(14px,4vw,64px) + var(--sal)); overflow:hidden; }
+  .screen.side.left { align-items:flex-start; }
+  .screen.side::before, .screen.side::after { content:none; }
+  .card { position:relative; box-sizing:border-box; width:min(390px,100%); max-height:100%; min-height:0; display:flex; flex-direction:column; padding:0 20px 20px;
+    background:var(--ink); border-radius:var(--r-l); color:var(--text);
+    box-shadow:inset 0 1px 0 rgba(var(--white-rgb),.08), 0 var(--card-depth) 0 var(--soot), 0 18px 40px rgba(0,0,0,.35); }
+  .card > .brand { --tape:30px; flex:none; align-self:center; margin:-14px 0 14px; }
+  .card .go { margin:0; width:100%; padding:12px 14px; font-size:16px; min-height:0; }
+  .card .go.wide { font-size:20px; padding:15px 14px; }
+  .card .cardBack { flex:none; width:auto; min-width:150px; align-self:center; margin-top:14px; }
+  .cardBtns { display:grid; grid-template-columns:1fr 1fr; gap:14px 10px; padding-bottom:4px; flex:none; }
+  .cardBtns .wide { grid-column:1 / -1; }
+  .cardBtns:has(#shareBtn.hidden) #resultMenuBtn { grid-column:1 / -1; }
+  /* ---- results ---- */
+  .card.long > .brand { --tape:20px; white-space:nowrap; }   /* somebody else's name */
+  body:has(#results:not(.hidden)) #startCount { display:none; }
+  body:has(#results:not(.hidden)) #muteBtn { right:auto; left:calc(12px + var(--sal)); }   /* the card has the right */
+  #resultSub { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; line-height:1.45; color:var(--text-2); text-align:center; margin-bottom:12px; }
+  #resultSub:empty { display:none; }
+  .standings { list-style:none; margin:0; padding:0; min-height:0; overflow-y:auto; font-size:15px; }
+  .standings li { display:flex; align-items:center; gap:10px; padding:8px 12px; margin-bottom:5px; border-radius:var(--r-m); background:var(--ink-2); }
+  .standings li.you { background:var(--paper); color:var(--paper-ink); }
+  .standings .pl { width:34px; flex:none; color:var(--muted-hi); }
+  .standings li.you .pl { color:inherit; }
+  .standings .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .standings .ch { flex:none; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; color:var(--muted); }
+  .standings li.you .ch { color:inherit; opacity:.8; }
+  .resultTimes { display:flex; justify-content:center; flex-wrap:wrap; gap:4px 20px; margin:9px 0 15px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; color:var(--text-2); }
+  .resultTimes b { color:var(--sticky); }
+  /* ---- pause ----
+     The race stays in view, just darker, and the HUD steps aside for the panel. */
+  #pause { background:rgba(var(--soot-rgb),.3); }
+  body:has(#pause:not(.hidden)) :is(#hud, #touch, #abilNotes, #controlsHint) { visibility:hidden; }
+  #pause:has(#abilityCard:not(.hidden)) > .card { visibility:hidden; }
+  #pauseCard { width:min(360px,100%); }
+  #pauseWhere { flex:none; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; color:var(--text-2); text-align:center; margin:0 0 14px; }
+  .cardTiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:17px 0 18px; flex:none; }
+  .tile { display:flex; flex-direction:column; align-items:center; gap:7px; padding:12px 4px 10px; font:inherit; font-size:13px; color:var(--text-2); cursor:pointer; white-space:nowrap;
+    background:var(--ink-2); border:2px solid var(--line); border-radius:var(--r-l); box-shadow:inset 0 1px 0 rgba(var(--white-rgb),.07), 0 var(--card-depth) 0 var(--soot); transition:transform .1s, border-color .15s, color .15s; }
+  .tile .ico { font-size:22px; line-height:1; display:flex; }
+  .tile:hover { border-color:rgba(var(--clay-rgb),.7); color:var(--text); }
+  .tile:active { transform:translateY(2px); }
+  .setRows { flex:none; border-top:1px solid rgba(var(--faint-rgb),.28); padding-top:8px; }
+  .setRow { width:100%; display:flex; align-items:center; justify-content:space-between; padding:7px 2px; min-height:42px; font:inherit; font-size:14px; color:var(--text-2); background:none; border:none; cursor:pointer; }
+  .setRow:hover { color:var(--text); }
+  #pauseHint { margin:8px 0 0; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; line-height:1.5; color:var(--muted); text-align:center; }
+  /* ---- faces ---- */
+  .face { display:block; flex:none; width:44px; height:44px; border-radius:var(--r-m); background:var(--ink-3) center/cover no-repeat; }
+  /* ---- abilities (over the pause panel) ---- */
+  #abilityCard { background:none; padding:calc(26px + var(--sat)) calc(16px + var(--sar)) calc(18px + var(--sab)) calc(16px + var(--sal)); overflow:hidden; }
+  #abilityCard .card { width:min(760px,100%); }
+  .abilScroll { min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  #abilMine { display:flex; align-items:center; gap:16px; padding:14px; margin-bottom:12px; background:var(--paper); color:var(--paper-ink); border-radius:var(--r-l); }
+  #abilMine .face { width:104px; height:104px; }
+  #abilMine .an { font-size:22px; }
+  #abilList { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  #abilList li { display:flex; align-items:center; gap:12px; padding:8px 10px 8px 8px; background:var(--ink-2); border-radius:var(--r-m); }
+  #abilList .an { color:var(--c); font-size:15px; }
+  #abilityCard .ac { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; margin-left:8px; color:var(--muted); }
+  #abilityCard .card p { margin:3px 0 0; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; line-height:1.4; color:var(--text-2); }
+  #abilMine .ac, #abilityCard .card #abilMine p { color:inherit; }
+  #abilityCard .card #abilMine p { font-size:14px; }
+  #abilityCard .card #abilMine .w { opacity:.8; font-size:13px; }
+  /* ---- About ---- */
+  #about .card { width:min(500px,100%); }
+  #about .keyList { grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
+  /* ---- the leaderboard, on the cubicle wall ----
+     #boardFace is only the space inside the frame: the felt and the oak round it are in
+     the room (WallBoard). The rows are strips of paper, yours a yellow note. */
+  #board { background:none; justify-content:flex-start; overflow:hidden; padding:calc(24px + var(--sat)) calc(26px + var(--sar)) calc(9vh + var(--sab)) calc(26px + var(--sal)); }
+  #board::before, #board::after { content:none; }
+  .boardFace { flex:1 1 auto; min-height:0; box-sizing:border-box; width:min(860px,100%); display:flex; flex-direction:column; align-items:center; padding:0 22px 14px; }
+  #board .brand { --tape:30px; margin:-10px 0 12px; }
+  .boardBody { flex:1 1 auto; width:100%; }
+  .boardMain { flex:1 1 auto; width:auto; min-width:0; }
+  .boardRows { flex:1 1 auto; min-height:0; width:100%; display:flex; flex-direction:column; }
+  .boardTop, .boardList { list-style:none; margin:0; padding:0; }
+  .boardTop { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; flex:none; margin-bottom:10px; }
+  .boardTop:empty { display:none; }
+  .boardTop li { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; padding:10px 8px 9px; border-radius:var(--r-m); background:var(--paper); color:var(--paper-ink); text-align:center; }
+  .boardTop .face { width:74px; height:74px; margin-bottom:4px; background-color:var(--cork); }
+  .boardTop .rk { position:absolute; left:8px; top:6px; font-size:20px; }
+  .boardTop .who { flex:none; width:100%; flex-direction:column; align-items:center; gap:0; }
+  .boardTop .who .nm { width:100%; text-align:center; font-size:15px; }
+  .boardTop .ch { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; opacity:.8; }
+  .boardTop .tm { font-size:17px; font-variant-numeric:tabular-nums; }
+  .boardTop .dl { display:none; }
+  .boardTop li.you, .boardList li.you { background:var(--sticky); }
+  .boardList { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+  .boardList li { display:flex; align-items:center; gap:12px; padding:8px 14px; margin-bottom:5px; border-radius:var(--r-m); background:var(--paper); color:var(--paper-ink); font-size:15px; }
+  /* Your own row never scrolls out of sight. */
+  .boardList li.you { position:sticky; top:0; bottom:0; z-index:1; box-shadow:0 0 0 5px var(--ink-2); }
+  .boardList .ch { font-family:var(--f-body); font-stretch:100%; font-weight:normal; }
+  .boardList li.boardEmpty { background:none; color:var(--text-2); justify-content:center; padding:22px 0; }
+  .boardFoot { flex:none; width:100%; display:flex; align-items:center; justify-content:space-between; gap:14px; padding-top:12px; }
+  .boardFoot .cardBack { margin:0 0 4px; padding:10px 24px; font-size:16px; min-height:0; }
+  .boardNote { font-family:var(--f-body); font-stretch:100%; font-size:13px; color:var(--text-2); }
   @media (max-width:760px) {
-    .abilScroll { max-height:none; overflow:visible; }
     #abilList { grid-template-columns:1fr; }
   }
-  @media (max-height:520px) {
-    /* Five buttons now: two columns, so Team call still fits on a landscape phone. */
-    /* Resume across the top, three places to go, then the two settings side by side. */
-    .pauseBtns { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; width:min(620px,90vw); }
-    .pauseBtns .go { min-width:0 !important; width:auto; max-width:none; grid-column:span 2; }
-    #resumeBtn { grid-column:1 / -1; }
-    .pauseBtns .go.tog { grid-column:span 3; }
-    .pauseBtns:has(#vibeBtn.hidden) #camBtn { grid-column:2 / span 4; }
-    /* Title stays (same tape as every screen); the note goes to one tighter line. */
-    #abilityCard .brand { margin-bottom:8px; }
-    #abilNote { margin:0 0 8px; font-size:12px; line-height:1.35; max-width:90ch; }
+  /* Upright: the card lies along the bottom and the picture is above it. */
+  @media (max-aspect-ratio:9/10) {
+    .screen.side, .screen.side.left { align-items:center; justify-content:flex-end; padding-left:12px; padding-right:12px; }
+    .screen.side .card { width:min(560px,100%); }
+    #results .card { max-height:68%; }
+    #about .card { max-height:76%; }
+    #board .brand { --tape:24px; }
+    #board { padding:calc(24px + var(--sat)) 16px calc(9vh + var(--sab)); }
+    .boardFace { padding:0 12px 12px; }
   }
-  #pauseHint { margin-top:22px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:clamp(11px,1.5vw,14px); letter-spacing:.5px; color:var(--muted-hi); text-align:center; }
+  /* A phone on its side. */
+  @media (max-height:520px) {
+    .screen.side, #abilityCard { padding-top:calc(18px + var(--sat)); padding-bottom:calc(12px + var(--sab)); }
+    .card { padding:0 14px 12px; }
+    .screen.side:not(.left) > .card { width:min(350px,48vw); }
+    .card > .brand, #board .brand { --tape:20px; margin:-10px 0 8px; }
+    .card .go.wide { font-size:17px; padding:11px 12px; }
+    .card .go { font-size:14px; padding:9px 10px; }
+    .card .cardBack { margin-top:10px; }
+    .cardBtns { gap:10px 8px; }
+    .standings { font-size:13px; } .standings li { padding:5px 10px; margin-bottom:4px; }
+    .resultTimes { font-size:12px; margin:5px 0 9px; }
+    #pauseWhere { font-size:12px; margin-bottom:9px; }
+    .cardTiles { margin:13px 0 12px; gap:8px; } .tile { padding:8px 2px 7px; font-size:12px; gap:4px; } .tile .ico { font-size:18px; }
+    .setRows { display:flex; gap:6px; padding-top:8px; } .setRow { flex-direction:column; justify-content:center; gap:5px; padding:3px 0; font-size:12px; }
+    #pauseHint { display:none; }
+    #abilMine { padding:9px 12px 9px 9px; gap:12px; margin-bottom:8px; } #abilMine .face { width:70px; height:70px; } #abilMine .an { font-size:17px; }
+    #board { padding:calc(14px + var(--sat)) calc(18px + var(--sar)) calc(22px + var(--sab)) calc(18px + var(--sal)); }
+    .boardFace { padding:0 14px 6px; }
+    #board .brand { display:none; } .boardCtl { padding-top:10px; }
+    .boardRows { flex-direction:row; gap:10px; }
+    .boardTop { grid-template-columns:1fr; grid-auto-rows:max-content; flex:0 0 40%; gap:5px; margin:0; }
+    .boardTop li { flex-direction:row; gap:9px; padding:5px 10px 5px 26px; text-align:left; } .boardTop .face { width:38px; height:38px; margin:0; } .boardTop .rk { font-size:15px; top:14px; left:9px; }
+    .boardTop .who { flex:1; width:auto; align-items:flex-start; } .boardTop .who .nm { text-align:left; font-size:13px; } .boardTop .ch { font-size:11px; } .boardTop .tm { font-size:14px; }
+    .boardList li { padding:6px 11px; margin-bottom:4px; font-size:13px; }
+    .boardList .dl:empty { display:none; } .boardList .rk { width:22px; }
+    .boardFoot { padding-top:6px; } .boardFoot .cardBack { padding:7px 18px; font-size:14px; min-height:0; }
+  }
+  /* The smallest phones on their side: the controls stop short of the mute button. */
+  @media (max-width:760px) and (max-height:520px) {
+    #board .boardCtl { justify-content:flex-start; margin-right:36px; }
+    #board .trackStep { flex:1 1 0; width:auto; min-width:0; gap:5px; } #board .tsArrow { width:34px; } #board .tsIco { display:none; } #board .tsCur { min-width:0; padding-left:10px; padding-right:8px; } #board .tsName { font-size:12px; }
+    #board .chipRow { flex:none; gap:5px; } #board .chipRow .boardTab { padding:7px 8px; }
+  }
+  @media (max-width:900px) and (max-height:520px) { #board .tsIco { display:none; } }
+  @media (max-width:620px) { .boardList li { padding:6px 12px; } .boardTop { gap:7px; } .boardTop li { padding:8px 5px; } .boardTop .face { width:62px; height:62px; } .boardTop .who .nm { font-size:13px; } }
+  @media (pointer:coarse) { #pauseHint { display:none; } }
 
   /* Studio credit, bottom right of the title screen. position:fixed rather than
      absolute so it stays put if the screen scrolls on a short phone. */
@@ -584,10 +689,6 @@
     .joinRow { margin-top:9px; gap:7px; }
     .joinLink { font-size:12px; }
     .codeInput { font-size:16px; padding:7px 4px 7px 9px; }
-    #results .standings { font-size:14px; margin-top:6px; }
-    #results .standings li { padding:5px 14px; margin:3px 0; }
-    #resultMedal { font-size:34px; }
-    #board .brand { margin-bottom:12px; }
     .boardTabs { margin:8px 0 10px; }
   }
   @media (max-width:760px) {
@@ -717,12 +818,12 @@
   .lobbyAi .txt { flex:1; display:flex; flex-direction:column; gap:2px; min-width:0; }
   .lobbyAi .t1 { font-size:15px; white-space:nowrap; }
   .lobbyAi .t2 { font-family:var(--f-body); font-stretch:100%; font-size:12px; color:var(--muted-hi); white-space:nowrap; }
-  .lobbyAi .sw { flex:none; position:relative; width:46px; height:26px; border-radius:var(--r-l);
+  .lobbyAi .sw, .setRow .sw { flex:none; position:relative; width:46px; height:26px; border-radius:var(--r-l);
     background:rgba(var(--white-rgb),.16); box-shadow:inset 0 0 0 2px rgba(var(--white-rgb),.2); transition:background .18s; }
-  .lobbyAi .kn { position:absolute; top:4px; left:4px; width:18px; height:18px; border-radius:50%;
+  .lobbyAi .kn, .setRow .kn { position:absolute; top:4px; left:4px; width:18px; height:18px; border-radius:50%;
     background:var(--muted-hi); transition:transform .18s, background .18s; }
-  .lobbyAi[aria-checked="true"] .sw { background:var(--clay); box-shadow:none; }
-  .lobbyAi[aria-checked="true"] .kn { transform:translateX(20px); background:var(--white); }
+  .lobbyAi[aria-checked="true"] .sw, .setRow[aria-checked="true"] .sw { background:var(--clay); box-shadow:none; }
+  .lobbyAi[aria-checked="true"] .kn, .setRow[aria-checked="true"] .kn { transform:translateX(20px); background:var(--white); }
   #lobbyBtns { display:flex; gap:10px; margin-left:auto; }
   #lobbyBtns .go { margin-top:0; font-size:15px; padding:10px 16px; white-space:nowrap; }
   #lobbyBtns #lobbyRaceBtn, #lobbyBtns #lobbyWatchBtn { font-size:19px; padding:10px 30px; order:9; }
@@ -785,13 +886,12 @@
      in. Without something visibly separating them, row 21 reads as if it follows
      row 20, and it does not. */
   .boardList li.gapRow { background:none; border-left-color:transparent; justify-content:center;
-    padding:2px 0 6px; margin-bottom:2px; color:var(--faint); letter-spacing:6px; font-size:15px; }
+    padding:2px 0 6px; margin-bottom:2px; color:var(--text-2); letter-spacing:6px; font-size:15px; }
   .boardList li.gapRow .lab { letter-spacing:0; font-size:10px; margin-left:10px; }
   /* How far ahead the person above you is. The number that makes the rest of it
      worth reading. */
-  .boardList .dl { font-family:var(--f-body); font-stretch:100%; font-size:11px; color:var(--warn); letter-spacing:0;
+  .boardList .dl { font-family:var(--f-body); font-stretch:100%; font-size:12px; letter-spacing:0;
     min-width:52px; text-align:right; }
-  .boardList li.you .dl { color:var(--sticky); }
   .boardTarget { font-family:var(--f-body); font-stretch:100%; font-size:13px; color:var(--muted); margin:8px 0 0; text-align:center; }
 
   /* ---- name entry + leaderboard ---- */
@@ -917,63 +1017,40 @@
     #board .trackStep { display:none; }
   }
 
-  .boardHead { display:flex; align-items:center; gap:12px; width:100%; flex-shrink:0;
-    padding:0 14px 7px; margin-bottom:4px; border-bottom:1px solid rgba(var(--clay-rgb),.22);
-    font-size:11px; letter-spacing:0; color:var(--muted); }
-  .boardHead .rk { width:32px; }
-  .boardHead .dl { min-width:52px; }
-  .boardHead .tm { text-align:right; }
   .who { flex:1; min-width:0; display:flex; align-items:center; gap:12px; }
-  .boardList { list-style:none; margin:0; padding:0; width:100%; min-height:0; flex:0 1 auto; overflow-y:auto;
-    overscroll-behavior:contain; }
-  .boardList li { display:flex; align-items:center; gap:12px; padding:9px 14px; margin-bottom:6px;
-    background:rgba(var(--ink-2-rgb),.62); border-left:4px solid rgba(var(--clay-rgb),.4); font-size:15px; }
-  .boardList li.you { background:rgba(var(--clay-rgb),.2); border-left-color:var(--sticky); }
-  .boardList .rk { width:32px; color:var(--muted); font-size:13px; flex-shrink:0; }
+  .boardList .rk { width:32px; opacity:.75; font-size:13px; flex-shrink:0; }
   .who .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
-  .boardList .ch { color:var(--muted); font-size:12px; letter-spacing:.5px; white-space:nowrap; }
-  .boardList .tm { font-variant-numeric:tabular-nums; color:var(--text-2); flex-shrink:0; }
+  .boardList .ch { opacity:.8; font-size:12px; letter-spacing:.5px; white-space:nowrap; }
+  .boardList .tm { font-variant-numeric:tabular-nums; flex-shrink:0; }
   /* Narrow: the chair drops under the name instead of squeezing it to "Pr...". */
   @media (max-width:620px) {
     .who { flex-direction:column; align-items:flex-start; gap:1px; }
     .who .nm { width:100%; }
     .boardList .ch { font-size:11px; }
-    .boardHead .ch { display:none; }
-    .boardList li { padding:7px 12px; }
     .chipRow .boardTab { padding:7px 12px; }
   }
   /* Short landscape phones: the title strip goes, and the stepper and ranking
      share one line, so the list keeps more than a single row. */
   @media (max-height:520px) {
-    #board .brand { display:none; }
     .boardCtl { flex-direction:row; justify-content:center; gap:10px; margin-bottom:8px; }
     .trackStep { width:min(330px,48vw); }
     .tsIco { width:30px; height:30px; }
     .tsName { font-size:14px; }
     .tsCount { display:none; }
     .chipRow .boardTab { padding:7px 12px; }
-    #board .boardNote { margin:8px 0 2px; }
-    #board .resultBtns { margin-top:4px; }
-    #board .resultBtns .go { padding-top:8px; padding-bottom:8px; }
   }
   /* A scroll box that has more below fades out at the bottom edge, so a row
      cut by the edge reads as "keep scrolling" rather than a layout bug. */
   .fadeMore { -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 34px),transparent);
     mask-image:linear-gradient(to bottom,#000 calc(100% - 34px),transparent); }
-  .boardEmpty { color:var(--muted); padding:22px 0; }
-  .boardNote { color:var(--muted); font-size:12px; margin:14px 0 4px; min-height:16px; text-align:center; }
 
   /* ---- about panel ---- */
-  /* Scrolls internally rather than growing the screen, so the Back button stays
-     put on a short laptop window the same way it does on the leaderboard. */
-  .aboutScroll { width:min(660px,92vw); max-height:min(56vh,520px); overflow-y:auto;
-    -webkit-overflow-scrolling:touch; text-align:left; padding:0 4px; }
-  .aboutSec { margin-bottom:22px; }
-  .aboutSec h3 { font-size:17px; font-weight:800; letter-spacing:0; color:var(--paper);
-    margin-bottom:8px; }
-  .aboutSec p { max-width:68ch; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px;
-    line-height:1.62; color:var(--text-2); margin-bottom:9px; }
-  .aboutSec p b { color:var(--text); }
+  .aboutScroll { min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; text-align:left; }
+  .aboutSec { margin-bottom:16px; }
+  .aboutSec h3 { font-size:15px; font-weight:800; letter-spacing:0; color:var(--paper); margin-bottom:8px; }
+  .aboutSec p, .tips li { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; line-height:1.5; color:var(--text-2); }
+  .tips { list-style:none; margin:0; padding:0; display:grid; gap:7px; }
+  .tips b { color:var(--text); }
   .aboutFine { font-size:12px !important; color:var(--muted) !important; }
   .keyList { list-style:none; margin:0 0 10px; padding:0;
     display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:5px 18px; }
@@ -984,7 +1061,7 @@
   .keyList span { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; color:var(--text-2); }
   /* Three separate device cards rather than one joined strip: the picked one
      is a terracotta piece, the others sit back as charcoal cards. */
-  .ctlTabs { display:grid; grid-template-columns:repeat(3,minmax(0,128px)); gap:12px; margin:4px 0 18px; }
+  .ctlTabs { display:grid; grid-template-columns:repeat(3,minmax(0,128px)); gap:12px; margin:2px 0 14px; padding-bottom:4px; }
   .ctlCard { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 8px 10px;
     font:inherit; font-size:13px; letter-spacing:0; color:var(--text-2); cursor:pointer;
     background:var(--ink-2); border:2px solid var(--line); border-radius:var(--r-l);
@@ -996,7 +1073,7 @@
     box-shadow:inset 0 2px 0 rgba(var(--white-rgb),.22), 0 var(--card-depth) 0 var(--clay-deep), 0 calc(var(--card-depth) + 6px) 14px rgba(0,0,0,.22); }
   .ctlPanel { display:none; }
   .ctlPanel.on { display:block; }
-  .aboutSec.support { border-top:1px solid rgba(var(--faint-rgb),.28); padding-top:18px; margin-bottom:6px; }
+  .aboutSec.support { border-top:1px solid rgba(var(--faint-rgb),.28); padding-top:14px; margin-bottom:2px; }
   .coffeeBtn { display:inline-flex; align-items:center; justify-content:center; gap:11px;
     margin-top:6px; font:inherit; font-size:17px; letter-spacing:0;
     color:var(--ink); background:var(--sticky); border:none; cursor:pointer;
@@ -1005,13 +1082,9 @@
   .coffeeBtn:hover { background:var(--honey); transform: translateY(-2px); }
   .coffeeBtn:active { transform: translateY(3px); }
   @media (max-width:760px) {
-    .aboutScroll { max-height:none; overflow:visible; }
     .keyList { grid-template-columns:1fr; }
-    .aboutSec p { font-size:13px; }
   }
   .lapTime { font-family:var(--f-body); font-stretch:100%; font-size:14px; color:var(--muted-hi); margin-top:3px; }
-  .resultTimes { color:var(--text-2); font-size:14px; letter-spacing:.5px; margin:9px 0 24px; font-variant-numeric:tabular-nums; }
-  .resultTimes b { color:var(--sticky); }
   button.go { display:inline-flex; align-items:center; gap:10px; justify-content:center; }
   button.go:active { transform: translateY(3px); }
   .go .ico { font-style:normal; font-size:.9em; }
@@ -1056,13 +1129,6 @@
   #controlsHint .key { min-width:26px; height:26px; padding:0 7px; display:flex; align-items:center; justify-content:center; border:2px solid rgba(var(--white-rgb),.5); border-radius:var(--r-m); background:rgba(var(--ink-2-rgb),.55); font-weight:bold; font-size:12px; color:var(--white); }
   @media (max-width:600px){ #controlsHint{ display:none; } }
 
-  #resultMedal { font-size:clamp(46px,9vw,76px); line-height:1; margin-bottom:14px; }
-  #resultSub { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:clamp(12px,1.7vw,16px); color:var(--text-2); margin:14px 0 0; }
-  #results .standings li { display:flex; align-items:center; gap:12px; text-align:left; }
-  #results .standings li .pl { width:38px; font-style:italic; color:var(--muted-hi); }
-  #results .standings li.you .pl { color:var(--sticky); }
-  #results .standings li .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #results .standings li .ch { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; color:var(--muted); flex-shrink:0; }
   .resultBtns { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
   /* Share sheet: one panel on every device. Copy the link, or pick an app. Phones
      also get "More apps", which opens the system share sheet with the card. */
@@ -1242,7 +1308,7 @@
   button.go:hover, .copyBtn:hover, #specBar button:hover, .coffeeBtn:hover, .tsCur:hover { --d:var(--depth-hover); }
   button.go:active, .copyBtn:active, #specBar button:active, .coffeeBtn:active, .tsCur:active { --d:var(--depth-press); }
   .copyBtn:active, #specBar button:active, .tsCur:active { transform:translateY(3px); }
-  .tsPanel, .tsCard, #results .standings li {
+  .tsPanel, .tsCard {
     box-shadow:inset 0 1px 0 rgba(var(--white-rgb),.07), 0 var(--card-depth) 0 rgba(var(--soot-rgb),.85), 0 calc(var(--card-depth) + 6px) 14px rgba(0,0,0,.22); }
   .tsCard.on { box-shadow:inset 0 2px 0 rgba(var(--white-rgb),.22), 0 var(--card-depth) 0 var(--clay-deep), 0 calc(var(--card-depth) + 6px) 14px rgba(0,0,0,.22); }
   /* ---- icons ----
@@ -1265,8 +1331,6 @@
   #lapNum, #posNum, .lapTime, .resultTimes, .boardList .rk, .boardList .tm, .loRow .lg, #startCount { font-variant-numeric:tabular-nums; }
   /* The result screen used to open on an emoji medal. The tape title already
      says the place, so the medal said it twice in a different voice. */
-  #resultMedal { display:none; }
-  #resultSub { max-width:44ch; text-align:center; line-height:1.45; }
   @media (prefers-reduced-motion:reduce) {
     *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
     #confetti { display:none; }
@@ -1432,24 +1496,29 @@ const Loader = (() => {
 </div>
 
 <div id="startCount" aria-hidden="true"><span></span><span></span></div>
-<div id="pause" class="screen hidden">
-  <div class="brand small"><span class="l1">Paused</span></div>
-  <div class="pauseBtns">
-    <button class="go" id="resumeBtn">Resume</button>
-    <button class="go alt" id="restartBtn">Restart race</button>
-    <button class="go alt" id="abilBtn">Abilities</button>
-    <button class="go alt" id="menuBtn">Main menu</button>
-    <button class="go alt tog" id="camBtn">Team call: on</button>
-    <button class="go alt tog hidden" id="vibeBtn">Vibration: on</button>
+<div id="pause" class="screen side hidden">
+  <div class="card" id="pauseCard">
+    <div class="brand small"><span class="l1">Paused</span></div>
+    <p id="pauseWhere"></p>
+    <button class="go wide" id="resumeBtn">Resume</button>
+    <div class="cardTiles">
+      <button class="tile" id="restartBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20 11 a8 8 0 1 0 -1.6 5.6"/><path d="M20 4 v6 h-6"/></svg></span><span>Restart race</span></button>
+      <button class="tile" id="abilBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M13 3 L5 13.5 h6 L10 21 l8.5-11 h-6 Z"/></svg></span><span>Abilities</span></button>
+      <button class="tile" id="menuBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span><span>Main menu</span></button>
+    </div>
+    <div class="setRows">
+      <button class="setRow" id="soundBtn" role="switch" aria-checked="true"><span>Sound</span><span class="sw" aria-hidden="true"><span class="kn"></span></span></button>
+      <button class="setRow" id="camBtn" role="switch" aria-checked="true"><span>Team call</span><span class="sw" aria-hidden="true"><span class="kn"></span></span></button>
+      <button class="setRow hidden" id="vibeBtn" role="switch" aria-checked="true"><span>Vibration</span><span class="sw" aria-hidden="true"><span class="kn"></span></span></button>
+    </div>
+    <p id="pauseHint">Arrows / WASD to steer · Space to boost · V to drift · X Ability · F for first person · C for team call · Esc to pause</p>
   </div>
-  <p id="pauseHint">Arrows / WASD to steer · Space to boost · V to drift · X Ability · F for first person · C for team call · Esc to pause</p>
   <!-- Inside #pause, so anything that closes the pause menu closes this too. -->
   <div id="abilityCard" class="screen hidden">
-    <div class="brand small"><span class="l1">Abilities</span></div>
-    <p id="abilNote"></p>
-    <div class="abilScroll"><ul id="abilList"></ul></div>
-    <div class="resultBtns">
-      <button class="go alt" id="abilBackBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg></span>Back</button>
+    <div class="card">
+      <div class="brand small"><span class="l1">Abilities</span></div>
+      <div class="abilScroll"><div id="abilMine"></div><ul id="abilList"></ul></div>
+      <button class="go alt cardBack" id="abilBackBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg></span>Back</button>
     </div>
   </div>
 </div>
@@ -1528,30 +1597,11 @@ const Loader = (() => {
   <a id="studio" href="https://auchomage.com/" target="_blank" rel="noopener noreferrer">au ch&ocirc;mage studios &copy;</a>
 </div>
 
-<div id="about" class="screen hidden">
-  <div class="brand small"><span class="l1">About</span></div>
-  <div class="aboutScroll">
-    <section class="aboutSec">
-      <h3>The idea</h3>
-      <p>Somewhere in an open-plan office, five colleagues have decided the fastest way between
-      two desks is a racing line. Chair Chase is that argument settled over five laps, across
-      seven workplaces, on a chair that was never designed for this.</p>
-    </section>
-
-    <section class="aboutSec support">
-      <h3>Support the game</h3>
-      <p>The office runs on coffee. Chair Chase runs on your support. If you&rsquo;ve enjoyed
-      playing, consider chipping in. Every contribution helps fund new maps, chairs, characters,
-      polish, and future updates. Thanks for helping keep the wheels turning.</p>
-      <div id="bmcSlot">
-        <a class="coffeeBtn" id="bmcFallback" href="https://buymeacoffee.com/chairchase"
-           target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm13 1.5h1.6a2.4 2.4 0 0 1 0 4.8H17M3 21h15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Support the game</a>
-      </div>
-    </section>
-
-    <section class="aboutSec">
-      <h3>Controls</h3>
-      <p>Race on a keyboard, a phone or a controller. Pick yours to see how it plays.</p>
+<div id="about" class="screen side left hidden">
+  <div class="card">
+    <div class="brand small"><span class="l1">About</span></div>
+    <div class="aboutScroll">
+      <section class="aboutSec">
       <div class="ctlTabs" role="tablist" aria-label="Controls for">
         <button class="ctlCard" role="tab" data-ctl="keys"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14.2h8"/></svg>Keyboard</button>
         <button class="ctlCard" role="tab" data-ctl="phone"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="7" width="19" height="10" rx="2.5"/><path d="M18.6 12h.01"/></svg>Phone</button>
@@ -1580,8 +1630,7 @@ const Loader = (() => {
           <li><b>POV</b><span>Switch to the first-person view</span></li>
           <li><b>&#10074;&#10074;</b><span>Pause</span></li>
         </ul>
-        <p class="aboutFine">Turn the handset sideways to race. The stick appears wherever
-        your thumb lands in the lower left.</p>
+        <p class="aboutFine">Turn the phone sideways to race. The stick appears under your left thumb.</p>
       </div>
       <div class="ctlPanel" data-ctl="pad">
         <ul class="keyList">
@@ -1594,36 +1643,31 @@ const Loader = (() => {
           <li><b>Y / &#9651;</b><span>Switch to the first-person view</span></li>
           <li><b>Start</b><span>Pause</span></li>
         </ul>
-        <p class="aboutFine">Xbox, PlayStation, Switch Pro and most other controllers work over USB
-        or Bluetooth. Connect one and press any button. Menus follow the stick or d-pad, with
-        A to pick and B to go back. Rumble can be switched off in the pause menu.</p>
+        <p class="aboutFine">Most controllers work over USB or Bluetooth. Connect one and press any button.</p>
       </div>
-    </section>
-
-    <section class="aboutSec">
-      <h3>Drifting is worth learning</h3>
-      <p>Hold drift (<b>V</b>, the drift button, or <b>B</b> on a pad) through a corner and the chair steps out sideways. The longer you hold a
-      clean slide, the bigger the payout when you let go: a burst of speed, and a large
-      chunk of your boost bar refilled. Boost otherwise takes eight seconds to recharge on its
-      own, so drifting well is the difference between three boosts a lap and five.</p>
-      <p>Every chair slides differently. The Gaming Chair swings out furthest and is hardest to
-      hold; the Folding Chair barely steps out at all but costs almost nothing to slide.</p>
-    </section>
-
-    <section class="aboutSec">
-      <h3>The leaderboard</h3>
-      <p>Finish a race and your best lap, the ground you covered and the number of HR complaints
-      you generated all go to a shared board. Whoever runs the most races in a day takes Employee
-      of the Month, and their face goes on the monitor in the chair select screen until somebody
-      beats them.</p>
-    </section>
-  </div>
-  <div class="resultBtns">
-    <button class="go alt" id="aboutBackBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Back</button>
+      </section>
+      <section class="aboutSec">
+        <h3>Good to know</h3>
+        <ul class="tips">
+          <li><b>Drift for speed.</b> Hold it through a corner. The longer the slide, the bigger the burst and the more boost you get back.</li>
+          <li><b>Every chair slides differently.</b> The Gaming Chair swings out furthest, the Folding Chair hardly at all.</li>
+          <li><b>Race the most in a day</b> and you are Employee of the Month, up on the desk monitor.</li>
+        </ul>
+      </section>
+      <section class="aboutSec support">
+        <p>Chair Chase is free. Chipping in pays for new tracks, chairs and characters.</p>
+        <div id="bmcSlot">
+        <a class="coffeeBtn" id="bmcFallback" href="https://buymeacoffee.com/chairchase"
+           target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm13 1.5h1.6a2.4 2.4 0 0 1 0 4.8H17M3 21h15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Support the game</a>
+      </div>
+      </section>
+    </div>
+    <button class="go alt cardBack" id="aboutBackBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Back</button>
   </div>
 </div>
 
 <div id="board" class="screen hidden">
+  <div class="boardFace" id="boardFace">
   <div class="brand small"><span class="l1">Leaderboard</span></div>
   <div class="boardBody">
     <nav id="boardRail" class="boardRail" aria-label="Track"></nav>
@@ -1640,16 +1684,19 @@ const Loader = (() => {
         </div>
         <div id="boardMetric" class="chipRow" role="tablist" aria-label="Rank by"></div>
       </div>
-      <div id="boardHead" class="boardHead hidden"></div>
-      <ol id="boardList" class="boardList"></ol>
+      <div class="boardRows">
+        <ol id="boardTop" class="boardTop"></ol>
+        <ol id="boardList" class="boardList"></ol>
+      </div>
     </div>
   </div>
-  <div id="boardNote" class="boardNote"></div>
+  <div class="boardFoot">
+    <div id="boardNote" class="boardNote"></div>
+    <button class="go alt cardBack" id="boardBackBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Back</button>
+  </div>
+  </div>
   <div id="trackSheet" class="trackSheet hidden" role="dialog" aria-label="Choose a track">
     <div class="tsPanel"><div class="tsHead">Choose a track</div><div id="tsGrid" class="tsGrid"></div></div>
-  </div>
-  <div class="resultBtns">
-    <button class="go alt" id="boardBackBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Back</button>
   </div>
 </div>
 
@@ -1709,17 +1756,18 @@ const Loader = (() => {
   </div>
 </div>
 
-<div id="results" class="screen hidden">
+<div id="results" class="screen side hidden">
   <div id="confetti"></div>
-  <div id="resultMedal">🏁</div>
-  <div class="brand small"><span class="l1" id="resultTitle">Finish</span></div>
-  <div id="resultSub"></div>
-  <div id="resultTimes" class="resultTimes"></div>
-  <ol class="standings" id="standings"></ol>
-  <div class="resultBtns">
-    <button class="go" id="againBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11 a8 8 0 1 0 -1.6 5.6"/><path d="M20 4 v6 h-6"/></svg></span>Race again</button>
-    <button class="go alt" id="shareBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15 V3"/><path d="M7 8 l5-5 5 5"/><path d="M5 13 v6 a2 2 0 0 0 2 2 h10 a2 2 0 0 0 2-2 v-6"/></svg></span><span class="lbl">Share</span></button>
-    <button class="go alt" id="resultMenuBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Main menu</button>
+  <div class="card" id="resultCard">
+    <div class="brand small"><span class="l1" id="resultTitle">Finish</span></div>
+    <div id="resultSub"></div>
+    <ol class="standings" id="standings"></ol>
+    <div id="resultTimes" class="resultTimes"></div>
+    <div class="cardBtns">
+      <button class="go wide" id="againBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20 11 a8 8 0 1 0 -1.6 5.6"/><path d="M20 4 v6 h-6"/></svg></span>Race again</button>
+      <button class="go alt" id="shareBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 15 V3"/><path d="M7 8 l5-5 5 5"/><path d="M5 13 v6 a2 2 0 0 0 2 2 h10 a2 2 0 0 0 2-2 v-6"/></svg></span><span class="lbl">Share</span></button>
+      <button class="go alt" id="resultMenuBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Main menu</button>
+    </div>
   </div>
 </div>
 
@@ -10383,20 +10431,34 @@ let monitorRig = null, monitorFoot = null, monitorPost = null, officeSet = null,
 
 // ---------- Employee of the Month ----------
 // The winner's photo is taken of the real character model, so it always matches the
-// cast as they look today. One render per character, kept.
+// cast as they look today. One render per character, kept. Chairs can sit for one too.
 const EOTM_PX = 384;
 const eotmPhotos = {};
 function eotmPhoto(key) {
-  if (eotmPhotos[key]) return eotmPhotos[key];
-  const S = EOTM_PX, sc = new THREE.Scene(), fig = buildStanding(CHARACTERS[key]), head = fig.userData.head, p = new THREE.Vector3();
-  animatePerson(fig, 0, false);
-  fig.rotation.y = 0.3; head.rotation.set(0, -0.14, 0);   // shoulders turned to the name plate, eyes to the camera
-  setFace(head, 'win');
+  return eotmPhotos[key] || (eotmPhotos[key] = takePhoto(() => {
+    const fig = buildStanding(CHARACTERS[key]), head = fig.userData.head, p = new THREE.Vector3();
+    animatePerson(fig, 0, false);
+    fig.rotation.y = 0.3; head.rotation.set(0, -0.14, 0);   // shoulders turned to the name plate, eyes to the camera
+    setFace(head, 'win');
+    fig.updateMatrixWorld(true); head.getWorldPosition(p);
+    return { fig, fov: 15.5, from: [p.x, p.y + 0.1, p.z + 4.6], at: [p.x, p.y + 0.02, p.z] };
+  }));
+}
+function chairPhoto(key) {
+  const k = 'chair:' + key;
+  return eotmPhotos[k] || (eotmPhotos[k] = takePhoto(() => {
+    const fig = buildChair(key, null, 1); fig.rotation.y = 0.55; fig.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(fig), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+    const fov = 20, d = Math.max(s.y, s.x) * 0.58 / Math.tan(fov * Math.PI / 360);
+    return { fig, fov, from: [c.x, c.y + d * 0.16, c.z + d], at: [c.x, c.y, c.z] };
+  }));
+}
+function takePhoto(pose) {
+  const S = EOTM_PX, sc = new THREE.Scene(), { fig, fov, from, at } = pose();
   const sun = new THREE.DirectionalLight(0xffe6c4, 0.62); sun.position.set(-3, 5, 6);
   sc.add(fig, sun, new THREE.HemisphereLight(0xfff0dc, 0x85766a, 0.95));
-  sc.updateMatrixWorld(true); head.getWorldPosition(p);
-  const cam = new THREE.PerspectiveCamera(15.5, 1, 0.5, 20);
-  cam.position.set(p.x, p.y + 0.1, p.z + 4.6); cam.lookAt(p.x, p.y + 0.02, p.z);
+  const cam = new THREE.PerspectiveCamera(fov, 1, 0.5, 40);
+  cam.position.set(...from); cam.lookAt(...at);
   // Kept untoned: the monitor it is shown on gets the room's tone curve.
   const rt = new THREE.WebGLRenderTarget(S, S), buf = new Uint8Array(S * S * 4);
   const tm = renderer.toneMapping, was = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
@@ -10408,8 +10470,74 @@ function eotmPhoto(key) {
   const x = c.getContext('2d'), img = x.createImageData(S, S);
   for (let y = 0; y < S; y++) img.data.set(buf.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);   // GL rows run bottom up
   x.putImageData(img, 0, 0);
-  return (eotmPhotos[key] = c);
+  return c;
 }
+// The same photos on the 2D screens. Mark an element data-chr or data-chair and call
+// fill(): the screen is painted first and missing photos follow, one a frame.
+const Photos = (() => {
+  const S = 144, urls = {}, queue = [];
+  let curve = null, wait = 0;
+  function url(chr, chair) {
+    const k = chr || 'chair:' + chair;
+    if (urls[k]) return urls[k];
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = S;
+    x.imageSmoothingQuality = 'high'; x.drawImage(chr ? eotmPhoto(chr) : chairPhoto(chair), 0, 0, S, S);
+    // the room's tone curve, which the monitor would have given it
+    if (!curve) { curve = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) { const v = i / 255 * 1.12 / 0.6; curve[i] = 255 * (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081); } }
+    const img = x.getImageData(0, 0, S, S), d = img.data;
+    for (let i = 0; i < d.length; i++) if (i % 4 < 3) d[i] = curve[d[i]];
+    x.putImageData(img, 0, 0);
+    return (urls[k] = 'url(' + c.toDataURL() + ')');
+  }
+  const put = el => { el.style.backgroundImage = url(el.dataset.chr, el.dataset.chair); el.classList.add('on'); };
+  return {
+    fill(root) {
+      queue.length = 0; wait = 2;
+      for (const el of root.querySelectorAll('[data-chr], [data-chair]')) if (urls[el.dataset.chr || 'chair:' + el.dataset.chair]) put(el); else queue.push(el);
+    },
+    tick() { if (wait > 0) { wait--; return; } const el = queue.shift(); if (el && el.isConnected) put(el); }
+  };
+})();
+
+// ---------- the leaderboard on the wall ----------
+// A felt board in an oak frame hangs over the desk on the cubicle's left wall. Opening the
+// leaderboard turns the camera square on to it, and the rows are laid over the felt, so the
+// frame is sized each time to sit exactly round #boardFace.
+const WallBoard = (() => {
+  const FACE = -5.12, TOP = 5.61, RAIL = 0.1;    // the board's x, and the ceiling
+  let felted = null, rails = null, was = false;
+  function build() {
+    const g = new THREE.Group(); g.position.set(FACE, 0, 0); g.rotation.y = Math.PI / 2; officeSet.add(g);
+    felted = new THREE.Mesh(BoxG(1, 1, 0.08), lam(UIHEX['ink-2'])); felted.position.z = -0.04; g.add(felted);
+    rails = [0, 1, 2, 3].map(i => {
+      const m = kitWood('boardRail', H => H.slab(1, RAIL, 0.14, 0.01, hAt(0, 0, 0, H_X), PAL.oak, 0.35, { b: 0.02 }));
+      m.rotation.z = i > 1 ? Math.PI / 2 : 0; m.castShadow = true; g.add(m); return m;
+    });
+    fit(-1.9, 1.9, 1.95, 5.2);
+  }
+  // l and r run along the wall as you face it
+  function fit(l, r, b, t) {
+    const w = r - l, h = t - b, x = (l + r) / 2, y = (b + t) / 2;
+    felted.scale.set(w, h, 1); felted.position.x = x; felted.position.y = y;
+    [[x, t], [x, b], [l, y], [r, y]].forEach(([px, py], i) => { rails[i].position.set(px, py, 0.02); rails[i].scale.x = i > 1 ? h : w + RAIL; });
+  }
+  return {
+    build,
+    // once a frame on the title screen
+    frame() {
+      const on = boardOpen();
+      if (on) {
+        const R = document.getElementById('boardFace').getBoundingClientRect(), cx = innerWidth / 2, cy = innerHeight / 2;
+        // Wall per pixel: ceiling to desk top to bottom, or closer if the board would be wider than the wall.
+        const k = Math.min(4.18 / innerHeight, 7.3 / R.width), y = TOP - cy * k, z = Math.max(0.3, R.width * k / 2 - 3.2);
+        fit((R.left - cx) * k - z, (R.right - cx) * k - z, y - (R.bottom - cy) * k, y - (R.top - cy) * k);
+        mCam.clearViewOffset(); mCam.position.set(FACE + cy * k / Math.tan(25 * Math.PI / 180), y, z); mCam.lookAt(FACE, y, z);
+        if (glowRing) glowRing.visible = false;
+      }
+      if (on !== was) { was = on; if (showcase) showcase.visible = !on; }   // the chair in the middle of the room would be in the way
+    }
+  };
+})();
 function drawEotm(entry) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 320;
@@ -10468,7 +10596,7 @@ function drawEotm(entry) {
   return c;
 }
 
-let eotmAt = 0, eotmBusy = false;
+let eotmAt = 0, eotmBusy = false, eotmNow = null;
 function refreshEotm() {
   // Re-check periodically rather than once per session: finishing a race can
   // change who holds the title, and the player should see that when they come
@@ -10479,7 +10607,7 @@ function refreshEotm() {
   if (eotmAt && now - eotmAt < 30000) return;
   eotmBusy = true;
   Leaderboard.employeeOfMonth().then(entry => {
-    eotmAt = Date.now();
+    eotmAt = Date.now(); eotmNow = entry;
     if (eotmTex) { eotmTex.image = drawEotm(entry); eotmTex.needsUpdate = true; }
   }).catch(() => {}).then(() => { eotmBusy = false; });
 }
@@ -10673,7 +10801,8 @@ const MenuStage = (() => {
     const W = innerWidth, H = innerHeight, g = goal;
     if (mode === 'title') {
       // pan the scene right on the title so the hero clears the text column
-      g.x = g.tx = W > 760 ? -3.1 : 0; g.y = 2.9; g.z = 7.6; g.ty = 1.9; g.tz = -0.2; g.ox = g.oy = 0; return;
+      g.x = g.tx = W > 760 ? -3.1 : 0; g.y = 2.9; g.z = 7.6; g.ty = 1.9; g.tz = -0.2; g.ox = 0;
+      g.oy = W < H && !document.getElementById('about').classList.contains('hidden') ? H * 0.09 : 0; return;   // up into view over the About card
     }
     const map = stepIdx === 2, h = Math.max(60, free.b - free.t), w = Math.max(60, free.r - free.l);
     const need = map ? [2.3, free.wide ? 5.1 : 3.45] : [free.wide ? 5.0 : 4.6, 3.0];
@@ -11157,6 +11286,7 @@ function buildMenuScene() {
   mScene.add(officeSet);
   MenuStage.jumpy.push(mug, phone, kb, screen);
   MenuStage.furnish(hemi, dl, panel.material);
+  WallBoard.build();
 }
 buildMenuScene();
 
@@ -14502,7 +14632,7 @@ function roomsSeen(cam) {
   _seen.clear();
   // Start from what the lens takes in, side to side.
   cam.getWorldDirection(_fwd);
-  const fl = Math.hypot(_fwd.x, _fwd.z) || 1, fx = _fwd.x / fl, fz = _fwd.z / fl, half = Math.min(1.5, Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect) + 0.06);
+  const fl = Math.hypot(_fwd.x, _fwd.z) || 1, fx = _fwd.x / fl, fz = _fwd.z / fl, half = Math.min(1.5, Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect * (cam.view && cam.view.enabled ? 1 + 2 * Math.abs(cam.view.offsetX) / cam.view.fullWidth : 1)) + 0.06);
   const turn = a => [fx * Math.cos(a) - fz * Math.sin(a), fx * Math.sin(a) + fz * Math.cos(a)];
   const go = (k, L, R, from, depth) => {
     _seen.add(k);
@@ -22133,15 +22263,6 @@ function showResults(order) {
   const place = watching ? 0 : p.place;
   Sound.setMode('menu'); Sound.duck(false); Sound.finish(place === 1);
   document.getElementById('muteBtn').style.display = 'block';
-  const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
-  const subs = {
-    1: 'First to the printer. Undisputed.',
-    2: 'So close. One more push next time.',
-    3: 'On the podium, just barely.',
-    4: 'Off the podium. Someone has to hold the doors.',
-    5: 'Last past the water cooler. It happens.'
-  };
-  document.getElementById('resultMedal').textContent = watching ? '👀' : (medals[place] || '🏁');
   const conf = document.getElementById('confetti'); conf.innerHTML = '';
   if (place === 1) {
     const cols = [UI.clay, UI.sticky, UI['alert-hi'], UI.go, UI.white];   // no teal: that is for AI things
@@ -22160,11 +22281,8 @@ function showResults(order) {
     document.getElementById('resultTimes').innerHTML =
       won ? 'Winning time <b>' + fmtTime(won.totalTime || raceT) + '</b>' : '';
   } else {
-    const bestLap = p.bestLap, total = p.totalTime || raceT;
-    document.getElementById('resultTimes').innerHTML =
-      'Best lap <b>' + fmtTime(bestLap) + '</b> &nbsp;\u00b7&nbsp; Total ' + fmtTime(total) +
-      ' &nbsp;\u00b7&nbsp; Distance <b>' + fmtDist(p.dist) + '</b>' +
-      ' &nbsp;\u00b7&nbsp; HR complaints <b>' + (p.hr || 0) + '</b>';
+    document.getElementById('resultTimes').innerHTML = (p.bestLap ? '<span>Best lap <b>' + fmtTime(p.bestLap) + '</b></span>' : '') +
+      '<span>HR complaints <b>' + (p.hr || 0) + '</b></span>';
   }
   bankRun();
   // What the share button sends. A spectator has nothing of their own to brag about.
@@ -22178,9 +22296,9 @@ function showResults(order) {
   document.getElementById('resultTitle').textContent =
     watching ? ((order[0] && order[0].name) ? order[0].name + ' wins' : 'Race over')
              : (place === 1 ? 'You win!' : ORD_TXT(place) + ' place');
+  document.getElementById('resultCard').classList.toggle('long', document.getElementById('resultTitle').textContent.length > 12);
   document.getElementById('resultSub').textContent =
-    watching ? 'You were watching this one. Next race, take a chair.'
-             : (subs[place] || 'Back of the pack. Regroup and go again.');
+    watching ? 'You were watching this one. Next race, take a chair.' : '';
   const ol = document.getElementById('standings');
   ol.innerHTML = '';
   order.forEach((r, i) => {
@@ -22192,7 +22310,71 @@ function showResults(order) {
     ol.appendChild(li);
   });
   document.getElementById('results').classList.remove('hidden');
+  Curtain.show(order, watching ? order[0] : p);
 }
+
+// ---------- the curtain call ----------
+// The results are shown over the finish line. Everyone rolls up behind whoever the
+// screen is about: the winner gets their pose, the others take it as they take it.
+// The camera frames that racer in the part of the screen the panel leaves free, so a
+// layout change needs no new camera numbers.
+const Curtain = (() => {
+  const FOV = 34, TAN = Math.tan(FOV * Math.PI / 360);
+  const SPOTS = [[0, 0], [2.7, -2.6], [-1.9, -4], [5.2, -5], [1.2, -6.6], [-4.2, -7.6], [3.6, -8.8], [-1, -9.4]];   // across the lane, along it
+  let cast = null, star = null, t = 0, dir = 0;
+  const at = new THREE.Vector3();
+  // Not winning: arms folded and shaking your head, or slumped if it went really badly.
+  function sulk(r, T) {
+    if (r.place * 2 > cast.length + 1) return pose(-0.25, 0.04, -0.25, -0.04, -0.35, -0.35, { hx: 0.3 + 0.06 * Math.sin(T * 1.3), hy: Math.sin(T * 2.2) * 0.26, lean: 0.24, face: 'lose' });
+    return pose(0.14, -0.42, 0.01, 0.43, -1.37, -1.33, Object.assign(TW(1.07, -1.08), { hx: 0.02, hy: 0.3 + Math.sin(T * 1.1) * 0.22, lean: -0.04, face: 'boo' }));
+  }
+  function show(order, who) {
+    cast = [who, ...order.filter(r => r !== who)].filter(r => r && r.mesh).slice(0, SPOTS.length);
+    if (!who || !cast.length) { cast = null; return; }
+    star = who; t = 0; camera.near = 0.3;
+    const d = wpDir(0), n = wpNormal(0), L = waypoints[0];
+    dir = Math.atan2(d.x, d.z);
+    cast.forEach((r, i) => {
+      if (r.rig) { r.abilityT = 0; updateRig(r, r.rig, 1); }   // an ability still running is over, props, glow and all
+      const [across, along] = SPOTS[i];
+      r.pos.set(L.x + n.x * across + d.x * (5 + along), 0, L.z + n.z * across + d.z * (5 + along));
+      r.heading = r.dir = r._aDir = dir + (i ? -across * 0.05 : 0.12);
+      r.speed = r._aSpd = 0; r.boostT = r.driftBoostT = r.wobbleT = r.slowT = r.slip = 0; r.air = null; r.finished = true; r.abilityT = 0;
+      r.mesh.position.copy(r.pos); r.mesh.rotation.set(0, r.heading, 0);
+      if (r.upper && !r.upper.visible) showUpper(r.upper, true);
+      if (r.tag) r.tag.visible = false;            // the list has the names; a tag would cover a face
+    });
+    at.copy(star.pos);
+    // Nobody walks, and nothing floats, through the picture.
+    for (const m of [...crossers.map(c => c.mesh), ...pickups.map(p => p.mesh)]) if (m && Math.hypot(m.position.x - at.x, m.position.z - at.z) < 14) m.visible = false;
+    if (star.place === 1) { crowdHypeT = 3.2; crowdHypeAmp = 1; }
+  }
+  // The space the panel leaves: beside it, or above it when the screen is upright.
+  function free() {
+    const W = innerWidth, H = innerHeight, c = document.getElementById('resultCard').getBoundingClientRect();
+    if (!c.width) return { l: 0, r: W, t: 0, b: H };
+    return c.left > W * 0.3 ? { l: 0, r: c.left, t: 0, b: H } : { l: 0, r: W, t: 0, b: Math.max(H * 0.25, c.top) };
+  }
+  // Once a frame while the race is over and its room is still up.
+  function tick(dt) {
+    if (!cast || !racers.includes(star)) { cast = null; return; }
+    t += dt;
+    if (crowdHypeT > 0) crowdHypeT = Math.max(0, crowdHypeT - dt);
+    for (const r of cast) { if (r.place > 1) r.act = sulk(r, elapsed + r.place); animateRider(r, dt); }
+    updateAbilities(dt, false); updateParticles(dt); updatePapers(dt);
+    crowdTick(dt, false);
+    const W = innerWidth, H = innerHeight, f = free(), w = f.r - f.l, h = f.b - f.t, still = REDUCED_MOTION ? 1 : 0;
+    const need = Math.max(4.75 * H / (2 * TAN * h), 4.4 * H / (2 * TAN * w));
+    const d = Math.min(15, need) * (1 + 0.16 * Math.exp(-t * 1.6) * (1 - still)), a = dir + 0.34 + (1 - still) * Math.sin(t * 0.22) * 0.07;
+    camera.position.set(at.x + Math.sin(a) * d, at.y + 2 + d * 0.09, at.z + Math.cos(a) * d);
+    if (ROOMS) roomCamera(at);
+    camera.up.set(0, 1, 0); camera.lookAt(at.x, at.y + 1.7, at.z);
+    camera.fov = FOV;
+    camera.setViewOffset(W, H, W / 2 - (f.l + f.r) / 2, H / 2 - (f.t + f.b) / 2, W, H);
+  }
+  return { show, tick };
+})();
+
 
 // ---------- webcam call ----------
 // The chase camera only ever shows the back of your head, so a laptop webcam
@@ -22436,7 +22618,7 @@ const Webcam = (() => {
   // After the main frame is on screen: refresh at most one tile's picture, then
   // lay every visible tile over its HUD frame.
   function draw(dt) {
-    if (!on || !racers || seen !== racers || netSpectate || freeDrive || dock.classList.contains('hidden')) return;
+    if (!on || paused || !racers || seen !== racers || netSpectate || freeDrive || dock.classList.contains('hidden')) return;
     const hud = document.getElementById('hud');
     if (hud.classList.contains('hidden')) return;
     const me = racers[playerIdx];
@@ -22498,7 +22680,7 @@ const Webcam = (() => {
 })();
 function refreshCamBtn() {
   const b = document.getElementById('camBtn');
-  if (b) b.textContent = 'Team call: ' + (Webcam.on ? 'on' : 'off');
+  if (b) b.setAttribute('aria-checked', Webcam.on);
 }
 
 // ---------- camera ----------
@@ -22572,6 +22754,16 @@ function gridShot() {
 let povMode = false;   // F toggles the seated view
 let camSeat = false;   // whether the camera is in the seat right now
 let camHill = 0;       // the slope under the camera, smoothed
+// While the pause panel is up the picture slides over, so the panel never sits on your
+// chair. It slides back during the count.
+let pauseShift = 0;
+function pauseView(rdt) {
+  let want = 0;
+  if (paused) { const l = document.getElementById('pauseCard').getBoundingClientRect().left; if (l > innerWidth * 0.3) want = Math.max(0, innerWidth * 0.62 - l) * 1.3; }
+  pauseShift += (want - pauseShift) * (REDUCED_MOTION ? 1 : Math.min(1, rdt * 9));
+  if (pauseShift > 0.5) camera.setViewOffset(innerWidth, innerHeight, pauseShift, 0, innerWidth, innerHeight);
+  else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+}
 function updateCamera(dt) {
   const p = racers[playerIdx];
   // Once you cross the line the camera is outside the chair whatever view was
@@ -23018,7 +23210,7 @@ function refreshVibeBtn() {
   const b = document.getElementById('vibeBtn');
   if (!b) return;
   b.classList.toggle('hidden', !Haptics.supported());
-  b.textContent = 'Vibration: ' + (Haptics.on ? 'on' : 'off');
+  b.setAttribute('aria-checked', Haptics.on);
 }
 
 // Keeps the race smooth on whatever it runs on. If pictures come too slowly for a
@@ -23046,6 +23238,113 @@ const Pace = (() => {
     }
   };
 })();
+
+// Everyone along the lane: jumping, booing, waving, turning to watch you go by.
+function crowdTick(dt, active) {
+  const camP = racers[playerIdx].pos;
+  // The crowd watches whoever the camera follows: heads turn as you come
+  // past, a pass at speed gets a cheer (a bigger one mid-drift or on boost),
+  // and boo-ers boo harder.
+  const me = racers[playerIdx];
+  const meFast = active && !me.finished && Math.abs(me.speed) > 14, meHot = me.driftActive || me.boostT > 0;
+  let passes = 0;
+  cullCrowdChunks();
+  for (const s of crowd) {
+    const dxc = s.px - camP.x, dzc = s.pz - camP.z, dc2 = dxc * dxc + dzc * dzc;
+    if (dc2 > 6400) continue; // beyond ~80 units: hidden by fog
+    if (s.chunk && !s.chunk.visible) continue;  // and skip whatever is off-camera
+    const p = s.parts;
+    const bob0 = s.bob, lean0 = s.lean, look0 = s.look, tilt0 = s.tilt;
+    // Follow you within 30 units, then ease back to facing the track. Turning
+    // the whole figure rather than a head keeps them in the instanced batch.
+    let wantLook = 0;
+    if (dc2 < 900) {
+      wantLook = normAngle(Math.atan2(-dxc, -dzc) - s.rotY);
+      wantLook = Math.max(-1.1, Math.min(1.1, wantLook)) * Math.min(1, (900 - dc2) / 300);
+    }
+    s.look += (wantLook - s.look) * Math.min(1, dt * 4);
+    if (Math.abs(s.look - wantLook) < 0.003) s.look = wantLook;  // settle, so it stops rewriting
+    if (dc2 < 81) {
+      if (!s.passed && meFast) { s.passed = true; s.reactT = meHot ? 1.5 : 1.0; s.reactBig = meHot; passes += meHot ? 2 : 1; }
+    } else if (dc2 > 400) s.passed = false;
+    if (crowdHypeT > 0) {
+      // Everyone jumps, whatever they were doing. Ramps down over the last
+      // couple of seconds rather than stopping dead.
+      // Both terms scale to zero with k. Several behaviours (airplane, coffee,
+      // boo) never write bob or lean in their own branch, so anything left
+      // non-zero here would freeze them mid-jump for the rest of the race.
+      const k = Math.min(1, crowdHypeT / 2.0) * crowdHypeAmp;
+      s.bob = Math.abs(Math.sin(elapsed * (s.spd + 5.5) + s.phase)) * 0.88 * k;
+      s.lean = Math.sin(elapsed * 7.5 + s.phase * 1.7) * 0.18 * k;
+    } else if (s.type === 'cheer') {
+      s.bob = Math.abs(Math.sin(elapsed * s.spd + s.phase)) * 0.28;
+    } else if (s.type === 'dance') {   // on the beat, side to side
+      const b = elapsed * 138 / 60 + (s.phase > 4.7 ? 0.5 : 0);
+      s.bob = Math.abs(Math.sin(b * Math.PI)) * 0.22; s.lean = Math.sin(b * Math.PI / 2 + Math.floor(s.phase) * Math.PI) * 0.13;
+    } else if (s.type === 'hat') {
+      s.lean = Math.sin(elapsed * 9 + s.phase) * 0.05 * (windZone ? windZone.strength / 6.5 : 0);
+    } else if (s.type === 'sign') {
+      s.bob = Math.abs(Math.sin(elapsed * 3 + s.phase)) * 0.1;
+      if (p.sign) p.sign.rotation.z = Math.sin(elapsed * 3 + s.phase) * 0.22;
+    } else if (s.type === 'airplane') {
+      s.t += dt * 0.5; if (s.t > 1) s.t = 0;
+      if (p.plane) {
+        const h = p.planeHome;
+        p.plane.position.set(h.x + s.t * 0.3, h.y + Math.sin(s.t * Math.PI) * 1.5 - s.t * 1.1, h.z + s.t * 8);
+        p.plane.rotation.set(-0.2 + s.t * 0.4, 0.3, 0);
+        p.plane.visible = s.t < 0.97;
+      }
+    } else if (s.type === 'selfie') {
+      s.flashT -= dt;
+      if (p.flash) {
+        if (s.flashT < 0.12 && s.flashT > 0) p.flash.material.opacity = 0.9;
+        else p.flash.material.opacity = Math.max(0, p.flash.material.opacity - dt * 4);
+      }
+      if (s.flashT <= 0) s.flashT = 1.6 + Math.random() * 2.4;
+      s.bob = Math.sin(elapsed * 2 + s.phase) * 0.03;
+    } else if (s.type === 'coffee') {
+      s.t -= dt;
+      if (p.cup) {
+        if (s.t < 0.9) {
+          p.cup.position.y = Math.max(0.14, p.cupHome.y - (0.9 - s.t) * 3.2);
+          p.cup.rotation.z += dt * 7;
+          if (p.cup.position.y <= 0.2 && p.splash) p.splash.material.opacity = 0.7;
+        }
+        if (p.splash && s.t < 0.55) p.splash.material.opacity = Math.max(0, p.splash.material.opacity - dt * 0.7);
+      }
+      if (s.t <= 0) {
+        s.t = 3 + Math.random() * 3.5;
+        if (p.cup) { p.cup.position.copy(p.cupHome); p.cup.rotation.z = 0; }
+        if (p.splash) p.splash.material.opacity = 0;
+      }
+    } else if (s.type === 'boo') {
+      s.lean = Math.sin(elapsed * 4 + s.phase) * 0.06;
+    } else {
+      s.bob = Math.abs(Math.sin(elapsed * s.spd + s.phase)) * 0.12;
+    }
+    // Reactions sit on top of whatever the behaviour did. Both fade to zero,
+    // because airplane, coffee and boo never write bob or lean themselves.
+    if (s.reactT > 0 && crowdHypeT <= 0) {
+      s.reactT -= dt;
+      const k = Math.max(0, Math.min(1, s.reactT / 0.5));
+      if (s.type === 'boo') s.lean = Math.sin(elapsed * 15 + s.phase) * 0.13 * k;
+      else {
+        s.bob = Math.abs(Math.sin(elapsed * (s.reactBig ? 11 : 9) + s.phase)) * (s.reactBig ? 0.8 : 0.5) * k;
+        s.lean = Math.sin(elapsed * 6.5 + s.phase) * 0.1 * k;
+      }
+    }
+    // Rocked back by a crash nearby, then upright again.
+    if (s.flinchT > 0) {
+      s.flinchT = Math.max(0, s.flinchT - dt);
+      s.tilt = -0.38 * Math.sin(Math.PI * s.flinchT / 1.1);
+    }
+    // only touch the instance buffer when the root pose actually moved
+    if (s.bob !== bob0 || s.lean !== lean0 || s.look !== look0 || s.tilt !== tilt0) writeCrowdMatrices(s);
+  }
+  flushCrowdMatrices();
+  crowdSwellCd -= dt;
+  if (passes >= 2 && crowdSwellCd <= 0) { crowdSwellCd = 0.7; Sound.swell(Math.min(0.06, 0.015 * passes)); }
+}
 
 function animate() {
   requestAnimationFrame(animate);
@@ -23084,7 +23383,9 @@ function animate() {
     if (glowRing) glowRing.material.opacity = 0.5 + Math.sin(elapsed * 4) * 0.25;
     if (xmasLights) updateXmas(elapsed);
     MenuStage.update(dt);
+    WallBoard.frame();
     RayLook.before(mScene, mCam); Post.render(mScene, mCam);
+    Photos.tick();
     return;
   }
   if (!scene) return;
@@ -23150,109 +23451,7 @@ function animate() {
       sh.m.rotation.z = Math.sin(elapsed * 3 + sh.phase) * 0.3;
     }
     if (crowdHypeT > 0) crowdHypeT = Math.max(0, crowdHypeT - dt);
-    const camP = racers[playerIdx].pos;
-    // The crowd watches whoever the camera follows: heads turn as you come
-    // past, a pass at speed gets a cheer (a bigger one mid-drift or on boost),
-    // and boo-ers boo harder.
-    const me = racers[playerIdx];
-    const meFast = active && !me.finished && Math.abs(me.speed) > 14, meHot = me.driftActive || me.boostT > 0;
-    let passes = 0;
-    cullCrowdChunks();
-    for (const s of crowd) {
-      const dxc = s.px - camP.x, dzc = s.pz - camP.z, dc2 = dxc * dxc + dzc * dzc;
-      if (dc2 > 6400) continue; // beyond ~80 units: hidden by fog
-      if (s.chunk && !s.chunk.visible) continue;  // and skip whatever is off-camera
-      const p = s.parts;
-      const bob0 = s.bob, lean0 = s.lean, look0 = s.look, tilt0 = s.tilt;
-      // Follow you within 30 units, then ease back to facing the track. Turning
-      // the whole figure rather than a head keeps them in the instanced batch.
-      let wantLook = 0;
-      if (dc2 < 900) {
-        wantLook = normAngle(Math.atan2(-dxc, -dzc) - s.rotY);
-        wantLook = Math.max(-1.1, Math.min(1.1, wantLook)) * Math.min(1, (900 - dc2) / 300);
-      }
-      s.look += (wantLook - s.look) * Math.min(1, dt * 4);
-      if (Math.abs(s.look - wantLook) < 0.003) s.look = wantLook;  // settle, so it stops rewriting
-      if (dc2 < 81) {
-        if (!s.passed && meFast) { s.passed = true; s.reactT = meHot ? 1.5 : 1.0; s.reactBig = meHot; passes += meHot ? 2 : 1; }
-      } else if (dc2 > 400) s.passed = false;
-      if (crowdHypeT > 0) {
-        // Everyone jumps, whatever they were doing. Ramps down over the last
-        // couple of seconds rather than stopping dead.
-        // Both terms scale to zero with k. Several behaviours (airplane, coffee,
-        // boo) never write bob or lean in their own branch, so anything left
-        // non-zero here would freeze them mid-jump for the rest of the race.
-        const k = Math.min(1, crowdHypeT / 2.0) * crowdHypeAmp;
-        s.bob = Math.abs(Math.sin(elapsed * (s.spd + 5.5) + s.phase)) * 0.88 * k;
-        s.lean = Math.sin(elapsed * 7.5 + s.phase * 1.7) * 0.18 * k;
-      } else if (s.type === 'cheer') {
-        s.bob = Math.abs(Math.sin(elapsed * s.spd + s.phase)) * 0.28;
-      } else if (s.type === 'dance') {   // on the beat, side to side
-        const b = elapsed * 138 / 60 + (s.phase > 4.7 ? 0.5 : 0);
-        s.bob = Math.abs(Math.sin(b * Math.PI)) * 0.22; s.lean = Math.sin(b * Math.PI / 2 + Math.floor(s.phase) * Math.PI) * 0.13;
-      } else if (s.type === 'hat') {
-        s.lean = Math.sin(elapsed * 9 + s.phase) * 0.05 * (windZone ? windZone.strength / 6.5 : 0);
-      } else if (s.type === 'sign') {
-        s.bob = Math.abs(Math.sin(elapsed * 3 + s.phase)) * 0.1;
-        if (p.sign) p.sign.rotation.z = Math.sin(elapsed * 3 + s.phase) * 0.22;
-      } else if (s.type === 'airplane') {
-        s.t += dt * 0.5; if (s.t > 1) s.t = 0;
-        if (p.plane) {
-          const h = p.planeHome;
-          p.plane.position.set(h.x + s.t * 0.3, h.y + Math.sin(s.t * Math.PI) * 1.5 - s.t * 1.1, h.z + s.t * 8);
-          p.plane.rotation.set(-0.2 + s.t * 0.4, 0.3, 0);
-          p.plane.visible = s.t < 0.97;
-        }
-      } else if (s.type === 'selfie') {
-        s.flashT -= dt;
-        if (p.flash) {
-          if (s.flashT < 0.12 && s.flashT > 0) p.flash.material.opacity = 0.9;
-          else p.flash.material.opacity = Math.max(0, p.flash.material.opacity - dt * 4);
-        }
-        if (s.flashT <= 0) s.flashT = 1.6 + Math.random() * 2.4;
-        s.bob = Math.sin(elapsed * 2 + s.phase) * 0.03;
-      } else if (s.type === 'coffee') {
-        s.t -= dt;
-        if (p.cup) {
-          if (s.t < 0.9) {
-            p.cup.position.y = Math.max(0.14, p.cupHome.y - (0.9 - s.t) * 3.2);
-            p.cup.rotation.z += dt * 7;
-            if (p.cup.position.y <= 0.2 && p.splash) p.splash.material.opacity = 0.7;
-          }
-          if (p.splash && s.t < 0.55) p.splash.material.opacity = Math.max(0, p.splash.material.opacity - dt * 0.7);
-        }
-        if (s.t <= 0) {
-          s.t = 3 + Math.random() * 3.5;
-          if (p.cup) { p.cup.position.copy(p.cupHome); p.cup.rotation.z = 0; }
-          if (p.splash) p.splash.material.opacity = 0;
-        }
-      } else if (s.type === 'boo') {
-        s.lean = Math.sin(elapsed * 4 + s.phase) * 0.06;
-      } else {
-        s.bob = Math.abs(Math.sin(elapsed * s.spd + s.phase)) * 0.12;
-      }
-      // Reactions sit on top of whatever the behaviour did. Both fade to zero,
-      // because airplane, coffee and boo never write bob or lean themselves.
-      if (s.reactT > 0 && crowdHypeT <= 0) {
-        s.reactT -= dt;
-        const k = Math.max(0, Math.min(1, s.reactT / 0.5));
-        if (s.type === 'boo') s.lean = Math.sin(elapsed * 15 + s.phase) * 0.13 * k;
-        else {
-          s.bob = Math.abs(Math.sin(elapsed * (s.reactBig ? 11 : 9) + s.phase)) * (s.reactBig ? 0.8 : 0.5) * k;
-          s.lean = Math.sin(elapsed * 6.5 + s.phase) * 0.1 * k;
-        }
-      }
-      // Rocked back by a crash nearby, then upright again.
-      if (s.flinchT > 0) {
-        s.flinchT = Math.max(0, s.flinchT - dt);
-        s.tilt = -0.38 * Math.sin(Math.PI * s.flinchT / 1.1);
-      }
-      // only touch the instance buffer when the root pose actually moved
-      if (s.bob !== bob0 || s.lean !== lean0 || s.look !== look0 || s.tilt !== tilt0) writeCrowdMatrices(s);
-    }
-    flushCrowdMatrices();
-    crowdSwellCd -= dt;
-    if (passes >= 2 && crowdSwellCd <= 0) { crowdSwellCd = 0.7; Sound.swell(Math.min(0.06, 0.015 * passes)); }
+    crowdTick(dt, active);
     for (const c of chevrons) c.material.opacity = 0.78 + Math.sin(elapsed * 6) * 0.2;
     const { order } = updateHUD();
     updateLiveOrder(order, dt);
@@ -23267,7 +23466,8 @@ function animate() {
     }
     updateCamera(dt);
    }
-  }
+  } else if (!running) Curtain.tick(dt);
+  if (running) pauseView(rdt);
   if (mode !== 'race') SpeedLines.update(1, 0, camLook);   // never leave streaks over a menu
   liftOn(racers[playerIdx].pos);
   if (ROOMS && ROOMS.building.mood) ROOMS.building.mood(dt);
@@ -23280,6 +23480,7 @@ function animate() {
   Webcam.draw(rdt);
   liftOff();
   AbilNotes.draw();
+  Photos.tick();
 }
 animate();
 
@@ -23457,6 +23658,12 @@ addEventListener('orientationchange', () => setTimeout(checkOrientation, 120));
 
 // ---------- pause ----------
 function clearInput() { input.up = input.down = input.left = input.right = input.boost = input.ability = input.drift = false; input.axisX = input.axisY = 0; }
+// Where you had got to, since the HUD steps aside while the panel is up.
+function pauseWhere() {
+  const map = (MAPS[selMap] || {}).name || '', me = racers[playerIdx];
+  if (freeDrive || !me) return map;
+  return map + ' \u00b7 Lap ' + Math.min(me.lap + 1, LAPS) + ' of ' + LAPS + ' \u00b7 ' + ORD_TXT(Math.max(1, hudLastRank));
+}
 function pauseGame() {
   if (mode !== 'race' || !running || paused || raceOver) return;
   paused = true; clearInput();
@@ -23464,7 +23671,8 @@ function pauseGame() {
   // The frame loop stops here, so the floor has to be told. Left alone it would
   // hold its last level and hiss quietly underneath the pause menu.
   Sound.rollOff();
-  refreshVibeBtn(); refreshCamBtn();
+  refreshVibeBtn(); refreshCamBtn(); refreshSound();
+  document.getElementById('pauseWhere').textContent = pauseWhere();
   closeAbilityCard();
   document.getElementById('pause').classList.remove('hidden');
 }
@@ -23491,20 +23699,19 @@ document.getElementById('restartBtn').onclick = () => {
     endFreeDrive(); endNetRace(); endSpectate(); showLobby();
   } else startRace();
 };
+document.getElementById('soundBtn').onclick = () => { document.getElementById('muteBtn').click(); Sound.click(); };
 document.getElementById('camBtn').onclick = () => { Sound.click(); Webcam.toggle(); refreshCamBtn(); };
 // The ability card: every character's ability, what it does and when it pays
 // to use it, with your own on top.
 function showAbilityCard() {
   const me = racers.find(r => r.isPlayer), mine = me ? me.charKey : selChar;
   const keys = [mine, ...CHARACTER_MENU.filter(k => k !== mine)].filter(k => ABILITIES[k]);
-  document.getElementById('abilNote').textContent = (isTouch ? 'Tap Ability to use yours.' : 'Press X to use yours.')
-    + ' It recharges ' + ABILITY_CD + ' seconds after each use, and rivals use theirs too: their name pops up above their chair.';
-  document.getElementById('abilList').innerHTML = keys.map(k => {
-    const a = ABILITIES[k], you = k === mine;
-    return '<li' + (you ? ' class="you"' : '') + ' style="--c:' + a.css + '"><div class="ah"><span class="an">' + a.name
-      + '</span><span class="ac">' + CHARACTERS[k].name + ' · ' + a.dur + 's</span>' + (you ? '<span class="yt">You</span>' : '')
-      + '</div><p>' + a.what + '</p><p class="w">' + a.when + '</p></li>';
-  }).join('');
+  const face = k => '<i class="face" data-chr="' + k + '"></i>', a = ABILITIES[mine], use = isTouch && !Pad.recent() ? 'Tap Ability' : 'Press X';
+  document.getElementById('abilMine').innerHTML = !a ? '' : face(mine) + '<div><span class="an" style="--c:' + a.css + '">' + a.name + '</span><span class="ac">Yours, as '
+    + CHARACTERS[mine].name + '</span><p>' + a.what + ' ' + a.when + '</p><p class="w">' + use + '. Lasts ' + a.dur + 's, ready again after ' + ABILITY_CD + 's.</p></div>';
+  document.getElementById('abilList').innerHTML = keys.filter(k => k !== mine).map(k =>
+    '<li>' + face(k) + '<div><span class="an" style="--c:' + ABILITIES[k].css + '">' + ABILITIES[k].name + '</span><span class="ac">' + CHARACTERS[k].name + '</span><p>' + ABILITIES[k].what + '</p></div></li>').join('');
+  Photos.fill(document.getElementById('abilityCard'));
   document.getElementById('abilityCard').classList.remove('hidden');
   document.querySelector('#abilityCard .abilScroll').scrollTop = 0;
 }
@@ -23620,18 +23827,20 @@ const Leaderboard = (() => {
   return {
     getName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } },
     setName(n) { try { localStorage.setItem(NAME_KEY, n); } catch (e) {} },
+    // Who you last raced as here, if this browser has seen you race.
+    lastChr() { const l = Object.values(readLocal()).filter(e => e.chr && e.name === cleanName(this.getName())).sort((a, b) => b.ts - a.ts)[0]; return l ? l.chr : null; },
     mergeLocal(e) {
       const all = readLocal(), k = e.map + '|' + e.name, cur = all[k];
       // A run abandoned before the first lap has no time, so 0 means "no lap set"
       // and must never win a Math.min against a real one.
       const bestOf = (a, b) => (!a ? b : (!b ? a : Math.min(a, b)));
       all[k] = cur ? {
-        ...cur, chair: e.chair, ts: e.ts,
+        ...cur, chair: e.chair, chr: e.chr, ts: e.ts,
         bestLap: bestOf(cur.bestLap, e.bestLap),
         dist: (cur.dist || 0) + e.dist,
         hr: (cur.hr || 0) + (e.hr || 0),
         races: (cur.races || 0) + 1
-      } : { name: e.name, map: e.map, chair: e.chair, bestLap: e.bestLap, dist: e.dist, hr: e.hr || 0, races: 1, ts: e.ts };
+      } : { name: e.name, map: e.map, chair: e.chair, chr: e.chr, bestLap: e.bestLap, dist: e.dist, hr: e.hr || 0, races: 1, ts: e.ts };
       writeLocal(all);
     },
     submit(entry, useBeacon) {
@@ -23734,9 +23943,9 @@ function openTrackSheet() {
     new MutationObserver(f).observe(el, { childList: true, subtree: true });
     f();
   };
-  ['boardList', 'abilList', 'about'].forEach(id => {
+  ['abilList', 'about'].forEach(id => {
     const el = document.getElementById(id);
-    watch(id === 'boardList' ? el : el && el.closest('.abilScroll') || (el && el.querySelector('.aboutScroll')));
+    watch(el && el.closest('.abilScroll') || (el && el.querySelector('.aboutScroll')));
   });
 })();
 // Covers both sheets: the leaderboard's and the lobby's.
@@ -23794,7 +24003,8 @@ document.getElementById('trackSheet').addEventListener('click', e => {
   }, { passive: true });
 })();
 async function renderBoard() {
-  const list = document.getElementById('boardList'), note = document.getElementById('boardNote');
+  const list = document.getElementById('boardList'), note = document.getElementById('boardNote'), topEl = document.getElementById('boardTop');
+  topEl.innerHTML = ''; list.scrollTop = 0;
   list.innerHTML = '<li class="boardEmpty">Loading...</li>';
   delete note.dataset.rank;
   const ticket = renderBoard.ticket = (renderBoard.ticket || 0) + 1;
@@ -23802,27 +24012,19 @@ async function renderBoard() {
   // Stepping through tracks fires several fetches; only the last one may draw.
   if (ticket !== renderBoard.ticket) return;
   const me = cleanName(Leaderboard.getName());
-  const head = document.getElementById('boardHead');
   list.innerHTML = '';
   if (!rows.length) {
-    head.classList.add('hidden');
     list.innerHTML = '<li class="boardEmpty">' +
       (boardBy === 'hr' ? 'A spotless record. For now.' : 'No times yet. Be the first.') + '</li>';
   } else {
-    head.classList.remove('hidden');
-    // The empty span keeps the header aligned with the delta column that rows
-    // below the break carry.
-    head.innerHTML = '<span class="rk">#</span><span class="who"><span class="nm">Player</span>' +
-      '<span class="ch">' + (boardBy === 'lap' ? 'Chair' : 'Races') + '</span></span>' +
-      '<span class="dl"></span>' +
-      '<span class="tm">' + (boardBy === 'dist' ? 'Distance' : boardBy === 'hr' ? 'Complaints' : 'Best lap') + '</span>';
     // How many rows count as "the top of the board". Twenty normally, but
     // overridable from the address bar, because the part of this screen that
     // matters most is invisible until more than twenty people have played — and
     // that is exactly when you cannot test it. Visit with ?board=2 and the third
     // player down is already looking at the view a hundredth player would see.
     const top20 = rows.slice(0, boardCut());
-    top20.forEach((e, i) => list.appendChild(boardRow(e, i + 1, me)));
+    top20.forEach((e, i) => (i < 3 ? topEl : list).appendChild(i < 3 ? boardCard(e, i + 1, me) : boardRow(e, i + 1, me)));
+    Photos.fill(topEl);
 
     // Everything below is for the person who is not in that list. Twenty
     // strangers and no idea whether you are twenty-first or five hundredth is
@@ -23894,6 +24096,18 @@ async function renderBoard() {
 function boardCut() {
   const v = parseInt(new URLSearchParams(location.search).get('board'), 10);
   return Number.isFinite(v) ? Math.max(1, Math.min(20, v)) : 20;
+}
+
+// The top three get their picture. The board only knows a run's chair, so the character is
+// there when this browser knows it (your own runs, today's Employee of the Month) or the
+// server sends it as `chr`. Everybody else is shown by the chair they raced.
+function boardCard(e, rank, me) {
+  const li = boardRow(e, rank, me), f = document.createElement('i');
+  const chr = CHARACTERS[e.chr] ? e.chr : e.name === me ? Leaderboard.lastChr() : eotmNow && eotmNow.name === e.name ? eotmNow.chr : null;
+  f.className = 'face';
+  if (CHARACTERS[chr]) f.dataset.chr = chr; else if (CHAIRS[e.chair]) f.dataset.chair = e.chair;
+  li.prepend(f);
+  return li;
 }
 
 // One row builder for both halves of the board, so a row in the window looks
@@ -24219,10 +24433,13 @@ document.addEventListener('visibilitychange', () => Sound.pageVisible(!document.
 addEventListener('pageshow', () => Sound.pageVisible(!document.hidden));
 const ICON_SOUND_ON = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z" fill="currentColor"/><path d="M16.5 8.5 a5 5 0 0 1 0 7" stroke-linecap="round"/><path d="M19 6 a9 9 0 0 1 0 12" stroke-linecap="round"/></svg>';
 const ICON_SOUND_OFF = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z" fill="currentColor"/><path d="M17 9 L22 14 M22 9 L17 14" stroke-linecap="round"/></svg>';
+let soundOn = true;
+function refreshSound() { document.getElementById('soundBtn').setAttribute('aria-checked', soundOn); }
 document.getElementById('muteBtn').onclick = () => {
   Sound.unlock();
   const muted = Sound.toggleMute();
   document.getElementById('muteBtn').innerHTML = muted ? ICON_SOUND_OFF : ICON_SOUND_ON;
+  soundOn = !muted; refreshSound();
 };
 
 // logo image (embedded) for the title
