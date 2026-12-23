@@ -356,13 +356,6 @@
   #boostwrap .blabel { font-size:11px; letter-spacing:1.5px; color:var(--text-2); text-shadow:0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.55); margin-bottom:3px; }
   #boostbar { height:9px; background:rgba(var(--ink-2-rgb),.6); border:2px solid rgba(var(--clay-rgb),.7); border-radius:var(--r-m); overflow:hidden; }
   #boostfill { height:100%; width:100%; background:linear-gradient(90deg,var(--clay-deep),var(--honey)); transition:width .1s linear; }
-  #countdown { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; font-size:120px; font-style:italic; color:var(--honey); text-shadow:6px 6px 0 rgba(0,0,0,.45); z-index:8; pointer-events:none; }
-  /* The display face has no real italic, so the browser synthesises one by
-     skewing it. A skewed glyph leans past its own advance width, and the shadow
-     reaches 6px further right again - both were getting shaved off the right
-     edge once the scale animation put the element on its own layer. The padding
-     gives them room inside the box being animated. */
-  #countdown span { display:inline-block; padding:0 .18em .04em 0; will-change:transform; }
   #results .standings { list-style:none; font-size:17px; margin-top:10px; }
   /* Same row as the leaderboard: one list style for every list of racers. */
   #results .standings li { padding:8px 18px 8px 14px; border-radius:var(--r-m); margin:6px 0; background:rgba(var(--ink-2-rgb),.72); border-left:4px solid rgba(var(--clay-rgb),.4); min-width:min(420px,80vw); max-width:min(600px,92vw); }
@@ -621,7 +614,6 @@
     #menuInfo.hasTip #menuDesc { display:none; }
     #menuAbilityTip { font-size:12px; max-width:40ch; }
     #menuHint { display:none; }
-    #countdown { font-size:clamp(64px,20vw,110px); }
     /* Leaderboard: the row becomes a stack so long names stop truncating. */
     .boardTab { font-size:12px; padding:8px 13px; min-height:40px; }
     #board .boardRow { flex-direction:column; align-items:center; gap:4px; }
@@ -1137,8 +1129,6 @@
   /* ---- polish pass ---- */
   .screen:not(.hidden) { animation:screenIn .35s ease; }
   @keyframes screenIn { from { opacity:0; } to { opacity:1; } }
-  #countdown.pop span { animation:cdPop .45s cubic-bezier(.2,.9,.3,1.4); }
-  @keyframes cdPop { 0% { transform:scale(1.7); opacity:.2; } 100% { transform:scale(1); opacity:1; } }
   .mArrow { transition:transform .12s, background .15s; }
   .mArrow:hover { transform:scale(1.06); background:var(--clay-hi); }
   .mArrow:active { transform:scale(0.96); }
@@ -1304,7 +1294,7 @@
   .nameInput:focus-visible, .codeInput:focus-visible { outline-offset:0; }
   ::selection { background:var(--clay); color:var(--paper-ink); }
   /* Numbers that tick (timers, speed, ranks) keep their width as they change. */
-  #lapNum, #posNum, .lapTime, .resultTimes, .boardList .rk, .boardList .tm, .loRow .lg, #countdown { font-variant-numeric:tabular-nums; }
+  #lapNum, #posNum, .lapTime, .resultTimes, .boardList .rk, .boardList .tm, .loRow .lg { font-variant-numeric:tabular-nums; }
   /* The result screen used to open on an emoji medal. The tape title already
      says the place, so the medal said it twice in a different voice. */
   #resultMedal { display:none; }
@@ -1481,7 +1471,6 @@ const Loader = (() => {
 <div id="finalLap">Final Lap!</div>
 <div id="abilityFlash"></div>
 <div id="abilNotes" aria-live="polite"></div>
-<div id="countdown" class="hidden"><span></span></div>
 <div id="controlsHint">
   <div class="k"><div class="keys"><div class="key">◀</div><div class="key">▶</div></div>Steer</div>
   <div class="k"><div class="keys"><div class="key">▲</div></div>Go</div>
@@ -2408,6 +2397,8 @@ const Sound = (() => {
     nav() { if (ready) try { click.triggerAttackRelease('C6', '16n'); } catch (e) {} },
     select() { if (ready) try { blip.triggerAttackRelease('E5', '16n'); blip.triggerAttackRelease('B5', '16n', '+0.08'); } catch (e) {} },
     back() { if (ready) try { blip.triggerAttackRelease('B4', '16n'); blip.triggerAttackRelease('E4', '16n', '+0.08'); } catch (e) {} },
+    // one card of the start clock falling onto the next
+    flap() { if (ready) try { click.triggerAttackRelease('E5', '64n'); noise.triggerAttackRelease('64n', '+0.01'); } catch (e) {} },
     click() { if (ready) try { click.triggerAttackRelease('A5', '32n'); } catch (e) {} },
     beep() { if (ready) try { blip.triggerAttackRelease('A4', '8n'); } catch (e) {} },
     go() { if (ready) try { blip.triggerAttackRelease('A5', '4n'); lead.triggerAttackRelease('E5', '8n', '+0.02'); } catch (e) {} },
@@ -9624,7 +9615,7 @@ let spectateIdx = 0;
 let netFlow = false;
 let particles = [], chevrons = [], elapsed = 0, frame = 0;
 let crowd = [], crossers = [], papers = [], startSheets = [];
-let finalLapShown = false, hintShown = false, lastCountShown = -1, lastResumeShown = -1;
+let finalLapShown = false, hintShown = false, lastCountShown = -1;
 let hudPrevReady = false, hudLastLap = -1, hudLastRank = 0, fanfareCd = 0;
 const input = { up:false, down:false, left:false, right:false, boost:false, ability:false, drift:false,
                 axisX:0, axisY:0 };
@@ -18808,6 +18799,7 @@ function warmUpScene() {
     renderer.shadowMap.autoUpdate = true;   // the shadow pass has shaders of its own
     RayLook.before(scene, camera);
     Post.render(scene, camera);
+    StartClock.warm();
   } catch (e) { /* a warm-up that fails only costs the stutters it would have saved */ }
   finally {
     renderer.shadowMap.autoUpdate = au; renderer.shadowMap.needsUpdate = nu;
@@ -18865,7 +18857,7 @@ function buildRaceNow() {
   raceBanked = false;
   mode = 'race';
   lastCountShown = -1;
-  lastResumeShown = -1;
+ 
   hudPrevReady = false; hudLastLap = -1; hudLastRank = 0; fanfareCd = 0;
   document.getElementById('speedFx').classList.remove('on');
   document.getElementById('abilityFlash').classList.remove('show');
@@ -19821,6 +19813,9 @@ const PODIUM_POSE = {
   founder:    t => pose(null, null, -0.25, 3.0 + Math.sin(t * 2.5) * 0.06, null, -0.1, { hx: -0.35, hy: 0.1, lean: -0.12, face: 'win' })  // number one
 };
 
+// Waiting for GO.
+const READY_POSE = { hx: -0.3, hy: 0, hz: 0, lean: 0.34, ty: 0, face: 'grit' };
+
 // Short reactions: 'pump' (got past someone), 'glare' (bumped), 'slump'
 // (after a crash). delay holds one back, so a slump comes once the crash has
 // thrown them, not on the same frame.
@@ -20132,8 +20127,10 @@ function riderPersonality(r, dt, T, spd) {
   if (r.act !== undefined) P = r.act;      // waiting in the break room (see Lounge)
   else if (r.finished && r.place === 1 && PODIUM_POSE[r.charKey]) P = PODIUM_POSE[r.charKey](T);
   else if (r.charKey && !r.finished && spd < 0.4 && countdownT > 0 && running) {
-    const F = FIDGETS[r.charKey];
-    if (F) {
+    const F = FIDGETS[r.charKey], set = countdownT - 1.75 + (r.gridSlot || 0) % 5 * 0.09;
+    // On "1" whatever they were doing is put away: down over the knees, eyes on the line.
+    if (set < 0) P = READY_POSE;
+    else if (F) {
       if (!ud.props) fidgetProps(r.mesh, r.charKey, true);
       const tt = T + (r.gridSlot || 0) * 1.3, t = ((tt % F.per) + F.per) % F.per;
       P = F.f(t, true);
@@ -22584,6 +22581,13 @@ const SpeedLines = (() => {
     }
   };
 })();
+// 1 at the head of the grid while the clock shows 3, easing to 0 a moment before
+// GO, so the view is settled and steering reads normally by then.
+function gridShot() {
+  if (REDUCED_MOTION || freeDrive || netSpectate || raceOver || countdownT <= 1.1) return 0;
+  const t = Math.min(1, (countdownT - 1.1) / 2.4);
+  return t * t * (3 - 2 * t);
+}
 let povMode = false;   // F toggles the seated view
 let camSeat = false;   // whether the camera is in the seat right now
 let camHill = 0;       // the slope under the camera, smoothed
@@ -22657,6 +22661,16 @@ function updateCamera(dt) {
     lookTarget = p.pos.clone().addScaledVector(fwd, 6).add(new THREE.Vector3(0, 2.35, 0));
     targetFov = 72 + speedK * 15 + (boosting ? 9 : 0);
     lerpPos = 6.5; lerpLook = 8;
+    // Before the start: from in front of the grid, round to behind the chair.
+    const g = gridShot();
+    if (g > 0) {
+      const side = Math.sin(p.dir) * (waypoints[0].z - p.pos.z) - Math.cos(p.dir) * (waypoints[0].x - p.pos.x) > 0 ? 1 : -1;   // over the lane, never past its edge
+      const a = p.dir + side * g * 2.15, d = dist + g * 1.5 - 2.7 * Math.exp(-Math.pow((g - 0.73) / 0.22, 2));   // tucked in while it passes between you and the next chair
+      target.set(p.pos.x - Math.sin(a) * d, p.pos.y + height - g * 1.5, p.pos.z - Math.cos(a) * d);
+      lookTarget.lerp(new THREE.Vector3(p.pos.x, p.pos.y + 3.1, p.pos.z), Math.min(1, g * 1.6));
+      targetFov -= g * 16;
+      camera.fov = targetFov; camInit = false;
+    }
   }
 
   // On a ramp the camera leans with the ground: up behind you going down, low coming up.
@@ -22739,16 +22753,117 @@ function setPov(on) {
 }
 
 // ---------- main loop ----------
-const cdEl = document.getElementById('countdown');
-const cdTxt = cdEl.querySelector('span');
-// One place that shows a countdown glyph, so the resume countdown behaves
-// exactly like the starting one instead of quietly skipping the animation.
-function showCount(txt, pop) {
-  cdEl.classList.remove('hidden');
-  if (cdTxt.textContent !== String(txt)) cdTxt.textContent = txt;
-  if (pop) { cdEl.classList.remove('pop'); void cdEl.offsetWidth; cdEl.classList.add('pop'); }
+// The start clock: an office flip clock let down on two cords. Its cards fall 3, 2, 1, GO!
+// and it is pulled up out of the way. It has a small scene of its own, drawn over the
+// finished picture, so it reads the same on every track and no wall, lamp or ramp can
+// get in front of it. The same clock counts you back in after a pause.
+// Everything it does follows from t, the seconds left to GO (below 0 after it).
+const StartClock = (() => {
+  const W = 2.5, H = 1.6, FLIP = 0.2, STAY = 0.8, LIFT = 0.4;   // a card, a card's fall, how long GO! stays, the way up
+  const CARDS = ['3', '2', '1', 'GO!'];
+  let sc = null, cam, rig, up, lo, front, back, faces, on = false, t = 0, age = 0;
+
+  // One card face. Numbers are paper on soot; GO! turns the clock honey.
+  function face(txt) {
+    const [c, g] = _canvas(640, 410), go = txt === 'GO!';
+    const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
+    const draw = () => {
+      g.fillStyle = hexCss(PAL[go ? 'honey' : 'soot']); g.fillRect(0, 0, 640, 410);
+      g.fillStyle = hexCss(PAL[go ? 'soot' : 'paper']); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.font = `900 ${go ? 262 : 390}px Archivo, Arial, sans-serif`;
+      const m = g.measureText(txt), a = m.actualBoundingBoxAscent, d = m.actualBoundingBoxDescent;
+      const k = Math.min(1, 560 / m.width);
+      g.save(); g.translate(320, 205 + (a - d) / 2 * k); g.scale(k, k); g.fillText(txt, 0, 0); g.restore();
+      tex.needsUpdate = true;
+    };
+    draw();
+    if (document.fonts && document.fonts.load) document.fonts.load('900 64px Archivo').then(draw).catch(() => {});
+    return new THREE.MeshPhongMaterial({ map: tex, specular: 0x222222, shininess: 30 });
+  }
+  // Half a card, its straight edge on the hinge.
+  function half(top) {
+    const r = 0.14, w = W / 2, h = H / 2, s = new THREE.Shape(), gap = 0.012;
+    s.moveTo(-w, gap); s.lineTo(w, gap); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h); s.lineTo(r - w, h); s.quadraticCurveTo(-w, h, -w, h - r); s.closePath();
+    const g = new THREE.ShapeGeometry(s, 6); if (!top) g.rotateZ(Math.PI);
+    const P = g.attributes.position, U = g.attributes.uv;
+    for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / W + 0.5, P.getY(i) / H + 0.5);
+    return g;
+  }
+  function build() {
+    sc = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 1, 1, 30); cam.position.z = 10;
+    sc.add(new THREE.HemisphereLight(0xfff6ea, 0x8a7a70, 0.72));
+    const key = new THREE.DirectionalLight(0xfff0dc, 0.5); key.position.set(-3, 6, 7); sc.add(key);
+    rig = new THREE.Group(); sc.add(rig);
+    const K = new KitHardware(0), flat = (z, x = 0, y = 0) => hAt(x, y, z, Math.PI / 2), hw = W / 2 + 0.2, hh = H / 2 + 0.2;
+    K.slab(hw * 2, hh * 2, 0.5, 0.34, flat(-0.3), PAL.terracotta, 0.4, { b: 0.1, cs: 8 });           // the case
+    K.slab(W + 0.16, H + 0.16, 0.06, 0.2, flat(-0.07), PAL.soot, 0.1, { cs: 6 });                    // the well the cards sit in
+    K.tube([[-hw, -hh, 0], [hw, -hh, 0], [hw, hh, 0], [-hw, hh, 0]], 0.13, PAL.terracotta, 0.4, { closed: true, fil: 0.34, sides: 16 });   // its lip
+    for (const x of [-1, 1]) {
+      K.disc(0.13, 0.05, 0.03, hAt(x * (W / 2 + 0.05), 0, 0.03, 0, 0, Math.PI / 2), PAL.steel, 1, 18);   // the hinge
+      K.lathe([[0, 0], [0.13, 0], [0.13, 0.08], [0.07, 0.13], [0.05, 0.22], [0, 0.22]], hAt(x * 0.85, hh + 0.02, -0.28), PAL.steel, 1, 18);
+      K.tube([[x * 0.85, hh + 0.2, -0.28], [x * 0.85, hh + 7, -0.28]], 0.035, PAL.graphite, 0.2, { sides: 8 });
+    }
+    rig.add(new THREE.Mesh(K.build(), new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x3a3a3a, shininess: 45 })));
+    faces = CARDS.map(face);
+    const T = half(true), B = half(false);
+    up = new THREE.Mesh(T, faces[0]); lo = new THREE.Mesh(B, faces[0]);
+    front = new THREE.Mesh(T, faces[0]); back = new THREE.Mesh(B, faces[0]); back.rotation.x = Math.PI;
+    const fall = new THREE.Group(); fall.add(front, back); fall.position.z = 0.012; front.position.z = 0.004; back.position.z = -0.004;
+    rig.add(up, lo, fall); rig.fall = fall;
+  }
+  const card = t => t > 2 ? 0 : t > 1 ? 1 : t > 0 ? 2 : 3;
+  function place() {
+    // A card starts to fall just before its second is up, and lands on the beat.
+    const next = card(t - FLIP), now = card(t), from = next !== now ? now : -1;
+    let q = from < 0 ? 0 : 1 - (t - (2 - from)) / FLIP;
+    if (REDUCED_MOTION) q = 0;
+    up.material = faces[from < 0 || REDUCED_MOTION ? now : next]; lo.material = front.material = faces[now]; back.material = faces[next];
+    rig.fall.visible = q > 0; rig.fall.rotation.x = q * q * Math.PI;
+    // Let down on its cords, it bounces once; each card that lands makes it nod.
+    const calm = REDUCED_MOTION, drop = calm ? 0 : Math.exp(-6.5 * age) * Math.cos(9 * age);
+    const since = t > 2 ? 9 : t > 0 ? Math.ceil(t) - t : -t, hit = calm ? 0 : Math.exp(-6 * since) * Math.sin(since * 17) * (t > 0 ? 1 : 1.8);
+    const out = Math.max(0, -t - STAY) / LIFT, rise = calm ? (out > 0 ? 1 : 0) : out * out * (1.6 * out - 0.6);   // a small dip first
+    const s = 0.72;
+    rig.scale.setScalar(s * (1 + (t <= 0 && !calm ? 0.12 * Math.exp(6 * t) : 0)));
+    rig.position.set(0, 1.42 + (drop + rise) * 3 - hit * 0.05, 0);
+    rig.rotation.set(0.07 + hit * 0.13, calm ? 0 : Math.sin(age * 1.3) * 0.05, calm ? 0 : Math.exp(-1.6 * age) * Math.sin(age * 5) * 0.05);
+  }
+  function paint() {
+    if (cam.aspect !== innerWidth / innerHeight) { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+    const tone = renderer.toneMapping, clear = renderer.autoClear, au = renderer.shadowMap.autoUpdate;
+    renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
+    renderer.clearDepth(); renderer.render(sc, cam);
+    renderer.toneMapping = tone; renderer.autoClear = clear; renderer.shadowMap.autoUpdate = au;
+  }
+  return {
+    show(left) { if (!on) { on = true; age = 0; } t = left; },
+    hide() { on = false; },
+    // After GO nobody has to call show: the clock leaves by itself.
+    draw(dt) {
+      if (!on || mode !== 'race') return;
+      if (!sc) build();
+      if (running && !paused) { age += dt; if (t <= 0) t -= dt; }
+      if (t < -STAY - LIFT) { on = false; return; }
+      place(); paint();
+    },
+    // Built and drawn once behind the loading screen, so the first "3" is on time.
+    warm() { if (!sc) build(); on = false; t = 3; age = 9; place(); rig.fall.visible = true; paint(); }
+  };
+})();
+// The beep for each number and the call for GO. True on the frame GO lands.
+function countSound(left) {
+  const shown = Math.max(0, Math.ceil(left));
+  if (shown === lastCountShown) return false;
+  if (lastCountShown >= 0) Sound.flap();
+  lastCountShown = shown;
+  if (shown > 0) { Sound.beep(); Haptics.tick(); return false; }
+  Sound.go(); Haptics.go(); return true;
 }
-function hideCount() { cdEl.classList.add('hidden'); cdEl.classList.remove('pop'); }
+// GO: casters kick up dust along the grid and the people watching jump.
+function offTheLine() {
+  crowdHypeT = 1.8; crowdHypeAmp = 0.6;
+  for (const r of racers) for (let k = 0; k < 4; k++) spawnDust(r.pos.x - Math.sin(r.dir) * 1.1, r.pos.z - Math.cos(r.dir) * 1.1, false, 0, 1.2);
+}
 // ---------- gamepad + vibration ----------
 // Pads are polled once a frame from animate(). Nothing here owns `input`: held
 // buttons are written on press and release edges only, and the stick and
@@ -23070,11 +23185,9 @@ function animate() {
 
   if (running && !paused) {
    if (resumeT > 0) {
-    resumeT -= dt;
-    const rShown = resumeT > 0.5 ? Math.ceil(resumeT - 0.5) : 0;
-    showCount(rShown > 0 ? rShown : 'GO!', rShown !== lastResumeShown);
-    lastResumeShown = rShown;
-    if (resumeT <= 0) hideCount();
+    // GO is GO here as well: the race moves again on the frame it lands.
+    resumeT = Math.max(0, resumeT - dt);
+    StartClock.show(resumeT); countSound(resumeT);
    } else {
     let controlsOn = true;
     if (netHold) {
@@ -23084,16 +23197,10 @@ function animate() {
     } else if (countdownT > 0) {
       countdownT -= dt;
       controlsOn = countdownT <= 0.6;
-      const shown = countdownT > 0.6 ? Math.ceil(countdownT - 0.6) : 0;
-      showCount(shown > 0 ? shown : 'GO!', shown !== lastCountShown);
-      if (shown !== lastCountShown) { lastCountShown = shown; if (shown > 0) { Sound.beep(); Haptics.tick(); } else { Sound.go(); Haptics.go(); } }
+      StartClock.show(countdownT - 0.6);
+      if (countSound(countdownT - 0.6)) offTheLine();
       if (countdownT <= 0.6 && !hintShown) { hintShown = true; document.getElementById('controlsHint').classList.remove('show'); }
-      if (countdownT <= 0) hideCount();
-    } else if (countdownT > -1) {
-      countdownT -= dt;
-      if (countdownT <= -1) hideCount();
-      else showCount('GO!', false);
-    }
+    } else if (countdownT > -1) countdownT -= dt;
     const active = countdownT <= 0.6;
     // The one structural change multiplayer forces. A remote chair's position is
     // a fact that arrived over the wire, not something to work out from inputs,
@@ -23263,6 +23370,7 @@ function animate() {
   if (skyDome) skyDome.position.copy(camera.position);   // sky travels with you
   RayLook.before(scene, camera);
   Post.render(scene, camera);
+  StartClock.draw(rdt);
   Webcam.draw(rdt);
   liftOff();
   AbilNotes.draw();
@@ -23459,8 +23567,10 @@ function resumeGame() {
   paused = false;
   clearInput();
   Sound.duck(false);
-  resumeT = 3.3;
-  lastResumeShown = -1;   // so the first tick pops rather than being skipped
+  lastCountShown = -1;
+  // Paused before the start: count the start again, not a second countdown on top of it.
+  if (countdownT > 0.6 && !netSession()) countdownT = 3.6;
+  else resumeT = 3;
   document.getElementById('pause').classList.add('hidden');
 }
 document.getElementById('pauseBtn').onclick = () => { Sound.click(); pauseGame(); };
@@ -23521,7 +23631,7 @@ function showTitle() {
   document.getElementById('rotate').classList.remove('show');
   document.getElementById('controlsHint').classList.remove('show');
   document.getElementById('finalLap').classList.remove('show');
-  document.getElementById('countdown').classList.add('hidden');
+  StartClock.hide();
   Loader.hide();
   startPending = false;   // cancels a build queued a frame or two ago
   menuUI.classList.add('hidden');
@@ -25195,7 +25305,7 @@ function buildFreeDriveNow() {
   finalLapShown = true;                 // there is no final lap to announce
   elapsed = 0; raceT = 0;
   raceBanked = true;                    // belt and braces; bankRun also refuses
-  mode = 'race'; lastCountShown = -1; lastResumeShown = -1;
+  mode = 'race'; lastCountShown = -1;
   hudPrevReady = false; hudLastLap = -1; hudLastRank = 0; fanfareCd = 0;
   glitchCd = 0; hitFxT = 0; AbilNotes.clear();
   camInit = false;
@@ -25323,7 +25433,7 @@ function buildNetRaceNow(race) {
   paused = false; resumeT = 0; finalLapShown = false;
   elapsed = 0; raceT = 0;
   raceBanked = true;              // a race against people is not a solo board run
-  mode = 'race'; lastCountShown = -1; lastResumeShown = -1;
+  mode = 'race'; lastCountShown = -1;
   hudPrevReady = false; hudLastLap = -1; hudLastRank = 0; fanfareCd = 0;
   glitchCd = 0; hitFxT = 0; AbilNotes.clear();
   camInit = false;
@@ -25494,7 +25604,7 @@ function buildSpectateNow(race) {
   raceOver = false; finishFxT = 0; crowdHypeT = 0;
   paused = false; resumeT = 0; finalLapShown = true;
   elapsed = 0; raceT = 0; raceBanked = true;
-  mode = 'race'; lastCountShown = -1; lastResumeShown = -1;
+  mode = 'race'; lastCountShown = -1;
   hudPrevReady = false; hudLastLap = -1; hudLastRank = 0; fanfareCd = 0;
   glitchCd = 0; hitFxT = 0; AbilNotes.clear();
   camInit = false;
