@@ -25641,6 +25641,7 @@ const Net = (() => {
   const outOfRace = new Set();    // here, but no longer in the running race
   const finished = new Map();     // over the line in the running race: id -> its finish
   const nowKnownAs = new Map();   // id on the server's grid -> their id today
+  const lostAt = new Map();       // who dropped out of the race without a word, and when
   const heardAt = new Map();      // when each person last sent a frame
   let raceSeenAt = 0;             // when we learnt of the running race
   let gridId = '';                // our own id on that grid
@@ -25651,9 +25652,13 @@ const Net = (() => {
   function newRace(race) {
     liveRace = race;
     raceSeenAt = performance.now();
-    outOfRace.clear(); finished.clear(); nowKnownAs.clear();
+    outOfRace.clear(); finished.clear(); nowKnownAs.clear(); lostAt.clear();
     gridId = ''; myEnd = null;
   }
+  // A connection that drops is usually back within seconds. The results hold on
+  // that long for somebody who vanished; anyone leaving on purpose says so.
+  const BACK_SOON = 15000;
+  const backSoon = id => lostAt.has(id) && performance.now() - lostAt.get(id) < BACK_SOON;
   // Is this person still driving in the running race?
   function racing(id) {
     if (finished.has(id) || outOfRace.has(id)) return false;
@@ -25700,7 +25705,7 @@ const Net = (() => {
       if (i < 0) return;
       handOver(() => {
         const old = nowKnownAs.get(f[3]) || f[3];
-        nowKnownAs.set(f[3], id);
+        nowKnownAs.set(f[3], id); lostAt.delete(old);
         if (finished.has(old)) finished.set(id, Object.assign({}, finished.get(old), { id }));
         if (!netRace && !netSpectate) return;
         if (netGrid.length) netGrid[i] = id;
@@ -25832,6 +25837,10 @@ const Net = (() => {
     } else if (d.t === 'leave') {
       const wasHost = isHost();
       // If they drove the AI rivals and we are next, we carry on driving them.
+      if (netRace && netGrid.includes(d.id) && !outOfRace.has(d.id) && !finished.has(d.id)) {
+        lostAt.set(d.id, performance.now());
+        setTimeout(() => { if (netRace) checkNetRaceOver(); }, BACK_SOON + 100);
+      }
       handOver(() => { peers.delete(d.id); hostId = d.host || hostId; });
       netPace.delete(d.id); heardAt.delete(d.id);
       if (!wasHost && isHost()) sendMap();
@@ -25999,6 +26008,7 @@ const Net = (() => {
   addEventListener('pageshow', e => { if (e.persisted) wake(); });
 
   function leave() {
+    if (gridId && !myEnd) quitRace();
     wantOpen = false; gaveUp = false; everIn = false; retries = 0;
     KeepAwake.off();
     outOfRace.clear(); finished.clear(); nowKnownAs.clear(); heardAt.clear(); netPace.clear();
@@ -26109,7 +26119,7 @@ const Net = (() => {
     },
     on: (k, f) => listeners[k].push(f),
     get code() { return code; },
-    isOut: id => outOfRace.has(id),
+    isOut: id => outOfRace.has(id), backSoon,
     racing,
     finishOf: id => finished.get(id) || null,
     get stalled() { return gaveUp && !open && !!code; },
@@ -26294,7 +26304,7 @@ function waitingFor() {
   const out = stillOut(), left = Math.ceil((netResultAt - performance.now()) / 1000);
   if (!out.length) return 'results coming up';
   const p = out.length === 1 && Net.peers.find(q => q.id === out[0]);
-  return 'waiting for ' + (p ? p.name : out.length + ' more') + (netResultAt && left <= 30 ? ' \u00b7 ' + Math.max(0, left) + 's' : '');
+  return 'waiting for ' + (p ? p.name : out.length === 1 ? 'one more' : out.length + ' more') + (netResultAt && left <= 30 ? ' \u00b7 ' + Math.max(0, left) + 's' : '');
 }
 function updateNetChip() {
   if (!freeDrive && !netRace && !netSpectate) return;
@@ -26572,7 +26582,7 @@ let netResultTimer = 0, netResultAt = 0;
 // instead would mean a spectator who arrived mid-race kept the rest waiting for
 // a finish that was never coming.
 function stillOut() {
-  const here = id => id === Net.myId || Net.peers.some(p => p.id === id);
+  const here = id => id === Net.myId || Net.backSoon(id) || Net.peers.some(p => p.id === id);
   return netGrid.filter(id => here(id) && !Net.isOut(id) && !netFinish.some(x => x.id === id));
 }
 
