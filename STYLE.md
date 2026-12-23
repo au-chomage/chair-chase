@@ -377,7 +377,9 @@ All three menu steps happen in the same cubicle, one option at a time. `MenuStag
 `index.html` runs it.
 
 - **The desk monitor belongs to the Employee of the Month** and the desk's left end belongs
-  to the season (the Christmas tree and tinsel today). Never use either for anything else. No jokes
+  to the season (the Christmas tree and tinsel today). Never use either for anything else.
+  Its photo is rendered from the character model (`eotmPhoto`), never drawn by hand, and the
+  monitor's post always reaches the desk, however high the screen sits. No jokes
   pinned up about the pick: the room is funny through what people and chairs do.
 - **Scrolling is never made to wait.** An entrance takes about a second, a new press cuts it
   short, and the name and stats change at once. Reduced motion skips entrances.
