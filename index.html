@@ -180,84 +180,80 @@
 
   /* ---- HUD ---- */
   #hud { position:fixed; inset:0; pointer-events:none; z-index:5; color:var(--white); }
-  .banner { background:rgba(var(--ink-2-rgb),.72); border-radius:var(--r-m); }
   /* Two anchored clusters instead of six independently placed elements, so
      everything shares one margin and the bottom row shares one baseline. */
   /* Named for what it holds rather than where it sits, since it has moved once. */
   #hudStatus { position:absolute; top:clamp(18px,3.2vh,36px); right:clamp(20px,2.8vw,48px); display:flex; flex-direction:column; align-items:flex-end; gap:9px; }
-  /* POS and LAP. On desktop they sit in the bottom right corner, the racing
-     game spot, so the team call gets the top right corner to itself. A phone
-     keeps them top right in one row (touch rules below). */
+  /* The HUD is seen at speed, out of the corner of the eye. Three rules keep it
+     quiet: every piece is the same flat smoked panel (no toy edge, that is for
+     things you press in menus), nothing loops or glows, and only something you can
+     use right now is a solid block of colour. */
+  #hud { --slab:rgba(var(--ink-2-rgb),.7); }
+  #statusRow, #liveOrder, #hudBottom > #minimap, .meter { background:var(--slab); border-radius:var(--r-l); }
+  /* Lap and place share one panel. On desktop it sits in the bottom right corner,
+     the racing game spot, so the team call gets the top right corner to itself.
+     A phone keeps it top right (touch rules below). */
   #statusRow { position:fixed; right:clamp(20px,2.8vw,48px); bottom:clamp(18px,3.2vh,34px);
-    display:flex; flex-direction:row-reverse; align-items:flex-end; gap:14px; }
+    display:flex; align-items:center; padding:8px 18px 9px; }
+  #statusRow:has(#posWrap.hidden) { display:none; }
   #hudBottom { position:absolute; left:clamp(20px,2.8vw,48px); right:clamp(20px,2.8vw,48px); bottom:clamp(18px,3.2vh,34px);
     display:grid; grid-template-columns:1fr auto 1fr; align-items:end; gap:16px; }
-  /* Live order, top left. Rows are built once and reshuffled with CSS order, so
-     a position change never touches the DOM structure mid-race. */
+  /* Live order, top left: you, whoever is ahead and whoever is behind. Rows are
+     built once and reshuffled with CSS order, so a position change never touches
+     the DOM structure mid-race. */
   #liveOrder { position:absolute; top:clamp(18px,3.2vh,36px); left:clamp(20px,2.8vw,48px);
-    display:flex; flex-direction:column; gap:4px; }
-  .loRow { display:flex; align-items:center; gap:9px; padding:5px 16px 5px 11px;
-    background:rgba(var(--ink-2-rgb),.66); border-radius:var(--r-m);
-    min-width:clamp(148px,15vw,206px); transition:background .25s; }
-  .loRow .lp { font-size:clamp(12px,1.5vw,16px); font-style:italic; color:var(--text-2); width:1.1em; text-align:center;
-    text-shadow:1px 1px 2px rgba(0,0,0,.5); }
-  .loRow .ld { width:8px; height:8px; border-radius:50%; flex:none; box-shadow:0 0 0 1.5px rgba(var(--soot-rgb),.45); }
-  .loRow .ln { flex:1; font-size:clamp(10px,1.25vw,13px); font-stretch:100%; letter-spacing:.04em; text-transform:uppercase;
-    color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-    text-shadow:1px 1px 2px rgba(0,0,0,.5); }
-  .loRow .lg { font-size:clamp(9px,1.1vw,12px); font-family:var(--f-body); font-stretch:100%; color:var(--muted-hi);
-    font-variant-numeric:tabular-nums; }
-  .loRow.you { background:rgba(var(--clay-deep-rgb),.72); }
+    display:flex; flex-direction:column; padding:4px; width:clamp(158px,14vw,200px); }
+  .loRow { display:flex; align-items:center; gap:9px; padding:5px 10px 5px 9px; border-radius:var(--r-m); }
+  .loRow .ld { width:10px; height:10px; border-radius:50%; flex:none; }
+  .loRow .ln { flex:1; min-width:0; font-size:14px; font-stretch:100%; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .loRow .lg { font-size:13px; font-family:var(--f-body); font-stretch:100%; color:var(--muted-hi); }
+  .loRow.you { background:rgba(var(--clay-rgb),.34); }
   .loRow.you .ln { color:var(--white); }
-  .loRow.you .lg { color:var(--paper); }
+  .loRow.you .ld { box-shadow:inset 0 0 0 2.5px var(--clay); }
   .loRow.done .ln { opacity:.62; }
+  .loRow.far { display:none; }
   #hudBottom > #minimap { justify-self:start; }
-  #meters { justify-self:center; display:flex; align-items:flex-end; gap:14px; }
-  #posWrap { text-shadow:3px 3px 6px rgba(0,0,0,.35); }
-  #posWrap .poslabel { font-size:clamp(16px,2.2vw,26px); letter-spacing:2px; }
-  #posNum { font-size:clamp(52px,8vw,96px); font-style:italic; line-height:.9; }
-  #posNum .tot { font-size:.5em; }
-  #minimap { display:block; }
-  /* Also a bar, but it should never be mistaken for a second boost meter:
-     notched rather than solid, and tinted to the character instead of terracotta. */
-  /* Mirrors the boost bar so the pair read as a set. The character tint is what
-     tells them apart, not a different shape. */
-  #abilitywrap { width:min(238px,46vw); text-align:center; }
-  #abilityrow { display:flex; align-items:baseline; justify-content:center; gap:7px; margin-bottom:3px;
-    font-size:11px; letter-spacing:1.5px; text-transform:uppercase; text-shadow:0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.55); }
-  #abilityrow .alab { color:var(--muted-hi); flex:none; transition:color .2s; }
-  #abilityname { color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color .2s; }
-  #abilitybar { height:9px; background:rgba(var(--ink-2-rgb),.6); border:2px solid rgba(var(--clay-rgb),.4);
-    border-radius:var(--r-m); overflow:hidden; transition:border-color .2s; }
-  #abilityfill { height:100%; width:0; border-radius:var(--r-m); transition:width .12s linear; }
-  /* Drift meter: shows accumulated drift energy, sitting below boost bar */
-  #driftwrap { width:min(238px,46vw); text-align:center; margin-top:12px; }
-  #driftrow { display:flex; align-items:baseline; justify-content:center; gap:7px; margin-bottom:3px;
-    font-size:11px; letter-spacing:1.5px; text-transform:uppercase; text-shadow:0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.55); }
-  #driftrow .dlab { color:var(--muted-hi); flex:none; }
-  #driftname { color:var(--text-2); white-space:nowrap; }
-  #driftbar { height:9px; background:rgba(var(--ink-2-rgb),.6); border:2px solid rgba(var(--honey-rgb),.4);
-    border-radius:var(--r-m); overflow:hidden; }
-  #driftfill { height:100%; width:0; background:linear-gradient(90deg, rgba(var(--honey-rgb),.6), rgba(var(--honey-rgb),1));
-    border-radius:var(--r-m); transition:width .1s linear; }
-  #driftwrap.active #driftbar { animation:driftGlow .5s ease-in-out infinite; border-color:rgba(var(--honey-rgb),.8); }
-  @keyframes driftGlow {
-    0%,100% { box-shadow:0 0 8px rgba(var(--honey-rgb),.4); }
-    50%     { box-shadow:0 0 16px rgba(var(--honey-rgb),.8); } }
-  /* Glow colours come from the active character, injected as custom properties. */
-  #abilitywrap.ready #abilitybar { animation:abilGlow 1s ease-in-out infinite; }
-  @keyframes abilGlow {
-    0%,100% { box-shadow:0 0 5px var(--glowLo, rgba(var(--honey-rgb),.35)); }
-    50%     { box-shadow:0 0 14px var(--glowHi, rgba(var(--honey-rgb),.85)); } }
+  #posNum { font-size:clamp(38px,3.9vw,54px); font-style:italic; line-height:.95; min-width:1.6em; text-align:right; white-space:nowrap; transform-origin:100% 60%; }
+  #posNum .ord { font-size:.44em; margin-left:-.1em; }
+  #minimap { display:block; width:190px; height:150px; }
+  /* Ability, boost, drift: three panels that fill up. While one fills it stays
+     dim; the moment it can be used the whole panel turns solid, so it reads
+     without looking down. */
+  #meters { justify-self:center; display:flex; align-items:flex-end; gap:10px; }
+  .meter { position:relative; display:flex; align-items:center; gap:9px; width:140px; height:32px; padding:0 12px 0 8px;
+    overflow:hidden; color:var(--text-2); font-size:14px; font-stretch:100%; white-space:nowrap; transition:opacity .25s, color .15s; }
+  #boostwrap { width:160px; }
+  #abilitywrap { width:200px; }
+  .meter .mFill { position:absolute; inset:0; background:var(--c, var(--clay)); opacity:.42; transform:scaleX(0); transform-origin:0 50%; transition:opacity .15s; }
+  .meter .mKey, .meter .mLab { position:relative; }
+  .meter .mKey { flex:none; min-width:22px; padding:3px 6px; text-align:center; font-size:11px; line-height:1.3; border-radius:var(--r-s);
+    background:rgba(var(--soot-rgb),.62); color:var(--text-2); }
+  .meter .mLab { overflow:hidden; text-overflow:ellipsis; }
+  .meter.ready { color:var(--soot); animation:meterIn .22s ease-out; }
+  .meter.ready .mFill { opacity:1; }
+  .meter.topup .mFill { animation:meterTop .3s ease-out; }
+  @keyframes meterIn { from { transform:scale(1.04); } }
+  @keyframes meterTop { from { opacity:.9; } }
+  /* Nothing banked: the drift panel steps back until you slide. The two notches
+     are where a Great and a Perfect drift begin. */
+  #driftwrap.idle { opacity:.78; }
+  #driftwrap::after { content:''; position:absolute; left:0; right:0; bottom:0; height:9px; pointer-events:none;
+    background:linear-gradient(90deg, transparent calc(40% - 1px), rgba(var(--white-rgb),.5) calc(40% - 1px) calc(40% + 1px), transparent calc(40% + 1px) calc(70% - 1px),
+      rgba(var(--white-rgb),.5) calc(70% - 1px) calc(70% + 1px), transparent calc(70% + 1px)); }
+  #driftwrap.ready::after { display:none; }
+  /* Watching someone else: there is nothing here to press. */
+  #hud:has(#specBar:not(.hidden)) #meters { visibility:hidden; }
   /* Narrow screens: meters get their own row so the bottom band never crushes. */
   @media (max-width:640px){
     #hudStatus { top:12px; right:12px; gap:6px; }
-    #liveOrder { top:12px; left:12px; gap:2px; }
-    .loRow { padding:3px 11px 3px 8px; gap:6px; min-width:108px; }
+    #liveOrder { top:12px; left:12px; width:140px; }
+    .loRow { padding:3px 8px 3px 7px; gap:7px; }
+    .loRow .ln { font-size:13px; } .loRow .lg { font-size:12px; }
     #hudBottom { left:12px; right:12px; bottom:12px; gap:10px;
       grid-template-columns:auto 1fr; grid-template-areas:'meters meters' 'map .'; }
-    #meters { grid-area:meters; }
-    #statusRow { right:12px; bottom:12px; gap:10px; }
+    #meters { grid-area:meters; justify-self:stretch; justify-content:center; gap:7px; }
+    .meter, #boostwrap, #abilitywrap { flex:1 1 0; width:auto; min-width:0; padding:0 8px 0 6px; gap:7px; font-size:12px; }
+    #statusRow { right:12px; bottom:12px; }
     #hudBottom > #minimap { grid-area:map; width:132px; height:104px; }
   }
   /* ---- webcam call ----
@@ -352,10 +348,7 @@
   body.touchui .abNote .tm { left:10px; right:10px; height:1.5px; }
   #hud.glitch { animation:hudGlitch .28s steps(2) 3; }
   @keyframes hudGlitch { 0%,100% { filter:none; transform:none; } 50% { filter:hue-rotate(95deg) saturate(2.4); transform:translateX(3px); } }
-  #boostwrap { width:min(220px,44vw); text-align:center; }
-  #boostwrap .blabel { font-size:11px; letter-spacing:1.5px; color:var(--text-2); text-shadow:0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.55); margin-bottom:3px; }
-  #boostbar { height:9px; background:rgba(var(--ink-2-rgb),.6); border:2px solid rgba(var(--clay-rgb),.7); border-radius:var(--r-m); overflow:hidden; }
-  #boostfill { height:100%; width:100%; background:linear-gradient(90deg,var(--clay-deep),var(--honey)); transition:width .1s linear; }
+
   #results .standings { list-style:none; font-size:17px; margin-top:10px; }
   /* Same row as the leaderboard: one list style for every list of racers. */
   #results .standings li { padding:8px 18px 8px 14px; border-radius:var(--r-m); margin:6px 0; background:rgba(var(--ink-2-rgb),.72); border-left:4px solid rgba(var(--clay-rgb),.4); min-width:min(420px,80vw); max-width:min(600px,92vw); }
@@ -415,23 +408,14 @@
     color:var(--text); font:inherit; line-height:1; }
   .ringBtn:active > .face, .ringBtn.held > .face { background:rgba(var(--clay-deep-rgb),.9); }
   .ringBtn .ico { font-size:.42em; }
-  .ringBtn .lab { font-size:.155em; letter-spacing:1px; opacity:.85; }
-  /* Glow on the ring only. Put it on the button and the drop shadow shows
-     straight through the translucent face and stains it. */
-  .ringBtn.full::before { animation:ringPulse 1.1s ease-in-out infinite; }
-  @keyframes ringPulse { 0%,100% { filter:drop-shadow(0 0 2px var(--c, var(--clay))); }
-                         50%     { filter:drop-shadow(0 0 8px var(--c, var(--clay))); } }
+  .ringBtn .ico svg { display:block; width:1em; height:1em; }
+  .ringBtn .lab { font-size:.17em; letter-spacing:0; opacity:.9; }
+  /* Ready is a solid button, the same signal as the desktop panels: no glow, no
+     pulse, one small settle as it arrives. */
+  .ringBtn.full > .face { background:var(--c, var(--clay)); color:var(--soot); animation:meterIn .22s ease-out; }
+  .ringBtn.full .lab { opacity:1; }
   #tDrift, #tBoost { width:var(--tMid); height:var(--tMid); font-size:var(--tMid); }
   #tAbility { width:var(--tAbil); height:var(--tAbil); font-size:var(--tAbil); }
-  #tAbility .lab { color:var(--text-2); font-size:.135em; letter-spacing:0; }
-  #tAbility.armed .ico { color:var(--sticky); }
-  /* Banked drift tier, above the button it belongs to. */
-  #driftTier { position:absolute; right:calc(var(--tEdge) + var(--sar) + var(--tGas) + 8px);
-    bottom:calc(var(--tEdge) + var(--sab) + var(--tMid) * 2 + 15px); text-align:right;
-    font-size:clamp(11px,2.6vh,17px); font-style:italic; letter-spacing:1px; text-transform:uppercase;
-    white-space:nowrap; color:var(--honey); text-shadow:0 2px 0 rgba(0,0,0,.5); opacity:0;
-    transform:translateY(5px); transition:opacity .18s, transform .18s; }
-  #driftTier.show { opacity:1; transform:translateY(0); }
   /* rotate prompt: racing needs the width, menus do not */
   #rotate { position:fixed; inset:0; z-index:30; display:none; flex-direction:column;
     align-items:center; justify-content:center; gap:20px; background:var(--soot); color:var(--text-2);
@@ -644,36 +628,24 @@
      never covers, and being a fixed size it makes a stable anchor for the
      variable-length order list underneath it. */
   body.touchui #hudBottom > #minimap { position:fixed; top:calc(var(--tEdge) + var(--sat)); left:calc(var(--tEdge) + var(--sal));
-    width:var(--tMap); height:calc(var(--tMap) * .79);
-    background:rgba(var(--ink-2-rgb),.42); border:2px solid rgba(var(--clay-rgb),.3); border-radius:var(--r-m); }
+    width:var(--tMap); height:calc(var(--tMap) * .79); }
 
   /* Order list sits directly under the map, sharing its left edge. */
-  body.touchui #liveOrder { top:calc(var(--tEdge) + var(--sat) + var(--tMap) * .79 + 8px);
-    left:calc(var(--tEdge) + var(--sal)); gap:3px; }
-  body.touchui .loRow { padding:3px 12px 3px 8px; gap:6px;
-    min-width:0; width:clamp(126px,20vh,162px); }
-  /* Trimmed to the racer ahead, you, and the racer behind. On a phone that is
-     the part anyone actually reads, and POS already gives the absolute place. */
-  body.touchui .loRow.far { display:none; }
-  body.touchui .loRow .lp { font-size:clamp(10px,2vh,13px); }
-  body.touchui .loRow .ld { width:7px; height:7px; }
-  body.touchui .loRow .ln { font-size:clamp(8px,1.6vh,11px); letter-spacing:.03em; }
-  body.touchui .loRow .lg { font-size:clamp(7px,1.4vh,10px); }
+  body.touchui #liveOrder { top:calc(var(--tEdge) + var(--sat) + var(--tMap) * .79 + 6px);
+    left:calc(var(--tEdge) + var(--sal)); padding:3px; width:clamp(130px,34vh,152px); }
+  body.touchui .loRow { padding:2px 7px 2px 6px; gap:6px; }
+  body.touchui .loRow .ld { width:8px; height:8px; }
+  body.touchui .loRow.you .ld { box-shadow:inset 0 0 0 2px var(--clay); }
+  body.touchui .loRow .ln { font-size:clamp(11px,3vh,13px); }
+  body.touchui .loRow .lg { font-size:clamp(10px,2.8vh,12px); }
 
-  /* POS and LAP share a row, so the top right costs about a third of the height
-     it did stacked. */
+  /* Lap, time and place on one line, so the top right stays shallow. */
   body.touchui #hudStatus { top:calc(var(--tEdge) + var(--sat)); right:calc(var(--tEdge) + var(--sar)); gap:6px; }
-  body.touchui #statusRow { position:static; flex-direction:row; align-items:stretch; gap:6px; }
-  body.touchui #posWrap { display:flex; align-items:baseline; gap:5px; padding:3px 16px 4px;
-    background:rgba(var(--ink-2-rgb),.72); border-radius:var(--r-m); }
-  body.touchui #posWrap .poslabel { font-size:clamp(8px,1.7vh,11px); letter-spacing:2px; }
-  body.touchui #posNum { font-size:clamp(17px,3.9vh,26px); }
-  body.touchui #posNum .tot { font-size:.55em; }
-  body.touchui #lapWrap { padding:3px 16px 4px; display:flex; align-items:center; }
-  body.touchui #lapWrap .inner { display:flex; align-items:baseline; gap:5px; }
-  body.touchui #lapWrap .lab { font-size:clamp(8px,1.7vh,11px); }
-  body.touchui #lapNum { font-size:clamp(17px,3.9vh,26px); }
-  body.touchui .lapTime { font-size:clamp(9px,1.9vh,12px); margin-top:0; }
+  body.touchui #statusRow { position:static; padding:3px 12px 4px; }
+  body.touchui #posNum { font-size:clamp(22px,6.4vh,30px); }
+  body.touchui #lapWrap { display:flex; align-items:baseline; gap:9px; padding-right:11px; margin-right:9px; }
+  body.touchui #lapNum { font-size:clamp(14px,4vh,18px); }
+  body.touchui .lapTime { font-size:clamp(11px,3vh,13px); margin-top:0; }
   body.touchui #netChip { padding:4px 12px; gap:8px; font-size:clamp(9px,1.8vh,12px); }
   body.touchui #netChip .pc { font-size:.85em; }
 
@@ -1033,7 +1005,7 @@
     .keyList { grid-template-columns:1fr; }
     .aboutSec p { font-size:13px; }
   }
-  .lapTime { font-size:15px; letter-spacing:1px; color:var(--text-2); font-variant-numeric:tabular-nums; margin-top:2px; }
+  .lapTime { font-family:var(--f-body); font-stretch:100%; font-size:14px; color:var(--muted-hi); margin-top:3px; }
   .resultTimes { color:var(--text-2); font-size:14px; letter-spacing:.5px; margin:9px 0 24px; font-variant-numeric:tabular-nums; }
   .resultTimes b { color:var(--sticky); }
   button.go { display:inline-flex; align-items:center; gap:10px; justify-content:center; }
@@ -1062,23 +1034,15 @@
   #menuHint b { color:var(--text-2); }
   @media (max-width:600px){ #menuHint{ display:none; } }
 
-  #lapWrap { padding:6px 20px 8px; }
-  #lapWrap .inner { text-shadow:2px 2px 4px rgba(0,0,0,.4); }
-  #lapWrap .lab { font-size:clamp(10px,1.3vw,13px); letter-spacing:3px; color:var(--text-2); }
-  #lapNum { font-size:clamp(24px,3.4vw,38px); font-style:italic; line-height:.95; }
-  #lapNum b { font-size:.58em; opacity:.82; font-style:italic; }
+  #lapWrap { padding-right:16px; margin-right:12px; border-right:2px solid rgba(var(--white-rgb),.14); min-width:5.2em; }
+  #lapNum { font-size:clamp(18px,1.7vw,23px); line-height:1.1; white-space:nowrap; }
+  #lapNum b { font-weight:inherit; color:var(--muted-hi); }
   #posWrap.lead #posNum { color:var(--sticky); }
 
   #finalLap { position:fixed; top:22%; left:50%; transform:translateX(-50%); border-radius:var(--r-m); background:var(--alert); color:var(--white); font-style:italic; font-size:clamp(20px,3.6vw,40px); letter-spacing:2px; text-transform:uppercase; padding:9px 28px; border-radius:var(--r-m); box-shadow:inset 0 2px 0 rgba(var(--white-rgb),.18), 0 var(--depth) 0 rgba(var(--soot-rgb),.6), 0 calc(var(--depth) + 4px) 12px rgba(0,0,0,.25); opacity:0; z-index:8; pointer-events:none; }
   #finalLap.show { animation:flashLap 1.9s ease forwards; }
   @keyframes flashLap { 0%{opacity:0; transform:translateX(-50%) scale(1.4);} 14%{opacity:1; transform:translateX(-50%) scale(1);} 82%{opacity:1;} 100%{opacity:0;} }
 
-  #boostwrap .blabel { transition:color .2s; }
-  #boostwrap.ready .blabel { color:var(--honey); }
-  #boostwrap.ready #boostbar { border-color:var(--honey); animation:boostPulse 1s ease-in-out infinite; }
-  #boostwrap.topup #boostbar { animation:boostTop .4s ease-out; }
-  @keyframes boostTop { 0%{box-shadow:0 0 16px rgba(var(--honey-rgb),.9);} 100%{box-shadow:0 0 0 rgba(var(--honey-rgb),0);} }
-  @keyframes boostPulse { 0%,100%{box-shadow:0 0 5px rgba(var(--honey-rgb),.35);} 50%{box-shadow:0 0 14px rgba(var(--honey-rgb),.85);} }
 
   #controlsHint { position:fixed; left:50%; bottom:15vh; transform:translateX(-50%); z-index:8; display:flex; gap:16px; pointer-events:none; opacity:0; transition:opacity .4s; }
   #controlsHint.show { opacity:1; }
@@ -1139,8 +1103,8 @@
   #speedFx { position:fixed; inset:0; z-index:5; pointer-events:none; opacity:0; transition:opacity .25s;
     background:radial-gradient(ellipse at center, rgba(0,0,0,0) 52%, rgba(var(--ink-rgb),.42) 100%); }
   #speedFx.on { opacity:1; }
-  #posWrap.pulse #posNum { animation:posPulse .4s ease; }
-  @keyframes posPulse { 0% { transform:scale(1.35); } 100% { transform:scale(1); } }
+  #posWrap.pulse #posNum { animation:posPulse .3s ease-out; }
+  @keyframes posPulse { 0% { transform:scale(1.14); } 100% { transform:scale(1); } }
   #pause button { margin:7px 0; }
   #confetti { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
   #confetti i { position:absolute; top:-4vh; width:10px; height:16px; opacity:.95; animation:confFall 2.8s linear forwards; }
@@ -1421,11 +1385,8 @@ const Loader = (() => {
   <div id="liveOrder"></div>
   <div id="hudStatus">
     <div id="statusRow">
-      <div id="posWrap">
-        <div class="poslabel">POS</div>
-        <div id="posNum">1<span class="tot">/4</span></div>
-      </div>
-      <div id="lapWrap" class="banner"><div class="inner"><div class="lab">LAP</div><div id="lapNum">1<b>/3</b></div><div id="timeNum" class="lapTime">0:00.00</div></div></div>
+      <div id="lapWrap"><div id="lapNum">Lap 1<b>/3</b></div><div id="timeNum" class="lapTime">0:00.0</div></div>
+      <div id="posWrap"><div id="posNum">1<span class="ord">st</span></div></div>
     </div>
     <!-- Webcam call: your face live, and a rival's when they get close. The
          pictures are drawn by WebGL underneath; these are only the frames. -->
@@ -1443,24 +1404,9 @@ const Loader = (() => {
   <div id="hudBottom">
     <canvas id="minimap" width="190" height="150"></canvas>
     <div id="meters">
-      <div id="abilitywrap">
-        <div id="abilityrow">
-          <span class="alab">X Ability</span>
-          <span id="abilityname"></span>
-        </div>
-        <div id="abilitybar"><div id="abilityfill"></div></div>
-      </div>
-      <div id="boostwrap">
-        <div class="blabel" id="boostLabel">BOOST</div>
-        <div id="boostbar"><div id="boostfill"></div></div>
-      </div>
-      <div id="driftwrap">
-        <div id="driftrow">
-          <span class="dlab">Drift</span>
-          <span id="driftname"></span>
-        </div>
-        <div id="driftbar"><div id="driftfill"></div></div>
-      </div>
+      <div id="abilitywrap" class="meter"><div class="mFill" id="abilityfill"></div><span class="mKey" id="abilityKey">X</span><span class="mLab" id="abilityname"></span></div>
+      <div id="boostwrap" class="meter"><div class="mFill" id="boostfill"></div><span class="mKey" id="boostKey">Space</span><span class="mLab">Boost</span></div>
+      <div id="driftwrap" class="meter idle"><div class="mFill" id="driftfill"></div><span class="mKey" id="driftKey">V</span><span class="mLab" id="driftname">Drift</span></div>
     </div>
   </div>
   <div id="topMid">
@@ -1506,15 +1452,14 @@ const Loader = (() => {
 <div id="touch">
   <div id="stickZone"></div>
   <div id="stick"><div id="stickNub"></div></div>
-  <div id="driftTier"></div>
   <div id="touchPad">
     <button id="tAbility" class="ringBtn" aria-label="Ability">
-      <span class="face"><span class="ico">X</span><span class="lab">ABILITY</span></span></button>
+      <span class="face"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 20 12 12 20 4 12Z" fill="currentColor"/></svg></span><span class="lab">Ability</span></span></button>
     <div id="padCol">
       <button id="tDrift" class="ringBtn notched" aria-label="Drift">
-        <span class="face"><span class="ico">↯</span><span class="lab">DRIFT</span></span></button>
+        <span class="face"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 20.5C5 11 17 14.5 17 4.5"/><path d="M12.5 8.5 17 4l4.5 4.5"/></svg></span><span class="lab" id="tDriftLab">Drift</span></span></button>
       <button id="tBoost" class="ringBtn" aria-label="Boost">
-        <span class="face"><span class="ico">⚡</span><span class="lab">BOOST</span></span></button>
+        <span class="face"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3 5.5 13.5H11L10 21 18.5 10.5H13Z" fill="currentColor"/></svg></span><span class="lab">Boost</span></span></button>
     </div>
     <button id="tGas" aria-label="Accelerate">▲</button>
   </div>
@@ -21180,7 +21125,7 @@ const AbilNotes = (() => {
       const e = document.getElementById(id), b = e && e.getBoundingClientRect();
       if (b && b.width && b.top < top) { l = Math.max(l, b.right); low = Math.max(low, b.bottom); }
     }
-    // Top right: POS/LAP on a phone, the team call on desktop.
+    // Top right: lap and place on a phone, the team call on desktop.
     for (const id of ['statusRow', 'callDock']) {
       const e = document.getElementById(id), b = e && e.getBoundingClientRect();
       if (b && b.width && b.top < top) { r = Math.min(r, b.left); low = Math.max(low, b.bottom); }
@@ -21928,17 +21873,24 @@ function racerCollisions() {
 const posEl = document.getElementById('posNum'), lapEl = document.getElementById('lapNum'),
       boostEl = document.getElementById('boostfill'),
       posWrapEl = document.getElementById('posWrap'), boostWrapEl = document.getElementById('boostwrap'),
-      boostLabelEl = document.getElementById('boostLabel'), finalLapEl = document.getElementById('finalLap'),
+      finalLapEl = document.getElementById('finalLap'),
       timeEl = document.getElementById('timeNum'),
       abilityWrapEl  = document.getElementById('abilitywrap'),
       abilityFillEl  = document.getElementById('abilityfill'),
-      abilityBarEl   = document.getElementById('abilitybar'),
       abilityNameEl  = document.getElementById('abilityname'),
-      driftTierEl    = document.getElementById('driftTier'),
+      driftLabEl     = document.getElementById('tDriftLab'),
       driftWrapEl    = document.getElementById('driftwrap'),
       driftFillEl    = document.getElementById('driftfill'),
       driftNameEl    = document.getElementById('driftname'),
       hudEl = document.getElementById('hud');
+// The HUD is refreshed every frame, but its text and classes rarely change.
+function hudText(el, t) { if (el._t !== t) { el._t = t; el.textContent = t; } }
+function hudFill(el, pct, col) {
+  const v = Math.round(Math.max(0, Math.min(100, pct))) / 100;
+  if (el._v !== v) { el._v = v; el.style.transform = 'scaleX(' + v + ')'; }
+  if (el._c !== col) { el._c = col; el.style.setProperty('--c', col); }
+}
+const ORDINAL = n => n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th';
 const mmC = document.getElementById('minimap'), mmG = mmC.getContext('2d');
 let mmCache = null, mmCacheFor = null;
 let mmBounds = null;
@@ -21951,104 +21903,130 @@ function computeMMBounds() {
   mmBounds = { minX, maxX, minZ, maxZ };
 }
 computeMMBounds();
+// Drawn at the size it is shown and at the screen's own sharpness, so the dots are
+// as big on a phone as on a desktop. Measured only when the track or window changes.
+let mmW = 190, mmH = 150, mmDpr = 1;
+addEventListener('resize', () => { mmCacheFor = null; });
 function mmPoint(x, z) {
-  const pad = 18;
-  const sx = (mmC.width - pad*2) / (mmBounds.maxX - mmBounds.minX);
-  const sz = (mmC.height - pad*2) / (mmBounds.maxZ - mmBounds.minZ);
-  const s = Math.min(sx, sz);
-  return [
-    pad + (x - mmBounds.minX) * s + ((mmC.width - pad*2) - (mmBounds.maxX - mmBounds.minX) * s) / 2,
-    pad + (z - mmBounds.minZ) * s + ((mmC.height - pad*2) - (mmBounds.maxZ - mmBounds.minZ) * s) / 2
-  ];
+  const pad = 14, w = mmBounds.maxX - mmBounds.minX, h = mmBounds.maxZ - mmBounds.minZ;
+  const s = Math.min((mmW - pad*2) / w, (mmH - pad*2) / h);
+  return [mmW / 2 + (x - mmBounds.minX - w / 2) * s, mmH / 2 + (z - mmBounds.minZ - h / 2) * s];
 }
 function buildMinimapCache() {
+  mmW = mmC.clientWidth || 190; mmH = mmC.clientHeight || 150; mmDpr = Math.min(3, window.devicePixelRatio || 1);
   mmCache = document.createElement('canvas');
-  mmCache.width = mmC.width; mmCache.height = mmC.height;
+  mmCache.width = mmC.width = Math.round(mmW * mmDpr); mmCache.height = mmC.height = Math.round(mmH * mmDpr);
   const g = mmCache.getContext('2d');
+  g.scale(mmDpr, mmDpr);
+  const pts = waypoints.map(w => mmPoint(w.x, w.z));
   g.beginPath();
-  waypoints.forEach((w, i) => {
-    const [x, y] = mmPoint(w.x, w.z);
-    i ? g.lineTo(x, y) : g.moveTo(x, y);
-  });
+  pts.forEach(([x, y], i) => { i ? g.lineTo(x, y) : g.moveTo(x, y); });
   g.closePath();
+  // A quiet road, so the racers are the only colour on it.
   g.lineJoin = 'round';
-  g.strokeStyle = uiRgba('ink-2', .9); g.lineWidth = 15; g.stroke();
-  g.strokeStyle = UI.clay; g.lineWidth = 9; g.stroke();
+  g.strokeStyle = UI.faint; g.lineWidth = mmW < 150 ? 4.5 : 6; g.stroke();
+  // The start line, straight across the road.
+  const [ax, ay] = pts[0], [bx, by] = pts[1], d = Math.hypot(bx - ax, by - ay) || 1, k = 5 / d;
+  g.beginPath(); g.moveTo(ax - (by - ay) * k, ay + (bx - ax) * k); g.lineTo(ax + (by - ay) * k, ay - (bx - ax) * k);
+  g.lineCap = 'round'; g.strokeStyle = UI.paper; g.lineWidth = 2.5; g.stroke();
   mmCacheFor = waypoints;
 }
 function drawMinimap() {
-  mmG.clearRect(0, 0, mmC.width, mmC.height);
   if (mmCacheFor !== waypoints || !mmCache) buildMinimapCache();
+  mmG.setTransform(1, 0, 0, 1, 0, 0);
+  mmG.clearRect(0, 0, mmC.width, mmC.height);
   mmG.drawImage(mmCache, 0, 0);
-  for (let i = racers.length - 1; i >= 0; i--) {
-    const r = racers[i];
+  mmG.scale(mmDpr, mmDpr);
+  const small = mmW < 150, me = racers[playerIdx];
+  const dot = (r, rad, fill, edge, w) => {
     const [x, y] = mmPoint(r.pos.x, r.pos.z);
-    mmG.beginPath();
-    mmG.arc(x, y, r.isPlayer ? 6 : 4, 0, Math.PI*2);
-    mmG.fillStyle = r.isPlayer ? UI.white : '#' + CHAIRS[r.chairKey].color.toString(16).padStart(6, '0');
-    mmG.fill();
-    if (r.isPlayer) { mmG.strokeStyle = UI.ink; mmG.lineWidth = 2; mmG.stroke(); }
-  }
+    mmG.beginPath(); mmG.arc(x, y, rad, 0, Math.PI*2);
+    mmG.fillStyle = fill; mmG.fill();
+    mmG.strokeStyle = edge; mmG.lineWidth = w; mmG.stroke();
+  };
+  for (const r of racers) if (r !== me) dot(r, small ? 3.6 : 4.6, r.hudCol || UI.white, UI.soot, 1.5);
+  if (me) dot(me, small ? 4.4 : 5.6, UI.white, UI.clay, small ? 2.5 : 3);
 }
 // ---------- live order ----------
 // One row per racer, created at the start of the race. Positions change by
 // setting CSS order rather than reinserting nodes, and the whole thing refreshes
 // eight times a second, which is plenty for a leaderboard and costs nothing.
-let loRows = [], loT = 0;
+let loRows = [], loT = 0, loGapT = 0;
+// Each rival gets a colour nobody else has, on the map and in the list. A rival
+// takes the free one closest to their chair, so a blue chair is the blue dot.
+// The first four are the easiest to tell apart; more only join in a bigger room.
+const RIVAL_COLS = ['safety', 'lightDenim', 'moss+15', 'blush+15', 'plum+35', 'stone', 'cork', 'forest+20']
+  .map(k => ({ lab: _lab(palStep(k)), css: '#' + palStep(k).toString(16).padStart(6, '0') }));
+function giveRivalColours() {
+  const rivals = racers.filter(r => !r.isPlayer), taken = new Set(rivals.map(r => r.hudCol));
+  const pool = RIVAL_COLS.slice(0, Math.max(4, rivals.length));
+  for (const r of rivals) {
+    if (r.hudCol) continue;
+    const c = _lab(CHAIRS[r.chairKey].color), far = o => (o.lab[0] - c[0]) ** 2 + (o.lab[1] - c[1]) ** 2 + (o.lab[2] - c[2]) ** 2;
+    const free = pool.filter(o => !taken.has(o.css));
+    r.hudCol = (free.length ? free : pool).reduce((a, b) => far(b) < far(a) ? b : a).css;
+    taken.add(r.hudCol);
+  }
+}
+// "Riku from Design" is just Riku at racing speed.
+const hudName = r => r.isPlayer ? 'You' : AI_DEPTS.reduce((n, d) => n.endsWith(' from ' + d) ? n.slice(0, -(6 + d.length)) : n, r.name || '');
 function buildLiveOrder() {
+  giveRivalColours();
+  loT = loGapT = 0;
   const box = document.getElementById('liveOrder');
   box.innerHTML = '';
   loRows = racers.map(r => {
     const row = document.createElement('div');
-    row.className = 'loRow' + (r.isPlayer ? ' you' : '');
-    const col = '#' + CHAIRS[r.chairKey].color.toString(16).padStart(6, '0');
-    row.innerHTML = '<span class="lp"></span><span class="ld" style="background:' + (r.isPlayer ? UI.white : col) +
-      '"></span><span class="ln"></span><span class="lg"></span>';
-    row.querySelector('.ln').textContent = r.name;
+    row.className = 'loRow';
+    row.innerHTML = '<span class="ld" style="background:' + (r.hudCol || UI.white) + '"></span><span class="ln"></span><span class="lg"></span>';
+    row.querySelector('.ln').textContent = hudName(r);
     box.appendChild(row);
-    return { row, r, pl: row.querySelector('.lp'), gap: row.querySelector('.lg'), lastPl: 0, lastGap: '' };
+    return { row, r, gap: row.querySelector('.lg'), lastPl: 0, lastGap: '' };
   });
 }
 function updateLiveOrder(order, dt) {
   loT -= dt;
   if (loT > 0) return;
   loT = 0.125;
+  // Places move at once; the seconds only twice a second, so they can be read.
+  const gaps = (loGapT -= 0.125) <= 0 || order.some((r, i) => loRows.some(e => e.r === r && e.lastPl !== i + 1));
+  if (gaps) loGapT = 0.5;
   const p = racers[playerIdx];
   // In free drive there is no order to report, so the same panel becomes a
   // presence list: who is here, and how fast they are going.
   if (freeDrive) {
     for (let i = 0; i < loRows.length; i++) {
       const e = loRows[i];
-      if (e.lastPl !== i + 1) { e.lastPl = i + 1; e.row.style.order = i; e.pl.textContent = ''; }
+      if (e.lastPl !== i + 1) { e.lastPl = i + 1; e.row.style.order = i; e.row.classList.toggle('you', e.r === p); }
       const g = String(Math.max(0, Math.round(e.r.speed * 2.2)));
       if (e.lastGap !== g) { e.lastGap = g; e.gap.textContent = g; }
       setFar(e, isTouch && i > 3);
     }
     return;
   }
-  const pi = order.indexOf(p);
+  // You, the racer ahead and the racer behind. Always three rows, so the panel
+  // never changes size: in the lead it is the two behind you.
+  const first = Math.max(0, Math.min(order.indexOf(p) - 1, order.length - 3));
   for (let i = 0; i < order.length; i++) {
     const r = order[i];
     const e = loRows.find(x => x.r === r);
     if (!e) continue;
-    if (e.lastPl !== i + 1) { e.lastPl = i + 1; e.row.style.order = i; e.pl.textContent = i + 1; }
-    // Gap shown as time, estimated from how far apart they are on the track and
-    // how fast the field is moving. Approximate on purpose: it only has to tell
-    // you whether the car ahead is catchable.
-    let g;
-    if (r.finished) g = 'FIN';
-    else if (r === p) g = '';
-    else {
-      const units = (r.progress - p.progress) * wpSpacing;
-      const ref = Math.max(14, Math.abs(p.speed));
-      const t = units / ref;
-      g = (t >= 0 ? '+' : '\u2212') + Math.min(99, Math.abs(t)).toFixed(1);
+    const far = i < first || i > first + 2, shown = e.lastFar && !far;
+    if (e.lastPl !== i + 1) { e.lastPl = i + 1; e.row.style.order = i; }
+    e.row.classList.toggle('you', r === p);
+    e.row.classList.toggle('done', r.finished);
+    setFar(e, far);
+    if (far || !(gaps || shown || r === p || r.finished)) continue;
+    // Seconds between you, worked out from the road between you at racing pace.
+    // Approximate on purpose: it only has to say whether they are catchable. No
+    // plus or minus, because the row above you is ahead and the one below is behind.
+    let g = '';
+    if (r.finished) g = 'Done';
+    else if (r !== p) {
+      const t = Math.abs(r.progress - p.progress) * wpSpacing / Math.max(30, Math.abs(p.speed));
+      g = t < 9.95 ? t.toFixed(1) + 's' : Math.min(99, Math.round(t)) + 's';
     }
     if (e.lastGap !== g) { e.lastGap = g; e.gap.textContent = g; }
-    e.row.classList.toggle('done', r.finished);
-    // On a phone the panel is trimmed to the racer ahead, you, and the racer
-    // behind. The rest is what POS is for, and the height is needed elsewhere.
-    setFar(e, isTouch && pi >= 0 && Math.abs(i - pi) > 1);
   }
 }
 function setFar(e, far) {
@@ -22064,10 +22042,13 @@ function updateHUD() {
     a.finished ? -1 : b.finished ? 1 : b.progress - a.progress);
   const rank = order.indexOf(p) + 1;
   if (!freeDrive) {
-    posEl.innerHTML = rank + '<span class="tot">/' + racers.length + '</span>';
+    const lap = Math.min(p.lap + 1, LAPS);
+    if (posEl._t !== rank) { posEl._t = rank; posEl.innerHTML = rank + '<span class="ord">' + ORDINAL(rank) + '</span>'; }
     posWrapEl.classList.toggle('lead', rank === 1);
-    lapEl.innerHTML = Math.min(p.lap + 1, LAPS) + '<b>/' + LAPS + '</b>';
-    timeEl.textContent = fmtTime(p.finished ? p.totalTime : raceT - p.lapStart);
+    if (lapEl._t !== lap) { lapEl._t = lap; lapEl.innerHTML = 'Lap ' + lap + '<b>/' + LAPS + '</b>'; }
+    // Tenths while it runs, because hundredths are only a flicker. The full time once it stands.
+    const time = fmtTime(p.finished ? p.totalTime : raceT - p.lapStart);
+    hudText(timeEl, p.finished ? time : time.slice(0, -1));
   }
   const ready = p.boost >= 100;
   if (ready && !hudPrevReady && !p.finished) Sound.click();
@@ -22077,27 +22058,13 @@ function updateHUD() {
 
   const ab = ABILITIES[p.charKey];
   if (ab) {
-    if (abilityNameEl.textContent !== ab.name) abilityNameEl.textContent = ab.name;
+    hudText(abilityNameEl, ab.name);
     const running = p.abilityT > 0;
     const armed = !running && p.abilityCd <= 0;
     const frac = running ? 1 : (p.abilityCd > 0 ? 1 - p.abilityCd / ABILITY_CD : 1);
-    // Quantised so the gradient string is only rebuilt when it visibly moves.
-    abilityFillEl.style.width = Math.round(frac * 100) + '%';
-    if (abilityFillEl.dataset.tint !== ab.css) {
-      abilityFillEl.dataset.tint = ab.css;
-      // Same dark-to-bright ramp as the boost fill, built from the one tint.
-      abilityFillEl.style.background = 'linear-gradient(90deg, rgba(0,0,0,.5), rgba(0,0,0,0)), ' + ab.css;
-      abilityBarEl.style.setProperty('--glowLo', ab.css + '59');
-      abilityBarEl.style.setProperty('--glowHi', ab.css + 'd9');
-    }
-    abilityWrapEl.classList.toggle('ready', armed);
-    const tab = document.getElementById('tAbility');
-    if (tab) tab.classList.toggle('armed', armed);
-    // Ring carries the character tint while it cools, then goes gold to say the
-    // ability is actually available.
-    if (isTouch) setRing('tAbility', frac * 100, armed, armed ? UI.sticky : ab.css);
-    abilityBarEl.style.borderColor = (armed || running) ? ab.css : uiRgba('clay', .4);
-    abilityNameEl.style.color = (armed || running) ? ab.css : '#f3e6d6';
+    hudFill(abilityFillEl, frac * 100, ab.css);
+    abilityWrapEl.classList.toggle('ready', armed || running);
+    if (isTouch) setRing('tAbility', frac * 100, armed || running, ab.css);
   }
   // The throne gets a fanfare every time it takes the lead, after the start.
   if (!freeDrive && rank === 1 && hudLastRank > 1 && p.stats.glide && !p.finished && raceT > 2 && elapsed > fanfareCd) {
@@ -22107,28 +22074,19 @@ function updateHUD() {
   if (!freeDrive && rank !== hudLastRank) { hudLastRank = rank; posWrapEl.classList.remove('pulse'); void posWrapEl.offsetWidth; posWrapEl.classList.add('pulse'); }
   const lapShown = Math.min(p.lap + 1, LAPS);
   if (!freeDrive && lapShown !== hudLastLap) { if (hudLastLap > 0 && lapShown < LAPS && !p.finished) Sound.beep(); hudLastLap = lapShown; }
-  boostLabelEl.textContent = ready ? 'BOOST READY' : 'BOOST';
-  boostEl.style.width = p.boost + '%';
+  hudFill(boostEl, p.boost, UI.clay);
   // drift meter: charge banked so far, and the tier it would pay out at
-  driftFillEl.style.width = p.driftMeter + '%';
-  driftWrapEl.classList.toggle('active', p.driftActive);
-  const dTier = DRIFT_TIERS.find(t => p.driftMeter >= t.at);
-  driftNameEl.textContent = dTier ? dTier.label.replace('!', '') : '';
-  driftNameEl.style.color = dTier ? dTier.css : '#f3e6d6';
+  const dTier = DRIFT_TIERS.find(t => p.driftMeter >= t.at), dCol = dTier ? dTier.css : UI['muted-hi'];
+  const perfect = dTier === DRIFT_TIERS[0], dPct = perfect ? 100 : p.driftMeter;   // as good as it gets: full
+  hudFill(driftFillEl, dPct, dCol);
+  driftWrapEl.classList.toggle('idle', !p.driftActive && p.driftMeter < 1);
+  driftWrapEl.classList.toggle('ready', perfect);
+  hudText(driftNameEl, dTier ? dTier.label.replace('!', '').replace(' Drift', ' drift') : 'Drift');
   if (isTouch) {
     setRing('tBoost', p.boost, ready, UI.clay);
-    setRing('tDrift', p.driftMeter, false, dTier ? dTier.css : UI.honey);
-    // Tier name rides above its own button, so the ring says how full and the
-    // label says what that is currently worth.
-    // 'Great Drift' over a button already labelled DRIFT says it twice, so the
-    // label keeps only the part that changes.
-    const dt = dTier ? dTier.label.replace('!', '').replace(' Drift', '') : '';
-    if (driftTierEl && driftTierEl._t !== dt) {
-      driftTierEl._t = dt;
-      driftTierEl.textContent = dt;
-      driftTierEl.classList.toggle('show', !!dt);
-      if (dTier) driftTierEl.style.color = dTier.css;
-    }
+    setRing('tDrift', dPct, perfect, dCol);
+    // The button names what the slide is worth: Drift, Great, Perfect.
+    hudText(driftLabEl, dTier ? dTier.label.replace('!', '').replace(' Drift', '') : 'Drift');
   }
   if (!freeDrive && !finalLapShown && p.lap === LAPS - 1 && !p.finished) {
     finalLapShown = true;
@@ -23033,6 +22991,7 @@ const Pad = (() => {
       el.innerHTML = d === 'pad' ? padHtml : orig[id];
     };
     swap('controlsHint', PAD_HINT); swap('pauseHint', PAD_PAUSE); swap('menuHint', PAD_MENU);
+    swap('abilityKey', 'X'); swap('boostKey', 'A'); swap('driftKey', 'B');
     refreshVibeBtn();
   }
   addEventListener('keydown', e => { if (e.isTrusted) setDevice('keys'); }, true);
