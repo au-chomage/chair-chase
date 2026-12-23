@@ -130,6 +130,10 @@ build the parts that hold it up.
 - **Pipes and machines are joined, not stuck on.** Two lengths of pipe meet in a `kitFlange`, a wheel that opens something is
   `kitValve`, a gauge is `kitDial`. What repeats side by side (server racks) crosses its own edge at the same height on every
   copy, so pipes and cables run on. Lights that blink stay separate small pieces; everything else is one mesh.
+- **Cloth hangs.** A seat, awning, parasol or tent roof is `kitCloth` or `kitSheet` (both sides of it drawn), with a hem or
+  scallops, and sags between what holds it. A striped or coloured one takes its colour from the copy (`KIT_TINT`).
+- **Tables are laid.** Drinks are `kitDrink`, bottles `kitBottle`, food `kitBurger`: part of the table's own mesh, never loose.
+- **Hoops round staves** (hot tub, water tower) are `kitHoop` far away, on the staves' corners, so they don't sink in.
 - Things people read as balls (eyes, heads) are `kitBall`, which stays round far away; `H.ball` turns into a cone.
 - **Tape, labels and holes are `H.face`,** one flat rectangle, not a thin box.
 - **A profile for `lathe` that is open at both ends** needs its axis points (`[0, y]`) or it turns inside
