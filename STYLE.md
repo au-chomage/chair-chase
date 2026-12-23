@@ -113,6 +113,12 @@ build the parts that hold it up.
   draw. `KIT_WEAVE` as the gloss is woven mesh. Timber goes in `kitWood`, which lays every `PAL` wood
   colour over one oak grain. Pictures on screens go in `kitScreens`, from the shared sheet
   `KIT_SCREENS`.
+- **Cardboard is `makeCarton(w, h, d)`.** Crisp edges, tape over the seam, a label, two arrows. It
+  stretches three drawn shapes to any size, so a shed full of boxes is three pieces. Pallets are
+  `palletWood`, racking is `rackSteel`. Things that repeat along a line (a roof truss) are one bay, repeated.
+- **Tape, labels and holes are `H.face`,** one flat rectangle, not a thin box.
+- **A profile for `lathe` that is open at both ends** needs its axis points (`[0, y]`) or it turns inside
+  out. Only a plain wall of two points, bottom to top, faces out without them.
 - **Plants have real leaves.** `kitPlant(H, kind, ...)` grows one of `PLANTS` (snake, fern, broad,
   trail, coin, bush, fig, paddle, monstera) and `kitPot` makes its pot. No indoor plant is a lump of
   green balls. Leaves are thick enough to read from a chair, come from stems, fold along the middle
