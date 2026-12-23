@@ -373,8 +373,13 @@ The Rooftop is one open space, so `themeRooftop` splits it into places to be ins
 arrivals, the dance floor, the bar, IT Support's barbecue, garden games, the pool and hot tub,
 the view at the tip, the awards and the helipad.
 
-- The track is the old one and lap times still count. Nothing goes within `TRACK_HALF + 2.6` of
-  the middle of the lane, posts included.
+- The lap is a figure of eight, and no other circuit may be one. Bends stay at a radius of 16 or
+  more, so a drift carries you through instead of a brake. It goes round the water tower under the
+  bulbs, and the second time through the middle you jump over the first (`crossing`, `crossingPatch`).
+  Keep the crossing and the landing empty (`nearCrossing`).
+- Nothing goes within `TRACK_HALF + 2.6` of the middle of the lane, posts included.
+- South of the crossing the lap turns the other way, so side 1 is the inside there. Tie things to a
+  bend with `at(x, z)`, not to a waypoint number.
 - The sun does the lighting. It sits low at the end of the main straight (`LIGHTING.rooftop.sunAt`,
   `sunsetSky`, `addSunDisc`), and the fog colour must match the bottom of the sky.
   Only the bulbs, the dance tiles, the DJ's screen and stage lamps, the bar's back wall, the grill's coals, the hot tub
