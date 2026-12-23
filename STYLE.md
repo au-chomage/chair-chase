@@ -386,6 +386,25 @@ the view at the tip, the awards and the helipad.
   because it moves the wind and everyone online has to feel the same gust.
 - Hedges stay clear of anything worth seeing: add new places to `clear`.
 
+## The information screens (results, pause, Abilities, About, leaderboard)
+
+Never a dark sheet over the whole picture. The world stays in view and the information sits on
+one solid thing in it.
+
+- **One card** (`.screen.side` + `.card`), at the side, or along the bottom when held upright, with the screen's
+  label taped over its top edge. One terracotta button, the thing most people want next. Yours is the cream row.
+- **Results are a curtain call.** `Curtain` parks everyone on the finish line behind you: the winner gets
+  `PODIUM_POSE`, the rest sulk. It frames you in whatever space the card leaves, so a layout change needs no
+  camera numbers. A new map needs its first few waypoints clear; look at its results screen.
+- **Pause is quick.** The HUD steps aside, the picture slides clear of the panel, Resume is the big button.
+  On/off settings are switches (`.setRow`) under the line, places to go are tiles above it.
+- **The leaderboard hangs on the cubicle's left wall.** `WallBoard` sizes the oak frame to `#boardFace` every
+  frame, so lay the screen out in CSS and the board follows. Rows are paper, yours is a yellow note that
+  never scrolls out of sight. Keep the desk under it in view: that end belongs to the season.
+- **Faces are photos of the real models** (`Photos`: mark an element `data-chr` or `data-chair`). The screen is painted
+  first and missing photos follow one a frame, so nothing waits for them.
+- One short line per thing. No jokes in the results: the characters do that.
+
 ## The cubicle menus (chair, character, map)
 
 All three menu steps happen in the same cubicle, one option at a time. `MenuStage` in
