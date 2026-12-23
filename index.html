@@ -10439,12 +10439,38 @@ let mScene, mCam, showcase = null, glowRing, eotmScreen = null, eotmTex = null;
 // to join. Both live in the same scene and are swapped by visibility, because
 // rebuilding a room every time you open a lobby would cost a frame nobody wants
 // to pay for.
-let monitorRig = null, officeSet = null, breakSet = null, breakEotm = null, menuRoomKind = 'office';
+const MONITOR_POST = 0.84;   // desk top to the middle of the screen, at rest
+let monitorRig = null, monitorFoot = null, monitorPost = null, officeSet = null, breakSet = null, breakEotm = null, menuRoomKind = 'office';
 
 // ---------- Employee of the Month ----------
-// A flat, blocky portrait drawn from the character's own palette rather than a
-// 3D render: it matches the game's look, costs nothing, and needs no lighting.
-const hexOf = n => '#' + n.toString(16).padStart(6, '0');
+// The winner's photo is taken of the real character model, so it always matches the
+// cast as they look today. One render per character, kept.
+const EOTM_PX = 384;
+const eotmPhotos = {};
+function eotmPhoto(key) {
+  if (eotmPhotos[key]) return eotmPhotos[key];
+  const S = EOTM_PX, sc = new THREE.Scene(), fig = buildStanding(CHARACTERS[key]), head = fig.userData.head, p = new THREE.Vector3();
+  animatePerson(fig, 0, false);
+  fig.rotation.y = 0.3; head.rotation.set(0, -0.14, 0);   // shoulders turned to the name plate, eyes to the camera
+  setFace(head, 'win');
+  const sun = new THREE.DirectionalLight(0xffe6c4, 0.62); sun.position.set(-3, 5, 6);
+  sc.add(fig, sun, new THREE.HemisphereLight(0xfff0dc, 0x85766a, 0.95));
+  sc.updateMatrixWorld(true); head.getWorldPosition(p);
+  const cam = new THREE.PerspectiveCamera(15.5, 1, 0.5, 20);
+  cam.position.set(p.x, p.y + 0.1, p.z + 4.6); cam.lookAt(p.x, p.y + 0.02, p.z);
+  // Kept untoned: the monitor it is shown on gets the room's tone curve.
+  const rt = new THREE.WebGLRenderTarget(S, S), buf = new Uint8Array(S * S * 4);
+  const tm = renderer.toneMapping, was = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+  renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(PAL.tan, 1);
+  renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam);
+  renderer.readRenderTargetPixels(rt, 0, 0, S, S, buf);
+  renderer.setRenderTarget(was); renderer.setClearColor(cc, ca); renderer.toneMapping = tm; rt.dispose();
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d'), img = x.createImageData(S, S);
+  for (let y = 0; y < S; y++) img.data.set(buf.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);   // GL rows run bottom up
+  x.putImageData(img, 0, 0);
+  return (eotmPhotos[key] = c);
+}
 function drawEotm(entry) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 320;
@@ -10474,40 +10500,11 @@ function drawEotm(entry) {
     return c;
   }
 
-  const cx = 150, top = 78;
-  const skin = cfg.skin ? hexOf(cfg.skin) : '#e8bd94';
-  // shoulders
-  x.fillStyle = hexOf(cfg.shirt);
-  x.fillRect(cx - 62, top + 108, 124, 62);
-  if (cfg.vest || cfg.cardigan) { x.fillStyle = hexOf(cfg.vest || cfg.cardigan); x.fillRect(cx - 62, top + 108, 34, 62); x.fillRect(cx + 28, top + 108, 34, 62); }
-  if (cfg.tie) { x.fillStyle = hexOf(cfg.tie); x.fillRect(cx - 8, top + 108, 16, 52); }
-  // neck and head
-  x.fillStyle = skin; x.fillRect(cx - 14, top + 92, 28, 20);
-  x.fillRect(cx - 42, top, 84, 100);
-  // hair
-  x.fillStyle = hexOf(cfg.hair || 0x3a2a1a);
-  x.fillRect(cx - 46, top - 10, 92, 30);
-  x.fillRect(cx - 46, top - 10, 14, 62);
-  x.fillRect(cx + 32, top - 10, 14, 62);
-  if (cfg.cap) { x.fillStyle = hexOf(cfg.cap); x.fillRect(cx - 48, top - 22, 96, 26); x.fillRect(cx - 60, top + 2, 120, 10); }
-  // eyes and a resigned mouth
-  x.fillStyle = '#1c1c22';
-  x.fillRect(cx - 26, top + 40, 12, 10); x.fillRect(cx + 14, top + 40, 12, 10);
-  x.fillRect(cx - 16, top + 74, 32, 5);
-  if (cfg.glasses) {
-    x.strokeStyle = '#1c1c22'; x.lineWidth = 4;
-    x.strokeRect(cx - 32, top + 34, 26, 22); x.strokeRect(cx + 6, top + 34, 26, 22);
-    x.beginPath(); x.moveTo(cx - 6, top + 45); x.lineTo(cx + 6, top + 45); x.stroke();
-  }
-  if (cfg.headphones) {
-    x.fillStyle = '#24262e';
-    x.fillRect(cx - 58, top + 22, 16, 44); x.fillRect(cx + 42, top + 22, 16, 44);
-    x.fillRect(cx - 50, top - 24, 100, 12);
-  }
-  if (cfg.airpods) { x.fillStyle = '#f2f2f2'; x.fillRect(cx - 48, top + 40, 10, 24); x.fillRect(cx + 38, top + 40, 10, 24); }
-  if (cfg.shades) { x.fillStyle = '#141418'; x.fillRect(cx - 34, top + 34, 28, 20); x.fillRect(cx + 6, top + 34, 28, 20); x.fillRect(cx - 6, top + 40, 12, 4); }
-  if (cfg.beanie) { x.fillStyle = hexOf(cfg.beanie); x.fillRect(cx - 50, top - 30, 100, 40); }
-  if (cfg.lanyard) { x.fillStyle = hexOf(cfg.lanyard); x.fillRect(cx - 4, top + 112, 8, 30); x.fillStyle = '#f6f4ef'; x.fillRect(cx - 14, top + 140, 28, 22); }
+  // the photo, in a round-cornered frame
+  const px = 30, py = 82, pw = 196, rr = 18;
+  x.save(); x.beginPath(); x.moveTo(px + rr, py);
+  x.arcTo(px + pw, py, px + pw, py + pw, rr); x.arcTo(px + pw, py + pw, px, py + pw, rr); x.arcTo(px, py + pw, px, py, rr); x.arcTo(px, py, px + pw, py, rr);
+  x.closePath(); x.clip(); x.imageSmoothingQuality = 'high'; x.drawImage(eotmPhoto(key), px, py, pw, pw); x.restore();
 
   // name plate
   x.textAlign = 'left';
@@ -11019,8 +11016,9 @@ const MenuStage = (() => {
     const d = new Date(), s = d.getSeconds(), mn = d.getMinutes() + s / 60; L.clock[0].rotation.z = -(d.getHours() % 12 + mn / 60) * Math.PI / 6; L.clock[1].rotation.z = -mn * Math.PI / 30; L.clock[2].rotation.z = -s * Math.PI / 30;
     // on a narrow screen the monitor comes in beside the pick
     const nar = mode === 'menu' && !free.wide, k = Math.min(dt * 6, 1);
-    const map = mode === 'menu' && stepIdx === 2, R = nar ? (map ? [1.62, 0.85, -0.3] : [1.2, 1.3, -0.3]) : (map ? [0.36, 0.34, -0.1] : [0, 0, 0]);
-    ['x', 'y', 'z'].forEach((c, i) => { monitorRig.position[c] += (R[i] - monitorRig.position[c]) * k; });
+    const map = mode === 'menu' && stepIdx === 2, R = nar ? (map ? [1.62, 0.85] : [1.2, 1.3]) : (map ? [0.36, 0.34] : [0, 0]);
+    ['x', 'y'].forEach((c, i) => { monitorRig.position[c] += (R[i] - monitorRig.position[c]) * k; });
+    monitorFoot.position.y = 1.66 - monitorRig.position.y; monitorPost.scale.y = MONITOR_POST + monitorRig.position.y;   // the foot stays on the desk
     if (jolt > 0) { jolt = Math.max(0, jolt - dt * 2.4); for (const o of jumpy) { if (o.userData.jy === undefined) o.userData.jy = o.position.y; o.position.y = o.userData.jy + Math.abs(Math.sin((1 - jolt) * 9.4)) * 0.16 * jolt; } }
     if (glowRing) glowRing.visible = mode === 'title' || stepIdx < 2;
     // camera
@@ -11169,6 +11167,8 @@ function buildMenuScene() {
   mScene.add(own(kitWood('menuDesk', cubicleWood)), own(kitMesh('menuDesk', cubicleSteel, PAL.oat)));
   // The Employee of the Month's monitor. The rig moves on narrow screens, where the
   // desk's end of the room is out of frame, so whoever holds the title is always in view.
+  // It hangs on a telescopic post clamped to the desk's back edge (behind the map board),
+  // so it is held up at any height: MenuStage stretches `post` as the rig rises.
   monitorRig = new THREE.Group(); mScene.add(monitorRig);
   // Self-lit so it reads as a monitor rather than a painted panel; the texture is
   // redrawn whenever the Employee of the Month changes.
@@ -11177,11 +11177,16 @@ function buildMenuScene() {
   eotmScreen = new THREE.Mesh(PlaneG(1.33, 0.84), new THREE.MeshBasicMaterial({ map: eotmTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   eotmScreen.position.z = 0.08;
   const screen = new THREE.Group(); screen.add(own(kitMesh('menuMonitor', H => { H.slab(1.45, 0.96, 0.09, 0.06, hAt(0, 0, 0.025, H_X), ...HW.black, { b: 0.022 }); H.pad(0.9, 0.6, 0.12, 0.14, hAt(0, -0.02, -0.06, -H_X), ...HW.black, { crown: 0.03 }); H.slab(0.12, 0.012, 0.012, 0.004, hAt(0.6, -0.455, 0.078), ...HW.grey); })), eotmScreen);
-  screen.position.set(-2.62, 2.5, -2.7); screen.scale.setScalar(1.25); monitorRig.add(screen);
-  monitorRig.add(own(kitMesh('menuStand', H => {
-    H.slab(0.86, 0.6, 0.06, 0.16, hAt(0, 0.03, 0.02), ...HW.black, { b: 0.02 });
-    H.tube([[0, 0.04, -0.12], [0, 0.72, -0.12], [0, 0.88, 0.02]], 0.085, ...HW.steel, { fil: 0.12, flat: [1.5, 0.7], across: [1, 0, 0], cap: false, sides: 16 });
-  }), -2.62, 1.66, -2.78));
+  screen.position.set(-2.62, 2.5, -3.0); screen.scale.setScalar(1.25); monitorRig.add(screen);
+  // the bracket travels with the screen; clamp and sleeve stay down on the desk
+  screen.add(own(kitMesh('menuBracket', H => H.slab(0.3, 0.26, 0.09, 0.04, hAt(0, 0, -0.155, H_X), ...HW.dark, { b: 0.015 }))));
+  monitorFoot = new THREE.Group(); monitorFoot.position.set(-2.62, 1.66, -3.225); monitorRig.add(monitorFoot);
+  monitorFoot.add(own(kitMesh('menuClamp', H => {
+    H.slab(0.34, 0.09, 0.07, 0.02, hAt(0, 0.035, 0), ...HW.black, { b: 0.015 }); H.slab(0.34, 0.03, 0.34, 0.01, hAt(0, -0.1, -0.06), ...HW.black, { b: 0.008 });
+    H.tube([[0, 0.05, 0], [0, 0.4, 0]], 0.044, ...HW.dark, { flat: [1.9, 1], across: [1, 0, 0], sides: 20 });
+  })));
+  monitorPost = own(kitMesh('menuPost', H => H.tube([[0, 0, 0], [0, 1, 0]], 0.036, ...HW.steel, { flat: [1.9, 1], across: [1, 0, 0], cap: false, sides: 20 })));
+  monitorPost.scale.y = MONITOR_POST; monitorFoot.add(monitorPost);
   const kb = own(kitMesh('menuKeys', H => kitKeys(H, 0, 0, 0, 0, null, null, 1.2)), -2.75, 1.66, -1.75); mScene.add(kb);
   const mug = own(kitMesh('mug', H => kitMug(H, 0, 0, 0, PAL.terracotta, 0.4)), -1.86, 1.66, -1.5); mug.scale.setScalar(1.35); mScene.add(mug);
   const phone = own(kitMesh('menuPhone', deskPhone), -4.3, 1.715, -0.8); phone.rotation.y = 0.35; mScene.add(phone);
