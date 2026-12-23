@@ -1824,7 +1824,7 @@ const EasyDraw = (() => {
     level = !l || age > 30 * DAY ? 0 : age > DAY ? 1 : l;
   } catch (e) {}
   return { on: level > 1, crowd: level > 0,
-    crashed() { try { localStorage.setItem(KEY, JSON.stringify([Math.min(2, level + 1), Date.now()])); } catch (e) {} } };
+    crashed(to) { try { localStorage.setItem(KEY, JSON.stringify([to || Math.min(2, level + 1), Date.now()])); } catch (e) {} } };
 })();
 const LOGO_URI='/logo.webp?v=2';
 // ================= AUDIO: synthesized muzak + SFX (Tone.js) =================
@@ -10037,6 +10037,11 @@ const MOBILE_GPU = matchMedia('(pointer:coarse)').matches && Math.min(screen.wid
 try { renderer = new THREE.WebGLRenderer({ antialias: !MOBILE_GPU }); }
 catch (e) { Loader.lost(); throw e; }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, EasyDraw.on ? 1 : MOBILE_GPU ? 1.15 : 1.5));
+// Load the page again and come back to the same menu step.
+function startAgain() {
+  try { if (mode === 'menu' && menuRoomKind === 'office') sessionStorage.setItem('chairchase.step', stepIdx); else if (mode === 'race') sessionStorage.setItem('chairchase.step', 2); } catch (e) {}
+  location.reload();
+}
 // A graphics driver can crash or reset under the game. The browser takes the picture
 // away, then hands it back once; if it goes again soon after, Chrome refuses 3D to the
 // page and leaves it white behind the menus. So the second try must not draw what may
@@ -10049,11 +10054,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, EasyDraw.on ? 1 : MOBIL
     if (!document.hidden) EasyDraw.crashed();   // a sleeping machine is not a crash
     clearTimeout(gone); gone = setTimeout(() => Loader.lost(), 6000);
   });
-  renderer.domElement.addEventListener('webglcontextrestored', () => {
-    clearTimeout(gone);
-    try { if (mode === 'menu' && menuRoomKind === 'office') sessionStorage.setItem('chairchase.step', stepIdx); else if (mode === 'race') sessionStorage.setItem('chairchase.step', 2); } catch (e) {}
-    location.reload();
-  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => { clearTimeout(gone); startAgain(); });
 }
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -10198,6 +10199,30 @@ ${OKAY}
   let rtScene = null, rtA = null, rtB = null, rtC = null, rtD = null;
   let W = 0, H = 0;
   let verified = false, verifyFrames = 0;
+  // The same worry later on: a picture that has gone to one flat colour, whatever the
+  // reason, while the menus carry on over it. Looked at once a second for the first few
+  // seconds of each menu step and each race; three blank looks running and the page
+  // starts again without the passes above. Reads 25 pixels.
+  const watch = { at: '', looks: 0, blank: 0, next: 0 };
+  function looksBlank(vig) {
+    const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4), seen = [];
+    for (let i = 0; i < 25; i++) {
+      const u = (i % 5 + 0.5) / 5, v = ((i / 5 | 0) + 0.5) / 5;
+      gl.readPixels(u * w | 0, v * h | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      seen.push([px[0], px[1], px[2], 1 - vig * ((u - 0.5) ** 2 + (v - 0.5) ** 2)]);
+    }
+    // flat as it is (clipped to white or black), or flat before the vignette
+    const flat = f => [0, 1, 2].every(c => { const x = seen.map(p => f(p, c)); return Math.max(...x) - Math.min(...x) < 3; });
+    return !gl.isContextLost() && (flat((p, c) => p[c]) || flat((p, c) => p[c] / p[3]));
+  }
+  function watchPicture(vig) {
+    const at = mode === 'race' ? 'race' + racers.length + (running ? '' : 'wait') : mode + (mode === 'menu' ? stepIdx : ''), now = performance.now();
+    if (at !== watch.at) { watch.at = at; watch.looks = watch.blank = 0; watch.next = now + 1500; }
+    if (watch.looks >= 5 || now < watch.next || document.hidden) return;
+    watch.looks++; watch.next = now + 1000;
+    watch.blank = looksBlank(vig) ? watch.blank + 1 : 0;
+    if (watch.blank === 3) { EasyDraw.crashed(2); startAgain(); }
+  }
   const opts = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat };
 
   // Being able to *sample* a half-float texture (OES_texture_half_float) is not the same
@@ -10347,6 +10372,7 @@ ${OKAY}
         matComp.uniforms.tBloomB.value = rtC.texture;
         renderer.setRenderTarget(null);
         blit(matComp, null);
+        watchPicture(gr.vig);
 
         // Last line of defence. Startup probes can still be fooled by a driver that only
         // misbehaves on a real scene, and the failure mode is a completely black screen,
