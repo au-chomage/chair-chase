@@ -13,7 +13,7 @@ and `tools/style-check.js` checks them.
 | Edges | Every visible box has a soft bevel. Plain boxes only for plates and decals (thinnest side under 0.06), small trim (no side over 0.3), screens and floor markings. | Bevel radius 14% of the smallest side, clamped 0.012 to 0.16 |
 | Round parts | Side count comes from the radius, so equal-size round things look equally smooth. | `STYLE.sides(r)`: 8 under 0.15, 12 under 0.6, 16 above |
 | Scale | One slightly toy-like scale. People are 3.33 units tall. | `STYLE.unitsPerM` = 1.9 units per metre. Size things to the real object |
-| Detail | Detail where the camera is. Trackside props get bevels and small parts; far props stay plain silhouettes. | |
+| Detail | Detail where the camera is. Beside the lane a prop has its real parts, joints and seams; far off the same piece keeps its outline and colours with fewer sides. | Three levels, see "The furniture kit" |
 | Materials | Matte (Lambert with grit). Gloss only on racers' chairs, and on the real metal parts of furniture-kit pieces. Textures soft and large-scale, never photo-like. | Use the SURFACE-based `wood`, `metal`, `felt`, `cloth`, `clay` |
 | Palette | Wardrobe neutrals and autumn accents, terracotta as the signature colour. | Every colour is a `PAL` name. No raw hex in props |
 | Glow | Self-lit colour only for screens, lamps, pickups and ability effects. Teal and cyan belong to AI things (ChairGPT, Data Centre, robots). Neon signs, coves and other abilities use warm glows; IT Support's reboot is terminal green. | `glowMat` |
@@ -62,6 +62,10 @@ actions, honey for highlights, the cream label-tape titles.
 
 ## How to build a prop
 
+Furniture, machines, plants, vehicles and anything else seen up close is made with **the furniture kit** (next
+section). All seven maps, the cubicle and the lounge use it. The boxes and cylinders below are for plain things:
+walls, plates, signs, far scenery. Either way the prop goes in `STYLED_PROPS` and `PROPS`.
+
 Every world prop is listed in `STYLED_PROPS` in `index.html`. Its builder is
 wrapped so that whatever it returns goes through `styleProp`, which applies the
 rules for you:
@@ -90,9 +94,8 @@ The builders are there when you want to be explicit:
 
 ## The furniture kit
 
-Desk chairs, stock chairs and desks are built to the standard of the racers' chairs, with the same
-hardware. This is how furniture and machines should be made from now on: look at a real one, and
-build the parts that hold it up.
+Every map's props are built to the standard of the racers' chairs, with the same hardware. Look at a real
+one, and build the parts that hold it up.
 
 - **One description, one mesh.** `kitMesh(key, H => { ... }, tint)` runs the description three times
   and gives one merged, vertex-coloured mesh per level of detail. A detailed desk is one draw call,
@@ -137,7 +140,9 @@ build the parts that hold it up.
 - Things people read as balls (eyes, heads) are `kitBall`, which stays round far away; `H.ball` turns into a cone.
 - **Tape, labels and holes are `H.face`,** one flat rectangle, not a thin box.
 - **A profile for `lathe` that is open at both ends** needs its axis points (`[0, y]`) or it turns inside
-  out. Only a plain wall of two points, bottom to top, faces out without them.
+  out. Only a plain wall of two points, bottom to top, faces out without them. A flat disc is
+  `[[0, y], [r, y]]` to face up and the reverse to face down. A shallow dish (a speaker's cone) needs a back as well.
+- **Start trunks and feet at y 0.1.** The contact shadow lies at 0.12 and paints anything lower black.
 - **Plants have real leaves.** `kitPlant(H, kind, ...)` grows one of `PLANTS` (snake, fern, broad,
   trail, coin, bush, fig, paddle, monstera) and `kitPot` makes its pot. No indoor plant is a lump of
   green balls. Leaves are thick enough to read from a chair, come from stems, fold along the middle
@@ -150,7 +155,10 @@ build the parts that hold it up.
   inward) and a bulb. Build one lamp at a size of 1 and scale it, as `makeDomePendant` does, so every
   lamp on a floor is the same few draws. The same goes for clocks and anything else made in many sizes.
 - **Things on walls** stand off the wall: art sits back inside its frame, a screen has a bracket.
-- Keep the piece's old size and `userData.radius`, or it will stick into the lane.
+- Keep the piece's old size and `userData.radius`, or it will stick into the lane. Keep the number and order of its
+  `Math.random()` calls too (use `_srng` for anything new), or the rest of the map moves and online players see different maps.
+- **Detail must not cost speed.** Measure draw calls and triangles round the lap on all seven maps, before and after,
+  since pieces are shared. If a map got heavier, trim it. A change of level must not be noticeable from the lane.
 
 ## Checks
 
@@ -354,7 +362,8 @@ the view at the tip, the awards and the helipad.
   the middle of the lane, posts included.
 - The sun does the lighting. It sits low at the end of the main straight (`LIGHTING.rooftop.sunAt`,
   `sunsetSky`, `addSunDisc`), and the fog colour must match the bottom of the sky.
-  Only the bulbs, the dance tiles, the DJ's screen, the hot tub and the helipad's lamps glow.
+  Only the bulbs, the dance tiles, the DJ's screen and stage lamps, the bar's back wall, the grill's coals, the hot tub
+  and the helicopter's and helipad's lamps glow.
 - Plum lane, green lawn (`strip`), oak decking (`deck`) where people gather. Bare paving is for
   the start, the helipad and the plant corner.
 - Everybody is placed (`who`, `knot`) and doing something. Nobody lines the road.
