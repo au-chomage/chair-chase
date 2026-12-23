@@ -7493,9 +7493,9 @@ const kitStrip = (x0, x1, n, f, th) => { const a = Array.from({ length: n + 1 },
 // A road wheel turning about z, its middle at the origin.
 function kitTyre(H, r, w, hub) {
   H.at(hAt(0, 0, 0, H_X), () => {
-    const h = w / 2, n = H.round(36); if (H.lv === 2) { H.lathe([[0, -h], [r, -h], [r, h], [0, h]], null, ...HW.rubber, n); H.lathe([[0, -h - 0.02], [r * 0.52, -h - 0.02], [r * 0.52, h + 0.02], [0, h + 0.02]], null, ...hub, 36); return; }
+    const h = w / 2, n = H.round([32, 24, 32][H.lv]); if (H.lv === 2) { H.lathe([[0, -h], [r, -h], [r, h], [0, h]], null, ...HW.rubber, n); H.lathe([[0, -h - 0.02], [r * 0.52, -h - 0.02], [r * 0.52, h + 0.02], [0, h + 0.02]], null, ...hub, 36); return; }
     H.lathe([[r * 0.58, -h + 0.03], [r * 0.62, -h], [r * 0.9, -h], [r, -h + 0.08], [r, h - 0.08], [r * 0.9, h], [r * 0.62, h], [r * 0.58, h - 0.03]], null, ...HW.rubber, n);
-    H.lathe([[0, -h], [r * 0.2, -h], [r * 0.26, -h + 0.08], [r * 0.58, -h + 0.04], [r * 0.58, h - 0.04], [r * 0.26, h - 0.08], [r * 0.2, h], [0, h]], null, ...hub, H.round(24));
+    H.lathe([[0, -h], [r * 0.2, -h], [r * 0.26, -h + 0.08], [r * 0.58, -h + 0.04], [r * 0.58, h - 0.04], [r * 0.26, h - 0.08], [r * 0.2, h], [0, h]], null, ...hub, H.round([24, 16][H.lv]));
     if (!H.lv) for (let k = 0; k < 5; k++) { const a = k * 1.2566; for (const s of [-1, 1]) H.disc(r * 0.05, 0.03, 0.008, hAt(Math.cos(a) * r * 0.38, s * (h - 0.05), Math.sin(a) * r * 0.38), ...HW.steel, 8); }
   });
 }
@@ -7685,12 +7685,325 @@ function coatStandKit(H) {
 function bikeRackKit(H) {
   const lv = H.lv; for (const z of [-0.14, 0.14]) H.slab(4.0, 0.08, 0.05, 0.02, hAt(0, 0.03, z), ...HW.steel, { b: 0.012, sharp: lv > 0 });
   for (let k = 0; k < 4; k++) H.tube([[-1.5 + k, 0.03, -0.42], [-1.5 + k, 0.82, -0.42], [-1.5 + k, 0.82, 0.42], [-1.5 + k, 0.03, 0.42]], 0.042, ...HW.steel, { fil: 0.4, cap: false, sides: lv ? 16 : 12 });
-  for (const [x, hex] of [[-1.28, PAL.denim], [0.28, PAL.terracotta]]) H.at(hAt(x, 0, 0.1, 0, -H_X, 0).multiply(hAt(0, 0, 0, -0.06)), () => {
-    const r = 0.37, F = [hex, 0.6], o = { cap: false, sides: lv ? 14 : 10 }, S = HW.steel, A = [-0.64, r], B = [0.64, r], C = [-0.12, 0.34], T = [-0.26, 0.84], D = [0.42, 0.88], tb = (a, b, w, c) => H.tube([[a[0], a[1], 0], [b[0], b[1], 0]], w, ...(c || F), o);
-    for (const w of [A, B]) { kitRing(H, r - 0.03, 0.032, hAt(w[0], w[1], 0, H_X), ...HW.rubber, 8, lv ? 14 : 32); if (lv < 2) { H.disc(0.045, 0.05, 0.01, hAt(w[0], w[1], 0, H_X), ...S, 12); for (let k = 0; k < (lv ? 5 : 9); k++) { const a = k / (lv ? 5 : 9) * Math.PI; H.tube([[w[0] - Math.cos(a) * r * 0.92, w[1] - Math.sin(a) * r * 0.92, 0], [w[0] + Math.cos(a) * r * 0.92, w[1] + Math.sin(a) * r * 0.92, 0]], 0.005, ...S, { cap: false, sides: 6 }); } } }
-    tb(C, T, 0.028); tb(T, D, 0.028); tb(C, D, 0.032); tb(A, C, 0.02); tb(A, T, 0.018); tb(D, B, 0.026); tb(T, [-0.3, 0.98], 0.02, S); tb(D, [0.38, 1.02], 0.024, S);
-    H.pad(0.3, 0.17, 0.08, 0.07, hAt(-0.31, 1.02, 0), PAL.brown, 0.3, { crown: 0.015 }); H.tube([[0.3, 1.04, -0.27], [0.4, 1.06, -0.1], [0.4, 1.06, 0.1], [0.3, 1.04, 0.27]], 0.02, ...S, { fil: 0.1, sides: 10 }); if (lv < 2) { for (const s of [-1, 1]) H.tube([[0.33, 1.045, s * 0.2], [0.28, 1.035, s * 0.32]], 0.03, PAL.brown, 0.3, { sides: 10 }); H.lathe([[0, -0.015], [0.1, -0.015], [0.1, 0.015], [0, 0.015]], hAt(C[0], C[1], 0.05, H_X), ...S, 20); for (const s of [-1, 1]) { H.tube([[C[0], C[1], s * 0.08], [C[0] + s * 0.14, C[1] - s * 0.09, s * 0.09]], 0.015, ...S, { sides: 8 }); H.slab(0.1, 0.09, 0.025, 0.01, hAt(C[0] + s * 0.14, C[1] - s * 0.09, s * 0.14), ...HW.black, { sharp: true }); } }
+  for (const [x, hex] of [[-1.28, PAL.denim], [0.28, PAL.terracotta]]) H.at(hAt(x, 0, 0.1, 0, -H_X, 0).multiply(hAt(0, 0, 0, -0.06)), () => kitBike(H, hex));
+}
+// a ball that stays round at every level, for the things you look at as balls
+function kitBall(H, r, M, hex, gloss) { const n = H.lv === 2 ? 5 : H.lv ? 6 : 12; H.lathe(Array.from({ length: n + 1 }, (_, i) => { const a = i / n * Math.PI; return [i % n ? Math.sin(a) * r : 0, -Math.cos(a) * r]; }), M, hex, gloss, H.round(H.lv === 2 ? 26 : H.lv ? 28 : 24)); }
+// ---- the car park kit ----
+// A skin over rings of points, all rings the same length: car bodies, hulls, covers. Rings are
+// lists of [x, y, z]; o.open leaves the ring open (a body with no floor), o.a and o.b close the ends.
+function kitLoft(H, R, hex, gloss, o) {
+  o = o || {}; const n = R.length, m = R[0].length, mid = R.map(r => [0, 1, 2].map(k => r.reduce((s, p) => s + p[k], 0) / m)), pos = [], N = [], idx = []; let side = 0;
+  const wrap = j => o.open ? Math.max(0, Math.min(m - 1, j)) : (j + m) % m, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  R.forEach((r, i) => r.forEach((p, j) => {
+    const c = cross(sub(r[wrap(j + 1)], r[wrap(j - 1)]), sub(R[Math.min(n - 1, i + 1)][j], R[Math.max(0, i - 1)][j])), l = Math.hypot(...c) || 1, d = sub(p, mid[i]);
+    pos.push(...p); N.push(c.map(v => v / l)); side += (c[0] * d[0] + c[1] * d[1] + c[2] * d[2]) / l;
+  }));
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < (o.open ? m - 1 : m); j++) { const a = i * m + j, b = i * m + (j + 1) % m; idx.push(a, b, b + m, a, b + m, a + m); }
+  H.add(pos, N.flatMap(v => side < 0 ? v.map(q => -q) : v), idx, hex, gloss);
+  for (const [on, i, k] of [[o.a, 0, 1], [o.b, n - 1, n - 2]]) if (on) {
+    const r = R[i], c = [0, 0, 0]; r.forEach((p, j) => { const q = cross(sub(p, mid[i]), sub(r[(j + 1) % m], mid[i])); for (let t = 0; t < 3; t++) c[t] += q[t]; });
+    const l = Math.hypot(...c) || 1, d = sub(mid[i], mid[k]), s = c[0] * d[0] + c[1] * d[1] + c[2] * d[2] < 0 ? -1 / l : 1 / l, ix = []; for (let j = 0; j < m; j++) ix.push(m, j, (j + 1) % m);
+    H.add([...r.flat(), ...mid[i]], Array.from({ length: m + 1 }, () => c.map(v => v * s)).flat(), ix, hex, gloss);
+  }
+}
+// A level rectangle with round corners as a ring for kitLoft: half width hx, from z0 to z1.
+function kitRect(y, hx, z0, z1, r, n) {
+  const out = []; for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= n; i++) { const a = (a0 + i / n) * H_X; out.push([sx * (hx - r) + Math.cos(a) * r, y, (sz > 0 ? z1 : z0) - sz * r + Math.sin(a) * r]); } return out;
+}
+// One car, from a list of measures: V.st = [z, half width, height] along the body, V.g = the glass
+// house [y, half width, z back, z front] at the waist and at the roof. The paint is the copy's own.
+const CARS = {
+  saloon: { b: 0.5, st: [[-4.3, 1.6, 1.36], [-4.16, 1.72, 1.6], [-3.4, 1.79, 1.72], [-2.2, 1.8, 1.77], [0.8, 1.8, 1.76], [1.9, 1.79, 1.72], [3.3, 1.77, 1.6], [4.1, 1.7, 1.44], [4.3, 1.58, 1.26]], g: [[1.68, 1.58, -3.1, 1.75], [2.62, 1.24, -2.35, 0.25]], wz: 2.95, wr: 0.72, door: [1.0, -0.75, -2.0], lampY: 1.27, lampX: 1.17, end: 4.3 },
+  city: { b: 0.55, st: [[-3.62, 1.36, 1.4], [-3.52, 1.5, 1.78], [-3.0, 1.62, 2.02], [-1.5, 1.66, 2.06], [0.9, 1.66, 2.06], [1.9, 1.64, 1.98], [2.7, 1.6, 1.8], [3.3, 1.5, 1.48], [3.5, 1.36, 1.2]], g: [[1.96, 1.5, -3.02, 1.72], [3.12, 1.24, -2.4, 0.3]], wz: 2.35, wr: 0.7, door: [1.0, -0.72, -1.9], lampY: 1.42, lampX: 1.05, end: 3.5, round: true }
+};
+function kitCar(H, V, taxi) {
+  const lv = H.lv, P = KIT_TINT, G = 0.8, C = HW.chrome, K = HW.black, D = [PAL.graphite, 0.35], W = V.st.reduce((a, s) => Math.max(a, s[1]), 0), n = [4, 2, 1][lv];
+  const ring = ([z, w, t]) => { const h = [[w * 0.95, V.b], [w, V.b + 0.22], [w, V.b + (t - V.b) * 0.68], [w * 0.975, t - 0.13], [w * 0.88, t - 0.025], [w * 0.5, t + 0.02]]; return [...h, ...h.slice().reverse().map(p => [-p[0], p[1]])].map(p => [p[0], p[1], z]); };
+  const st = lv === 2 ? V.st.filter((s, i) => i % 2 === 0) : V.st; kitLoft(H, st.map(ring), P, G, { open: true, a: true, b: true }); H.slab(W * 1.86, V.end * 2 - 0.5, 0.2, 0.1, hAt(0, V.b, 0), ...K, { sharp: true });
+  // the glass house, its roof and the posts between
+  const [a, c] = V.g, mix = (t, q, e) => a[q] + (c[q] - a[q]) * t + (e || 0), rect = (t, e, y) => kitRect(y === undefined ? mix(t, 0) : y, mix(t, 1, e), mix(t, 2, -e), mix(t, 3, e), 0.3, n);
+  kitLoft(H, [rect(0, 0), rect(1, 0)], PAL.navy, 0.95); kitLoft(H, [rect(0.94, 0.035), rect(1, 0.035), rect(1, -0.03, c[0] + 0.12), rect(1, -0.3, c[0] + 0.17)], P, G, { b: true });
+  const post = (z0, z1, x0, x1, r) => { for (const s of [-1, 1]) H.tube([[s * x0, a[0] - 0.04, z0], [s * x1, c[0] + 0.03, z1]], r, P, G, { cap: false, sides: lv === 2 ? 14 : 12, flat: [1, 0.55], across: [0, 0, 1] }); };
+  post(a[3] - 0.1, c[3] - 0.08, a[1] - 0.06, c[1] - 0.05, 0.1); post(a[2] + 0.12, c[2] + 0.1, a[1] - 0.06, c[1] - 0.05, 0.17); post(V.door[1], V.door[1] + 0.04, a[1] + 0.0, c[1] + 0.02, 0.09);
+  // wheels in dark arches, with a rolled lip
+  for (const z of [-V.wz, V.wz]) for (const s of [-1, 1]) {
+    H.at(hAt(s * (W - 0.15), V.wr, z, 0, s * H_X), () => kitTyre(H, V.wr, 0.44, V.round ? C : HW.steel));
+    H.plate(Array.from({ length: lv === 2 ? 7 : 13 }, (_, i) => { const a = -0.3 + i / (lv === 2 ? 6 : 12) * 3.74, c = V.wr + (lv === 2 ? 0.07 : 0.13); return [Math.cos(a) * c, Math.sin(a) * c]; }), 0.03, hAt(s * (W - 0.012), V.wr, z, 0, H_X), PAL.soot, 0.05);
+    if (lv < 2) H.tube(Array.from({ length: lv ? 8 : 11 }, (_, i) => { const q = -0.12 + i / (lv ? 7 : 10) * 3.38, r = V.wr + 0.16; return [s * (W + 0.005), V.wr + Math.sin(q) * r, z + Math.cos(q) * r]; }), 0.055, P, G, { fil: 0, cap: 0.4, sides: 12 });
+  }
+  const e = V.end, zf = e + 0.02, zb = -e - 0.02;
+  if (V.round) for (const s of [-1, 1]) { const M = hAt(s * V.lampX, V.lampY, e - 0.18, H_X - 0.12); H.lathe([[0, 0], [0.3, 0], [0.33, 0.18], [0.3, 0.24], [0.26, 0.2], [0, 0.2]], M, ...C, H.round(26)); H.lathe([[0.27, 0.2], [0.16, 0.27], [0, 0.29]], M, PAL.paper, 0.7, H.round(22)); H.slab(0.3, 0.46, 0.1, 0.08, hAt(s * 1.12, 1.45, zb - 0.01, H_X), PAL.brick, 0.8, { b: 0.03 }); }
+  else for (const s of [-1, 1]) { H.slab(0.82, 0.32, 0.1, 0.07, hAt(s * V.lampX, V.lampY - 0.03, zf, H_X), ...C, { b: 0.03 }); H.slab(0.7, 0.22, 0.05, 0.05, hAt(s * V.lampX, V.lampY - 0.03, zf + 0.05, H_X), PAL.paper, 0.8, { b: 0.015 }); H.slab(0.78, 0.28, 0.1, 0.06, hAt(s * V.lampX, V.lampY + 0.02, zb, H_X), PAL.brick, 0.75, { b: 0.03 }); if (!lv) H.slab(0.2, 0.2, 0.03, 0.03, hAt(s * (V.lampX - 0.24), V.lampY + 0.02, zb - 0.055, H_X), PAL.paper, 0.6, { b: 0.008 }); }
+  H.slab(1.4, 0.32, 0.06, 0.07, hAt(0, V.lampY - 0.04, zf, H_X), ...K, { b: 0.02 }); if (lv < 2) for (let i = 0; i < 4; i++) H.slab(1.28, 0.025, 0.03, 0, hAt(0, V.lampY - 0.15 + i * 0.075, zf + 0.04, H_X), ...C, { sharp: true, open: true });
+  for (const z of [e, -e]) { const q = Math.sign(z), B = V.round ? C : D; H.tube([[-W + 0.02, 0.76, z - q * 0.55], [-W * 0.94, 0.76, z + q * 0.03], [W * 0.94, 0.76, z + q * 0.03], [W - 0.02, 0.76, z - q * 0.55]], 0.15, ...B, { fil: 0.2, cap: 0.5, sides: lv ? 16 : 14 }); H.slab(0.92, 0.22, 0.03, 0.03, hAt(0, q > 0 ? 0.78 : 1.02, z + q * (q > 0 ? 0.19 : 0.04), H_X), PAL.paper, 0.4, { b: 0.008 }); if (!lv) H.slab(0.6, 0.09, 0.008, 0, hAt(0, q > 0 ? 0.78 : 1.02, z + q * (q > 0 ? 0.21 : 0.06), q * H_X), PAL.graphite, 0.2, { sharp: true, open: true }); }
+  for (const s of [-1, 1]) { H.at(hAt(s * (W + 0.1), a[0] + 0.22, a[3] - 0.68), () => { H.slab(0.26, 0.17, 0.24, 0.07, null, P, G, { b: 0.04 }); if (lv < 2) { H.slab(0.2, 0.17, 0.02, 0.03, hAt(0, 0, -0.09, -H_X), ...C, { b: 0.006 }); H.tube([[-s * 0.1, -0.04, 0], [-s * 0.34, -0.16, 0.02]], 0.035, ...K, { cap: false, sides: 8 }); } });
+    if (lv < 2) { const y0 = V.b + 0.24, y1 = a[0] - 0.24, M = (z, y) => hAt(s * (W + 0.004), y, z, 0, 0, -s * H_X); for (const z of V.door) H.face(y1 - y0, 0.022, M(z, (y0 + y1) / 2), PAL.soot, 0.1); H.face(0.022, V.door[0] - V.door[2], M((V.door[0] + V.door[2]) / 2, y0), PAL.soot, 0.1); for (const z of [V.door[1] + 0.3, V.door[2] + 0.28]) H.slab(0.05, 0.3, 0.05, 0.02, hAt(s * (W + 0.02), y1 - 0.06, z), ...C, { b: 0.015 }); } }
+  if (lv < 2) { for (const s of [-0.75, 0.35]) H.tube([[s, a[0] + 0.1, a[3] + 0.02], [s + 0.5, a[0] + 0.34, a[3] - 0.32]], 0.02, ...K, { sides: 6 }); H.tube([[-W * 0.5, V.b - 0.02, -e + 0.6], [-W * 0.5, V.b - 0.04, -e - 0.12]], 0.075, ...HW.steel, { cap: false, sides: 12 }); }
+  if (taxi) { H.slab(1.1, 0.42, 0.1, 0.05, hAt(0, c[0] + 0.2, -0.75), ...K, { b: 0.03 }); H.slab(1.0, 0.32, 0.34, 0.08, hAt(0, c[0] + 0.42, -0.75), PAL.paper, 9.2, { b: 0.05 }); }
+}
+// A car under its cover: cloth falling from the roof, creased toward the hem, two straps over it.
+function carCoverKit(H) {
+  const lv = H.lv, T = [[-4.6, 1.58, 1.0], [-4.48, 1.76, 1.4], [-4.2, 1.87, 1.7], [-3.5, 1.93, 1.88], [-3.0, 1.94, 2.05], [-2.4, 1.94, 2.75], [-1.2, 1.94, 2.9], [0.2, 1.94, 2.8], [1.1, 1.94, 2.25], [1.8, 1.93, 1.94], [3.3, 1.9, 1.78], [4.2, 1.84, 1.56], [4.48, 1.74, 1.36], [4.6, 1.56, 1.0]];
+  const at = z => { let i = 0; while (i < T.length - 2 && T[i + 1][0] < z) i++; const a = T[i], b = T[i + 1], q = Math.max(0, Math.min(1, (z - a[0]) / (b[0] - a[0]))); return [z, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q]; };
+  const ring = ([z, w, t], out) => { const f = lv === 2 ? 0 : Math.sin(z * 5.3) * 0.045, y = Math.min(1.55, t - 0.2), cab = t > 2.05 ? 0.7 + 0.18 * (2.9 - t) : 0.88, h = [[w + 0.07 + f, 0.14], [w + 0.02 + f * 0.6, 0.55], [w - 0.02, 1.0], [w * 0.985, y], [w * (cab + 0.985) / 2, y + (t - y) * 0.5], [w * cab, t - 0.1], [w * cab * 0.6, t]]; return [...h, ...h.slice().reverse().map(p => [-p[0], p[1]])].map(p => [p[0] + Math.sign(p[0]) * (out || 0), p[1] + (out || 0), z]); };
+  const N = lv ? T.length : 30, S = lv ? T : Array.from({ length: N }, (_, i) => at(-4.6 + i / (N - 1) * 9.2)); kitLoft(H, S.map(s => ring(s)), KIT_TINT, 0.08, { open: true, a: true, b: true });
+  for (const z of [-3.2, 2.7]) H.tube(ring(at(z), 0.03), 0.05, PAL.walnut, 0.15, { fil: 0, cap: false, flat: [2.4, 0.4], across: [0, 0, 1], sides: 10 });
+  for (const s of [-1, 1]) H.tube([[s * 1.98, 0.14, -4.3], [s * 2.02, 0.12, 0], [s * 1.95, 0.14, 4.2]], 0.05, PAL.brown, 0.1, { cap: false, sides: 8 });
+  for (const z of [-2.95, 2.95]) for (const s of [-1, 1]) H.at(hAt(s * 1.6, 0.36, z, 0, H_X), () => H.lathe([[0, -0.22], [0.36, -0.22], [0.36, 0.22], [0, 0.22]], hAt(0, 0, 0, H_X), ...HW.rubber, H.round(lv === 2 ? 12 : 22)));
+}
+// A bicycle facing +x, wheels 0.37 in radius. `flat` lets the front tyre down.
+function kitBike(H, hex, flat) {
+  const lv = H.lv, r = 0.37, F = [hex, 0.6], o = { cap: false, sides: lv ? 14 : 10 }, S = HW.steel, A = [-0.64, r], B = [0.64, r], C = [-0.12, 0.34], T = [-0.26, 0.84], D = [0.42, 0.88], tb = (a, b, w, c) => H.tube([[a[0], a[1], 0], [b[0], b[1], 0]], w, ...(c || F), o);
+  for (const w of [A, B]) H.at(new THREE.Matrix4().makeScale(1, flat && w === B ? 0.9 : 1, 1), () => { kitRing(H, r - 0.03, 0.032, hAt(w[0], w[1], 0, H_X), ...HW.rubber, 8, lv === 2 ? 11 : lv ? 14 : 26); if (lv < 2) { H.disc(0.045, 0.05, 0.01, hAt(w[0], w[1], 0, H_X), ...S, 12); for (let k = 0; k < (lv ? 5 : 9); k++) { const a = k / (lv ? 5 : 9) * Math.PI; H.tube([[w[0] - Math.cos(a) * r * 0.92, w[1] - Math.sin(a) * r * 0.92, 0], [w[0] + Math.cos(a) * r * 0.92, w[1] + Math.sin(a) * r * 0.92, 0]], 0.005, ...S, { cap: false, sides: 6 }); } } });
+  tb(C, T, 0.028); tb(T, D, 0.028); tb(C, D, 0.032); tb(A, C, 0.02); tb(A, T, 0.018); tb(D, B, 0.026); tb(T, [-0.3, 0.98], 0.02, S); tb(D, [0.38, 1.02], 0.024, S);
+  H.pad(0.3, 0.17, 0.08, 0.07, hAt(-0.31, 1.02, 0), PAL.brown, 0.3, { crown: 0.015 }); H.tube([[0.3, 1.04, -0.27], [0.4, 1.06, -0.1], [0.4, 1.06, 0.1], [0.3, 1.04, 0.27]], 0.02, ...S, { fil: 0.1, sides: 10 });
+  if (lv < 2) { for (const s of [-1, 1]) H.tube([[0.33, 1.045, s * 0.2], [0.28, 1.035, s * 0.32]], 0.03, PAL.brown, 0.3, { sides: 10 }); H.lathe([[0, -0.015], [0.1, -0.015], [0.1, 0.015], [0, 0.015]], hAt(C[0], C[1], 0.05, H_X), ...S, 20); for (const s of [-1, 1]) { H.tube([[C[0], C[1], s * 0.08], [C[0] + s * 0.14, C[1] - s * 0.09, s * 0.09]], 0.015, ...S, { sides: 8 }); H.slab(0.1, 0.09, 0.025, 0.01, hAt(C[0] + s * 0.14, C[1] - s * 0.09, s * 0.14), ...HW.black, { sharp: true }); } }
+}
+function pennyKit(H) {
+  const lv = H.lv, F = [PAL.soot, 0.6], B = HW.brass, n = lv === 2 ? 26 : lv ? 24 : 48, X = (x, y, z) => hAt(x, y, z, 0, 0, -H_X);
+  for (const [r, z, k] of [[1.55, 0.6, 16], [0.42, -1.7, 8]]) { const y = r + 0.06; kitRing(H, r, 0.055, X(0, y, z), ...HW.rubber, lv ? 14 : 8, r < 1 ? Math.round(n / 2) : n); if (lv < 2) kitRing(H, r - 0.06, 0.022, X(0, y, z), ...B, 8, r < 1 ? Math.round(n / 2) : n); H.lathe([[0, -0.16], [0.09, -0.16], [0.05, -0.08], [0.05, 0.08], [0.09, 0.16], [0, 0.16]], X(0, y, z), ...B, H.round(18)); const m = lv === 2 ? k / 4 : lv ? k / 2 : k; for (let i = 0; i < m; i++) { const a = i / m * Math.PI, c = Math.cos(a) * (r - 0.04), s = Math.sin(a) * (r - 0.04); H.tube([[0, y - s, z - c], [0, y + s, z + c]], 0.011, ...HW.steel, { cap: false, sides: 6 }); } }
+  H.tube([[0, 3.42, 0.52], [0, 3.36, 0.0], [0, 2.6, -1.05], [0, 1.5, -1.6], [0, 0.72, -1.72]], 0.065, ...F, { fil: 0.6, cap: 0.4, sides: 14 }); for (const s of [-1, 1]) { H.tube([[s * 0.04, 0.95, -1.72], [s * 0.15, 0.48, -1.7]], 0.03, ...F, { sides: 10 }); H.tube([[s * 0.05, 3.35, 0.52], [s * 0.17, 3.1, 0.54], [s * 0.17, 1.61, 0.6]], 0.04, ...F, { fil: 0.15, cap: false, sides: 12 }); H.tube([[0, 3.62, 0.62], [s * 0.35, 3.6, 0.6], [s * 0.62, 3.46, 0.34]], 0.032, ...B, { fil: 0.18, sides: 12 }); H.tube([[s * 0.55, 3.5, 0.42], [s * 0.66, 3.44, 0.29]], 0.05, PAL.brown, 0.3, { cap: 0.5, sides: 12 }); H.tube([[s * 0.17, 1.61, 0.6], [s * 0.2, 1.61 + s * 0.3, 0.6]], 0.03, ...B, { cap: 0.3, sides: 10 }); H.slab(0.24, 0.12, 0.05, 0.02, hAt(s * 0.32, 1.61 + s * 0.3, 0.6), ...HW.black, { b: 0.015 }); }
+  H.tube([[0, 3.4, 0.55], [0, 3.62, 0.62]], 0.05, ...F, { sides: 12 }); H.pad(0.36, 0.62, 0.13, 0.13, hAt(0, 3.5, -0.02, -0.1), PAL.brown, 0.35, { crown: 0.03 }); if (lv < 2) H.tube([[0, 3.34, 0.14], [0, 3.34, -0.36], [0, 3.44, -0.38], [0, 3.46, -0.2]], 0.02, ...HW.steel, { fil: 0.05, sides: 8 });
+}
+function trikeKit(H) {
+  const lv = H.lv, R = [PAL.brick, 0.6], o = { sides: lv ? 16 : 14, cap: 0.4 };
+  for (const [x, z, r] of [[0, 0.9, 0.55], [-0.55, -0.7, 0.34], [0.55, -0.7, 0.34]]) H.at(hAt(x, r, z, 0, H_X), () => kitTyre(H, r, 0.17, [PAL.honey, 0.5]));
+  H.tube([[0, 1.62, 0.66], [0, 1.12, 0.72], [0, 0.82, 0.3], [0, 0.6, -0.4], [0, 0.42, -0.66]], 0.075, ...R, Object.assign({ fil: 0.3 }, o)); for (const s of [-1, 1]) H.tube([[0, 1.2, 0.75], [s * 0.17, 1.08, 0.78], [s * 0.17, 0.55, 0.9]], 0.045, ...R, Object.assign({ fil: 0.12 }, o));
+  H.tube([[-0.62, 0.34, -0.7], [0.62, 0.34, -0.7]], 0.05, ...HW.steel, o); H.slab(0.8, 0.34, 0.06, 0.08, hAt(0, 0.5, -0.78), ...R, { b: 0.02 }); H.tube([[0, 0.7, -0.22], [0, 1.0, -0.34]], 0.05, ...HW.steel, o); H.pad(0.5, 0.58, 0.16, 0.2, hAt(0, 1.08, -0.38), ...HW.black, { crown: 0.05 });
+  H.tube([[-0.58, 1.66, 0.42], [-0.32, 1.74, 0.62], [0.32, 1.74, 0.62], [0.58, 1.66, 0.42]], 0.04, ...HW.chrome, Object.assign({ fil: 0.2 }, o)); for (const s of [-1, 1]) { H.tube([[s * 0.46, 1.7, 0.51], [s * 0.62, 1.65, 0.39]], 0.06, ...HW.rubber, o); H.tube([[s * 0.1, 0.55, 0.9], [s * 0.2, 0.55 + s * 0.2, 0.9]], 0.028, ...HW.steel, o); H.slab(0.22, 0.15, 0.07, 0.03, hAt(s * 0.3, 0.55 + s * 0.2, 0.9), ...HW.black, { b: 0.02 }); if (lv < 2) for (let i = 0; i < 3; i++) H.tube([[s * 0.63, 1.64, 0.38], [s * 0.7, 1.5 - i * 0.05, 0.36 - i * 0.06]], 0.012, PAL[['paper', 'honey', 'denim'][i]], 0.3, { sides: 6 }); }
+  if (lv < 2) H.lathe([[0, 0], [0.09, 0], [0.09, 0.03], [0.05, 0.08], [0, 0.09]], hAt(0.16, 1.78, 0.62), ...HW.chrome, 16);
+}
+// The motorboat on its trailer. The bow is at +z.
+function boatKit(H) {
+  const lv = H.lv, n = lv === 2 ? 6 : lv ? 9 : 14, J = Array.from({ length: n + 1 }, (_, j) => j / n), wd = t => 2.0 * Math.pow(Math.max(0, 1 - Math.pow(t, 3.2)), 0.75) + 0.05, K = t => 1.3 + 1.05 * Math.pow(t, 2.4), S = t => 3.2 + 0.36 * Math.pow(t, 2.4), Z = t => -5.4 + t * 11;
+  const ring = t => { const w = wd(t), k = K(t), s = S(t), h = [[w, s], [w * 0.98, k + (s - k) * 0.55], [w * 0.9, k + (s - k) * 0.42], [w * 0.55, k + (s - k) * 0.18], [0.03, k]]; return [...h, ...h.slice().reverse().map(p => [-p[0], p[1]])].map(p => [p[0], p[1], Z(t)]); };
+  kitLoft(H, J.map(ring), PAL.paper, 0.75, { open: true, a: true }); kitLoft(H, J.map(t => { const r = ring(t).slice(0, 2), q = ring(t).slice(-2); return [r[0], [r[1][0] + 0.02, r[1][1] + 0.18, r[1][2]], [q[0][0] - 0.02, q[0][1] + 0.18, q[0][2]], q[1]]; }).map(r => r.map(p => [p[0] * 1.004, p[1], p[2]])), PAL.navy, 0.7, { open: false });
+  // the deck, the cockpit cut into it, and a rail round the bow
+  kitLoft(H, J.filter(t => t > 0.5 || lv === 2).map(t => { const w = wd(t) - 0.02, s = S(t); return [[w, s, Z(t)], [w * 0.5, s + 0.1, Z(t)], [-w * 0.5, s + 0.1, Z(t)], [-w, s, Z(t)]]; }), PAL.linen, 0.5, { open: true }); for (const s of [-1, 1]) H.tube(J.map(t => [s * (wd(t) + 0.01), S(t), Z(t)]), 0.07, ...HW.steel, { fil: 0, cap: false, sides: lv ? 14 : 12 });
+  H.slab(3.55, 5.3, 0.08, 0.05, hAt(0, 2.7, -2.6), PAL.oak, 0.3, { sharp: true }); for (const s of [-1, 1]) H.slab(0.12, 5.1, 0.56, 0.02, hAt(s * 1.76, 2.93, -2.7), PAL.linen, 0.4, { b: 0.02 }); H.slab(3.9, 0.3, 0.62, 0.06, hAt(0, 2.92, -5.2), PAL.linen, 0.4, { b: 0.04 });
+  H.pad(3.2, 1.0, 0.45, 0.14, hAt(0, 3.0, -4.3), PAL.camel, 0.3, { crown: 0.05 }); H.pad(3.2, 0.9, 0.3, 0.13, hAt(0, 3.6, -4.78, H_X - 0.15), PAL.camel, 0.3, { crown: 0.05 }); for (const s of [-1, 1]) { H.pad(1.0, 0.95, 0.4, 0.14, hAt(s * 0.85, 3.0, -1.5), PAL.camel, 0.3, { crown: 0.05 }); H.pad(1.0, 0.9, 0.24, 0.13, hAt(s * 0.85, 3.55, -2.0, H_X - 0.15), PAL.camel, 0.3, { crown: 0.05 }); }
+  H.slab(3.5, 0.5, 0.75, 0.1, hAt(0, 3.05, 0.1), PAL.linen, 0.4, { b: 0.05 }); H.at(hAt(0.85, 3.42, -0.3, 1.1), () => kitRing(H, 0.32, 0.035, null, ...HW.black, 10, lv ? 12 : 26)); H.tube([[0.85, 3.42, -0.3], [0.85, 3.3, 0]], 0.04, ...HW.steel, { sides: 10 });
+  H.at(hAt(0, 3.85, 0.3, -0.62), () => { H.slab(3.3, 0.05, 1.0, 0.12, null, PAL.water, 0.95, { b: 0.012 }); H.tube([[-1.66, -0.5, 0], [-1.66, 0.52, 0], [1.66, 0.52, 0], [1.66, -0.5, 0]], 0.05, ...HW.chrome, { fil: 0.15, cap: false, sides: 12 }); if (lv < 2) H.tube([[0, -0.5, 0], [0, 0.52, 0]], 0.035, ...HW.chrome, { cap: false, sides: 10 }); });
+  if (lv < 2) { const q = [0.62, 0.74, 0.86, 0.95], p = (t, s, h) => [s * (wd(t) - 0.18), S(t) + h, Z(t)]; H.tube([...q.map(t => p(t, 1, 0.5)), ...q.slice().reverse().map(t => p(t, -1, 0.5))], 0.032, ...HW.chrome, { fil: 0.2, cap: false, sides: 10 }); for (const t of q.slice(0, 3)) for (const s of [-1, 1]) H.tube([p(t, s, 0), p(t, s, 0.5)], 0.028, ...HW.chrome, { cap: false, sides: 8 }); }
+  H.at(hAt(0, 0, -5.8), () => { H.slab(0.8, 1.1, 0.95, 0.26, hAt(0, 3.5, -0.1), ...HW.dark, { b: 0.14 }); H.slab(0.82, 1.12, 0.1, 0.26, hAt(0, 3.25, -0.1), PAL.brick, 0.6, { b: 0.03 }); H.slab(0.36, 0.5, 1.7, 0.12, hAt(0, 2.3, 0), ...HW.dark, { b: 0.06 }); H.slab(0.6, 0.7, 0.06, 0.1, hAt(0, 1.75, -0.12), ...HW.dark, { b: 0.02 }); H.lathe([[0, -0.4], [0.1, -0.3], [0.15, 0], [0.12, 0.3], [0, 0.42]], hAt(0, 1.45, 0, H_X), ...HW.dark, H.round(18)); if (lv < 2) for (let k = 0; k < 3; k++) H.at(hAt(0, 1.45, -0.36, 0, 0, k * 2.094), () => H.slab(0.16, 0.05, 0.34, 0.07, hAt(0, 0.2, 0, 0, 0.5), ...HW.brass, { b: 0.012 })); });
+  // the trailer
+  for (const s of [-1, 1]) { H.tube([[s * 1.2, 0.8, -5.0], [s * 1.2, 0.8, 2.6], [s * 0.12, 0.8, 5.6]], 0.1, ...HW.steel, { fil: 0.4, cap: 0.4, sides: lv ? 16 : 14 }); H.at(hAt(s * 1.9, 0.7, -1.4, 0, s * H_X), () => kitTyre(H, 0.7, 0.44, [PAL.paper, 0.5])); H.tube(Array.from({ length: 9 }, (_, i) => { const a = 0.05 + i / 8 * 3.04; return [s * 1.9, 0.7 + Math.sin(a) * 0.86, -1.4 + Math.cos(a) * 0.86]; }), 0.06, ...HW.steel, { fil: 0, flat: [4, 0.7], across: [1, 0, 0], sides: 12, cap: 0.2 }); for (const z of [-3.6, 0.8]) { H.tube([[s * 1.2, 0.8, z], [s * 1.2, 1.7, z]], 0.07, ...HW.steel, { cap: false, sides: 12 }); H.slab(0.3, 1.3, 0.14, 0.05, hAt(s * 1.2, 1.76, z, 0, 0, s * 0.35), ...HW.rubber, { b: 0.04 }); } H.slab(0.3, 0.06, 0.18, 0.03, hAt(s * 1.2, 0.8, -5.08), PAL.brick, 0.7, { b: 0.015 }); }
+  for (const z of [-4.6, -1.4, 1.6]) H.tube([[-1.75, 0.76, z], [1.75, 0.76, z]], 0.08, ...HW.steel, { cap: 0.3, sides: 12 }); H.tube([[0, 0.8, 5.3], [0, 0.8, 7.1]], 0.1, ...HW.steel, { cap: 0.4, sides: 14 }); H.lathe([[0, -0.1], [0.12, -0.06], [0.14, 0.05], [0, 0.12]], hAt(0, 0.8, 7.2), ...HW.dark, H.round(16)); H.tube([[0, 1.5, 6.3], [0, 0.3, 6.3]], 0.06, ...HW.steel, { cap: false, sides: 12 }); H.at(hAt(0, 0.2, 6.3, 0, H_X), () => kitTyre(H, 0.2, 0.12, HW.steel)); H.tube([[0, 0.9, 5.5], [0, 2.1, 5.75]], 0.08, ...HW.steel, { cap: 0.4, sides: 12 }); if (lv < 2) H.tube([[0, 2.0, 5.7], [0, 2.45, 5.25]], 0.02, PAL.honey, 0.3, { sides: 8 });
+}
+// The horse's parking space: bales, a zinc bucket and a saddle on its stand.
+function horseBayKit(H) {
+  const lv = H.lv, R = _srng('hay'), W = [PAL.walnut, 0.25];
+  for (const [x, y, z, r] of [[-1.1, 0.7, -2.4, 0], [1.3, 0.7, -2.3, 0.2], [0.1, 2.1, -2.4, -0.1]]) H.at(hAt(x, y, z, 0, r), () => { H.pad(2.2, 1.4, 1.36, 0.16, null, PAL.honey, 0.05, { crown: 0.05 }); for (const s of [-0.6, 0.6]) H.tube([[s, -0.7, 0.73], [s, 0.72, 0.73], [s, 0.72, -0.73], [s, -0.7, -0.73]], 0.028, PAL.brick, 0.2, { fil: 0.12, cap: false, sides: 8 }); if (!lv) for (let k = 0; k < 46; k++) { const a = R() * 6.28, px = (R() - 0.5) * 2, f = R(), l = 0.14 + R() * 0.16, dx = Math.cos(a) * l, dy = Math.sin(a) * l * 0.6; if (f < 0.6) H.tube([[px, (R() - 0.5) * 1.1, 0.72], [px + dx, (R() - 0.5) * 0.2 + (R() - 0.5) + dy, 0.79]], 0.012, k % 3 ? PAL.mustard : PAL.oat, 0.05, { cap: false, sides: 4 }); else { const pz = (R() - 0.5) * 1.1; H.tube([[px, 0.69, pz], [px + dx, 0.79, pz + dy]], 0.012, k % 3 ? PAL.mustard : PAL.oat, 0.05, { cap: false, sides: 4 }); } } });
+  H.at(hAt(1.6, 0, 0.2), () => { H.lathe([[0, 0.02], [0.46, 0], [0.48, 0.05], [0.6, 0.86], [0.64, 0.9], [0.6, 0.93], [0.56, 0.88], [0.52, 0.6]], null, ...HW.steel, H.round(34)); H.lathe([[0, 0.8], [0.555, 0.8]], null, PAL.water, 0.9, H.round(28)); if (lv < 2) { H.lathe([[0.535, 0.42], [0.55, 0.45], [0.545, 0.48]], null, ...HW.steel, H.round(34)); H.tube([[-0.62, 0.86, 0], [-0.55, 0.92, 0.5], [0, 0.94, 0.74], [0.55, 0.92, 0.5], [0.62, 0.86, 0]], 0.02, ...HW.dark, { fil: 0.3, sides: 8 }); } });
+  H.at(hAt(-1.2, 0, 0.4), () => {
+    for (const s of [-1, 1]) for (const t of [-1, 1]) H.tube([[s * 0.52, 0.0, t * 0.85], [s * 0.12, 2.1, t * 0.72]], 0.08, ...W, { cap: false, sides: 14 }); for (const t of [-1, 1]) H.tube([[-0.38, 0.75, t * 0.8], [0.38, 0.75, t * 0.8]], 0.05, ...W, { cap: false, sides: 10 }); H.tube([[0, 2.12, -1.05], [0, 2.12, 1.05]], 0.17, ...W, { cap: 0.2, sides: 18 });
+    // the saddle: a seat dipped between pommel and cantle, flaps, a girth of leather, stirrups
+    const B = [PAL.brown, 0.4], n = lv === 2 ? 4 : lv ? 6 : 12; kitLoft(H, Array.from({ length: n + 1 }, (_, i) => { const t = i / n, z = -0.85 + t * 1.6, y = 2.44 + 0.34 * Math.pow(Math.abs(t - 0.52) * 2, 2.2), w = 0.32 + 0.24 * Math.sin((1 - t) * 2.6); return [[w, y - 0.26, z], [w * 0.92, y - 0.06, z], [w * 0.5, y + 0.02, z], [0, y + 0.03, z], [-w * 0.5, y + 0.02, z], [-w * 0.92, y - 0.06, z], [-w, y - 0.26, z]]; }), ...B, { open: true, a: true, b: true });
+    for (const s of [-1, 1]) { H.at(hAt(s * 0.46, 2.0, 0.05, 0, 0, s * 0.18), () => H.slab(0.07, 1.0, 1.05, 0.2, null, ...B, { b: 0.03 })); H.tube([[s * 0.52, 2.2, 0.15], [s * 0.6, 1.3, 0.15]], 0.03, PAL.walnut, 0.2, { cap: false, sides: 8 }); H.at(hAt(s * 0.62, 1.14, 0.15), () => H.tube([[0, 0.18, 0], [0, 0.0, 0.16], [0, -0.16, 0.14], [0, -0.16, -0.14], [0, 0.0, -0.16]], 0.022, ...HW.steel, { closed: true, fil: 0.05, sides: 8 })); }
   });
+}
+// The firm's old mascot: a stapler as big as a van, hinged, sprung and loaded, with two eyes on it.
+function mascotKit(H) {
+  const lv = H.lv, D = [PAL.graphite, 0.35], R = [PAL.brick, 0.6], S = HW.steel, P = [PAL.paper, 0.6];
+  H.slab(3.4, 8.4, 0.5, 0.5, hAt(0, 0.32, 0), ...D, { b: 0.14 }); H.slab(3.0, 8.0, 0.1, 0.4, hAt(0, 0.06, 0), ...HW.rubber, { b: 0.03 }); H.slab(1.5, 1.0, 0.12, 0.12, hAt(0, 0.62, 3.2), ...S, { b: 0.04 }); if (lv < 2) for (const s of [-1, 1]) H.slab(0.4, 0.14, 0.04, 0.06, hAt(s * 0.32, 0.69, 3.2), ...HW.black, { b: 0.01 });
+  for (const s of [-1, 1]) { H.plate([[-4.0, 0.5], [-2.6, 0.5], [-2.7, 2.9], [-3.1, 3.3], [-3.7, 3.2], [-4.0, 2.7]].map(p => [-p[0], p[1]]), 0.14, hAt(s * 1.5, 0, 0, 0, H_X), ...S); H.lathe([[0, 0], [0.42, 0], [0.42, 0.1], [0.34, 0.16], [0, 0.16]], hAt(s * 1.56, 2.5, -3.3, 0, 0, -s * H_X), ...D, H.round(24)); }
+  H.at(hAt(0, 2.5, -3.3, -0.14), () => { H.slab(1.9, 7.4, 0.62, 0.12, hAt(0, -0.35, 3.6), ...S, { b: 0.05 }); H.slab(1.5, 6.6, 0.1, 0.02, hAt(0, -0.02, 3.6), PAL.honey, 0.6, { sharp: true }); if (!lv) for (let k = 0; k < 32; k++) H.face(1.5, 0.03, hAt(0, 0.034, 0.5 + k * 0.2), PAL.walnut, 0.3); });
+  H.at(hAt(0, 2.5, -3.3, -0.36), () => { const n = lv === 2 ? 4 : lv ? 7 : 12; kitLoft(H, Array.from({ length: n + 1 }, (_, i) => { const t = i / n, z = -0.75 + t * 8.3, e = Math.min(t, 1 - t), q = Math.pow(Math.min(1, e * 6 + 0.34), 0.5), w = 1.7 * (0.55 + 0.45 * q), h = 1.75 * q; return [[w * 0.97, 0.05, z], [w, 0.4, z], [w, h * 0.62, z], [w * 0.86, h * 0.9, z], [w * 0.55, h, z], [-w * 0.55, h, z], [-w * 0.86, h * 0.9, z], [-w, h * 0.62, z], [-w, 0.4, z], [-w * 0.97, 0.05, z]]; }), ...R, { a: true, b: true }); H.slab(3.46, 7.6, 0.16, 0.2, hAt(0, 0.12, 3.4), ...D, { b: 0.05 });
+    for (const s of [-1, 1]) H.at(hAt(s * 0.95, 2.35, 5.4, 0.36), () => { kitBall(H, 0.78, null, ...P); H.lathe([[0, 0], [0.4, 0], [0.38, 0.05], [0.2, 0.1], [0, 0.12]], hAt(s * 0.04, -0.06, 0.7, H_X), PAL.soot, 0.8, H.round(26)); if (lv < 2) H.disc(0.1, 0.03, 0.01, hAt(s * 0.04 + 0.12, 0.08, 0.81, H_X), ...P, 14); H.lathe([[0.5, -0.86], [0.62, -0.62], [0.56, -0.5]], null, ...D, H.round(24)); });
+    H.tube(Array.from({ length: 9 }, (_, i) => { const a = Math.PI + 0.25 + i / 8 * (Math.PI - 0.5); return [Math.cos(a) * 0.9, 1.35 + Math.sin(a) * 0.75, 7.4 + 0.12 * Math.abs(Math.sin(a))]; }), 0.1, ...P, { fil: 0, cap: 0.8, sides: lv ? 16 : 14 }); });
+  // the spring that holds it open
+  const c = lv === 2 ? 14 : lv ? 30 : 72; H.tube(Array.from({ length: c + 1 }, (_, i) => { const t = i / c, a = t * (lv === 2 ? 3 : 6) * Math.PI * 2; return [Math.cos(a) * 0.4, 0.55 + t * 2.0, -1.5 + Math.sin(a) * 0.4]; }), 0.055, ...HW.chrome, { fil: 0, sides: 8 });
+}
+// ---- the car wash ----
+const kitPost = (H, x, z, w, d, h, hex) => { H.slab(w, d, h, 0.12, hAt(x, h / 2, z), hex, 0.45, { b: 0.05 }); H.slab(w + 0.24, d + 0.24, 0.5, 0.12, hAt(x, 0.25, z), ...HW.rubber, { b: 0.06 }); };
+function washGateKit(H, span) {
+  const lv = H.lv, B = PAL.denim, Y = [PAL.honey, 0.5], S = HW.steel, h = span / 2;
+  for (const s of [-1, 1]) { kitPost(H, s * h, 0, 0.9, 1.3, 9.3, B); H.slab(1.1, 1.5, 1.4, 0.16, hAt(s * h, 7.1, 0), ...Y, { b: 0.08 }); for (const y of [1.2, 4.6]) H.slab(0.96, 1.36, 0.16, 0.1, hAt(s * h, y, 0), ...Y, { b: 0.04 }); if (lv < 2) { for (const z of [-0.45, 0.45]) H.slab(0.05, 0.09, 6.0, 0.01, hAt(s * (h - 0.47), 4.4, z), ...S, { sharp: true }); H.tube([[s * (h - 0.62), 0.6, 0.72], [s * (h - 0.62), 5.8, 0.72], [s * (h - 0.4), 6.4, 0.72]], 0.06, ...HW.rubber, { fil: 0.3, cap: false, sides: 10 }); H.lathe([[0, 0], [0.42, 0], [0.42, 0.1], [0.34, 0.18], [0, 0.18]], hAt(s * (h + 0.54), 7.1, 0, 0, 0, -s * H_X), ...HW.dark, H.round(22)); for (const y of [2.0, 3.0, 4.0]) H.lathe([[0, 0], [0.11, 0], [0.08, 0.12], [0.03, 0.2], [0, 0.2]], hAt(s * (h - 0.68), y, 0.72, 0, 0, s * H_X), ...HW.brass, 12); } }
+  H.slab(span + 0.9, 1.36, 0.9, 0.12, hAt(0, 9.35, 0), B, 0.45, { b: 0.06 }); for (const z of [-0.6, 0.6]) H.slab(span - 1, 0.1, 0.16, 0.02, hAt(0, 8.86, z), ...S, { sharp: true }); H.tube([[-h + 0.4, 7.1, 0], [h - 0.4, 7.1, 0]], 0.19, ...S, { cap: false, sides: lv ? 22 : 16 }); for (const s of [-1, 1]) H.lathe([[0, -0.14], [0.5, -0.14], [0.56, 0], [0.5, 0.14], [0, 0.14]], hAt(s * 5.66, 7.1, 0, 0, 0, H_X), ...HW.dark, H.round(26));
+  if (lv < 2) { H.tube([[-h + 0.6, 8.72, 0.86], [h - 0.6, 8.72, 0.86]], 0.07, ...HW.brass, { sides: 10 }); for (let k = 0; k < 9; k++) H.lathe([[0, 0], [0.05, 0], [0.09, -0.14], [0, -0.14]], hAt((k - 4) * span / 10, 8.7, 0.86), ...HW.brass, 10); for (const x of [-5, 0, 5]) H.slab(0.5, 0.06, 0.3, 0.05, hAt(x, 9.36, 0.7), PAL.paper, 9.1, { b: 0.02 }); }
+}
+function washPoleKit(H) {   // what a standing brush turns on
+  const lv = H.lv; H.lathe([[0, 0], [1.15, 0], [1.15, 0.1], [0.95, 0.24], [0.6, 0.32], [0.55, 0.5], [0, 0.5]], null, ...HW.dark, H.round(40)); H.tube([[0, 0.4, 0], [0, 7.9, 0]], 0.26, ...HW.steel, { cap: false, sides: lv ? 22 : 18 });
+  for (const y of [5.98, 0.52]) H.lathe([[0, -0.08], [0.78, -0.08], [0.84, 0], [0.78, 0.08], [0, 0.08]], hAt(0, y, 0), ...HW.dark, H.round(32)); H.slab(1.3, 1.3, 0.7, 0.2, hAt(0, 8.2, 0), PAL.honey, 0.5, { b: 0.08 }); H.lathe([[0, 0], [0.42, 0], [0.42, 0.55], [0.34, 0.66], [0, 0.68]], hAt(0, 8.55, 0), ...HW.dark, H.round(26)); if (lv < 2) { for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; H.disc(0.05, 0.05, 0.01, hAt(Math.cos(a) * 0.85, 0.3, Math.sin(a) * 0.85), ...HW.steel, 8); } H.slab(0.5, 0.04, 0.2, 0.03, hAt(0, 8.2, 0.66), PAL.paper, 0.3, { b: 0.01 }); }
+}
+function washRailKit(H, span) {
+  const n = Math.round(span / 0.9); H.slab(span + 0.6, 0.6, 0.42, 0.1, hAt(0, 9.0, 0), PAL.denim, 0.45, { b: 0.05 }); H.slab(span, 0.16, 0.14, 0.02, hAt(0, 8.72, 0), ...HW.steel, { b: 0.02 });
+  for (const s of [-1, 1]) H.slab(0.3, 0.9, 0.7, 0.06, hAt(s * (span / 2 + 0.3), 9.0, 0), PAL.honey, 0.5, { b: 0.04 }); if (H.lv < 2) for (let k = 0; k < n; k++) H.slab(0.5, 0.2, 0.1, 0.02, hAt((k + 0.5) * span / n - span / 2, 8.65, 0), ...HW.dark, { sharp: H.lv > 0, b: 0.015 });
+}
+function dryerKit(H) {
+  const lv = H.lv; H.slab(2.6, 2.2, 0.34, 0.16, hAt(0, 0.17, 0), ...HW.rubber, { b: 0.06 }); H.slab(2.4, 2.0, 0.7, 0.16, hAt(0, 0.68, 0), ...HW.dark, { b: 0.06 }); H.slab(2.2, 1.8, 4.8, 0.24, hAt(0, 3.4, 0), PAL.denim, 0.5, { b: 0.08 }); H.slab(2.42, 2.02, 0.46, 0.24, hAt(0, 6.0, 0), PAL.honey, 0.5, { b: 0.1 });
+  for (const y of [1.9, 3.45, 5.0]) H.at(hAt(0, y, 0.86, H_X), () => { H.lathe([[0.78, 0], [0.78, 0.1], [0.66, 0.16], [0.52, 0.5], [0.56, 0.84], [0.66, 0.96], [0.6, 0.98], [0.48, 0.8], [0.48, 0.7]], null, ...HW.dark, H.round([28, 20, 14][lv])); H.lathe([[0, 0.72], [0.49, 0.72]], null, 0xffa860, 9.2, H.round([28, 20, 14][lv])); if (lv < 2) { for (const r of [0.2, 0.36]) kitRing(H, r, 0.016, hAt(0, 0.86, 0), ...HW.steel, 6, lv ? 12 : 22); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; H.tube([[-Math.cos(a) * 0.52, 0.86, -Math.sin(a) * 0.52], [Math.cos(a) * 0.52, 0.86, Math.sin(a) * 0.52]], 0.016, ...HW.steel, { cap: false, sides: 6 }); } } });
+  if (lv < 2) { for (const s of [-1, 1]) for (let k = 0; k < 6; k++) H.slab(0.05, 1.1, 0.07, 0.01, hAt(s * 1.11, 4.0 + k * 0.18, 0, 0, 0, s * 0.4), ...HW.dark, { sharp: true }); H.slab(0.6, 0.9, 0.06, 0.06, hAt(0.0, 3.0, -0.92, H_X), ...HW.steel, { b: 0.02 }); }
+}
+// Suds: a heap of round bubbles sitting on the floor, small ones round the edge.
+function foamKit(H, seed) {
+  const R = _srng('foam' + seed), lv = H.lv, dome = (x, z, r, y) => { const p = lv === 2 ? [[r, 0], [r * 0.88, r * 0.42], [r * 0.5, r * 0.76], [0, r * 0.86]] : lv ? [[r * 0.95, 0], [r, r * 0.2], [r * 0.86, r * 0.52], [r * 0.48, r * 0.8], [0, r * 0.88]] : [[r * 0.93, 0], [r, r * 0.2], [r * 0.93, r * 0.45], [r * 0.72, r * 0.68], [r * 0.4, r * 0.83], [0, r * 0.88]]; H.lathe(p, hAt(x, y || 0, z), PAL.sneaker, 0.35, lv === 2 ? 22 : lv ? 26 : 20); }, at = [];
+  for (let k = 0; k < 9; k++) { const r = 0.35 + R() * 0.65, x = (R() - 0.5) * 3.6, z = (R() - 0.5) * 2.2; at.push([x, z, r]); dome(x, z, r); }
+  if (lv < 2) for (let k = 0; k < (lv ? 8 : 20); k++) { const [x, z, r] = at[k % 9], a = R() * 6.28, s = 0.1 + R() * 0.16; dome(x + Math.cos(a) * (r + s * 0.4), z + Math.sin(a) * (r + s * 0.4), s); }
+}
+// ---- the garage ----
+function cageKit(H, len) {
+  const lv = H.lv, n = Math.round(len / 3), D = HW.dark, o = { cap: false, sides: lv ? 14 : 12 };
+  for (let k = 0; k <= n; k++) { const x = k * len / n - len / 2; H.slab(0.18, 0.18, 5.1, 0.04, hAt(x, 2.6, 0), ...D, { b: 0.02 }); if (lv < 2) { H.slab(0.44, 0.44, 0.05, 0.05, hAt(x, 0.03, 0), ...D, { b: 0.015 }); H.slab(0.22, 0.22, 0.06, 0.05, hAt(x, 5.18, 0), ...HW.black, { b: 0.02 }); if (k < n) for (const y of [0.9, 4.5]) H.slab(0.07, 0.3, 0.12, 0.02, hAt(x + 0.12, y, 0), ...HW.steel, { sharp: true }); } }
+  for (const y of [0.3, 2.7, 5.02]) H.tube([[-len / 2, y, 0], [len / 2, y, 0]], 0.075, ...D, o);
+}
+function pillarKit(H) {
+  const lv = H.lv; H.slab(1.5, 1.5, 7.0, 0.14, hAt(0, 3.5, 0), PAL.steel, 0.05, { b: 0.01, cs: 2 }); H.slab(1.56, 1.56, 0.92, 0.16, hAt(0, 1.35, 0), PAL.honey, 0.4, { b: 0.02, cs: 2 }); H.slab(1.6, 1.6, 0.8, 0.16, hAt(0, 0.42, 0), ...HW.rubber, { b: 0.05, cs: 2 });
+  if (lv < 2) for (const sx of [-1, 1]) for (const sz of [-1, 1]) H.slab(0.3, 0.3, 0.92, 0.1, hAt(sx * 0.68, 1.35, sz * 0.68), ...HW.rubber, { b: 0.03 });
+  if (!lv) for (const y of [2.6, 5.0]) for (let q = 0; q < 4; q++) H.at(hAt(0, y, 0, 0, q * H_X), () => { H.face(1.24, 0.02, hAt(0, 0, 0.752, H_X), PAL.graphite, 0.05); for (const x of [-0.42, 0.42]) H.disc(0.035, 0.006, 0.002, hAt(x, 0.7, 0.75, H_X), PAL.graphite, 0.05, 10); });
+}
+function barrierKit(H) {
+  const lv = H.lv, D = HW.dark; H.slab(1.2, 1.2, 0.14, 0.08, hAt(0, 0.07, 0), ...D, { b: 0.04 }); H.slab(0.95, 0.95, 2.2, 0.14, hAt(0, 1.24, 0), PAL.honey, 0.5, { b: 0.05 }); H.slab(1.08, 1.08, 0.24, 0.16, hAt(0, 2.44, 0), ...D, { b: 0.08 }); H.lathe([[0, 0], [0.12, 0], [0.12, 0.12], [0.08, 0.22], [0, 0.24]], hAt(0, 2.56, 0), 0xffa040, 9.6, H.round(18));
+  if (lv < 2) { H.slab(0.6, 1.1, 0.04, 0.05, hAt(0, 1.2, -0.48, H_X), PAL.mustard, 0.5, { b: 0.015 }); H.lathe([[0, 0], [0.05, 0], [0.05, 0.04], [0, 0.04]], hAt(0.2, 1.2, -0.5, -H_X), ...HW.steel, 10); H.slab(0.3, 0.3, 0.03, 0.03, hAt(0.2, 1.8, 0.48, H_X), PAL.paper, 0.4, { b: 0.01 }); }
+  H.lathe([[0, 0], [0.3, 0], [0.3, 0.3], [0.24, 0.36], [0, 0.36]], hAt(0.2, 2.2, 0.44, H_X), ...D, H.round(26));
+  H.at(hAt(0.2, 2.2, 0.72, 0, 0, 1.12), () => { H.slab(0.9, 0.2, 0.62, 0.06, hAt(-0.55, 0, 0), ...D, { b: 0.04 }); H.slab(1.0, 0.16, 0.4, 0.05, hAt(0.1, 0, 0), ...HW.steel, { b: 0.03 }); for (let k = 0; k < 6; k++) H.slab(1.08, 0.13, 0.3, 0.02, hAt(k * 1.08 + 0.6, 0, 0), k % 2 ? PAL.paper : PAL.brick, 0.5, { b: 0.02 }); H.slab(6.4, 0.16, 0.05, 0.02, hAt(3.3, -0.17, 0), ...HW.rubber, { b: 0.015 }); H.lathe([[0, 0], [0.12, 0], [0.12, 0.05], [0, 0.07]], hAt(6.2, 0, 0.07, H_X), PAL.brick, 9.0, H.round(16)); });
+}
+function ticketKit(H) {
+  const lv = H.lv, G = [PAL.navy, 0.45], D = HW.dark; H.slab(0.9, 0.7, 0.1, 0.08, hAt(0, 0.05, 0), ...D, { b: 0.03 }); H.slab(0.66, 0.46, 1.62, 0.1, hAt(0, 0.88, 0), ...G, { b: 0.04 }); H.slab(0.84, 0.62, 0.72, 0.12, hAt(0, 2.0, 0), PAL.honey, 0.5, { b: 0.05 }); H.slab(0.74, 0.05, 0.62, 0.08, hAt(0, 2.0, 0.31), ...D, { b: 0.02 }); H.slab(0.98, 0.84, 0.07, 0.1, hAt(0, 2.41, 0.05, 0.06), ...G, { b: 0.03 });
+  H.slab(0.5, 0.32, 0.03, 0.03, hAt(0, 2.12, 0.34, H_X), PAL.sage, 9.2, { b: 0.008 }); if (!lv) for (let k = 0; k < 3; k++) H.face(0.36 - k * 0.07, 0.03, hAt(-0.02 - k * 0.035, 2.2 - k * 0.08, 0.357, H_X), PAL.paper, 9.4);
+  H.slab(0.34, 0.1, 0.05, 0.03, hAt(-0.12, 1.83, 0.34, H_X), ...HW.steel, { b: 0.015 }); H.slab(0.18, 0.02, 0.2, 0, hAt(-0.12, 1.77, 0.39, 0.4), PAL.paper, 0.2, { sharp: true }); H.lathe([[0.1, 0], [0.1, 0.03], [0.07, 0.03], [0.07, 0.06], [0, 0.07]], hAt(0.22, 1.83, 0.335, H_X), PAL.brick, 9.0, H.round(18)); if (lv < 2) { H.slab(0.26, 0.05, 0.02, 0.02, hAt(0.0, 1.28, 0.24, H_X), ...HW.steel, { b: 0.006 }); H.slab(0.4, 0.5, 0.02, 0.03, hAt(0, 0.7, 0.232, H_X), PAL.denim, 0.4, { b: 0.008 }); }
+}
+function boothKit(H) {
+  const lv = H.lv, Y = [PAL.honey, 0.45], D = HW.dark; H.slab(3.6, 3.4, 0.3, 0.2, hAt(0, 0.15, 0), PAL.stone, 0.1, { b: 0.05 }); H.slab(3.2, 3.0, 1.75, 0.24, hAt(0, 1.18, 0), ...Y, { b: 0.05 }); H.slab(3.26, 3.06, 0.3, 0.26, hAt(0, 0.5, 0), ...D, { b: 0.04 });
+  for (const s of [-1, 1]) for (const t of [-1, 1]) H.slab(0.24, 0.24, 2.3, 0.07, hAt(s * 1.46, 3.18, t * 1.36), ...Y, { b: 0.03 }); H.slab(3.1, 2.9, 0.1, 0.2, hAt(0, 2.08, 0), PAL.walnut, 0.4, { b: 0.03 });
+  H.slab(2.7, 0.08, 2.1, 0.02, hAt(0, 3.2, -1.34), PAL.camel, 8.75, { sharp: true }); for (const s of [-1, 1]) H.slab(0.03, 2.5, 1.9, 0.02, hAt(s * 1.5, 3.2, 0), PAL.water, 0.95, { sharp: true });
+  H.slab(4.0, 3.8, 0.34, 0.3, hAt(0, 4.5, 0), ...D, { b: 0.12 }); H.slab(3.0, 2.8, 0.06, 0.1, hAt(0, 4.31, 0), PAL.paper, 9.1, { sharp: true }); H.slab(2.9, 0.86, 0.12, 0.08, hAt(0, 2.2, 1.68), PAL.oak, 0.4, { b: 0.035 }); if (lv < 2) for (const x of [-1.1, 1.1]) H.tube([[x, 2.14, 2.0], [x, 1.7, 1.52]], 0.045, ...D, { cap: false, sides: 10 });
+  if (lv < 2) { H.at(hAt(0.7, 2.13, 0.2, 0, 0.3), () => { H.slab(0.7, 0.6, 0.24, 0.05, hAt(0, 0.12, 0), PAL.putty, 0.35, { b: 0.03 }); H.slab(0.6, 0.06, 0.4, 0.04, hAt(0, 0.44, -0.1, -0.3), ...D, { b: 0.02 }); }); kitMug(H, -0.6, 2.13, 0.6, PAL.terracotta); H.at(hAt(-0.9, 2.13, -0.4), () => { H.lathe([[0, 0], [0.16, 0], [0.16, 0.04], [0, 0.05]], null, ...D, 16); H.tube([[0, 0, 0], [0, 0.5, 0], [0.25, 0.75, 0.1]], 0.025, ...D, { fil: 0.15, sides: 8 }); H.lathe([[0.06, 0], [0.2, -0.18], [0.18, -0.18]], hAt(0.27, 0.78, 0.1), PAL.forest, 0.5, 18); }); H.slab(2.0, 0.03, 1.0, 0.03, hAt(0, 1.3, 1.52), PAL.mustard, 0.45, { b: 0.01 }); }
+  H.slab(3.1, 0.3, 1.0, 0.12, hAt(0, 5.2, 1.5), ...D, { b: 0.05 }); for (const s of [-1, 1]) H.slab(0.12, 0.12, 0.3, 0.02, hAt(s * 1.1, 4.72, 1.5), ...HW.steel, { sharp: true });
+}
+function baySignKit(H, w, bg) {
+  const lv = H.lv; for (const s of [-1, 1]) { H.tube([[s * w * 0.36, 0, 0], [s * w * 0.36, 4.3, 0]], 0.1, ...HW.dark, { cap: 0.3, sides: lv ? 16 : 14 }); H.lathe([[0, 0], [0.32, 0], [0.32, 0.05], [0.16, 0.12], [0, 0.12]], hAt(s * w * 0.36, 0, 0), ...HW.dark, H.round(20)); if (lv < 2) for (const y of [3.2, 4.0]) H.slab(0.34, 0.22, 0.12, 0.03, hAt(s * w * 0.36, y, 0.02), ...HW.steel, { b: 0.02 }); }
+  H.slab(w, 1.74, 0.14, 0.14, hAt(0, 3.6, 0.15, H_X), PAL[bg], 0.4, { b: 0.05 }); H.slab(w - 0.12, 1.62, 0.03, 0.1, hAt(0, 3.6, 0.075, H_X), ...HW.steel, { b: 0.01 }); if (!lv) for (const s of [-1, 1]) for (const y of [2.86, 4.34]) H.disc(0.045, 0.02, 0.008, hAt(s * (w / 2 - 0.12), y, 0.225, H_X), ...HW.steel, 12);
+}
+function tubeLightKit(H, off) {   // one metre and a half of ceiling light, end caps apart
+  H.slab(0.7, 1, 0.16, 0.02, hAt(0, -0.1, 0), PAL.putty, 0.4, { sharp: true }); H.slab(0.44, 1, 0.1, 0.02, hAt(0, -0.22, 0), off ? PAL.stone : 0xffe2b4, off ? 0.4 : 9.9, { sharp: true });
+}
+// ---- the last office ----
+function crtKit(H, on) {
+  const lv = H.lv, C = [PAL.linen, 0.25], F = [PAL.oat, 0.25]; H.slab(1.12, 1.02, 0.12, 0.14, hAt(0, 0.07, 0), ...C, { b: 0.04 }); H.lathe([[0, 0], [0.4, 0], [0.3, 0.12], [0.3, 0.2], [0, 0.2]], hAt(0, 0.13, 0), ...F, H.round(26));
+  H.slab(1.7, 0.42, 1.5, 0.12, hAt(0, 1.06, 0.5), ...C, { b: 0.06 }); const n = lv === 2 ? 1 : 3; kitLoft(H, [[0.32, 0.8, 0.72, 1.06], [-0.2, 0.74, 0.64, 1.06], [-0.86, 0.5, 0.42, 1.0]].map(([z, x, y, c]) => kitRect(0, x, -y, y, 0.12, n).map(p => [p[0], c + p[2], z])), ...C, { b: true });
+  const M = (y, z, t) => hAt(0, y, z, H_X + (t || 0)); H.slab(1.44, 1.16, 0.06, 0.1, M(1.12, 0.705), ...F, { b: 0.025 }); H.slab(1.26, 0.98, 0.05, 0.14, M(1.12, 0.73), on ? 0xe0a84a : PAL.graphite, on ? 8.85 : 0.95, { b: 0.02 });
+  if (on) for (let k = 0; k < 5; k++) { const w = 0.86 - (k * 7 % 3) * 0.22; H.face(w, 0.06, hAt(-0.46 + w / 2 + (k % 2) * 0.05, 1.46 - k * 0.16, 0.758, H_X), PAL.brown, 0.1); }
+  if (lv < 2) { H.lathe([[0, 0], [0.05, 0], [0.045, 0.04], [0, 0.04]], hAt(0.6, 0.42, 0.71, H_X), ...HW.dark, 12); H.slab(0.07, 0.04, 0.02, 0.01, hAt(0.45, 0.42, 0.715, H_X), on ? PAL.leaf : PAL.brick, on ? 9 : 0.3, { sharp: true }); H.slab(0.3, 0.07, 0.015, 0.01, hAt(-0.55, 0.42, 0.715, H_X), PAL.stone, 0.4, { sharp: true }); }
+  if (!lv) for (const s of [-1, 1]) for (let k = 0; k < 6; k++) H.slab(0.03, 0.3, 0.05, 0, hAt(s * 0.735, 1.3 - k * 0.1, -0.08, 0, s * 0.12), ...HW.dark, { sharp: true });
+  if (!lv) for (let k = 0; k < 7; k++) H.slab(0.9, 0.04, 0.03, 0, hAt(0, 1.72 - 0.05 * k * 0.55, 0.05 - k * 0.09, 0.14), ...HW.dark, { sharp: true });
+}
+function fileCabinetKit(H) {
+  const lv = H.lv, S = [PAL.steel, 0.45]; H.slab(1.0, 1.2, 0.08, 0.02, hAt(0, 0.04, 0), ...HW.black, { sharp: true }); H.slab(1.1, 1.24, 1.92, 0.05, hAt(0, 1.04, -0.02), ...S, { b: 0.03 }); H.slab(1.0, 0.02, 1.84, 0.01, hAt(0, 1.03, 0.6), PAL.graphite, 0.1, { sharp: true });
+  for (let i = 0; i < 3; i++) { const y = 0.41 + i * 0.62; H.slab(1.0, 0.57, 0.07, 0.03, hAt(0, y, 0.64, H_X), PAL.steel, 0.5, { b: 0.02 }); H.slab(0.46, 0.13, 0.02, 0.03, hAt(0, y - 0.01, 0.675, H_X), ...HW.dark, { b: 0.006 }); H.tube([[-0.21, y + 0.03, 0.675], [-0.21, y + 0.03, 0.73], [0.21, y + 0.03, 0.73], [0.21, y + 0.03, 0.675]], 0.022, ...HW.chrome, { fil: 0.03, cap: false, sides: lv ? 10 : 8 }); H.slab(0.3, 0.15, 0.015, 0.01, hAt(0, y + 0.18, 0.68, H_X), ...HW.chrome, { sharp: lv > 0, b: 0.005 }); H.slab(0.24, 0.1, 0.012, 0, hAt(0, y + 0.18, 0.688, H_X), PAL.paper, 0.1, { sharp: true }); }
+  if (lv < 2) H.lathe([[0, 0], [0.04, 0], [0.04, 0.03], [0, 0.03]], hAt(0.42, 1.88, 0.67, H_X), ...HW.brass, 12);
+}
+// Desks and cabinets as they were stacked the day the office closed, painted one colour a piece.
+function pileDeskKit(H, up) {
+  const lv = H.lv, y = up ? 0.12 : 1.7, D = HW.dark, d = up ? 1 : -1, W = [KIT_TINT, 0.3]; H.slab(4.2, 2.1, 0.13, 0.06, hAt(0, y, 0), ...W, { b: 0.03 }); H.slab(3.6, 1.6, 0.14, 0, hAt(0, y + d * 0.13, 0), ...D, { sharp: true });
+  for (const sx of [-1, 1]) { for (const sz of [-1, 1]) { H.tube([[sx * 1.85, y + d * 0.06, sz * 0.8], [sx * 1.85, y + d * 1.56, sz * 0.8]], 0.08, ...D, { cap: false, sides: lv ? 14 : 12 }); H.lathe([[0, 0], [0.1, 0], [0.1, 0.06], [0, 0.06]], hAt(sx * 1.85, y + d * 1.59 - 0.03, sz * 0.8), ...HW.rubber, 12); } if (lv < 2) H.tube([[sx * 1.85, y + d * 1.2, -0.8], [sx * 1.85, y + d * 1.2, 0.8]], 0.045, ...D, { cap: false, sides: 10 }); }
+  if (!up) { H.slab(1.1, 1.8, 1.4, 0.05, hAt(1.2, 0.92, 0), ...W, { b: 0.03 }); for (let i = 0; i < 3; i++) { H.slab(1.0, 0.42, 0.05, 0.02, hAt(1.2, 0.46 + i * 0.45, 0.915, H_X), ...W, { b: 0.015 }); kitPull(H, 1.2, 0.5 + i * 0.45, 0.94, 0.4, HW.steel); } } else H.slab(3.4, 0.05, 0.7, 0.02, hAt(0, 0.6, -0.72), ...W, { b: 0.015 });
+}
+function pileCabinetKit(H) { H.slab(1.2, 1.36, 2.6, 0.06, hAt(0, 1.3, 0), KIT_TINT, 0.4, { b: 0.035 }); H.slab(1.08, 0.02, 2.44, 0, hAt(0, 1.32, 0.685), PAL.soot, 0.1, { sharp: true }); for (let j = 0; j < 3; j++) { H.slab(1.08, 0.76, 0.06, 0.03, hAt(0, 0.52 + j * 0.8, 0.72, H_X), KIT_TINT, 0.45, { b: 0.02 }); kitPull(H, 0, 0.6 + j * 0.8, 0.75, 0.46, HW.steel); if (H.lv < 2) H.slab(0.3, 0.14, 0.012, 0, hAt(0, 0.8 + j * 0.8, 0.754, H_X), PAL.paper, 0.1, { sharp: true }); } }
+// One roll of carpet, a unit tall and a unit round the radius: pile outside, the rolled edge on top.
+function carpetRollKit(H) {
+  const n = H.round([34, 26, 20][H.lv]); H.lathe([[0, 0], [0.97, 0], [1, 0.006], [1, 0.994], [0.95, 1], [0, 1]], null, KIT_TINT, 0.03, n); H.lathe([[0, 1.001], [0.9, 1.001]], null, PAL.oat, 0.03, n);
+  if (H.lv < 2) for (const r of [0.75, 0.55, 0.36]) H.lathe([[r + 0.05, 1.002], [r + 0.02, 1.004], [r - 0.02, 1.004], [r - 0.05, 1.002]], null, KIT_TINT, 0.03, n); H.lathe([[0, 1.003], [0.2, 1.003]], null, PAL.soot, 0.03, 16); for (const y of [0.2, 0.78]) H.lathe([[1.0, y - 0.006], [1.03, y - 0.004], [1.03, y + 0.004], [1.0, y + 0.006]], null, PAL.linen, 0.05, n);
+}
+// ---- the pump room ----
+function pumpKit(H) {
+  const lv = H.lv, S = HW.steel, D = HW.dark, G = [PAL.sage, 0.5], X = (x, y, z) => hAt(x, y, z, 0, 0, -H_X), n = H.round(44), bolts = (x, r, k) => { if (!lv) for (let i = 0; i < k; i++) { const a = i / k * 6.283; H.disc(0.055, 0.07, 0.01, X(x, 1.7 + Math.cos(a) * r, Math.sin(a) * r), ...S, 6); } };
+  H.slab(4.8, 2.6, 0.36, 0.08, hAt(0, 0.18, 0), PAL.stone, 0.06, { b: 0.05 }); for (const s of [-1, 1]) H.slab(4.4, 0.24, 0.16, 0.03, hAt(0, 0.44, s * 0.8), ...D, { b: 0.03 }); for (const x of [-1.6, 0.6]) H.plate([[-0.95, 0.44], [0.95, 0.44], [0.72, 1.2], [-0.72, 1.2]], 0.16, hAt(x, 0, 0, 0, H_X), ...D);
+  // the motor, ribbed, then the flanges, then the pump casing with its handwheel
+  H.lathe([[0, -1.72], [0.7, -1.72], [0.98, -1.6], [1.04, -1.45], [1.04, 1.12], [0, 1.12]], X(-0.4, 1.7, 0), ...G, n); if (lv < 2) for (let k = 0; k < (lv ? 6 : 12); k++) { const a = k / (lv ? 6 : 12) * 6.283; H.slab(2.1, 0.05, 0.14, 0, hAt(-0.6, 1.7, 0, a).multiply(hAt(0, 1.09, 0)), ...G, { sharp: true }); }
+  for (const x of [-1.96, 0.72, 1.0]) H.lathe([[0, -0.1], [1.2, -0.1], [1.25, -0.05], [1.25, 0.05], [1.2, 0.1], [0, 0.1]], X(x, 1.7, 0), ...D, n); bolts(1.12, 1.08, 10); H.lathe([[0, 0], [1.1, 0], [1.16, 0.2], [1.05, 0.5], [0.6, 0.64], [0.5, 0.8], [0, 0.8]], X(1.1, 1.7, 0), PAL.brick, 0.5, n);
+  H.at(X(2.05, 1.7, 0), () => { kitRing(H, 0.62, 0.06, null, ...HW.brass, 12, lv ? 14 : 32); H.lathe([[0, -0.2], [0.12, -0.2], [0.12, 0.1], [0, 0.1]], null, ...D, 14); for (let k = 0; k < 4; k++) { const a = k * H_X; H.tube([[0, 0, 0], [Math.cos(a) * 0.6, 0, Math.sin(a) * 0.6]], 0.045, ...HW.brass, { cap: false, sides: 10 }); } });
+  // the riser: flanged twice, with a valve and a dial
+  H.tube([[-0.6, 2.6, 0], [-0.6, 7.4, 0]], 0.4, PAL.rust, 0.4, { cap: false, sides: lv ? 26 : 24 }); for (const y of [2.86, 3.06, 5.2, 5.4]) H.lathe([[0, -0.08], [0.62, -0.08], [0.65, 0], [0.62, 0.08], [0, 0.08]], hAt(-0.6, y, 0), ...D, H.round(30)); if (!lv) for (const y of [2.96, 5.3]) for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; H.disc(0.05, 0.36, 0.01, hAt(-0.6 + Math.cos(a) * 0.53, y, Math.sin(a) * 0.53), ...S, 6); }
+  H.tube([[-0.6, 3.6, 0.3], [-0.6, 3.6, 0.62]], 0.06, ...HW.brass, { cap: false, sides: 10 }); H.at(hAt(-0.6, 3.6, 0.6, H_X), () => { H.lathe([[0, 0], [0.4, 0], [0.42, 0.14], [0.38, 0.17], [0.34, 0.12], [0, 0.12]], null, ...HW.brass, H.round(28)); H.lathe([[0, 0.125], [0.35, 0.125]], null, PAL.paper, 0.3, H.round(24)); H.slab(0.04, 0.3, 0.012, 0.01, hAt(0.06, 0.135, -0.07, 0, -0.7), PAL.brick, 0.4, { sharp: true }); });
+}
+// The lifeguard's chair: a braced ladder of white timber with a red seat, a float and a towel.
+function lifeguardKit(H) {
+  const lv = H.lv, W = [PAL.paper, 0.35], R = [PAL.brick, 0.4], leg = (s, t, y) => [s * (1.2 - y * 0.085), y, t * (1.1 - y * 0.085)], bar = (a, b, r) => H.tube([a, b], r, ...W, { cap: 0.2, sides: 14, flat: [1, 1] });
+  for (const s of [-1, 1]) for (const t of [-1, 1]) bar(leg(s, t, 0), leg(s, t, t < 0 ? 4.7 : 3.9), 0.12); for (const y of [0.7, 1.4, 2.1, 2.8]) H.slab(2.2 - y * 0.17, 0.26, 0.12, 0.03, hAt(0, y, 1.1 - y * 0.085 + 0.06), ...W, { b: 0.03 });
+  for (const s of [-1, 1]) { bar(leg(s, 1, 0.5), leg(s, -1, 3.0), 0.07); bar(leg(s, -1, 0.5), leg(s, 1, 3.0), 0.07); H.slab(0.3, 2.0, 0.1, 0.06, hAt(s * 0.93, 3.98, 0.05), ...W, { b: 0.035 }); } bar(leg(-1, -1, 1.2), leg(1, -1, 1.2), 0.08);
+  for (let k = 0; k < 4; k++) H.slab(1.9, 0.4, 0.12, 0.04, hAt(0, 3.32, -0.64 + k * 0.43), ...R, { b: 0.03 }); for (let k = 0; k < 3; k++) H.slab(1.84, 0.4, 0.12, 0.04, hAt(0, 3.72 + k * 0.46, -0.83 + k * 0.03, H_X), ...R, { b: 0.03 });
+  H.at(hAt(0, 1.75, 1.2, H_X - 0.09), () => { kitRing(H, 0.62, 0.17, null, PAL.signal, 0.45, lv ? 18 : 16, lv ? 14 : 30); for (let k = 0; k < 4; k++) H.at(hAt(0, 0, 0, 0, k * H_X + 0.78), () => H.lathe([[0, -0.13], [0.178, -0.13], [0.178, 0.13], [0, 0.13]], hAt(0.62, 0, 0, H_X), ...HW_PAPER, lv ? 18 : 16)); }); H.pad(0.5, 0.07, 1.1, 0.03, hAt(1.05, 3.5, 0.3, 0, H_X), PAL.lightDenim, 0.03, { crown: 0.02 });
+}
+const HW_PAPER = [PAL.paper, 0.45];
+function umbrellaKit(H) {
+  const lv = H.lv, n = 8, S = HW.steel, r = 1.75, row = lv === 2 ? 2 : lv ? 3 : 6, y = q => 4.76 - q * q * 0.72, sag = (q, m) => m ? 0.05 * q * q : 0, pt = (a, q, m) => { const R = r * q * (m ? 0.955 : 1); return [Math.cos(a) * R, y(q) + sag(q, m), Math.sin(a) * R]; };
+  // eight panels, each hollowed between its ribs, drawn from both sides
+  for (const inn of [false, true]) { const draw = () => { for (let k = 0; k < n; k++) { const L = lv === 2 ? [0, 1] : [0, 0.5, 1], pos = [], nrm = [], idx = []; for (let i = 0; i <= row; i++) for (const m of L) { const q = Math.max(0.02, i / row), a = (k + m) / n * 6.2832, p = pt(a, q, m === 0.5), s = 1.44 * q / r; pos.push(...p); const l = Math.hypot(s, 1); nrm.push(Math.cos(a) * s / l, 1 / l, Math.sin(a) * s / l); } const c = L.length; for (let i = 0; i < row; i++) for (let j = 0; j < c - 1; j++) { const a = i * c + j; idx.push(a, a + 1, a + c + 1, a, a + c + 1, a + c); } H.add(pos, nrm, idx, KIT_TINT, 0.2); } }; inn ? H.inside(draw) : draw(); }
+  if (lv < 2) for (let k = 0; k < n; k++) { const a = k / n * 6.2832; H.tube([0.05, 0.5, 1].map(q => { const p = pt(a, q); return [p[0], p[1] - 0.025, p[2]]; }), 0.014, ...S, { fil: 0.2, sides: 6 }); H.tube([[0, 3.9, 0], (p => [p[0], p[1] - 0.03, p[2]])(pt(a, 0.5))], 0.012, ...S, { cap: false, sides: 6 }); }
+  H.tube([[0, 2.0, 0], [0, 4.92, 0]], 0.035, ...S, { cap: 0.8, sides: 10 }); H.tube([[0, 2.35, 0], [0, 1.95, 0], [0.12, 1.78, 0], [0.24, 1.95, 0]], 0.055, PAL.walnut, 0.4, { fil: 0.11, sides: 12 }); H.lathe([[0, 0], [0.07, 0], [0.02, 0.12], [0, 0.12]], hAt(0, 4.76, 0), ...HW.dark, 10);
+}
+function duckKit(H) {
+  const lv = H.lv, n = lv === 2 ? 5 : lv ? 7 : 12, m = lv === 2 ? 6 : lv ? 8 : 14, prof = [[-0.62, 0.02, 0.42, 0.02], [-0.5, 0.17, 0.36, 0.1], [-0.3, 0.29, 0.3, 0.19], [0, 0.34, 0.27, 0.24], [0.28, 0.3, 0.29, 0.24], [0.46, 0.19, 0.36, 0.2], [0.54, 0.03, 0.4, 0.04]];
+  const at = t => { const f = t * (prof.length - 1), i = Math.min(prof.length - 2, Math.floor(f)), q = f - i; return prof[i].map((v, k) => v + (prof[i + 1][k] - v) * q); }; kitLoft(H, Array.from({ length: n + 1 }, (_, i) => { const [z, w, y, h] = at(i / n); return Array.from({ length: m }, (_, j) => { const a = j / m * 6.2832; return [Math.cos(a) * w, y + Math.sin(a) * h, z]; }); }), PAL.oat, 0.15);
+  H.tube([[0, 0.42, 0.34], [0, 0.62, 0.42], [0, 0.7, 0.42]], 0.115, PAL.forest, 0.5, { fil: 0.1, cap: false, sides: 16 }); H.lathe([[0.13, -0.03], [0.135, 0], [0.13, 0.03]], hAt(0, 0.53, 0.38, 0.3), PAL.paper, 0.2, H.round(20)); kitBall(H, 0.2, hAt(0, 0.78, 0.44), PAL.forest, 0.6);
+  H.slab(0.17, 0.26, 0.05, 0.07, hAt(0, 0.75, 0.68, 0.12), PAL.honey, 0.4, { b: 0.02 }); H.slab(0.15, 0.22, 0.03, 0.06, hAt(0, 0.71, 0.66, 0.2), PAL.mustard, 0.4, { b: 0.012 }); for (const s of [-1, 1]) { H.ball(0.032, hAt(s * 0.15, 0.84, 0.56), PAL.soot, 0.9); H.at(hAt(s * 0.31, 0.38, -0.06, 0.12, s * 0.12, s * 0.2), () => { kitLoft(H, [[-0.4, 0.05, 0.02], [-0.22, 0.02, 0.09], [0, 0, 0.14], [0.17, -0.01, 0.13], [0.27, -0.02, 0.05]].map(([z, y, h]) => Array.from({ length: 8 }, (_, j) => { const a = j / 8 * 6.2832; return [Math.cos(a) * 0.055, y + Math.sin(a) * h, z]; })), PAL.camel, 0.1, { a: true, b: true }); if (lv < 2) H.slab(0.02, 0.17, 0.06, 0.02, hAt(s * 0.052, 0.0, -0.1), PAL.navy, 0.5, { b: 0.006 }); }); }
+  H.slab(0.26, 0.3, 0.07, 0.1, hAt(0, 0.46, -0.6, 0.4), PAL.brown, 0.1, { b: 0.025 }); if (lv < 2) for (const s of [-1, 1]) { H.tube([[s * 0.12, 0.1, 0.05], [s * 0.13, 0.03, 0.1]], 0.02, PAL.signal, 0.2, { sides: 8 }); H.slab(0.13, 0.17, 0.02, 0.05, hAt(s * 0.13, 0.015, 0.15), PAL.signal, 0.2, { b: 0.008 }); }
+}
+// ---- the street ----
+function parisLampKit(H) {
+  const lv = H.lv, G = [palStep('forest-52'), 0.45]; H.lathe([[0, 0], [0.52, 0], [0.52, 0.2], [0.46, 0.28], [0.38, 0.36], [0.32, 0.9], [0.31, 1.12], [0.37, 1.2], [0.37, 1.3], [0.24, 1.42], [0.16, 1.9], [0.135, 2.1], [0.1, 6.24], [0.17, 6.36], [0.17, 6.46], [0.09, 6.6], [0.085, 6.96], [0.26, 7.1], [0, 7.12]], null, ...G, H.round(30));
+  if (!lv) for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; H.tube([[Math.cos(a) * 0.335, 0.4, Math.sin(a) * 0.335], [Math.cos(a) * 0.31, 1.1, Math.sin(a) * 0.31]], 0.022, ...G, { sides: 6 }); }
+  H.tube([[-0.74, 6.3, 0], [0.74, 6.3, 0]], 0.042, ...G, { cap: false, sides: 12 }); for (const s of [-1, 1]) { H.ball(0.085, hAt(s * 0.77, 6.3, 0), ...G); if (lv < 2) H.tube([[s * 0.1, 6.02, 0], [s * 0.3, 6.08, 0], [s * 0.36, 6.28, 0]], 0.022, ...G, { fil: 0.12, sides: 8 }); }
+  // the lantern: four lit panes in a tapered frame, a stepped roof with a finial
+  const c = [[7.16, 0.27], [8.1, 0.44]], q = (k, [y, r], e) => { const a = k * H_X; return [Math.sin(a) * (r + (e || 0)), y, Math.cos(a) * (r + (e || 0))]; }; H.at(hAt(0, 0, 0, 0, Math.PI / 4), () => { for (let k = 0; k < 4; k++) { const a = q(k, c[0]), b = q(k + 1, c[0]), d = q(k, c[1]), e = q(k + 1, c[1]), m = (k + 0.5) * H_X; H.add([...a, ...b, ...e, ...d], Array.from({ length: 4 }, () => [Math.sin(m), -0.13, Math.cos(m)]).flat(), [0, 1, 2, 0, 2, 3], 0xffdca8, 9.25); H.tube([q(k, c[0], 0.02), q(k, c[1], 0.02)], 0.032, ...G, { cap: false, sides: 10 }); H.tube([q(k, c[1], 0.03), q(k + 1, c[1], 0.03)], 0.042, ...G, { cap: 0.5, sides: 10 }); H.tube([q(k, c[0], 0.03), q(k + 1, c[0], 0.03)], 0.035, ...G, { cap: 0.5, sides: 10 }); } const roof = [[8.12, 0.56], [8.2, 0.52], [8.36, 0.26], [8.46, 0.2]]; kitLoft(H, roof.map(([y, r]) => [0, 1, 2, 3].flatMap(k => { const a = k * H_X, x = Math.sin(a) * r, z = Math.cos(a) * r; return [[x, y, z]]; })), ...G, { a: true, b: true }); });
+  H.lathe([[0, 8.44], [0.2, 8.44], [0.2, 8.54], [0.1, 8.6], [0.07, 8.66], [0.12, 8.74], [0.07, 8.84], [0, 8.96]], null, ...G, H.round(18));
+}
+function gueridonKit(H) {
+  const lv = H.lv, K = HW.black, P = [PAL.paper, 0.6], n = H.round(40); H.lathe([[0, 2.0], [0.88, 2.0], [0.9, 2.03], [0.9, 2.08], [0.88, 2.1], [0, 2.1]], null, ...P, n); H.lathe([[0.89, 2.0], [0.93, 2.0], [0.945, 2.05], [0.93, 2.1], [0.89, 2.1]], null, ...HW.brass, n);
+  H.lathe([[0, 0.3], [0.13, 0.3], [0.16, 0.4], [0.09, 0.52], [0.075, 1.0], [0.11, 1.06], [0.075, 1.12], [0.07, 1.82], [0.18, 1.96], [0.2, 2.0], [0, 2.0]], null, ...K, H.round(20)); for (let k = 0; k < 3; k++) { const a = k * 2.094, c = Math.cos(a), s = Math.sin(a); H.tube([[c * 0.06, 0.42, s * 0.06], [c * 0.3, 0.38, s * 0.3], [c * 0.56, 0.08, s * 0.56]], 0.055, ...K, { fil: 0.2, sides: 12 }); H.lathe([[0, 0], [0.09, 0], [0.08, 0.06], [0, 0.07]], hAt(c * 0.56, 0, s * 0.56), ...K, 14); if (lv < 2) H.tube([[c * 0.08, 1.7, s * 0.08], [c * 0.4, 1.98, s * 0.4]], 0.03, ...K, { sides: 8 }); }
+  for (const [x, z] of [[0.4, 0.15], [-0.38, -0.2]]) { const M = hAt(x, 2.1, z); H.lathe([[0, 0], [0.12, 0], [0.22, 0.035], [0.215, 0.045], [0.12, 0.02], [0, 0.02]], M, ...P, H.round(24)); H.lathe([[0, 0.02], [0.07, 0.02], [0.115, 0.1], [0.12, 0.19], [0.105, 0.19], [0.1, 0.16]], M, ...P, H.round(20)); H.lathe([[0, 0.165], [0.104, 0.165]], M, PAL.brown, 0.5, H.round(18)); if (lv < 2) { H.tube([[x + 0.11, 2.26, z], [x + 0.19, 2.25, z], [x + 0.17, 2.18, z], [x + 0.1, 2.16, z]], 0.014, ...P, { fil: 0.03, sides: 8 }); H.tube([[x - 0.16, 2.145, z + 0.06], [x - 0.02, 2.15, z + 0.17]], 0.012, ...HW.chrome, { sides: 6 }); } }
+  H.plate([[-0.12, 0], [0.12, 0], [0.12, 0.2], [-0.12, 0.2]], 0.015, hAt(0.05, 2.1, -0.42, -0.2), PAL.brick, 0.2); H.plate([[-0.12, 0], [0.12, 0], [0.12, 0.2], [-0.12, 0.2]], 0.015, hAt(0.05, 2.1, -0.5, 0.2), PAL.brick, 0.2);
+}
+function bancKit(H) {
+  const lv = H.lv, G = [palStep('forest-6'), 0.3], K = [palStep('forest-45'), 0.45], o = { sides: lv ? 14 : 12 };
+  for (const x of [-1.9, 0, 1.9]) { for (const s of [-1, 1]) { H.tube([[x, 0.02, s * 0.72], [x, 0.3, s * 0.5], [x, 0.85, s * 0.34], [x, 1.18, s * 0.5]], 0.075, ...K, Object.assign({ fil: 0.25, cap: false }, o)); H.slab(0.26, 0.34, 0.06, 0.05, hAt(x, 0.03, s * 0.74), ...K, { b: 0.02 }); H.tube([[x, 1.2, s * 0.1], [x, 2.5, s * 0.05]], 0.06, ...K, Object.assign({ cap: 0.6 }, o)); } H.slab(0.13, 2.2, 0.1, 0.03, hAt(x, 1.19, 0), ...K, { b: 0.02 }); if (lv < 2) H.tube([[x, 0.6, -0.4], [x, 0.6, 0.4]], 0.05, ...K, Object.assign({ cap: false }, o)); }
+  for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) H.slab(4.6, 0.2, 0.09, 0.03, hAt(0, 1.29 - (i === 3 ? 0.02 : 0), s * (0.32 + i * 0.25)), ...G, { b: 0.03 }); for (const y of [1.85, 2.3]) H.slab(4.6, 0.3, 0.08, 0.03, hAt(0, y, s * (0.2 - (y - 1.85) * 0.09), H_X - s * 0.1), ...G, { b: 0.03 }); if (!lv) for (const x of [-1.9, 0, 1.9]) { for (let i = 0; i < 4; i++) H.disc(0.035, 0.015, 0.005, hAt(x, 1.335 - (i === 3 ? 0.02 : 0), s * (0.32 + i * 0.25)), ...HW.steel, 8); } }
+}
+function wallaceKit(H) {
+  const lv = H.lv, G = [palStep(PARIS_GREEN), 0.45], D = [palStep('forest-34'), 0.4], n = H.round(36), eight = H.round(lv ? 27 : 8);
+  H.lathe([[0, 0], [1.6, 0], [1.6, 0.14], [1.5, 0.24], [0, 0.24]], null, PAL.stone, 0.08, n); H.lathe([[0, 0.24], [1.08, 0.24], [1.08, 0.5], [0.98, 0.62], [0.9, 0.7], [0.82, 0.86], [0.76, 1.0], [0.74, 1.75], [0.84, 1.88], [0.98, 2.02], [1.12, 2.1], [1.14, 2.24], [1.08, 2.38], [0.98, 2.38], [0.9, 2.26], [0, 2.26]], null, ...G, n); H.lathe([[0, 2.31], [0.94, 2.31]], null, PAL.water, 0.95, n);
+  if (lv < 2) for (let k = 0; k < 4; k++) H.at(hAt(0, 1.36, 0, 0, k * H_X), () => { H.slab(0.6, 0.86, 0.06, 0.06, hAt(0, 0, 0.75, H_X), ...D, { b: 0.025 }); H.lathe([[0, 0], [0.18, 0], [0.13, 0.07], [0, 0.09]], hAt(0, 0.06, 0.77, H_X), ...G, H.round(20)); H.tube([[-0.2, 0.32, 0.79], [0, 0.22, 0.83], [0.2, 0.32, 0.79]], 0.025, ...G, { fil: 0.15, sides: 8 }); });
+  // four caryatids, in long robes, arms up to the dome
+  for (let i = 0; i < 4; i++) { const a = i * H_X + Math.PI / 4; H.at(hAt(Math.sin(a) * 0.78, 2.38, Math.cos(a) * 0.78, 0, a), () => { H.lathe([[0, 0], [0.24, 0], [0.24, 0.08], [0.2, 0.12], [0.21, 0.3], [0.17, 0.62], [0.115, 0.86], [0.125, 0.96], [0.165, 1.12], [0.17, 1.22], [0.12, 1.32], [0.055, 1.38], [0.05, 1.46], [0, 1.46]], null, ...G, H.round(20)); if (!lv) for (let k = 0; k < 7; k++) { const q = k / 7 * 6.283; H.tube([[Math.sin(q) * 0.215, 0.1, Math.cos(q) * 0.215], [Math.sin(q) * 0.115, 0.84, Math.cos(q) * 0.115]], 0.016, ...G, { sides: 6 }); } H.ball(0.125, hAt(0, 1.56, 0.01), ...G); if (lv < 2) H.ball(0.07, hAt(0, 1.62, -0.11), ...G); for (const s of [-1, 1]) H.tube([[s * 0.15, 1.24, 0], [s * 0.26, 1.42, 0.05], [s * 0.14, 1.76, 0]], 0.04, ...G, { fil: 0.08, cap: false, sides: 10 }); H.lathe([[0, 1.68], [0.15, 1.68], [0.21, 1.78], [0.21, 1.92], [0, 1.92]], null, ...G, H.round(18)); }); }
+  H.tube([[0, 2.3, 0], [0, 4.4, 0]], 0.028, PAL.sky, 0.95, { cap: false, sides: 8 }); H.lathe([[0, 4.3], [1.02, 4.3], [1.12, 4.38], [1.12, 4.54], [1.04, 4.62], [0.95, 4.86], [0.72, 5.18], [0.45, 5.46], [0.24, 5.68], [0.16, 5.78], [0.2, 5.86], [0.12, 5.95], [0.09, 6.05], [0.15, 6.16], [0.13, 6.32], [0, 6.46]], null, ...G, n); if (!lv) for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, c = Math.cos(a), s = Math.sin(a); H.tube([[c * 1.03, 4.64, s * 1.03], [c * 0.95, 4.87, s * 0.95], [c * 0.72, 5.19, s * 0.72], [c * 0.45, 5.47, s * 0.45]], 0.028, ...D, { fil: 0.2, sides: 6 }); }
+}
+function kiosqueKit(H) {
+  const lv = H.lv, G = [palStep(PARIS_GREEN), 0.45], D = [palStep('forest-56'), 0.35], o = { b: 0.035 }; H.slab(4.8, 3.4, 0.28, 0.1, hAt(0, 0.14, 0), PAL.stone, 0.08, { b: 0.05 });
+  H.slab(4.4, 0.16, 4.3, 0.04, hAt(0, 2.42, -1.45), ...D, o); for (const s of [-1, 1]) { H.slab(0.16, 2.5, 4.3, 0.04, hAt(s * 2.14, 2.42, -0.2), ...D, o); if (lv < 2) for (const y of [1.2, 3.2]) H.slab(0.05, 1.9, y < 2 ? 1.2 : 1.9, 0.06, hAt(s * 2.24, y, -0.2), ...G, { b: 0.02 }); H.slab(0.26, 0.26, 4.36, 0.06, hAt(s * 2.25, 2.45, 1.2), ...G, o); H.lathe([[0.2, 0], [0.2, 0.25], [0.15, 0.32]], hAt(s * 2.25, 0.28, 1.2), ...G, 16); } H.slab(4.2, 2.4, 0.1, 0, hAt(0, 0.4, -0.2), ...D, { sharp: true }); H.slab(4.1, 0.1, 2.1, 0, hAt(0, 3.0, 0.9), PAL.walnut, 0.2, { sharp: true });
+  // the counter, papers in rows on it, magazines clipped up behind
+  H.slab(4.4, 0.9, 1.1, 0.05, hAt(0, 0.82, 1.32), ...G, o); if (lv < 2) for (let k = 0; k < 4; k++) H.slab(0.9, 0.74, 0.04, 0.05, hAt(-1.59 + k * 1.06, 0.82, 1.775, H_X), ...D, { b: 0.015 }); H.slab(4.5, 1.14, 0.1, 0.05, hAt(0, 1.42, 1.4), PAL.oak, 0.35, o);
+  for (let i = 0; i < 11; i++) { const c = PAL[['paper', 'brick', 'denim', 'honey', 'linen'][i % 5]], h = 0.06 + (i * 7 % 4) * 0.05; H.slab(0.34, 0.5, h, 0.01, hAt(-1.95 + i * 0.39, 1.47 + h / 2, 1.45, 0, (i % 3 - 1) * 0.04), c, 0.1, { b: 0.01 }); if (!lv) { H.face(0.26, 0.07, hAt(-1.95 + i * 0.39, 1.474 + h, 1.3), PAL.graphite, 0.1); for (let k = 0; k < 3; k++) H.face(0.26 - k * 0.05, 0.02, hAt(-1.95 + i * 0.39, 1.474 + h, 1.42 + k * 0.07), PAL.stone, 0.1); } }
+  for (let r = 0; r < 2; r++) { H.tube([[-2.05, 2.78 + r * 0.72, 1.0], [2.05, 2.78 + r * 0.72, 1.0]], 0.02, ...HW.steel, { cap: false, sides: 8 }); for (let i = 0; i < 9; i++) { const x = -1.84 + i * 0.46, y = 2.46 + r * 0.72, c = PAL[['coral', 'paper', 'sage', 'mustard', 'lightDenim', 'blush'][(i * 5 + r * 2) % 6]]; H.slab(0.38, 0.54, 0.03, 0, hAt(x, y, 1.0, H_X), c, 0.35, { sharp: true }); if (!lv) { H.face(0.3, 0.09, hAt(x, y + 0.18, 1.018, H_X), PAL.graphite, 0.2); H.disc(0.1, 0.004, 0.001, hAt(x, y - 0.05, 1.017, H_X), PAL.cork, 0.2, 14); } } }
+  H.slab(5.0, 3.6, 0.3, 0.16, hAt(0, 4.72, 0), ...G, { b: 0.08 }); H.slab(4.7, 3.3, 0.24, 0.14, hAt(0, 4.98, 0), ...D, { b: 0.05 }); H.slab(3.9, 0.12, 0.08, 0, hAt(0, 4.5, 1.2), 0xffd9a0, 9.3, { sharp: true }); kitSweep(H, [[1.3, 4.52], [1.9, 4.34], [2.6, 4.02]], [[-2.35, 0], [2.35, 0], [2.35, 0.08], [-2.35, 0.08]], ...G); if (lv < 2) for (const s of [-1, 1]) H.tube([[s * 2.2, 3.5, 1.3], [s * 2.2, 4.08, 2.4]], 0.03, ...D, { cap: false, sides: 8 });
+  // the dome, ribbed, scales at its foot
+  H.at(new THREE.Matrix4().makeScale(1, 1, 0.7).setPosition(0, 5.1, 0), () => { const p = [[2.3, 0], [2.28, 0.12], [2.05, 0.52], [1.65, 0.92], [1.15, 1.22], [0.6, 1.42], [0.28, 1.5]]; H.lathe([...p, [0.26, 1.6], [0.2, 1.72], [0.2, 1.86], [0.28, 1.9], [0, 1.94]], null, ...G, lv === 2 ? 40 : H.round(44)); if (lv < 2) for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; H.tube(p.map(([r, y]) => [Math.cos(a) * r, y + 0.01, Math.sin(a) * r]), 0.045, ...D, { fil: 0.2, cap: false, sides: 8 }); } }); H.ball(0.2, hAt(0, 7.16, 0), ...G); H.lathe([[0, 0], [0.05, 0], [0, 0.4]], hAt(0, 7.32, 0), ...G, 10); if (lv < 2) for (let k = 0; k < 14; k++) H.slab(0.26, 0.06, 0.26, 0.1, hAt(-2.21 + k * 0.34, 4.5, 1.79), ...G, { b: 0.02 });
+}
+function metroKit(H) {
+  const lv = H.lv, G = [palStep(PARIS_GREEN), 0.5], K = [palStep('sage-24'), 0.4], T = (p, r, o) => H.tube(p, r, ...G, Object.assign({ cap: false, sides: 12 }, o)); H.slab(4.4, 7.6, 0.04, 0, hAt(0, 0.09, -0.2), PAL.soot, 0.05, { sharp: true }); for (let i = 0; i < 6; i++) { H.slab(4.2, 0.62, 0.05, 0, hAt(0, 0.12, 3.1 - i * 0.7), palStep(['stone', 'stone-14', 'stone-30', 'stone-48', 'stone-64', 'stone-80'][i]), 0.08, { sharp: true }); if (!lv) H.face(4.2, 0.07, hAt(0, 0.147, 3.37 - i * 0.7), palStep(['paper-10', 'paper-20', 'paper-34', 'paper-50', 'paper-64', 'paper-80'][i]), 0.1); }
+  for (const [x, z, w, d] of [[-2.4, -0.2, 0.4, 8], [2.4, -0.2, 0.4, 8], [0, -4.1, 5.2, 0.4]]) { H.slab(w + 0.02, d, 0.5, 0.05, hAt(x, 0.27, z), PAL.stone, 0.08, { b: 0.04 }); H.slab(w + 0.12, d + 0.08, 0.12, 0.06, hAt(x, 0.56, z), PAL.putty, 0.12, { b: 0.04 }); } T([[-2.4, 2.3, 3.8], [-2.4, 2.3, -4.1], [2.4, 2.3, -4.1], [2.4, 2.3, 3.8]], 0.085, { fil: 0.3, sides: 14 }); if (lv < 2) T([[-2.4, 0.8, 3.8], [-2.4, 0.8, -4.1], [2.4, 0.8, -4.1], [2.4, 0.8, 3.8]], 0.05, { fil: 0.3 });
+  // every panel: a shield between stems that bow out of the rail like stalks
+  const panel = (x, z, ry) => H.at(hAt(x, 1.45, z, 0, ry), () => { H.tube([[-0.66, -0.85, 0], [-0.66, 0.85, 0]], 0.055, ...G, { cap: false, sides: 12 }); const e = lv === 2 ? 8 : lv ? 12 : 20; H.tube(Array.from({ length: e }, (_, i) => { const a = i / e * 6.283; return [Math.cos(a) * 0.37, Math.sin(a) * 0.58, 0]; }), 0.045, ...K, { closed: true, fil: 0, cap: false, sides: 10 }); H.slab(0.34, 0.6, 0.05, 0.15, hAt(0, 0, 0, H_X), ...G, { b: 0.02, cs: 5 }); if (lv < 2) for (const s of [-1, 1]) { T([[s * 0.6, -0.7, 0], [s * 0.45, -0.3, 0.02], [s * 0.5, 0.35, 0], [s * 0.2, 0.78, 0]], 0.028, { fil: 0.3, sides: 8 }); } });
+  for (let i = 0; i < 6; i++) for (const x of [-2.4, 2.4]) panel(x, 3.1 - i * 1.32, H_X); for (const x of [-1.4, 0, 1.4]) panel(x, -4.1, 0);
+  // the two lamp stems, leaning in, each with a bud of amber glass
+  for (const s of [-1, 1]) { H.lathe([[0, 0], [0.34, 0], [0.34, 0.14], [0.28, 0.3], [0.25, 0.8], [0.17, 1.35], [0.13, 2.0], [0.115, 4.6]], hAt(s * 2.4, 0.4, 3.9), ...G, H.round(24)); H.tube([[s * 2.4, 4.9, 3.9], [s * 2.42, 5.6, 3.9], [s * 2.36, 6.25, 3.9], [s * 2.1, 6.62, 3.92], [s * 1.78, 6.6, 3.95]], t => 0.12 + 0.06 * Math.sin(t * 3.14), ...G, { fil: 0.5, cap: 0.4, sides: 16 }); H.lathe([[0, 0], [0.1, 0], [0.2, -0.1], [0.24, -0.22], [0.2, -0.26]], hAt(s * 1.74, 6.62, 3.95), ...G, H.round(22)); H.lathe([[0, -0.86], [0.13, -0.8], [0.27, -0.58], [0.31, -0.38], [0.22, -0.16], [0, -0.12]], hAt(s * 1.74, 6.62, 3.95), 0xffa04a, 9.35, H.round(26)); if (lv < 2) for (const t of [-1, 1]) T([[s * 2.36, 4.4, 3.9], [s * 2.02, 4.7 + t * 0.12, 3.9 + t * 0.1], [s * 1.9, 5.16 + t * 0.12, 3.9]], 0.03, { fil: 0.25, sides: 8, cap: 0.8 }); }
+  H.slab(4.4, 1.12, 0.16, 0.16, hAt(0, 4.6, 3.9, H_X), ...G, { b: 0.05, cs: 4 }); if (lv < 2) for (const s of [-1, 1]) H.lathe([[0, 0], [0.1, 0], [0.07, 0.05], [0, 0.06]], hAt(s * 2.12, 5.05, 3.98, H_X), ...K, 14);
+}
+// The florist's stand: zinc and painted pails on steps, each full of one kind of flower.
+function fleursWood(H) { for (let r = 0; r < 3; r++) { const y = 0.5 + r * 0.55, z = 0.85 - r * 0.85; for (const q of [-0.21, 0.21]) H.slab(5, 0.4, 0.09, 0.02, hAt(0, y - 0.045, z + q), PAL.oak, 0.3, { b: 0.02, u: r * 0.3 + q }); H.slab(4.9, 0.05, y - 0.1, 0.01, hAt(0, y / 2 - 0.04, z + 0.36), PAL.tan, 0.2, { sharp: H.lv > 0, u: r }); } for (const s of [-1, 1]) H.slab(0.08, 2.5, 0.5, 0.02, hAt(s * 2.44, 0.26, 0), PAL.oak, 0.3, { sharp: true, turn: true }); }
+function fleursKit(H) {
+  const lv = H.lv, hues = ['coral', 'paper', 'blush', 'honey', 'plum', 'brick', 'mustard'], R = _srng('fleurs');
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) { const x = -2 + i, y = 0.5 + r * 0.55, z = 0.85 - r * 0.85, c = PAL[hues[(i + r * 2) % 7]], kind = (i + r) % 3; H.at(hAt(x, y, z), () => {
+    H.lathe([[0, 0], [0.24, 0], [0.31, 0.46], [0.34, 0.48], [0.33, 0.5], [0.28, 0.46]], null, ...(i % 2 ? HW.steel : [PAL.forest, 0.4]), H.round(24)); H.lathe([[0, 0.44], [0.3, 0.44]], null, PAL.leafDark, 0.05, H.round(20)); const n = 9;
+    for (let j = 0; j < n; j++) { const a = j * 2.4 + R(), q = 0.07 + j * 0.034, h = 1.06 - j * 0.035 + R() * 0.06, X = Math.sin(a) * q * 1.2, Z = Math.cos(a) * q * 1.2; if (lv < 2) H.tube([[X * 0.4, 0.44, Z * 0.4], [X, h, Z]], 0.013, PAL.leafDark, 0.1, { cap: false, sides: 5 }); H.at(hAt(X, h, Z, Z * 1.6, 0, -X * 1.6), () => { const s = kind === 1 ? 0.13 : 0.12; H.lathe(kind === 0 ? [[0, -0.04], [s * 0.7, 0], [s, 0.07], [s * 0.9, 0.09], [0, 0.03]] : kind === 1 ? [[0, -0.05], [s, 0.03], [s * 0.8, 0.09], [0, 0.12]] : [[0, -0.05], [s * 0.62, 0], [s * 0.66, 0.08], [s * 0.4, 0.17], [0, 0.18]], null, c, 0.1, lv ? 20 : 9); if (!lv && kind === 0) H.ball(0.035, hAt(0, 0.05, 0), PAL.mustard, 0.1); }); }
+    for (let j = 0; j < (lv === 2 ? 5 : 8); j++) { const a = j / (lv === 2 ? 5 : 8) * 6.283; H.at(hAt(Math.sin(a) * 0.24, 0.62, Math.cos(a) * 0.24, 0, a).multiply(hAt(0, 0, 0, 0.5)), () => H.plate([[0, -0.2], [0.1, 0.0], [0.07, 0.18], [0, 0.32], [-0.07, 0.18], [-0.1, 0.0]], 0.012, null, PAL.leafDark, 0.15)); }
+  }); }
+}
+function morrisKit(H) {
+  const lv = H.lv, G = [palStep(PARIS_GREEN), 0.45], D = [palStep('forest-56'), 0.4], n = H.round(lv ? 60 : 44); H.lathe([[0, 0], [1.46, 0], [1.48, 0.1], [1.45, 0.46], [1.36, 0.56], [1.31, 0.66], [1.3, 1.18], [1.36, 1.26], [1.3, 1.36], [1.18, 1.44], [0, 1.44]], null, ...G, n);
+  H.lathe([[0, 6.5], [1.16, 6.5], [1.24, 6.58], [1.26, 6.74], [1.5, 6.86], [1.72, 6.98], [1.76, 7.1], [1.72, 7.22], [1.48, 7.34], [1.4, 7.5], [1.3, 7.8], [1.12, 8.2], [0.88, 8.58], [0.6, 8.88], [0.36, 9.06], [0.24, 9.16], [0.2, 9.3], [0.26, 9.4], [0.2, 9.5], [0.14, 9.56], [0.24, 9.72], [0.22, 9.86], [0.08, 9.98], [0, 10.68]], null, ...G, n);
+  for (let i = 0; i < 8; i++) H.at(hAt(0, 0, 0, 0, i / 8 * 6.2832), () => { H.tube([[0, 1.44, 1.14], [0, 6.5, 1.14]], 0.045, ...G, { cap: false, sides: 10 }); if (lv < 2) { H.slab(0.62, 0.42, 0.05, 0.06, hAt(0, 0.92, 1.31, H_X), ...D, { b: 0.02 }); H.tube([[0, 6.5, 1.22], [0, 6.62, 1.48], [0, 6.9, 1.62]], 0.05, ...D, { fil: 0.15, sides: 10 }); H.tube([[0, 7.5, 1.4], [0, 7.8, 1.31], [0, 8.2, 1.13], [0, 8.58, 0.89], [0, 8.88, 0.61], [0, 9.06, 0.37]], 0.04, ...D, { fil: 0.2, cap: false, sides: 8 }); H.at(hAt(0, 7.24, 1.68), () => H.lathe([[0, 0], [0.1, 0], [0.06, 0.16], [0, 0.24]], null, ...G, 10)); } });
 }
 const KIT_GLOW = 9;   // a gloss that means lit from inside: 9 is as bright as its colour, 10 twice that
 // A pull standing off a door or drawer, along x, or up it.
@@ -8543,19 +8856,7 @@ function makeWaterCooler() {
   g.userData.radius = 0.9;
   return g;
 }
-function makeFilingCabinet() {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(BevG(1.1, 2.0, 1.3, 0.04), metal(0x8a9199)); body.position.y = 1.0; g.add(body);
-  const front = metal(0x9aa1a9), ink = metal(0x2f3338), label = lam(0xf1e6d2);
-  for (let i = 0; i < 3; i++) {
-    const y = 0.38 + i * 0.62;
-    const d = boxM(0.98, 0.56, 0.04, front); d.position.set(0, y, 0.665); g.add(d);
-    const h = boxM(0.45, 0.06, 0.07, ink); h.position.set(0, y, 0.705); g.add(h);
-    const l = boxM(0.24, 0.11, 0.02, label); l.position.set(0, y + 0.16, 0.695); g.add(l);
-  }
-  g.userData.radius = 1.1;
-  return g;
-}
+function makeFilingCabinet() { const g = new THREE.Group(); g.add(kitMesh('fileCabinet', fileCabinetKit)); g.userData.radius = 1.1; return g; }
 function makePrinter() {
   const g = new THREE.Group();
   g.add(kitMesh('printer', H => {
@@ -11467,8 +11768,7 @@ function makeDog() {
 }
 function makeCoffeeBoost() {
   const g = new THREE.Group();
-  const cup = new THREE.Mesh(CylG(0.35, 0.28, 0.6, 12), lam(0xece7dd)); cup.position.y = 1.2; g.add(cup);
-  const lid = new THREE.Mesh(CylG(0.37, 0.37, 0.1, 12), lam(0x6b4a2f)); lid.position.y = 1.55; g.add(lid);
+  g.add(kitMesh('coffee', H => H.at(hAt(0, 0.9, 0), () => { H.lathe([[0, 0], [0.27, 0], [0.28, 0.02], [0.35, 0.58], [0.365, 0.61], [0, 0.61]], null, PAL.paper, 0.3, 28); H.lathe([[0.3, 0.14], [0.312, 0.15], [0.342, 0.42], [0.336, 0.43]], null, PAL.cork, 0.05, 28); H.lathe([[0.36, 0.59], [0.385, 0.6], [0.385, 0.66], [0.35, 0.69], [0.34, 0.75], [0.31, 0.77], [0.29, 0.74], [0, 0.73]], null, PAL.walnut, 0.4, 28); H.slab(0.12, 0.05, 0.02, 0.02, hAt(0, 0.735, 0.2), PAL.soot, 0.2, { b: 0.005 }); })));
   const ring = new THREE.Mesh(TorusG(0.7, 0.06, 8, 20), glowMat(0xffcf4f, 2.6)); ring.rotation.x = Math.PI / 2; ring.position.y = 1.2; g.add(ring);
   g.userData.ring = ring; return g;
 }
@@ -11586,61 +11886,14 @@ function makeDeliveryBot() {
 // A hatchback rather than two stacked boxes: bevelled body, glasshouse that
 // steps in from the shoulders, wheels sunk into the sills with hubcaps,
 // bumpers, lights, mirrors and a plate.
-function makeParkedCar(hex) {
-  const g = new THREE.Group(), paint = lam(hex), trim = lam(0x1d1f24), glass = lam(0x1b2830);
-  const body = new THREE.Mesh(BevG(3.6, 1.05, 8.6, 0.32), paint); body.position.y = 1.05; g.add(body);
-  const sill = boxM(3.5, 0.22, 6.6, trim); sill.position.y = 0.58; g.add(sill);
-  const hood = boxM(3.4, 0.4, 2.6, paint); hood.position.set(0, 1.6, 2.75); hood.rotation.x = 0.06; g.add(hood);
-  const cabin = new THREE.Mesh(BevG(3.2, 1.2, 4.6, 0.38), paint); cabin.position.set(0, 2.1, -0.75); g.add(cabin);
-  const sideGlass = new THREE.Mesh(BevG(3.26, 0.72, 4.0, 0.3), glass); sideGlass.position.set(0, 2.2, -0.75); g.add(sideGlass);
-  const tyre = lam(0x15151a), hub = metal(0xb8bcc2);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const w = new THREE.Mesh(CylG(0.72, 0.72, 0.5, 12), tyre);
-    w.rotation.z = Math.PI / 2; w.position.set(sx * 1.6, 0.72, sz * 2.95); g.add(w);
-    const h = new THREE.Mesh(CylG(0.38, 0.38, 0.06, 8), hub);
-    h.rotation.z = Math.PI / 2; h.position.set(sx * 1.86, 0.72, sz * 2.95); g.add(h);
-  }
-  for (const sz of [-1, 1]) {
-    const bumper = boxM(3.66, 0.34, 0.36, trim); bumper.position.set(0, 0.72, sz * 4.3); g.add(bumper);
-  }
-  const lampM = lam(0xe8e4d6), tailM = lam(0xa83232);
-  for (const sx of [-1, 1]) {
-    const hl = boxM(0.75, 0.24, 0.06, lampM); hl.position.set(sx * 1.15, 1.25, 4.31); g.add(hl);
-    const tl = boxM(0.7, 0.26, 0.06, tailM); tl.position.set(sx * 1.2, 1.3, -4.31); g.add(tl);
-    const mirror = boxM(0.3, 0.2, 0.34, trim); mirror.position.set(sx * 1.82, 1.95, 1.0); g.add(mirror);
-  }
-  const grille = boxM(1.3, 0.24, 0.06, trim); grille.position.set(0, 1.2, 4.31); g.add(grille);
-  const plate = boxM(0.9, 0.24, 0.04, lam(0xe8e4d6)); plate.position.set(0, 0.95, -4.31); g.add(plate);
-  // Paint goes on as a per-instance colour, the way skin does on the crowd, so
-  // every car in a bay shares the same few draws whatever colour it is.
-  g.traverse(o => { if (o.isMesh && o.material === paint) o.userData.tint = { mat: lam(0xffffff), color: hex }; });
-  g.userData.radius = 3.4;
-  return g;
-}
-function makePillar() {
-  const g = new THREE.Group();
-  const col = new THREE.Mesh(BoxG(1.5, 7.0, 1.5), lam(0x8b8984)); col.position.y = 3.5; col.receiveShadow = true; g.add(col);
-  const band = new THREE.Mesh(BoxG(1.56, 0.9, 1.56), lam(0xd6a92a)); band.position.y = 1.35; g.add(band);
-  const scuff = new THREE.Mesh(BoxG(1.58, 0.22, 1.58), lam(0x35353a)); scuff.position.y = 0.62; g.add(scuff);
-  g.userData.radius = 1.15; return g;
-}
+function makeParkedCar(hex) { const g = new THREE.Group(); g.add(kitMesh('carSaloon', H => kitCar(H, CARS.saloon), hex)); g.userData.radius = 3.4; return g; }
+function makePillar() { const g = new THREE.Group(); g.add(kitMesh('pillar', pillarKit)); g.userData.radius = 1.15; return g; }
 function makeWheelStop() {
   const g = new THREE.Group();
-  const b = new THREE.Mesh(BoxG(1.8, 0.22, 0.32), lam(0xb2aea5)); b.position.y = 0.11; g.add(b);
+  g.add(kitMesh('wheelStop', H => { kitSweep(H, [[-0.16, 0], [0.16, 0]], [[-0.9, 0], [0.9, 0], [0.9, 0.15], [0.82, 0.23], [-0.82, 0.23], [-0.9, 0.15]], ...HW.rubber); for (const s of [-1, 1]) { H.slab(0.3, 0.34, 0.245, 0.02, hAt(s * 0.42, 0.122, 0), PAL.safety, 0.4, { b: 0.015 }); if (!H.lv) H.disc(0.045, 0.02, 0.006, hAt(s * 0.7, 0.235, 0), ...HW.steel, 8); } }));
   g.userData.radius = 0.85; return g;
 }
-function makeTicketMachine() {
-  const g = new THREE.Group();
-  const post = new THREE.Mesh(BevG(0.72, 1.7, 0.5, 0.04), lam(0x39474f)); post.position.y = 0.85; g.add(post);
-  const head = new THREE.Mesh(BevG(0.84, 0.72, 0.62, 0.05), lam(0x28343b)); head.position.y = 2.0; g.add(head);
-  const hood = boxM(0.94, 0.07, 0.74, lam(0x39474f)); hood.position.set(0, 2.39, 0.04); g.add(hood);
-  const scr = boxM(0.48, 0.3, 0.03, glowMat(0x3f8f6a, 1.1)); scr.position.set(0, 2.12, 0.315); g.add(scr);
-  const slot = boxM(0.32, 0.05, 0.03, lam(0x111114)); slot.position.set(-0.1, 1.82, 0.315); g.add(slot);
-  const btn = new THREE.Mesh(CylG(0.07, 0.07, 0.05, 10), glowMat(0xe04a3a, 1.2)); btn.rotation.x = Math.PI / 2; btn.position.set(0.24, 1.82, 0.32); g.add(btn);
-  const ticket = boxM(0.16, 0.12, 0.02, lam(0xf4f2ec)); ticket.position.set(-0.1, 1.74, 0.325); g.add(ticket);
-  g.userData.radius = 0.6;
-  return g;
-}
+function makeTicketMachine() { const g = new THREE.Group(); g.add(kitMesh('ticketer', ticketKit)); g.userData.radius = 0.6; return g; }
 function makeBankerBoxes() {
   const g = new THREE.Group();
   const n = 2 + Math.floor(Math.random() * 3);
@@ -12827,7 +13080,7 @@ function placeTraps(mapKey) {
     let flash = null;
     if (kind === 'alarm') {
       flash = [];
-      for (const z of [4.33, -4.33]) for (const sx of [-1, 1]) {
+      for (const z of [4.4, -4.4]) for (const sx of [-1, 1]) {
         const l = boxM(1.0, 0.5, 0.12, glowMat(0xffb347, 3.0)); l.position.set(sx * 1.17, 1.27, z); l.visible = false; mesh.add(l); flash.push(l);
       }
       for (const sx of [-1, 1]) { const m = boxM(0.14, 0.3, 0.5, glowMat(0xffb347, 3.0)); m.position.set(sx * 1.85, 1.95, 1.0); m.visible = false; mesh.add(m); flash.push(m); }
@@ -15216,11 +15469,7 @@ function makePond(w, d) {
   for (let k = 0; k < 40; k++) { const a = 3.6 + R() * 1.5, r = 0.9 + R() * 0.1, h = 1.8 + R() * 1.5, c = part.cyl(0.03, 0.09, h, swayMat(PAL.leafDark, 0.6), 5); _at(g, c, Math.cos(a) * w * rim(a) * r, h / 2, -Math.sin(a) * d * rim(a) * r); if (k % 3 === 0) _at(g, part.cyl(0.12, 0.12, 0.6, lam(PAL.walnut)), c.position.x, h, c.position.z); }
   g.userData.radius = w; return g;
 }
-function makeDuck() {
-  const g = new THREE.Group(), b = new THREE.Mesh(BevG(0.62, 0.42, 1.0, 0.2), lam(PAL.oat)); _at(g, b, 0, 0.26, 0);
-  _at(g, new THREE.Mesh(SphG(0.24, 10, 8), lam(PAL.forest)), 0, 0.74, 0.42); _at(g, part.cyl(0.13, 0.17, 0.3, lam(PAL.paper)), 0, 0.52, 0.38); _at(g, new THREE.Mesh(BevG(0.16, 0.08, 0.26, 0.03), lam(PAL.honey)), 0, 0.7, 0.7); _at(g, new THREE.Mesh(BevG(0.3, 0.12, 0.34, 0.05), lam(PAL.brown)), 0, 0.42, -0.5);
-  g.userData.radius = 0.5; return g;
-}
+function makeDuck() { const g = new THREE.Group(); g.add(kitMesh('duck', duckKit)); g.userData.radius = 0.5; return g; }
 // The gardeners' masterpiece: an office chair, clipped out of a hedge.
 function makeTopiaryChair() {
   const g = new THREE.Group(), R = _srng('topiary'), core = lam(PAL.leafDark);
@@ -15245,7 +15494,7 @@ function makeSheeted(kind) {
   }, 'sheet' + kind, []);
   const g = new THREE.Group(), cloth = _at(g, new THREE.Mesh(geo, lam(PAL.linen)), 0, kind === 'chair' ? 0.62 : 0, 0);
   // it is supposed to be a secret what is under there
-  if (kind === 'chair') { cloth.scale.y = 0.86; for (let k = 0; k < 5; k++) { const a = k * 1.2566 + 0.3; const l = _at(g, part.box(1.5, 0.16, 0.2, lam(PAL.graphite)), Math.cos(a) * 0.75, 0.42, -Math.sin(a) * 0.75, a); l.castShadow = true; _at(g, part.cyl(0.2, 0.2, 0.2, lam(PAL.charcoal)), Math.cos(a) * 1.45, 0.2, -Math.sin(a) * 1.45, a).rotation.x = Math.PI / 2; } _at(g, part.cyl(0.16, 0.16, 1, lam(PAL.graphite)), 0, 0.8, 0); } g.userData.radius = kind === 'desk' || kind === 'pair' ? 3 : 1.8; return g;
+  if (kind === 'chair') { cloth.scale.y = 0.86; g.add(kitMesh('sheetBase', H => { for (let k = 0; k < 5; k++) { const a = k * 1.2566 + 0.3, c = Math.cos(a), t = -Math.sin(a); H.tube([[c * 0.1, 0.62, t * 0.1], [c * 0.8, 0.52, t * 0.8], [c * 1.45, 0.42, t * 1.45]], 0.1, ...HW.dark, { fil: 0.3, cap: 0.5, sides: 14 }); kitCaster(H, c * 1.45, t * 1.45, 0.19, 0.44, k); } H.tube([[0, 0.4, 0], [0, 1.4, 0]], 0.15, ...HW.dark, { cap: false, sides: 14 }); })); } g.userData.radius = kind === 'desk' || kind === 'pair' ? 3 : 1.8; return g;
 }
 // A long white desk with nothing on it but what is allowed. Three each side, sat along x.
 function makeClearDesk() {
@@ -15328,132 +15577,74 @@ const brushGeo = (r, h) => _geo(function () {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }, 'brush', [r, h]);
 // Upright, on its own motor.
-function makeWashBrush(rate) {
-  const g = new THREE.Group(); _at(g, new THREE.Mesh(brushGeo(1.6, 5.4), spinMat(rate || 5)), 0, 0.5, 0);
-  _at(g, part.cyl(0.9, 1.05, 0.5, lam(PAL.graphite)), 0, 0.25, 0); _at(g, part.cyl(0.34, 0.34, 2.6, lam(PAL.graphite)), 0, 7.1, 0); _at(g, tbox(1.3, 0.8, 1.3, PAL.honey), 0, 8.2, 0);
-  g.userData.radius = 1.5; return g;
-}
+function makeWashBrush(rate) { const g = new THREE.Group(); _at(g, new THREE.Mesh(brushGeo(1.6, 5.4), spinMat(rate || 5)), 0, 0.5, 0); g.add(kitMesh('washPole', washPoleKit)); g.userData.radius = 1.5; return g; }
 // The one overhead, in its frame. Straddles the lane along x.
 function makeWashRoller(span) {
   const g = new THREE.Group(), b = new THREE.Mesh(brushGeo(1.25, 11), spinMat(7)); b.rotation.z = Math.PI / 2; _at(g, b, 5.5, 7.1, 0);
-  for (const s of [-1, 1]) { _at(g, tbox(0.9, 9.4, 1.3, PAL.denim), s * span / 2, 4.7, 0); _at(g, tbox(1.0, 1.2, 1.4, PAL.honey), s * span / 2, 7.1, 0); _at(g, tbox(1.1, 0.7, 1.5, PAL.graphite), s * span / 2, 0.35, 0); }
-  _at(g, tbox(span, 0.9, 1.3, PAL.denim), 0, 9.2, 0); g.userData.radius = span / 2; return g;
+  g.add(kitMesh('washGate' + span, H => washGateKit(H, span))); g.userData.radius = span / 2; return g;
 }
 // Felt strips over the way in. They stop above head height.
 function makeWashCurtain(span) {
-  const g = new THREE.Group(), n = Math.round(span / 0.9); _at(g, tbox(span + 0.6, 0.5, 0.6, PAL.graphite), 0, 8.9, 0);
+  const g = new THREE.Group(), n = Math.round(span / 0.9); g.add(kitMesh('washRail' + span, H => washRailKit(H, span)));
   for (let k = 0; k < n; k++) { const m = new THREE.Mesh(BoxG(0.78, 1, 0.1), swayMat(k % 2 ? PAL.terracotta : PAL.paper, 3)); const h = 2.7 + (k % 3) * 0.35; m.scale.y = h; m.rotation.x = Math.PI; _at(g, m, (k + 0.5) * span / n - span / 2, 8.7 - h / 2, 0); }   // upside down: the sway grows upwards
   g.userData.radius = span / 2; return g;
 }
 // Foam, wherever it lands.
-function makeFoam(seed) {
-  const g = new THREE.Group(), R = _srng('foam' + seed), m = lam(PAL.sneaker);
-  for (let k = 0; k < 9; k++) { const r = 0.35 + R() * 0.65, b = new THREE.Mesh(_geo(THREE.IcosahedronGeometry, 'ico', [1, 1]), m); b.scale.set(r, r * 0.8, r); _at(g, b, (R() - 0.5) * 3.6, r * 0.42, (R() - 0.5) * 2.2); }
-  g.userData.radius = 1.6; return g;
-}
+function makeFoam(seed) { const g = new THREE.Group(); g.add(kitMesh('foam' + seed, H => foamKit(H, seed))); g.userData.radius = 1.6; return g; }
 // The blower at the end. Faces +z.
-function makeDryer() {
-  const g = new THREE.Group();
-  _at(g, tbox(2.6, 1.0, 2.2, PAL.graphite), 0, 0.5, 0); _at(g, tbox(2.2, 5.0, 1.8, PAL.denim), 0, 3.4, 0); _at(g, tbox(2.4, 0.5, 2.0, PAL.honey), 0, 6.0, 0);
-  for (const y of [1.9, 3.5, 5.0]) { const n = part.cyl(0.62, 0.5, 1.1, lam(PAL.graphite)); n.rotation.x = Math.PI / 2; _at(g, n, 0, y, 1.2); const c = new THREE.Mesh(CircleG(0.48, 12), glowMat(0xffa860, 1.2)); _at(g, c, 0, y, 1.77); }
-  g.userData.radius = 1.5; return g;
-}
+function makeDryer() { const g = new THREE.Group(); g.add(kitMesh('dryer', dryerKit)); g.userData.radius = 1.5; return g; }
 // A sign on two legs. Faces +z.
 function makeBaySign(txt, w, bg, fg) {
-  const g = new THREE.Group(), h = 1.5; for (const s of [-1, 1]) _at(g, tbox(0.2, 3.4, 0.2, PAL.graphite), s * w * 0.36, 1.7, 0);
-  _at(g, part.box(w, h + 0.24, 0.24, lam(PAL[bg])), 0, 3.6, 0.1);
+  const g = new THREE.Group(), h = 1.5; g.add(kitMesh('baySign' + w + bg, H => baySignKit(H, w, bg)));
   _at(g, new THREE.Mesh(PlaneG(w - 0.3, h), printMat('bay' + txt, 512, Math.round(512 * h / (w - 0.3)), (x, W, H) => { x.fillStyle = hexCss(PAL[bg]); x.fillRect(0, 0, W, H); x.fillStyle = hexCss(PAL[fg]); const L = txt.split('\n'); _font(x, H / L.length * 0.74, 850); L.forEach((t, i) => x.fillText(t, W / 2, H * (i + 0.54) / L.length, W - 30)); })), 0, 3.6, 0.23);
   g.userData.radius = w / 2; return g;
 }
 // The CEO's boat, on its trailer. Points along +z.
 function makeBoat() {
-  const geo = _geo(function () {     // a hull: rows across, from the transom to the bow
-    const n = 12, prof = [[-1, 1.9], [-0.92, 1.0], [0, 0.0], [0.92, 1.0], [1, 1.9]], pos = [], idx = [];
-    for (let j = 0; j <= n; j++) { const t = j / n, w = 2.0 * Math.pow(Math.max(0, 1 - Math.pow(t, 3.2)), 0.75) + 0.04, up = 1.1 * Math.pow(t, 2.4); for (const [x, y] of prof) pos.push(x * w, y * (1 - up * 0.32) + up * 0.95, -5.4 + t * 11); if (j < n) for (let i = 0; i < 4; i++) { const p = j * 5 + i; idx.push(p, p + 5, p + 1, p + 1, p + 5, p + 6); } }
-    idx.push(0, 1, 2, 0, 2, 4, 2, 3, 4); const o = pos.length / 3; for (let j = 0; j <= n; j++) { const p = j * 5; pos.push(pos[p * 3], pos[p * 3 + 1] - 0.05, pos[p * 3 + 2], pos[p * 3 + 12], pos[p * 3 + 13] - 0.05, pos[p * 3 + 14]); if (j < n) idx.push(o + j * 2, o + j * 2 + 1, o + j * 2 + 2, o + j * 2 + 1, o + j * 2 + 3, o + j * 2 + 2); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return f;
-  }, 'boathull', []);
-  const g = new THREE.Group(), hull = new THREE.Mesh(geo, _sharedMat('boatHull', () => new THREE.MeshLambertMaterial({ color: PAL.paper, side: THREE.DoubleSide }))); _at(g, hull, 0, 1.3, 0);
-  for (const s of [-1, 1]) { _at(g, tbox(0.16, 0.36, 7.6, PAL.navy), s * 1.99, 2.95, -1.6); _at(g, tbox(0.24, 0.3, 9, PAL.graphite), s * 1.2, 0.8, -0.4); const w = part.cyl(0.7, 0.7, 0.5, lam(PAL.soot)); w.rotation.z = Math.PI / 2; _at(g, w, s * 1.9, 0.7, -1.4); }
-  _at(g, tbox(3.0, 0.9, 2.6, PAL.camel), 0, 3.5, -3.0); _at(g, tbox(3.0, 1.0, 0.5, PAL.walnut), 0, 4.2, -4.2); const ws = part.box(3.2, 1.1, 0.12, lam(PAL.lightDenim)); ws.rotation.x = -0.5; _at(g, ws, 0, 3.8, 0.3); _at(g, tbox(0.9, 1.9, 0.9, PAL.graphite), 0, 2.6, -5.9); _at(g, tbox(0.3, 0.3, 4, PAL.graphite), 0, 0.8, 5.4);
-  for (const s of [-1, 1]) _at(g, new THREE.Mesh(PlaneG(4.6, 0.8), printMat('boatName', 512, 88, (x, w, h) => { x.fillStyle = hexCss(PAL.paper); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.navy); _font(x, 62, 850); x.fillText('OUT OF OFFICE', w / 2, h / 2 + 4, w - 20); })), s * 2.09, 2.5, -2.4, s * Math.PI / 2);
+  const g = new THREE.Group(); g.add(kitMesh('boat', boatKit));
+  for (const s of [-1, 1]) _at(g, new THREE.Mesh(PlaneG(4.4, 0.62), _sharedMat('boatName', () => new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, map: printTex('boatName', 512, 72, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = hexCss(PAL.paper); _font(x, 58, 850); x.fillText('OUT OF OFFICE', w / 2, h / 2 + 4, w - 20); }) }))), s * 2.06, 2.72, -2.4, s * Math.PI / 2);
   g.userData.radius = 5; return g;
 }
 // Where the CEO's horse goes. It is in a meeting.
-function makeHorseBay() {
-  const g = new THREE.Group(), hay = lam(PAL.honey), band = lam(PAL.brick);
-  for (const [x, y, z, r] of [[-1.1, 0.7, -2.4, 0], [1.3, 0.7, -2.3, 0.2], [0.1, 2.1, -2.4, -0.1]]) { const b = new THREE.Group(); _at(b, part.box(2.2, 1.35, 1.4, hay), 0, 0, 0); for (const s of [-0.6, 0.6]) _at(b, part.box(0.14, 1.4, 1.45, band), s, 0, 0); _at(g, b, x, y, z, r); }
-  _at(g, part.cyl(0.6, 0.48, 0.9, metal(PAL.steel)), 1.6, 0.45, 0.2); _at(g, part.cyl(0.52, 0.52, 0.06, lam(PAL.lightDenim)), 1.6, 0.88, 0.2);
-  for (const s of [-1, 1]) for (const t of [-1, 1]) _at(g, tbox(0.2, 2.2, 0.2, PAL.walnut), -1.2 + s * 0.4, 1.1, 0.4 + t * 0.8); _at(g, tbox(1.1, 0.26, 2.2, PAL.walnut), -1.2, 2.2, 0.4);
-  const sd = new THREE.Mesh(BevG(1.4, 0.5, 1.7, 0.22), lam(PAL.brown)); _at(g, sd, -1.2, 2.5, 0.4); _at(g, tbox(1.0, 0.5, 0.4, PAL.brown), -1.2, 2.85, -0.3);
-  g.userData.radius = 2.4; return g;
-}
+function makeHorseBay() { const g = new THREE.Group(); g.add(kitMesh('horseBay', horseBayKit)); g.userData.radius = 2.4; return g; }
 // What the Employee of the Month drives.
-function makeTrike() {
-  const g = new THREE.Group(), red = lam(PAL.brick), wh = (r, x, z) => { const w = part.cyl(r, r, 0.22, lam(PAL.soot)); w.rotation.z = Math.PI / 2; _at(g, w, x, r, z); const h = part.cyl(r * 0.5, r * 0.5, 0.26, lam(PAL.honey)); h.rotation.z = Math.PI / 2; _at(g, h, x, r, z); };
-  wh(0.55, 0, 0.9); wh(0.34, -0.55, -0.7); wh(0.34, 0.55, -0.7);
-  const f = part.box(0.2, 0.2, 1.7, red); f.rotation.x = -0.25; _at(g, f, 0, 0.8, 0.1); _at(g, part.box(0.18, 1.1, 0.18, red), 0, 1.15, 0.85); _at(g, part.box(1.2, 0.16, 0.16, lam(PAL.graphite)), 0, 1.7, 0.8); _at(g, part.box(0.7, 0.18, 0.7, lam(PAL.graphite)), 0, 1.15, -0.4); _at(g, part.box(0.9, 0.12, 0.12, red), 0, 0.34, -0.7);
-  g.userData.radius = 1; return g;
-}
+function makeTrike() { const g = new THREE.Group(); g.add(kitMesh('trike', trikeKit)); g.userData.radius = 1; return g; }
 // A car under a sheet, for however long it has been.
-function makeCoveredCar(hue) {
-  const g = new THREE.Group(), c = cloth(PAL[hue || 'oat']);
-  _at(g, new THREE.Mesh(BevG(4.0, 1.6, 9.0, 0.5), c), 0, 0.9, 0); _at(g, new THREE.Mesh(BevG(3.6, 1.5, 5.2, 0.6), c), 0, 2.1, -0.7); _at(g, part.box(4.1, 0.16, 9.1, lam(PAL.brown)), 0, 0.2, 0);
-  for (const z of [-3, 2.8]) _at(g, tbox(4.06, 0.14, 0.2, PAL.walnut), 0, 1.72, z); g.userData.radius = 3.4; return g;
-}
+function makeCoveredCar(hue) { const g = new THREE.Group(); g.add(kitMesh('carCover', carCoverKit, PAL[hue || 'oat'])); g.userData.radius = 3.4; return g; }
 // The tube on every ceiling down here, hung from its own origin. `off` has gone.
 function makeDeckTube(len, off) {
-  const g = new THREE.Group(); _at(g, tbox(0.7, 0.24, len, PAL.putty), 0, -0.14, 0); _at(g, part.flat(0.34, 0.12, len - 0.4, off ? lam(PAL.stone) : glowMat(0xffe2b4, 1.9)), 0, -0.3, 0);
+  const g = new THREE.Group(), m = kitMesh('deckTube' + (off ? 1 : 0), H => tubeLightKit(H, off)); m.geometry.userData.many = 99; m.scale.z = len; m.userData.quiet = true; g.add(m);
   g.userData.radius = len / 2; return g;
 }
 // A bicycle, side on along z.
-function makeBicycle(hue, flat) {
-  const g = new THREE.Group(), fr = lam(PAL[hue]), dk = lam(PAL.soot), bar = (y0, z0, y1, z1, r, m) => { const l = Math.hypot(y1 - y0, z1 - z0), b = part.rod(r || 0.07, l, m || fr); b.rotation.x = Math.atan2(z1 - z0, y1 - y0); _at(g, b, 0, (y0 + y1) / 2, (z0 + z1) / 2); };
-  for (const z of [-1.05, 1.05]) { const w = new THREE.Mesh(TorusG(0.62, 0.075, 6, 18), dk); w.rotation.y = Math.PI / 2; _at(g, w, 0, flat && z > 0 ? 0.6 : 0.69, z); bar(0.69, z - 0.55, 0.69, z + 0.55, 0.035, lam(PAL.stone)); }
-  bar(0.69, -1.05, 1.5, -0.42); bar(0.69, -1.05, 0.62, -0.05); bar(0.62, -0.05, 1.75, -0.5); bar(0.62, -0.05, 1.55, 0.78); bar(1.5, -0.42, 1.55, 0.78); bar(0.69, 1.05, 1.95, 0.68);
-  _at(g, part.box(0.34, 0.16, 0.62, dk), 0, 1.82, -0.55); _at(g, part.box(1.0, 0.1, 0.12, dk), 0, 1.98, 0.68); g.userData.radius = 1; return g;
-}
+function makeBicycle(hue, flat) { const g = new THREE.Group(); g.add(kitMesh('bike' + (flat ? 1 : 0), H => H.at(hAt(0, 0, 0, 0, -H_X).multiply(new THREE.Matrix4().makeScale(1.75, 1.75, 1.75)), () => kitBike(H, KIT_TINT, flat)), PAL[hue])); g.userData.radius = 1; return g; }
 // The one nobody has asked about. Wheels 2.6 and 0.6 high.
-function makePennyFarthing() {
-  const g = new THREE.Group(), dk = lam(PAL.soot), br = lam(PAL.camel);
-  for (const [r, z] of [[1.55, 0.6], [0.42, -1.7]]) { const w = new THREE.Mesh(TorusG(r, 0.08, 6, 26), dk); w.rotation.y = Math.PI / 2; _at(g, w, 0, r + 0.08, z); for (let k = 0; k < 4; k++) { const s = part.rod(0.035, r * 2, br); s.rotation.x = k * Math.PI / 4; _at(g, s, 0, r + 0.08, z); } }
-  const b = part.rod(0.09, 3.6, br); b.rotation.x = 0.78; _at(g, b, 0, 1.85, -0.75); _at(g, part.box(0.4, 0.18, 0.7, dk), 0, 3.42, 0.2); _at(g, part.box(1.3, 0.1, 0.12, dk), 0, 3.6, 0.85); g.userData.radius = 1.6; return g;
-}
+function makePennyFarthing() { const g = new THREE.Group(); g.add(kitMesh('penny', pennyKit)); g.userData.radius = 1.6; return g; }
 // A length of cage: posts, rails and mesh.
 function makeCageRun(len) {
-  const g = new THREE.Group(), n = Math.round(len / 3);
-  for (let k = 0; k <= n; k++) _at(g, tbox(0.24, 5.2, 0.24, PAL.graphite), k * len / n - len / 2, 2.6, 0); for (const y of [0.3, 2.7, 5.1]) _at(g, tbox(len, 0.2, 0.2, PAL.graphite), 0, y, 0);
+  const g = new THREE.Group(); g.add(kitMesh('cage' + len, H => cageKit(H, len)));
   const m = new THREE.Mesh(PlaneG(len, 4.8), _sharedMat('cageMesh', () => { const t = _roomTex('cageMesh', 64, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = hexCss(PAL.stone); x.lineWidth = 7; for (const d of [-64, 0, 64]) { x.beginPath(); x.moveTo(d, 0); x.lineTo(d + 64, 64); x.moveTo(d + 64, 0); x.lineTo(d, 64); x.stroke(); } }); return new THREE.MeshLambertMaterial({ map: t, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }); }));
   if (!m.geometry.userData.cage) { const u = m.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * len / 0.8, u.getY(i) * 6); m.geometry.userData.cage = true; }
   _at(g, m, 0, 2.7, 0); g.userData.radius = len / 2; return g;
 }
 // A monitor from when they were furniture.
-function makeCRT(on) {
-  const g = new THREE.Group(), b = lam(PAL.linen); _at(g, new THREE.Mesh(BevG(1.7, 1.5, 0.9, 0.12), b), 0, 1.05, 0.3); _at(g, part.box(1.2, 1.1, 0.9, b), 0, 1.05, -0.45); _at(g, part.box(1.1, 0.24, 1.0, b), 0, 0.14, 0);
-  _at(g, part.flat(1.3, 1.02, 0.06, on ? glowMat(0xe0a84a, 0.85) : lam(PAL.charcoal)), 0, 1.1, 0.76); if (on) for (let k = 0; k < 4; k++) _at(g, part.flat(0.9 - (k * 7 % 3) * 0.22, 0.07, 0.03, lam(PAL.brown)), -0.12 + (k % 2) * 0.05, 1.42 - k * 0.2, 0.8);
-  g.userData.radius = 0.9; return g;
-}
+function makeCRT(on) { const g = new THREE.Group(); g.add(kitMesh('crt' + (on ? 1 : 0), H => crtKit(H, on))); g.userData.radius = 0.9; return g; }
 // What Facilities did with the last office: desks, drawers, screens and chairs in one pile.
 function makeOldPile(seed) {
   const g = new THREE.Group(), R = _srng('pile' + seed), hues = ['walnut', 'camel', 'oat', 'heather', 'olive', 'grey'], hue = () => PAL[hues[Math.floor(R() * 6)]];
-  const desk = (x, y, z, ry, up) => { const d = new THREE.Group(), c = hue(); _at(d, tbox(4.2, 0.24, 2.1, c), 0, up ? 0.12 : 1.7, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) _at(d, tbox(0.24, 1.6, 0.24, PAL.graphite), sx * 1.85, up ? 1.0 : 0.8, sz * 0.8); if (!up) _at(d, tbox(1.1, 1.5, 1.8, c), 1.2, 0.85, 0); _at(g, d, x, y, z, ry); };
-  desk(0, 0, 0, (R() - 0.5) * 0.3); desk((R() - 0.5) * 0.6, 1.84, 0, (R() - 0.5) * 0.5, true); if (seed % 3) desk((R() - 0.5) * 1.2, 3.6, 0.1, 0.4 - R() * 0.8, seed % 2 === 0);
-  for (let k = 0; k < 2 + seed % 2; k++) { const c = tbox(1.2, 2.6, 1.4, hue()), h = new THREE.Group(); _at(h, c, 0, 1.3, 0); for (let j = 0; j < 3; j++) _at(h, tflat(0.5, 0.08, 0.06, PAL.graphite), 0, 0.6 + j * 0.8, 0.73); _at(g, h, (k ? 1 : -1) * (2.9 + k * 0.2), 0, (R() - 0.5) * 1.2, (R() - 0.5) * 0.6); }
-  const t = makeCRT(false); _at(g, t, -2.9, 2.6, 0, R() - 0.5); const s = makeStockChair(hue()); s.rotation.set(0.2, R() * 6, 2.6); _at(g, s, 1.2, seed % 3 ? 7.2 : 5.2, 0.2);
+  const desk = (x, y, z, ry, up) => _at(g, kitMesh('pileDesk' + (up ? 1 : 0), H => pileDeskKit(H, up), hue()), x, y, z, ry);
+  desk(0, 0, 0, (R() - 0.5) * 0.3); desk((R() - 0.5) * 0.6, 1.76, 0, (R() - 0.5) * 0.5, true); if (seed % 3) desk((R() - 0.5) * 1.2, 3.47, 0.1, 0.4 - R() * 0.8, seed % 2 === 0);
+  for (let k = 0; k < 2 + seed % 2; k++) _at(g, kitMesh('pileCabinet', pileCabinetKit, hue()), (k ? 1 : -1) * (2.9 + k * 0.2), 0, (R() - 0.5) * 1.2, (R() - 0.5) * 0.6);
+  _at(g, makeCRT(false), -2.9, 2.6, 0, R() - 0.5); const s = makeStockChair(hue()); s.rotation.set(0.2, R() * 6, 2.6); _at(g, s, 1.2, seed % 3 ? 7.2 : 5.2, 0.2);
   g.userData.radius = 3.2; return g;
 }
 // Rolls of carpet, standing in a corner being nobody's problem.
 function makeCarpetRolls(seed) {
-  const g = new THREE.Group(), R = _srng('rolls' + seed); ['burgundy', 'olive', 'denim', 'camel', 'plum'].forEach((c, k) => { const h = 5 + R() * 2.6, r = 0.42 + R() * 0.16, m = part.cyl(r, r, h, lam(PAL[c])); m.rotation.set((R() - 0.5) * 0.12, 0, (R() - 0.5) * 0.14); _at(g, m, (k - 2) * 0.95, h / 2, (R() - 0.5) * 0.7); });
+  const g = new THREE.Group(), R = _srng('rolls' + seed); ['burgundy', 'olive', 'denim', 'camel', 'plum'].forEach((c, k) => { const h = 5 + R() * 2.6, r = 0.42 + R() * 0.16, m = kitMesh('carpetRoll', carpetRollKit, PAL[c]); m.scale.set(r, h, r); m.rotation.set((R() - 0.5) * 0.12, 0, (R() - 0.5) * 0.14); _at(g, m, (k - 2) * 0.95, 0, (R() - 0.5) * 0.7); });
   g.userData.radius = 2.2; return g;
 }
 // The company mascot, retired. A stapler with a face, twelve feet tall.
-function makeOldMascot() {
-  const g = new THREE.Group(), r = felt(PAL.brick), d = lam(PAL.graphite), w = lam(PAL.paper);
-  _at(g, part.box(3.4, 0.8, 8.4, d), 0, 0.4, 0); _at(g, new THREE.Mesh(BevG(3.0, 1.0, 7.6, 0.3), lam(PAL.stone)), 0, 1.4, 0.1); const top = new THREE.Group(); _at(top, new THREE.Mesh(BevG(3.4, 1.9, 8.2, 0.7), r), 0, 0, 0); top.rotation.x = -0.3; _at(g, top, 0, 3.9, -0.1);
-  for (const s of [-1, 1]) { const e = new THREE.Group(); _at(e, new THREE.Mesh(SphG(0.75, 16, 12), w), 0, 0, 0); _at(e, new THREE.Mesh(SphG(0.34, 12, 10), lam(PAL.soot)), s * 0.1, -0.1, 0.52); _at(g, e, s * 0.95, 6.6, 2.9); }
-  const m = new THREE.Mesh(TorusG(0.8, 0.12, 8, 16, Math.PI), w); m.rotation.z = Math.PI; _at(g, m, 0, 5.1, 4.12); g.userData.radius = 3.6; return g;
-}
+function makeOldMascot() { const g = new THREE.Group(); g.add(kitMesh('mascot', mascotKit)); g.userData.radius = 3.6; return g; }
 // A desk that has been here since 1997, and so has whoever is at it. Faces +z.
 function makeOldDesk(k) {
   // The last office's desks: walnut, a drawer stack at one side, a padded partition, all of it 1994.
@@ -15479,26 +15670,17 @@ function makeOldDesk(k) {
   g.userData.radius = 2.4; return g;
 }
 // One of the pumps keeping Level -3 from being Level -4.
-function makePump() {
-  const g = new THREE.Group(); _at(g, tbox(4.6, 0.5, 2.6, PAL.graphite), 0, 0.25, 0); const b = part.cyl(1.1, 1.1, 2.8, lam(PAL.sage)); b.rotation.z = Math.PI / 2; _at(g, b, -0.5, 1.7, 0); for (const x of [-1.9, 0.9]) { const f = part.cyl(1.25, 1.25, 0.26, lam(PAL.graphite)); f.rotation.z = Math.PI / 2; _at(g, f, x, 1.7, 0); }
-  const w = part.cyl(1.3, 1.3, 0.3, lam(PAL.brick)); w.rotation.z = Math.PI / 2; _at(g, w, 1.9, 1.7, 0); _at(g, part.cyl(0.4, 0.4, 5, lam(PAL.rust)), -0.6, 4.9, 0); _at(g, part.cyl(0.6, 0.6, 0.3, lam(PAL.graphite)), -0.6, 3.0, 0); const d = part.cyl(0.42, 0.42, 0.2, lam(PAL.paper)); d.rotation.x = Math.PI / 2; _at(g, d, -0.6, 2.9, 1.0); g.userData.radius = 2.3; return g;
-}
+function makePump() { const g = new THREE.Group(); g.add(kitMesh('pump', pumpKit)); g.userData.radius = 2.3; return g; }
 // For the lifeguard. There is a lifeguard.
-function makeLifeguardChair() {
-  const g = new THREE.Group(), w = lam(PAL.paper); for (const s of [-1, 1]) for (const t of [-1, 1]) { const l = part.box(0.24, 3.4, 0.24, w); l.rotation.set(t * 0.12, 0, -s * 0.1); _at(g, l, s * 1.0, 1.6, t * 0.9); } for (const y of [0.8, 1.7, 2.6]) _at(g, part.box(2.1, 0.18, 0.24, w), 0, y, 1.0 - y * 0.08);
-  _at(g, part.box(2.2, 0.24, 2.0, lam(PAL.brick)), 0, 3.3, 0); _at(g, part.box(2.2, 1.6, 0.24, lam(PAL.brick)), 0, 4.2, -0.95); const r = new THREE.Mesh(TorusG(0.62, 0.2, 8, 18), lam(PAL.signal)); _at(g, r, 0, 1.7, 1.2); g.userData.radius = 1.7; return g;
-}
+function makeLifeguardChair() { const g = new THREE.Group(); g.add(kitMesh('lifeguard', lifeguardKit)); g.userData.radius = 1.7; return g; }
 // The booth at the top of the ramp, with its light on. The window faces +z.
 function makeTollBooth() {
-  const g = new THREE.Group(), y = lam(PAL.honey), k = lam(PAL.graphite); _at(g, part.box(3.6, 0.3, 3.4, k), 0, 0.15, 0); _at(g, part.box(3.2, 1.9, 3.0, y), 0, 1.2, 0); for (const s of [-1, 1]) for (const t of [-1, 1]) _at(g, part.box(0.3, 2.2, 0.3, y), s * 1.45, 3.2, t * 1.35);
-  _at(g, part.flat(2.6, 2.0, 0.08, glowMat(0xffd9a0, 0.9)), 0, 3.15, -1.3); _at(g, part.box(4.0, 0.5, 3.8, k), 0, 4.5, 0); _at(g, part.box(2.8, 0.16, 0.8, lam(PAL.paper)), 0, 2.2, 1.6);
-  _at(g, new THREE.Mesh(PlaneG(2.9, 0.8), printMat('booth', 256, 70, (x, w, h) => { x.fillStyle = hexCss(PAL.graphite); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.honey); _font(x, 46, 850); x.fillText('PAY HERE', w / 2, h / 2 + 3, w - 16); })), 0, 5.2, 1.7); _at(g, part.box(3.1, 1.0, 0.3, k), 0, 5.2, 1.5); g.userData.radius = 2.2; return g;
+  const g = new THREE.Group(); g.add(kitMesh('tollBooth', boothKit));
+  _at(g, new THREE.Mesh(PlaneG(2.9, 0.8), printMat('booth', 256, 70, (x, w, h) => { x.fillStyle = hexCss(PAL.graphite); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.honey); _font(x, 46, 850); x.fillText('PAY HERE', w / 2, h / 2 + 3, w - 16); })), 0, 5.2, 1.67);
+  g.userData.radius = 2.2; return g;
 }
 // The barrier, up. It reaches out along +x and never comes down in time.
-function makeRaisedBarrier() {
-  const g = new THREE.Group(), a = new THREE.Group(); _at(g, tbox(1.0, 2.3, 1.0, PAL.honey), 0, 1.15, 0); _at(g, tbox(1.1, 0.3, 1.1, PAL.graphite), 0, 2.4, 0);
-  for (let k = 0; k < 6; k++) _at(a, tbox(1.1, 0.34, 0.24, k % 2 ? PAL.paper : PAL.brick), k * 1.08 + 0.4, 0, 0); a.rotation.z = 1.12; _at(g, a, 0.2, 2.2, 0.62); g.userData.radius = 0.9; return g;
-}
+function makeRaisedBarrier() { const g = new THREE.Group(); g.add(kitMesh('barrier', barrierKit)); g.userData.radius = 0.9; return g; }
 function makeBusStop() {
   const g = new THREE.Group(), k = lam(PAL.graphite); for (const x of [-3, 3]) for (const z of [-1, 1]) _at(g, part.box(0.24, 5.2, 0.24, k), x, 2.6, z); _at(g, part.box(6.8, 0.3, 2.9, k), 0, 5.3, 0.1);
   const gl = new THREE.Mesh(PlaneG(6, 4.2), roomGlass(0)); _at(g, gl, 0, 2.9, -1); _at(g, part.box(4.6, 0.2, 0.8, wood(PAL.oak)), 0.4, 1.2, -0.5); for (const x of [-1.6, 2.4]) _at(g, part.box(0.2, 1.1, 0.6, k), x, 0.6, -0.5);
@@ -15508,9 +15690,7 @@ function makeStreetLamp() {
   const g = new THREE.Group(), k = lam(PAL.graphite); _at(g, part.cyl(0.34, 0.44, 0.9, k), 0, 0.45, 0); _at(g, part.cyl(0.13, 0.17, 9, k), 0, 4.9, 0); _at(g, part.box(0.2, 0.2, 2.4, k), 0, 9.3, 1.0); _at(g, part.box(0.8, 0.3, 1.5, k), 0, 9.3, 2.2); _at(g, part.flat(0.56, 0.06, 1.2, glowMat(0xffdca8, 1.7)), 0, 9.12, 2.2); g.userData.radius = 0.5; return g;
 }
 // Somebody's umbrella, up. Held over whoever stands at its origin.
-function makeUmbrella(hue) {
-  const g = new THREE.Group(), n = 8; const c = new THREE.Mesh(ConeG(1.75, 0.75, n, 1, true), _sharedMat('brolly' + hue, () => new THREE.MeshLambertMaterial({ color: PAL[hue], side: THREE.DoubleSide }))); _at(g, c, 0, 4.35, 0); _at(g, part.rod(0.05, 2.7, lam(PAL.graphite)), 0, 3.3, 0); g.userData.radius = 0.8; return g;
-}
+function makeUmbrella(hue) { const g = new THREE.Group(); g.add(kitMesh('umbrella', umbrellaKit, PAL[hue])); g.userData.radius = 0.8; return g; }
 // ---- Paris, at the top of the car park ----
 // The buildings are drawn a street block at a time: every wall, window, balcony and roof of a
 // block goes into a few long lists of quads (streetKit) and each list is one draw. Colours
@@ -15754,36 +15934,21 @@ const POSTERS = () => printMat('morris', 1536, 512, (g, W, H) => {
     _font(g, 38, 850); g.fillText(titles[i], x + w / 2, 350, w - 24); g.globalAlpha = 0.75; for (let k = 0; k < 3; k++) g.fillRect(x + 48 + k * 12, 398 + k * 22, w - 96 - k * 24, 8); g.globalAlpha = 1; });
 });
 function makeMorrisColumn() {
-  const g = new THREE.Group(), d = new THREE.Mesh(CylG(1.12, 1.12, 5.1, 28, 1, true), POSTERS()); _at(g, d, 0, 4.0, 0);
-  g.add(joined('morris', () => { const G = palStep(PARIS_GREEN), D = palStep('forest-56'), L = [[lathe([[1.45, 0], [1.45, 0.5], [1.32, 0.62], [1.3, 1.25], [1.2, 1.4], [1.1, 1.45]], 28), G], [lathe([[1.1, 6.5], [1.25, 6.6], [1.7, 6.95], [1.75, 7.2], [1.45, 7.35], [1.3, 7.8], [0.9, 8.55], [0.4, 9.05], [0.22, 9.15], [0.2, 9.5], [0, 9.55]], 28), G], [_ball(0.24), G, 0, 9.75, 0], [_cyl(0, 0.09, 0.75, 8), G, 0, 10.3, 0]]; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; L.push([_bx(0.16, 0.5, 0.2), D, Math.sin(a) * 1.42, 6.78, Math.cos(a) * 1.42, 0, a]); L.push([_bx(0.34, 0.5, 0.06), D, Math.sin(a) * 1.31, 0.95, Math.cos(a) * 1.31, 0, a]); } for (const [y, r] of [[7.75, 1.29], [8.2, 1.08], [8.6, 0.85]]) L.push([_ring(r, 0.05, 28), D, 0, y, 0, Math.PI / 2]); return L; }));
+  const g = new THREE.Group(); _at(g, new THREE.Mesh(CylG(1.12, 1.12, 5.1, 28, 1, true), POSTERS()), 0, 4.0, 0); g.add(kitMesh('morris', morrisKit));
   g.userData.radius = 1.5; g.userData.reach = 11; return g;
 }
 // The little green drinking fountain with four figures holding up its dome.
-function makeWallaceFountain() {
-  const g = new THREE.Group(); g.add(joined('wallace', () => {
-    const G = palStep(PARIS_GREEN), D = palStep('forest-34'), L = [[_cyl(1.5, 1.6, 0.25, 8), palStep('stone'), 0, 0.12, 0], [lathe([[1.05, 0.25], [1.05, 0.7], [0.85, 0.85], [0.75, 1.9], [0.95, 2.1], [1.1, 2.15], [1.1, 2.35], [0.9, 2.4]], 8), G], [_cyl(0.75, 0.75, 0.05, 16), palStep('water-20'), 0, 2.4, 0], [lathe([[1.0, 4.3], [1.1, 4.4], [1.08, 4.6], [0.85, 4.95], [0.6, 5.35], [0.3, 5.7], [0.14, 5.85], [0.1, 6.1], [0, 6.15]], 16), G], [_ball(0.15), G, 0, 6.25, 0], [_cyl(0.05, 0.05, 1.9, 8), palStep('sky'), 0, 3.35, 0]];
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, x = Math.sin(a) * 0.76, z = Math.cos(a) * 0.76; L.push([lathe([[0.26, 0], [0.22, 0.5], [0.14, 0.95], [0.19, 1.25], [0.1, 1.42]], 10), G, x, 2.4, z], [_ball(0.15), G, x, 3.96, z], [_cyl(0.2, 0.16, 0.18, 10), D, x, 4.18, z], [_bx(0.5, 0.9, 0.06), D, Math.sin(a + 0.78) * 0.8, 1.3, Math.cos(a + 0.78) * 0.8, 0, a + 0.78]); for (const s of [-1, 1]) L.push([_cyl(0.05, 0.05, 0.75, 6), G, x + Math.cos(a) * 0.17 * s, 3.75, z - Math.sin(a) * 0.17 * s, 0, 0, 0]); } return L;
-  })); g.userData.radius = 1.5; g.userData.amb = 'water'; return g;
-}
+function makeWallaceFountain() { const g = new THREE.Group(); g.add(kitMesh('wallace', wallaceKit)); g.userData.radius = 1.5; g.userData.amb = 'water'; return g; }
 // Steps down to the trains: green iron, two amber lamps on stalks, a sign between them. Opens towards +z.
 function makeMetroEntrance() {
-  const g = new THREE.Group(); g.add(joined('metro', () => {
-    const G = palStep(PARIS_GREEN), H = palStep('sage-24'), L = [[_bx(4.4, 0.04, 7.6), palStep('soot'), 0, 0.09, -0.2]]; for (let i = 0; i < 6; i++) L.push([_bx(4.2, 0.05, 0.62), palStep(['stone', 'stone-14', 'stone-30', 'stone-48', 'stone-64', 'stone-80'][i]), 0, 0.12, 3.1 - i * 0.7]);
-    for (const [x, z, w, d] of [[-2.4, -0.2, 0.4, 8], [2.4, -0.2, 0.4, 8], [0, -4.1, 5.2, 0.4]]) { L.push([_bx(w, 0.6, d), palStep('stone+20'), x, 0.3, z]); L.push([_bx(w * (w > 1 ? 1 : 0.5), 0.14, d * (d > 1 ? 1 : 0.5)), G, x, 2.3, z]); }
-    const panel = (x, z, ry) => { L.push([_bx(0.12, 1.75, 0.12), G, x + Math.cos(ry) * 0.66, 1.45, z - Math.sin(ry) * 0.66]); L.push([_ring(0.44, 0.055, 16), H, x, 1.45, z, 0, ry, 0, 0.9, 1.45, 1]); L.push([_ring(0.2, 0.05, 12), G, x, 1.45, z, 0, ry]); };
-    for (let i = 0; i < 6; i++) for (const x of [-2.4, 2.4]) panel(x, 3.1 - i * 1.32, Math.PI / 2); for (const x of [-1.4, 0, 1.4]) panel(x, -4.1, 0);
-    for (const s of [-1, 1]) { L.push([lathe([[0.3, 0], [0.28, 0.9], [0.17, 1.4], [0.13, 3.4], [0.12, 5.2]], 10), G, s * 2.4, 0.4, 3.9]); for (let j = 0; j < 5; j++) { const a = j / 4 * 1.7; L.push([_ball(0.16 - j * 0.006, 8), G, s * (2.4 - (1 - Math.cos(a)) * 0.55), 5.6 + Math.sin(a) * 0.8, 3.9, 0, 0, 0, 1, 1.5, 1]); } } return L;
-  }));
-  for (const s of [-1, 1]) { const b = new THREE.Mesh(SphG(0.36, 14, 10), glowMat(0xffa04a, 1.35)); b.scale.set(0.85, 1.25, 0.85); _at(g, b, s * 1.72, 6.15, 3.95); }
-  const pm = printMat('metro', 512, 128, (x, w, h) => { x.fillStyle = hexCss(PAL.linen); x.fillRect(0, 0, w, h); x.strokeStyle = hexCss(palStep(PARIS_GREEN)); x.lineWidth = 12; x.strokeRect(6, 6, w - 12, h - 12); x.fillStyle = hexCss(palStep(PARIS_GREEN)); _font(x, 76, 800); x.fillText('MÉTRO', w / 2, h / 2 + 5); }); _at(g, part.flat(4.3, 1.06, 0.16, lam(palStep(PARIS_GREEN))), 0, 4.6, 3.9); for (const s of [0, 1]) _at(g, new THREE.Mesh(PlaneG(4, 0.92), pm), 0, 4.6, s ? 3.8 : 4.0, s ? Math.PI : 0);
+  const g = new THREE.Group(); g.add(kitMesh('metro', metroKit));
+  const pm = printMat('metro', 512, 128, (x, w, h) => { x.fillStyle = hexCss(PAL.linen); x.fillRect(0, 0, w, h); x.strokeStyle = hexCss(palStep(PARIS_GREEN)); x.lineWidth = 12; x.strokeRect(6, 6, w - 12, h - 12); x.fillStyle = hexCss(palStep(PARIS_GREEN)); _font(x, 76, 800); x.fillText('MÉTRO', w / 2, h / 2 + 5); }); for (const s of [0, 1]) _at(g, new THREE.Mesh(PlaneG(4, 0.92), pm), 0, 4.6, s ? 3.8 : 4.0, s ? Math.PI : 0);
   g.userData.radius = 4.4; return g;
 }
 // A newspaper kiosk: domed, green, open on the +z side with the papers out.
 function makeNewsKiosk() {
-  const g = new THREE.Group(); g.add(joined('kiosk', () => {
-    const G = palStep(PARIS_GREEN), D = palStep('forest-56'), L = [[_bx(4.8, 0.3, 3.4), palStep('stone-20'), 0, 0.15, 0], [_bx(4.4, 4.3, 2.6), D, 0, 2.4, -0.2], [_bx(5, 0.35, 3.6), G, 0, 4.7, 0], [_bx(4.6, 0.3, 3.2), D, 0, 5.0, 0], [lathe([[2.35, 0], [2.1, 0.5], [1.5, 1.05], [0.7, 1.45], [0.25, 1.55], [0.2, 1.9], [0, 1.95]], 20), G, 0, 5.1, 0, 0, 0, 0, 1, 1, 0.7], [_ball(0.2), G, 0, 7.15, 0], [_bx(4.6, 0.12, 1.5), G, 0, 4.25, 1.9, 0.24], [_bx(4.4, 0.18, 1.1), palStep('oak'), 0, 1.35, 1.4], [_bx(4.4, 1.2, 0.9), G, 0, 0.75, 1.35]];
-    for (const x of [-2.25, 2.25]) L.push([_bx(0.28, 4.3, 0.28), G, x, 2.45, 1.2]); for (let i = 0; i < 11; i++) L.push([_bx(0.36, 0.05, 0.5), palStep(['paper', 'brick+20', 'denim+30', 'honey+30', 'paper'][i % 5]), -1.95 + i * 0.39, 1.48, 1.45, 0.1]); for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) L.push([_bx(0.4, 0.55, 0.04), palStep(['coral', 'paper', 'sage+20', 'mustard', 'lightDenim', 'blush'][(i * 5 + r * 2) % 6]), -1.84 + i * 0.46, 2.45 + r * 0.7, 1.13]); return L;
-  })); _at(g, part.flat(4.1, 0.1, 0.12, glowMat(0xffd9a0, 1.3)), 0, 4.0, 1.2); const pm = printMat('presse', 512, 80, (x, w, h) => { x.fillStyle = hexCss(palStep(PARIS_GREEN)); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.paper); _font(x, 48, 800); x.fillText('JOURNAUX', w / 2, h / 2 + 3); }); _at(g, new THREE.Mesh(PlaneG(2.6, 0.4), pm), 0, 4.72, 1.82);
+  const g = new THREE.Group(); g.add(kitMesh('kiosque', kiosqueKit));
+  _at(g, new THREE.Mesh(PlaneG(2.6, 0.24), printMat('presse', 512, 48, (x, w, h) => { x.fillStyle = hexCss(palStep(PARIS_GREEN)); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.paper); _font(x, 40, 800); x.fillText('JOURNAUX', w / 2, h / 2 + 3); })), 0, 4.72, 1.815);
   g.userData.radius = 2.6; return g;
 }
 // Terrace furniture: a woven chair and a round marble table with two coffees on it.
@@ -15793,36 +15958,15 @@ function makeBistroChair(hue) {
     L.push([new THREE.TorusGeometry(0.56, 0.06, 6, 14, Math.PI), R, 0, 2.1, -0.52, -0.1]); for (const s of [-1, 1]) L.push([_cyl(0.05, 0.05, 0.85, 8), R, s * 0.56, 1.72, -0.48, -0.1]); for (let i = 0; i < 7; i++) for (let j = 0; j < 6; j++) { const x = (i - 3) * 0.145, y = 1.55 + j * 0.17; if (Math.hypot(x, Math.max(0, y - 2.1)) < 0.52) L.push([_bx(0.135, 0.16, 0.05), (i + j) % 2 ? W : P, x, y, -0.5 - (y - 1.7) * 0.1, -0.1]); } return L;
   })); g.userData.radius = 0.7; return g;
 }
-function makeBistroTable() {
-  const g = new THREE.Group(); g.add(joined('gueridon', () => { const K = palStep('soot+8'), P = palStep('paper'), L = [[_cyl(0.92, 0.92, 0.1, 22), P, 0, 2.05, 0], [_ring(0.92, 0.05, 24), palStep('honey-10'), 0, 2.05, 0, Math.PI / 2], [_cyl(0.08, 0.1, 1.9, 8), K, 0, 1.1, 0], [_cyl(0.16, 0.5, 0.2, 12), K, 0, 0.12, 0]]; for (const [x, z] of [[0.4, 0.15], [-0.38, -0.2]]) L.push([_cyl(0.22, 0.17, 0.04, 14), P, x, 2.13, z], [_cyl(0.12, 0.08, 0.17, 12), P, x, 2.23, z], [_cyl(0.1, 0.1, 0.02, 10), palStep('brown'), x, 2.31, z]); L.push([_bx(0.24, 0.2, 0.05), palStep('brick'), 0.05, 2.2, -0.45, -0.2]); return L; })); g.userData.radius = 1; return g;
-}
+function makeBistroTable() { const g = new THREE.Group(); g.add(kitMesh('gueridon', gueridonKit)); g.userData.radius = 1; return g; }
 // Cast-iron lamp post with a glass lantern.
-function makeParisLamp() {
-  const g = new THREE.Group(); g.add(joined('lantern', () => { const G = palStep('forest-52'), L = [[lathe([[0.5, 0], [0.5, 0.25], [0.36, 0.4], [0.3, 1.1], [0.36, 1.25], [0.2, 1.45], [0.13, 1.9], [0.1, 6.3], [0.17, 6.45], [0.09, 6.6], [0.09, 7.0], [0.24, 7.12]], 12), G], [_cyl(0.52, 0.3, 0.08, 4), G, 0, 7.14, 0, 0, Math.PI / 4], [_cyl(0.16, 0.62, 0.45, 4), G, 0, 8.38, 0, 0, Math.PI / 4], [_ball(0.12), G, 0, 8.7, 0], [_bx(1.5, 0.08, 0.08), G, 0, 6.3, 0]]; for (const s of [-1, 1]) L.push([_ball(0.09), G, s * 0.77, 6.3, 0]); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; L.push([_bx(0.06, 1.05, 0.06), G, Math.sin(a) * 0.45, 7.65, Math.cos(a) * 0.45, Math.cos(a) * 0.17, 0, -Math.sin(a) * 0.17]); } return L; }));
-  const b = new THREE.Mesh(CylG(0.46, 0.3, 0.95, 4), glowMat(0xffdca8, 1.25)); b.rotation.y = Math.PI / 4; _at(g, b, 0, 7.65, 0, Math.PI / 4); g.userData.radius = 0.6; return g;
-}
+function makeParisLamp() { const g = new THREE.Group(); g.add(kitMesh('parisLamp', parisLampKit)); g.userData.radius = 0.6; return g; }
 // The slatted double bench of the boulevards.
-function makeParisBench() {
-  const g = new THREE.Group(); g.add(joined('banc', () => { const G = palStep('forest-6'), K = palStep('forest-45'), L = []; for (const x of [-1.9, 0, 1.9]) L.push([_bx(0.16, 1.25, 0.24), K, x, 0.62, 0], [_bx(0.16, 0.14, 2.3), K, x, 1.18, 0], [_bx(0.14, 1.3, 0.16), K, x, 1.9, 0]); for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) L.push([_bx(4.6, 0.1, 0.2), G, 0, 1.3, s * (0.32 + i * 0.25)]); L.push([_bx(4.6, 0.28, 0.08), G, 0, 1.85, s * 0.12, -s * 0.12], [_bx(4.6, 0.28, 0.08), G, 0, 2.3, s * 0.12, -s * 0.12]); } return L; })); g.userData.radius = 1.6; return g;
-}
+function makeParisBench() { const g = new THREE.Group(); g.add(kitMesh('banc', bancKit)); g.userData.radius = 1.6; return g; }
 // A small round-shouldered city car, 7.4 long, nose to +z. `taxi` puts the light on its roof.
-const _carSide = (pts, d, bev) => { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) pts[i].length > 2 ? s.quadraticCurveTo(...pts[i]) : s.lineTo(...pts[i]); const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 3, curveSegments: 7 }); g.translate(0, 0, -(d - 2 * bev) / 2); g.rotateY(-Math.PI / 2); return g; };
-function makeCityCar(hue, taxi) {
-  const g = new THREE.Group(), body = new THREE.Mesh(_geo(function () { return joinCar(); }, 'cityBody', []), lam(0xffffff)); body.userData.tint = _ink(PAL[hue || 'denim']); g.add(body);
-  g.add(joined('cityTrim' + (taxi ? 1 : 0), () => { const K = palStep('soot'), C = palStep('steel+30'), gl = palStep('denim-52'), L = [[_carSide([[-3.0, 2.0], [-2.75, 2.95, -2.1, 3.12], [0.1, 3.16], [0.7, 3.08, 1.75, 2.0]], 2.72, 0.12), gl], [_bx(3.26, 0.3, 7.0), K, 0, 0.72, 0]];
-    for (const sx of [-1, 1]) for (const z of [-2.35, 2.35]) L.push([_cyl(0.7, 0.7, 0.42, 20), K, sx * 1.42, 0.7, z, 0, 0, Math.PI / 2], [_cyl(0.4, 0.4, 0.44, 14), C, sx * 1.43, 0.7, z, 0, 0, Math.PI / 2]);
-    for (const s of [-1, 1]) L.push([_ball(0.3, 14), palStep('paper'), s * 1.12, 1.55, 3.42, 0, 0, 0, 1, 1, 0.5], [_ring(0.3, 0.05, 16), C, s * 1.12, 1.55, 3.5], [_bx(0.34, 0.5, 0.12), palStep('brick'), s * 1.25, 1.6, -3.66], [_bx(0.24, 0.24, 0.34), K, s * 1.62, 2.2, 1.15]); for (const z of [-3.76, 3.72]) L.push([_bx(2.9, 0.22, 0.2), C, 0, 0.95, z], [_bx(1.0, 0.28, 0.05), palStep('paper'), 0, 1.2, z * 1.005]); L.push([_bx(1.3, 0.3, 0.08), K, 0, 1.42, 3.66]); for (const s of [-1, 1]) L.push([_bx(0.04, 0.05, 1.9), C, s * 1.645, 1.72, -0.2], [_bx(0.05, 0.08, 0.36), C, s * 1.65, 1.9, -0.85]); if (taxi) L.push([_bx(1.1, 0.12, 0.44), K, 0, 3.4, -0.6]); return L; }));
-  if (taxi) _at(g, part.box(1.0, 0.4, 0.36, glowMat(0xf2f6ea, 1.2)), 0, 3.62, -0.6); g.scale.y = 0.92; g.userData.radius = 3.6; return g;
-}
-function joinCar() {   // the painted parts: body, roof and the pillars holding it up
-  const parts = [[_carSide([[-3.55, 0.72], [-3.62, 1.2], [-3.6, 1.95, -3.0, 2.06], [1.7, 2.08], [3.1, 2.02, 3.42, 1.45], [3.5, 0.72]], 3.28, 0.16)], [_carSide([[-2.72, 3.1], [-2.3, 3.3, -1.7, 3.32], [-0.1, 3.32], [0.35, 3.3, 0.62, 3.12]], 2.84, 0.09)]]; const pil = (z0, z1, w) => { for (const s of [-1, 1]) parts.push([_bx(0.12, Math.hypot(1.15, z1 - z0), w), s * 1.38, 2.6, (z0 + z1) / 2, Math.atan2(z1 - z0, 1.15)]); }; pil(1.72, 0.66, 0.16); pil(-0.55, -0.6, 0.2); pil(-3.05, -2.55, 0.5);
-  const pos = [], nor = []; for (const [g0, x, y, z, rx] of parts) { const g = g0.index ? g0.toNonIndexed() : g0; if (rx !== undefined) g.rotateX(rx); if (x !== undefined) g.translate(x, y, z); pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g;
-}
+function makeCityCar(hue, taxi) { const g = new THREE.Group(); g.add(kitMesh('carCity' + (taxi ? 1 : 0), H => kitCar(H, CARS.city, taxi), PAL[hue || 'denim'])); g.scale.y = 0.92; g.userData.radius = 3.6; return g; }
 // Buckets of flowers on a stepped stand, for outside the florist. Faces +z.
-function makeFlowerStand() {
-  const g = new THREE.Group(); g.add(joined('fleurs', () => { const L = [], hues = ['coral', 'paper', 'blush', 'honey', 'plum+10', 'brick+10', 'mustard']; for (let r = 0; r < 3; r++) { L.push([_bx(5, 0.5 + r * 0.55, 0.85), palStep('oak-10'), 0, (0.5 + r * 0.55) / 2, 0.85 - r * 0.85]); for (let i = 0; i < 5; i++) { const x = -2 + i, y = 0.5 + r * 0.55, z = 0.85 - r * 0.85; L.push([_cyl(0.32, 0.24, 0.5, 12), palStep(i % 2 ? 'steel+10' : 'forest'), x, y + 0.25, z], [_ball(0.4, 10), palStep('leafDark'), x, y + 0.72, z]); for (let j = 0; j < 7; j++) { const a = j * 2.4; L.push([_ball(0.13, 6), palStep(hues[(i + r * 2) % 7]), x + Math.sin(a) * (0.1 + j * 0.04), y + 1.08 - j * 0.035, z + Math.cos(a) * (0.1 + j * 0.04)]); } } } return L; })); g.userData.radius = 2; return g;
-}
+function makeFlowerStand() { const g = new THREE.Group(); g.add(kitWood('fleurs', fleursWood), kitMesh('fleurs', fleursKit)); g.userData.radius = 2; return g; }
 
 // ---- the AI Data Centre: props ----
 // Several coloured shapes joined into one geometry, so a thing that moves in its vertex

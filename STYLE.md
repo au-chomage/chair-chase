@@ -121,6 +121,10 @@ build the parts that hold it up.
   castor wheels are `kitTyre`, hoops and wire cages `kitRing`, a glass of beer `kitPint`.
 - **Something strung up by the hundred** (bulbs, flex) keeps its plainest shape at every distance:
   set `geometry.userData.many = 99`. Make that shape round enough to pass overhead.
+- Anything that changes shape along its length (a car body, a hull, a dust sheet) is `kitLoft(H, rings, colour, gloss)`:
+  one closed ring of points per station, all with the same count. Cars come from `CARS` + `kitCar`; keep a car's lamps
+  at its `lampX`, `lampY` and `end`, because the alarm trap lights up those spots.
+- Things people read as balls (eyes, heads) are `kitBall`, which stays round far away; `H.ball` turns into a cone.
 - **Tape, labels and holes are `H.face`,** one flat rectangle, not a thin box.
 - **A profile for `lathe` that is open at both ends** needs its axis points (`[0, y]`) or it turns inside
   out. Only a plain wall of two points, bottom to top, faces out without them.
