@@ -116,6 +116,11 @@ build the parts that hold it up.
 - **Cardboard is `makeCarton(w, h, d)`.** Crisp edges, tape over the seam, a label, two arrows. It
   stretches three drawn shapes to any size, so a shed full of boxes is three pieces. Pallets are
   `palletWood`, racking is `rackSteel`. Things that repeat along a line (a roof truss) are one bay, repeated.
+- **Things with one outline all along** (a slide's trough, an awning, tent canvas, hammock cloth) are
+  `kitSweep(H, path, outline, colour, gloss)`; the colour can change step by step, for stripes. Tyres and
+  castor wheels are `kitTyre`, hoops and wire cages `kitRing`, a glass of beer `kitPint`.
+- **Something strung up by the hundred** (bulbs, flex) keeps its plainest shape at every distance:
+  set `geometry.userData.many = 99`. Make that shape round enough to pass overhead.
 - **Tape, labels and holes are `H.face`,** one flat rectangle, not a thin box.
 - **A profile for `lathe` that is open at both ends** needs its axis points (`[0, y]`) or it turns inside
   out. Only a plain wall of two points, bottom to top, faces out without them.
