@@ -124,6 +124,9 @@ build the parts that hold it up.
 - Anything that changes shape along its length (a car body, a hull, a dust sheet) is `kitLoft(H, rings, colour, gloss)`:
   one closed ring of points per station, all with the same count. Cars come from `CARS` + `kitCar`; keep a car's lamps
   at its `lampX`, `lampY` and `end`, because the alarm trap lights up those spots.
+- **Greenery is never a plain green ball or box.** A tree or bush is `kitCrown` (lumps with a coat of leaves), a hedge or
+  topiary is `kitClipped`, a trunk `kitTrunk` + `kitBough`, flowers `kitBloom`, pond stones `kitStone`. The leaves kept far
+  away are ones that were already there close up, so the change of detail doesn't show; `many: 0.72` keeps trees detailed for longer.
 - Things people read as balls (eyes, heads) are `kitBall`, which stays round far away; `H.ball` turns into a cone.
 - **Tape, labels and holes are `H.face`,** one flat rectangle, not a thin box.
 - **A profile for `lathe` that is open at both ends** needs its axis points (`[0, y]`) or it turns inside
