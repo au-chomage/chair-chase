@@ -354,9 +354,9 @@ what is there and what happens.
 
 ## The start
 
-- The countdown is an object, not text: `StartClock`, a terracotta flip clock let down on two cords. Cards
-  are paper on soot, and only GO! is honey. It has its own small scene drawn over the picture, so it
-  looks the same on every track. The count after a pause uses the same clock.
+- The countdown is quiet: one small number on a see-through round panel (`StartCount`), high in the middle,
+  fading from one to the next. No bounce, no flash, no big type. The start's energy comes from the camera and
+  the racers. The count after a pause is the same one.
 - Everything it does follows from the seconds left, so a slow machine and an online start stay on the beat.
 - The view starts at the head of the grid and swings round behind you (`gridShot`), still before GO. It
   passes between two chairs, so check it on both sides of the grid after changing the grid's spacing.

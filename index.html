@@ -356,6 +356,11 @@
   #boostwrap .blabel { font-size:11px; letter-spacing:1.5px; color:var(--text-2); text-shadow:0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.55); margin-bottom:3px; }
   #boostbar { height:9px; background:rgba(var(--ink-2-rgb),.6); border:2px solid rgba(var(--clay-rgb),.7); border-radius:var(--r-m); overflow:hidden; }
   #boostfill { height:100%; width:100%; background:linear-gradient(90deg,var(--clay-deep),var(--honey)); transition:width .1s linear; }
+  #startCount { position:fixed; left:50%; top:clamp(14px,15vh,120px); width:2em; height:2em; margin-left:-1em; font-size:clamp(30px,5.8vh,42px); border-radius:50%; background:rgba(var(--ink-2-rgb),.55); z-index:8; pointer-events:none; opacity:0; transition:opacity .35s ease; }
+  #startCount.on { opacity:1; }
+  #startCount span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; line-height:1; color:var(--paper); opacity:0; transition:opacity .16s ease; }
+  #startCount span.go { font-size:.72em; color:var(--honey); }
+  #startCount span.in { opacity:1; }
   #results .standings { list-style:none; font-size:17px; margin-top:10px; }
   /* Same row as the leaderboard: one list style for every list of racers. */
   #results .standings li { padding:8px 18px 8px 14px; border-radius:var(--r-m); margin:6px 0; background:rgba(var(--ink-2-rgb),.72); border-left:4px solid rgba(var(--clay-rgb),.4); min-width:min(420px,80vw); max-width:min(600px,92vw); }
@@ -1294,7 +1299,7 @@
   .nameInput:focus-visible, .codeInput:focus-visible { outline-offset:0; }
   ::selection { background:var(--clay); color:var(--paper-ink); }
   /* Numbers that tick (timers, speed, ranks) keep their width as they change. */
-  #lapNum, #posNum, .lapTime, .resultTimes, .boardList .rk, .boardList .tm, .loRow .lg { font-variant-numeric:tabular-nums; }
+  #lapNum, #posNum, .lapTime, .resultTimes, .boardList .rk, .boardList .tm, .loRow .lg, #startCount { font-variant-numeric:tabular-nums; }
   /* The result screen used to open on an emoji medal. The tape title already
      says the place, so the medal said it twice in a different voice. */
   #resultMedal { display:none; }
@@ -1481,6 +1486,7 @@ const Loader = (() => {
   <div class="k"><div class="keys"><div class="key">Esc</div></div>Pause</div>
 </div>
 
+<div id="startCount" aria-hidden="true"><span></span><span></span></div>
 <div id="pause" class="screen hidden">
   <div class="brand small"><span class="l1">Paused</span></div>
   <div class="pauseBtns">
@@ -2397,8 +2403,6 @@ const Sound = (() => {
     nav() { if (ready) try { click.triggerAttackRelease('C6', '16n'); } catch (e) {} },
     select() { if (ready) try { blip.triggerAttackRelease('E5', '16n'); blip.triggerAttackRelease('B5', '16n', '+0.08'); } catch (e) {} },
     back() { if (ready) try { blip.triggerAttackRelease('B4', '16n'); blip.triggerAttackRelease('E4', '16n', '+0.08'); } catch (e) {} },
-    // one card of the start clock falling onto the next
-    flap() { if (ready) try { click.triggerAttackRelease('E5', '64n'); noise.triggerAttackRelease('64n', '+0.01'); } catch (e) {} },
     click() { if (ready) try { click.triggerAttackRelease('A5', '32n'); } catch (e) {} },
     beep() { if (ready) try { blip.triggerAttackRelease('A4', '8n'); } catch (e) {} },
     go() { if (ready) try { blip.triggerAttackRelease('A5', '4n'); lead.triggerAttackRelease('E5', '8n', '+0.02'); } catch (e) {} },
@@ -18820,7 +18824,6 @@ function warmUpScene() {
     renderer.shadowMap.autoUpdate = true;   // the shadow pass has shaders of its own
     RayLook.before(scene, camera);
     Post.render(scene, camera);
-    StartClock.warm();
   } catch (e) { /* a warm-up that fails only costs the stutters it would have saved */ }
   finally {
     renderer.shadowMap.autoUpdate = au; renderer.shadowMap.needsUpdate = nu;
@@ -22602,7 +22605,7 @@ const SpeedLines = (() => {
     }
   };
 })();
-// 1 at the head of the grid while the clock shows 3, easing to 0 a moment before
+// 1 at the head of the grid while the count shows 3, easing to 0 a moment before
 // GO, so the view is settled and steering reads normally by then.
 function gridShot() {
   if (REDUCED_MOTION || freeDrive || netSpectate || raceOver || countdownT <= 1.1) return 0;
@@ -22774,108 +22777,32 @@ function setPov(on) {
 }
 
 // ---------- main loop ----------
-// The start clock: an office flip clock let down on two cords. Its cards fall 3, 2, 1, GO!
-// and it is pulled up out of the way. It has a small scene of its own, drawn over the
-// finished picture, so it reads the same on every track and no wall, lamp or ramp can
-// get in front of it. The same clock counts you back in after a pause.
-// Everything it does follows from t, the seconds left to GO (below 0 after it).
-const StartClock = (() => {
-  const W = 2.5, H = 1.6, FLIP = 0.2, STAY = 0.8, LIFT = 0.4;   // a card, a card's fall, how long GO! stays, the way up
-  const CARDS = ['3', '2', '1', 'GO!'];
-  let sc = null, cam, rig, up, lo, front, back, faces, on = false, t = 0, age = 0;
-
-  // One card face. Numbers are paper on soot; GO! turns the clock honey.
-  function face(txt) {
-    const [c, g] = _canvas(640, 410), go = txt === 'GO!';
-    const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
-    const draw = () => {
-      g.fillStyle = hexCss(PAL[go ? 'honey' : 'soot']); g.fillRect(0, 0, 640, 410);
-      g.fillStyle = hexCss(PAL[go ? 'soot' : 'paper']); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-      g.font = `900 ${go ? 262 : 390}px Archivo, Arial, sans-serif`;
-      const m = g.measureText(txt), a = m.actualBoundingBoxAscent, d = m.actualBoundingBoxDescent;
-      const k = Math.min(1, 560 / m.width);
-      g.save(); g.translate(320, 205 + (a - d) / 2 * k); g.scale(k, k); g.fillText(txt, 0, 0); g.restore();
-      tex.needsUpdate = true;
-    };
-    draw();
-    if (document.fonts && document.fonts.load) document.fonts.load('900 64px Archivo').then(draw).catch(() => {});
-    return new THREE.MeshPhongMaterial({ map: tex, specular: 0x222222, shininess: 30 });
-  }
-  // Half a card, its straight edge on the hinge.
-  function half(top) {
-    const r = 0.14, w = W / 2, h = H / 2, s = new THREE.Shape(), gap = 0.012;
-    s.moveTo(-w, gap); s.lineTo(w, gap); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h); s.lineTo(r - w, h); s.quadraticCurveTo(-w, h, -w, h - r); s.closePath();
-    const g = new THREE.ShapeGeometry(s, 6); if (!top) g.rotateZ(Math.PI);
-    const P = g.attributes.position, U = g.attributes.uv;
-    for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / W + 0.5, P.getY(i) / H + 0.5);
-    return g;
-  }
-  function build() {
-    sc = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 1, 1, 30); cam.position.z = 10;
-    sc.add(new THREE.HemisphereLight(0xfff6ea, 0x8a7a70, 0.72));
-    const key = new THREE.DirectionalLight(0xfff0dc, 0.5); key.position.set(-3, 6, 7); sc.add(key);
-    rig = new THREE.Group(); sc.add(rig);
-    const K = new KitHardware(0), flat = (z, x = 0, y = 0) => hAt(x, y, z, Math.PI / 2), hw = W / 2 + 0.2, hh = H / 2 + 0.2;
-    K.slab(hw * 2, hh * 2, 0.5, 0.34, flat(-0.3), PAL.terracotta, 0.4, { b: 0.1, cs: 8 });           // the case
-    K.slab(W + 0.16, H + 0.16, 0.06, 0.2, flat(-0.07), PAL.soot, 0.1, { cs: 6 });                    // the well the cards sit in
-    K.tube([[-hw, -hh, 0], [hw, -hh, 0], [hw, hh, 0], [-hw, hh, 0]], 0.13, PAL.terracotta, 0.4, { closed: true, fil: 0.34, sides: 16 });   // its lip
-    for (const x of [-1, 1]) {
-      K.disc(0.13, 0.05, 0.03, hAt(x * (W / 2 + 0.05), 0, 0.03, 0, 0, Math.PI / 2), PAL.steel, 1, 18);   // the hinge
-      K.lathe([[0, 0], [0.13, 0], [0.13, 0.08], [0.07, 0.13], [0.05, 0.22], [0, 0.22]], hAt(x * 0.85, hh + 0.02, -0.28), PAL.steel, 1, 18);
-      K.tube([[x * 0.85, hh + 0.2, -0.28], [x * 0.85, hh + 7, -0.28]], 0.035, PAL.graphite, 0.2, { sides: 8 });
-    }
-    rig.add(new THREE.Mesh(K.build(), new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x3a3a3a, shininess: 45 })));
-    faces = CARDS.map(face);
-    const T = half(true), B = half(false);
-    up = new THREE.Mesh(T, faces[0]); lo = new THREE.Mesh(B, faces[0]);
-    front = new THREE.Mesh(T, faces[0]); back = new THREE.Mesh(B, faces[0]); back.rotation.x = Math.PI;
-    const fall = new THREE.Group(); fall.add(front, back); fall.position.z = 0.012; front.position.z = 0.004; back.position.z = -0.004;
-    rig.add(up, lo, fall); rig.fall = fall;
-  }
-  const card = t => t > 2 ? 0 : t > 1 ? 1 : t > 0 ? 2 : 3;
-  function place() {
-    // A card starts to fall just before its second is up, and lands on the beat.
-    const next = card(t - FLIP), now = card(t), from = next !== now ? now : -1;
-    let q = from < 0 ? 0 : 1 - (t - (2 - from)) / FLIP;
-    if (REDUCED_MOTION) q = 0;
-    up.material = faces[from < 0 || REDUCED_MOTION ? now : next]; lo.material = front.material = faces[now]; back.material = faces[next];
-    rig.fall.visible = q > 0; rig.fall.rotation.x = q * q * Math.PI;
-    // Let down on its cords, it bounces once; each card that lands makes it nod.
-    const calm = REDUCED_MOTION, drop = calm ? 0 : Math.exp(-6.5 * age) * Math.cos(9 * age);
-    const since = t > 2 ? 9 : t > 0 ? Math.ceil(t) - t : -t, hit = calm ? 0 : Math.exp(-6 * since) * Math.sin(since * 17) * (t > 0 ? 1 : 1.8);
-    const out = Math.max(0, -t - STAY) / LIFT, rise = calm ? (out > 0 ? 1 : 0) : out * out * (1.6 * out - 0.6);   // a small dip first
-    const s = 0.72;
-    rig.scale.setScalar(s * (1 + (t <= 0 && !calm ? 0.12 * Math.exp(6 * t) : 0)));
-    rig.position.set(0, 1.42 + (drop + rise) * 3 - hit * 0.05, 0);
-    rig.rotation.set(0.07 + hit * 0.13, calm ? 0 : Math.sin(age * 1.3) * 0.05, calm ? 0 : Math.exp(-1.6 * age) * Math.sin(age * 5) * 0.05);
-  }
-  function paint() {
-    if (cam.aspect !== innerWidth / innerHeight) { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
-    const tone = renderer.toneMapping, clear = renderer.autoClear, au = renderer.shadowMap.autoUpdate;
-    renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
-    renderer.clearDepth(); renderer.render(sc, cam);
-    renderer.toneMapping = tone; renderer.autoClear = clear; renderer.shadowMap.autoUpdate = au;
-  }
+// The countdown: one small number on a quiet round panel, high in the middle where
+// nothing is going on. It fades from one number to the next and never bounces or
+// flashes. The same one counts you back in after a pause.
+const StartCount = (() => {
+  const STAY = 0.7, el = document.getElementById('startCount');   // how long GO stays
+  let on = false, t = 0, shown = '', cur = el.children[0], old = el.children[1];
   return {
-    show(left) { if (!on) { on = true; age = 0; } t = left; },
-    hide() { on = false; },
-    // After GO nobody has to call show: the clock leaves by itself.
-    draw(dt) {
-      if (!on || mode !== 'race') return;
-      if (!sc) build();
-      if (running && !paused) { age += dt; if (t <= 0) t -= dt; }
-      if (t < -STAY - LIFT) { on = false; return; }
-      place(); paint();
+    // left: the seconds to GO
+    show(left) {
+      t = left;
+      const txt = left > 0 ? String(Math.ceil(left)) : 'GO';
+      if (!on) { on = true; shown = ''; cur.textContent = old.textContent = ''; el.classList.add('on'); }
+      if (txt === shown) return;
+      shown = txt;
+      [cur, old] = [old, cur];
+      cur.textContent = txt; cur.className = 'in' + (txt === 'GO' ? ' go' : ''); old.className = old.className.replace('in', '').trim();
     },
-    // Built and drawn once behind the loading screen, so the first "3" is on time.
-    warm() { if (!sc) build(); on = false; t = 3; age = 9; place(); rig.fall.visible = true; paint(); }
+    hide() { on = false; el.classList.remove('on'); },
+    // After GO nobody has to call show: it fades by itself.
+    tick(dt) { if (on && t <= 0 && (t -= dt) < -STAY) this.hide(); }
   };
 })();
 // The beep for each number and the call for GO. True on the frame GO lands.
 function countSound(left) {
   const shown = Math.max(0, Math.ceil(left));
   if (shown === lastCountShown) return false;
-  if (lastCountShown >= 0) Sound.flap();
   lastCountShown = shown;
   if (shown > 0) { Sound.beep(); Haptics.tick(); return false; }
   Sound.go(); Haptics.go(); return true;
@@ -23208,7 +23135,7 @@ function animate() {
    if (resumeT > 0) {
     // GO is GO here as well: the race moves again on the frame it lands.
     resumeT = Math.max(0, resumeT - dt);
-    StartClock.show(resumeT); countSound(resumeT);
+    StartCount.show(resumeT); countSound(resumeT);
    } else {
     let controlsOn = true;
     if (netHold) {
@@ -23218,7 +23145,7 @@ function animate() {
     } else if (countdownT > 0) {
       countdownT -= dt;
       controlsOn = countdownT <= 0.6;
-      StartClock.show(countdownT - 0.6);
+      StartCount.show(countdownT - 0.6);
       if (countSound(countdownT - 0.6)) offTheLine();
       if (countdownT <= 0.6 && !hintShown) { hintShown = true; document.getElementById('controlsHint').classList.remove('show'); }
     } else if (countdownT > -1) countdownT -= dt;
@@ -23391,7 +23318,7 @@ function animate() {
   if (skyDome) skyDome.position.copy(camera.position);   // sky travels with you
   RayLook.before(scene, camera);
   Post.render(scene, camera);
-  StartClock.draw(rdt);
+  if (running && !paused) StartCount.tick(rdt);
   Webcam.draw(rdt);
   liftOff();
   AbilNotes.draw();
@@ -23652,7 +23579,7 @@ function showTitle() {
   document.getElementById('rotate').classList.remove('show');
   document.getElementById('controlsHint').classList.remove('show');
   document.getElementById('finalLap').classList.remove('show');
-  StartClock.hide();
+  StartCount.hide();
   Loader.hide();
   startPending = false;   // cancels a build queued a frame or two ago
   menuUI.classList.add('hidden');
