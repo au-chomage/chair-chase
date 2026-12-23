@@ -1073,14 +1073,15 @@
     box-shadow:inset 0 2px 0 rgba(var(--white-rgb),.22), 0 var(--card-depth) 0 var(--clay-deep), 0 calc(var(--card-depth) + 6px) 14px rgba(0,0,0,.22); }
   .ctlPanel { display:none; }
   .ctlPanel.on { display:block; }
-  .aboutSec.support { border-top:1px solid rgba(var(--faint-rgb),.28); padding-top:14px; margin-bottom:2px; }
-  .coffeeBtn { display:inline-flex; align-items:center; justify-content:center; gap:11px;
-    margin-top:6px; font:inherit; font-size:17px; letter-spacing:0;
-    color:var(--ink); background:var(--sticky); border:none; cursor:pointer;
-    padding:13px 34px; text-decoration:none; border-radius:var(--r-m);
-    transition:transform .1s, background .15s, box-shadow .12s; }
-  .coffeeBtn:hover { background:var(--honey); transform: translateY(-2px); }
-  .coffeeBtn:active { transform: translateY(3px); }
+  /* One quiet row: the line, and a small button like any other. Room below for the button's edge. */
+  .aboutSec.support { display:flex; align-items:center; gap:16px; border-top:1px solid rgba(var(--faint-rgb),.28); padding:13px 2px 8px 0; margin-bottom:0; }
+  .support p { flex:1; min-width:0; }
+  .coffeeBtn { flex:none; display:inline-flex; align-items:center; gap:8px; font:inherit; font-size:14px;
+    color:var(--text); background:var(--ink-2); border:2px solid var(--line); border-radius:var(--r-m);
+    padding:8px 16px; text-decoration:none; cursor:pointer; }
+  .coffeeBtn:hover { background:var(--ink-3); border-color:rgba(var(--clay-rgb),.5); }
+  .coffeeBtn:active { transform:translateY(3px); }
+  @media (pointer:coarse) { .coffeeBtn { min-height:42px; } }
   @media (max-width:760px) {
     .keyList { grid-template-columns:1fr; }
   }
@@ -1303,8 +1304,7 @@
     --edge-c:var(--clay-deep); --hi-a:.22; --d:var(--depth);
     box-shadow:inset 0 2px 0 rgba(var(--white-rgb),var(--hi-a)), 0 var(--d) 0 var(--edge-c), 0 calc(var(--d) + 4px) 12px rgba(0,0,0,.22);
     transition:transform .1s, background .15s, box-shadow .12s; }
-  .go.alt, .go.netGo { --edge-c:var(--soot); --hi-a:.07; }
-  .coffeeBtn { --edge-c:var(--sticky-deep); }
+  .go.alt, .go.netGo, .coffeeBtn { --edge-c:var(--soot); --hi-a:.07; }
   button.go:hover, .copyBtn:hover, #specBar button:hover, .coffeeBtn:hover, .tsCur:hover { --d:var(--depth-hover); }
   button.go:active, .copyBtn:active, #specBar button:active, .coffeeBtn:active, .tsCur:active { --d:var(--depth-press); }
   .copyBtn:active, #specBar button:active, .tsCur:active { transform:translateY(3px); }
@@ -1656,10 +1656,8 @@ const Loader = (() => {
       </section>
       <section class="aboutSec support">
         <p>Chair Chase is free. Chipping in pays for new tracks, chairs and characters.</p>
-        <div id="bmcSlot">
-        <a class="coffeeBtn" id="bmcFallback" href="https://buymeacoffee.com/chairchase"
-           target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm13 1.5h1.6a2.4 2.4 0 0 1 0 4.8H17M3 21h15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Support the game</a>
-      </div>
+        <a class="coffeeBtn" aria-label="Support the game" href="https://buymeacoffee.com/chairchase"
+           target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm13 1.5h1.6a2.4 2.4 0 0 1 0 4.8H17M3 21h15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Support</a>
       </section>
     </div>
     <button class="go alt cardBack" id="aboutBackBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Back</button>
@@ -24157,44 +24155,12 @@ nameInput.addEventListener('mouseup', e => { if (nameJustFocused) e.preventDefau
 nameInput.addEventListener('keydown', e => { if (e.code === 'Enter') document.getElementById('startBtn').click(); });
 
 document.getElementById('boardBtn').onclick = () => { Sound.unlock(); Sound.click(); showBoard(); };
-// Buy Me A Coffee's own button, loaded on demand rather than on page load. It is
-// a third-party script and this page is a game: no reason to spend a request and
-// parse time on it before anyone has asked to see the About panel.
-//
-// The plain link underneath stays until the real button actually appears. Script
-// blockers commonly block this domain, and a missing button would silently mean
-// no way to donate at all.
-let bmcAsked = false;
-function loadCoffeeButton() {
-  if (bmcAsked) return;
-  bmcAsked = true;
-  const slot = document.getElementById('bmcSlot');
-  const fb = document.getElementById('bmcFallback');
-  if (!slot) return;
-  const sc = document.createElement('script');
-  sc.src = 'https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js';
-  const attrs = {
-    'data-name': 'bmc-button', 'data-slug': 'chairchase', 'data-color': '#FFDD00',
-    'data-emoji': '\uD83D\uDEE0\uFE0F', 'data-font': 'Poppins', 'data-text': 'SUPPORT THE GAME',
-    'data-outline-color': '#000000', 'data-font-color': '#000000', 'data-coffee-color': '#ffffff'
-  };
-  for (const k in attrs) sc.setAttribute(k, attrs[k]);
-  // Retire the plain link only once the script has actually put something in the
-  // slot. If it is blocked, onload never fires and the link simply stays.
-  sc.onload = () => setTimeout(() => {
-    const injected = [...slot.children].some(el => el !== fb && el.tagName !== 'SCRIPT');
-    if (injected && fb) fb.style.display = 'none';
-  }, 500);
-  slot.appendChild(sc);
-}
-
 document.getElementById('aboutBtn').onclick = () => {
   Sound.unlock(); Sound.click();
   document.getElementById('start').classList.add('hidden');
   document.getElementById('about').classList.remove('hidden');
   document.querySelector('.aboutScroll').scrollTop = 0;   // always open at the top
   showControls(likelyDevice());
-  loadCoffeeButton();
 };
 // Controls tabs on the About screen. Opens on the device you're most likely
 // holding: a connected pad, else a touch screen, else the keyboard.
