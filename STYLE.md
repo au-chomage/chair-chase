@@ -127,6 +127,9 @@ build the parts that hold it up.
 - **Greenery is never a plain green ball or box.** A tree or bush is `kitCrown` (lumps with a coat of leaves), a hedge or
   topiary is `kitClipped`, a trunk `kitTrunk` + `kitBough`, flowers `kitBloom`, pond stones `kitStone`. The leaves kept far
   away are ones that were already there close up, so the change of detail doesn't show; `many: 0.72` keeps trees detailed for longer.
+- **Pipes and machines are joined, not stuck on.** Two lengths of pipe meet in a `kitFlange`, a wheel that opens something is
+  `kitValve`, a gauge is `kitDial`. What repeats side by side (server racks) crosses its own edge at the same height on every
+  copy, so pipes and cables run on. Lights that blink stay separate small pieces; everything else is one mesh.
 - Things people read as balls (eyes, heads) are `kitBall`, which stays round far away; `H.ball` turns into a cone.
 - **Tape, labels and holes are `H.face`,** one flat rectangle, not a thin box.
 - **A profile for `lathe` that is open at both ends** needs its axis points (`[0, y]`) or it turns inside
