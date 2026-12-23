@@ -657,7 +657,7 @@
     min-height:1.4em; max-width:34ch; text-align:center; line-height:1.4; transition:opacity .25s; }
   .ldMsg.swap { opacity:0; }
   .ldRetry { margin-top:16px; }
-  #loadVeil:not(.fail) #ldRetry, #loadVeil:not(.stuck) #ldLeave { display:none; }
+  #loadVeil:not(.fail) #ldRetry, #loadVeil.lost #ldRetry, #loadVeil:not(.stuck) #ldLeave { display:none; }
   #loadVeil.fail .ldLane { display:none; }
   @media (max-height:560px) {
     .ldLogo { max-height:38vh; }
@@ -1412,9 +1412,21 @@ const Loader = (() => {
     clearTimeout(goneT);
     goneT = setTimeout(() => el.classList.add('gone'), 380);
   }
+  // The browser has taken the 3D picture away. Once Chrome has done that to a page it
+  // only gives it back when the player reloads: a reload the page asks for itself
+  // doesn't count, so there is no button here, only the key to press.
+  const mac = /Mac/.test(navigator.platform) && !touch;
+  function lost() {
+    booting = false;
+    clearInterval(cycle); clearTimeout(goneT); clearTimeout(doneT);
+    el.classList.remove('off', 'gone', 'race', 'stuck');
+    el.classList.add('fail', 'lost');
+    msg.classList.remove('swap');
+    msg.textContent = 'Your browser has stopped the 3D picture. ' + (touch ? 'Reload this page from the browser menu' : 'Press ' + (mac ? 'Cmd + R' : 'F5')) + ' to bring it back.';
+  }
   step(.12);
   return {
-    step, fail, hide,
+    step, fail, hide, lost,
     // Title is up. Let the chair reach the end of the lane, then fade.
     done() {
       if (!booting) return;
@@ -1798,6 +1810,22 @@ const Loader = (() => {
 <script src="/vendor/three.r128.min.js?v=lift" onload="Loader.step(.55)" onerror="Loader.fail()"></script>
 <script src="/vendor/tone.14.8.49.js" onload="Loader.step(.75)" onerror="Loader.fail()"></script>
 <script>
+// What to leave out on a machine whose graphics driver has crashed under the game (see
+// webglcontextlost). Everyone starts with the full picture, and a crash gives up as
+// little as it can:
+//   1  crowd: background people wear flat colours; all the rest is untouched. Kept a month.
+//   2  on: crashed again even so. No bloom or multisampled float targets, one pixel per
+//      screen pixel, flat clothes for all, no video-call tiles. A day, then back to 1.
+const EasyDraw = (() => {
+  const KEY = 'chairchase.easydraw', DAY = 864e5;
+  let level = 0;
+  try {
+    const [l, t] = JSON.parse(localStorage.getItem(KEY)) || [0, 0], age = Date.now() - t;
+    level = !l || age > 30 * DAY ? 0 : age > DAY ? 1 : l;
+  } catch (e) {}
+  return { on: level > 1, crowd: level > 0,
+    crashed(to) { try { localStorage.setItem(KEY, JSON.stringify([to || Math.min(2, level + 1), Date.now()])); } catch (e) {} } };
+})();
 const LOGO_URI='/logo.webp?v=2';
 // ================= AUDIO: synthesized muzak + SFX (Tone.js) =================
 const Sound = (() => {
@@ -5670,9 +5698,10 @@ function bodyMaterial(cfg, mode) {
   const key = mode + row;
   if (_bodyMats[key]) return _bodyMats[key];
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, skinning: mode === 'skin' });
+  const easy = EasyDraw.on || (EasyDraw.crowd && mode !== 'skin');
   const U = { uPal: { value: BodyPal.tex }, uAtlas: { value: null }, uMarks: { value: null }, uRow: { value: row } };
   m.onBeforeCompile = sh => {
-    U.uAtlas.value = clothAtlasMat().map; U.uMarks.value = markTex();
+    if (!easy) { U.uAtlas.value = clothAtlasMat().map; U.uMarks.value = markTex(); }
     Object.assign(sh.uniforms, U);
     const defs = (mode === 'crowd' ? '#define BODY_CROWD\n' : '') + (mode !== 'skin' ? '#define BODY_BAKED\n' : '');
     sh.vertexShader = defs + `uniform float uRow;
@@ -5696,13 +5725,18 @@ varying vec4 vRest; varying vec4 vRestN; varying vec4 vPart; varying float vRow;
       vRow = uRow;
 #endif
       vPart = aPart;`);
-    sh.fragmentShader = defs + BODY_PAINT_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = defs + (easy ? BODY_EASY_GLSL : BODY_PAINT_GLSL) + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       diffuseColor.rgb *= bodyPaint();`);
   };
-  m.customProgramCacheKey = () => 'smoothBody|' + mode;
+  m.customProgramCacheKey = () => 'smoothBody|' + mode + (easy ? '|easy' : '');
   return (_bodyMats[key] = m);
 }
+const BODY_PIECE_GLSL = `
+vec3 bodyPiece(float id, vec3 skin, vec3 shoe) {
+  return id < 1.5 ? skin : id < 2.5 ? shoe : dot(shoe, vec3(0.33)) > 0.6 ? vec3(0.85, 0.81, 0.74) : vec3(0.14, 0.12, 0.105);
+}`;
 const BODY_PAINT_GLSL = `
+${BODY_PIECE_GLSL}
 uniform sampler2D uPal, uAtlas, uMarks;
 varying vec4 vRest; varying vec4 vRestN; varying vec4 vPart; varying float vRow;
 vec4 pal(float k) { return texture2D(uPal, vec2((k + 0.5) / ${'16.0'}, (vRow + 0.5) / ${'512.0'})); }
@@ -5760,12 +5794,6 @@ vec3 bodyPaint() {
   float vest = vRest.w, id = 0.0;
 #ifdef BODY_BAKED
   id = floor(vRest.w * 0.5 + 0.25); vest = vRest.w - 2.0 * id;
-  // the pieces merged into a baked body: hands, shoes and their soles
-  if (id > 0.5) {
-    if (id < 1.5) return uSkin;
-    if (id < 2.5) return uShoe;
-    return dot(uShoe, vec3(0.33)) > 0.6 ? vec3(0.85, 0.81, 0.74) : vec3(0.14, 0.12, 0.105);
-  }
 #endif
   float arm = vPart.x, leg = vPart.y, shell = vPart.z, neck = vPart.w;
   float layer = kind.x, turtle = kind.y, tie = kind.z, skirt = kind.w, coat = kind2.x, trim = kind2.z, hem = kind2.w / 200.0;
@@ -5875,7 +5903,35 @@ vec3 bodyPaint() {
   float inner = coat > 0.5 ? step(dot(normalize(vRestN.xz), normalize(P.xz + vec2(0.0001))), 0.0) : 0.0;
   col = mix(col, sh * mix(1.0, 0.72, inner), edgeW(shell - 0.5, gWPart.z));
   col = mix(col, turtle > 0.5 ? shirt : uSkin, edgeW(neck - 0.5, gWPart.w));
-  return col * shade * vRestN.w;
+  col *= shade * vRestN.w;
+#ifdef BODY_BAKED
+  // the pieces merged into a baked body: hands, shoes and their soles. Chosen here and
+  // not returned early, so this stays the same straight run of code as the racers' own.
+  col = id > 0.5 ? bodyPiece(id, uSkin, uShoe) : col;
+#endif
+  return col;
+}
+`;
+// The same clothes in flat colours (EasyDraw): no patterns, seams or derivatives.
+const BODY_EASY_GLSL = `
+uniform sampler2D uPal;
+varying vec4 vRest; varying vec4 vRestN; varying vec4 vPart; varying float vRow;
+vec4 pal(float k) { return texture2D(uPal, vec2((k + 0.5) / 16.0, (vRow + 0.5) / 512.0)); }
+${BODY_PIECE_GLSL}
+vec3 bodyPaint() {
+  vec3 P = vRest.xyz;
+  vec4 kind = floor(pal(10.0) * 255.0 + 0.5), kind2 = floor(pal(11.0) * 255.0 + 0.5), op = floor(pal(12.0) * 255.0 + 0.5);
+  float id = floor(vRest.w * 0.5 + 0.25), vest = vRest.w - 2.0 * id, front = step(0.0, P.z), shirtY = step(${BODY.waistY.toFixed(2)}, P.y);
+  float jacket = step(0.5, kind.x) * step(kind.x, 1.5) * step(${BODY.hemY.toFixed(2)}, P.y) * (1.0 - front * step(abs(P.x), mix(op.x, op.y, smoothstep(1.5 + op.z / 200.0, 1.5 + op.w / 200.0 + 0.001, P.y)) / 1000.0));
+  vec3 col = mix(mix(pal(4.0).rgb, pal(5.0).rgb, kind.w), pal(1.0).rgb, shirtY);
+  col = mix(col, pal(2.0).rgb, jacket);
+  col = mix(col, pal(7.0).rgb, kind.z * front * step(abs(P.x), 0.045) * step(${(BODY.tieEnd + 0.04).toFixed(2)}, P.y) * step(P.y, ${BODY.tieTop.toFixed(2)}));
+  col = mix(col, pal(2.0).rgb, step(0.5, vest));
+  col = mix(col, pal(3.0).rgb, step(0.5, vPart.x));
+  col = mix(col, mix(mix(pal(6.0).rgb, pal(4.0).rgb, step(kind2.w / 200.0, P.y)), pal(6.0).rgb, kind.w), step(0.5, vPart.y));
+  col = mix(col, mix(pal(5.0).rgb, pal(2.0).rgb, kind2.x), step(0.5, vPart.z));
+  col = mix(col, mix(pal(0.0).rgb, pal(1.0).rgb, kind.y), step(0.5, vPart.w)) * vRestN.w;
+  return id > 0.5 ? bodyPiece(id, pal(0.0).rgb, pal(8.0).rgb) : col;
 }
 `;
 
@@ -9978,8 +10034,28 @@ function cullBatches(cam) {
 // Phone GPUs cannot carry the same figure count or fill rate as a laptop, so the
 // mobile tier thins the crowd and drops the pixel ratio rather than the content.
 const MOBILE_GPU = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900;
-renderer = new THREE.WebGLRenderer({ antialias: !MOBILE_GPU });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, MOBILE_GPU ? 1.15 : 1.5));
+try { renderer = new THREE.WebGLRenderer({ antialias: !MOBILE_GPU }); }
+catch (e) { Loader.lost(); throw e; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, EasyDraw.on ? 1 : MOBILE_GPU ? 1.15 : 1.5));
+// Load the page again and come back to the same menu step.
+function startAgain() {
+  try { if (mode === 'menu' && menuRoomKind === 'office') sessionStorage.setItem('chairchase.step', stepIdx); else if (mode === 'race') sessionStorage.setItem('chairchase.step', 2); } catch (e) {}
+  location.reload();
+}
+// A graphics driver can crash or reset under the game. The browser takes the picture
+// away, then hands it back once; if it goes again soon after, Chrome refuses 3D to the
+// page and leaves it white behind the menus. So the second try must not draw what may
+// have caused the first crash (EasyDraw). Every canvas the game painted its textures on can come
+// back blank too, so the page starts again at the same step. A room's
+// code is in the address, so that finds its way back by itself.
+{
+  let gone = 0;
+  renderer.domElement.addEventListener('webglcontextlost', () => {
+    if (!document.hidden) EasyDraw.crashed();   // a sleeping machine is not a crash
+    clearTimeout(gone); gone = setTimeout(() => Loader.lost(), 6000);
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => { clearTimeout(gone); startAgain(); });
+}
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -10123,6 +10199,30 @@ ${OKAY}
   let rtScene = null, rtA = null, rtB = null, rtC = null, rtD = null;
   let W = 0, H = 0;
   let verified = false, verifyFrames = 0;
+  // The same worry later on: a picture that has gone to one flat colour, whatever the
+  // reason, while the menus carry on over it. Looked at once a second for the first few
+  // seconds of each menu step and each race; three blank looks running and the page
+  // starts again without the passes above. Reads 25 pixels.
+  const watch = { at: '', looks: 0, blank: 0, next: 0 };
+  function looksBlank(vig) {
+    const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4), seen = [];
+    for (let i = 0; i < 25; i++) {
+      const u = (i % 5 + 0.5) / 5, v = ((i / 5 | 0) + 0.5) / 5;
+      gl.readPixels(u * w | 0, v * h | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      seen.push([px[0], px[1], px[2], 1 - vig * ((u - 0.5) ** 2 + (v - 0.5) ** 2)]);
+    }
+    // flat as it is (clipped to white or black), or flat before the vignette
+    const flat = f => [0, 1, 2].every(c => { const x = seen.map(p => f(p, c)); return Math.max(...x) - Math.min(...x) < 3; });
+    return !gl.isContextLost() && (flat((p, c) => p[c]) || flat((p, c) => p[c] / p[3]));
+  }
+  function watchPicture(vig) {
+    const at = mode === 'race' ? 'race' + racers.length + (running ? '' : 'wait') : mode + (mode === 'menu' ? stepIdx : ''), now = performance.now();
+    if (at !== watch.at) { watch.at = at; watch.looks = watch.blank = 0; watch.next = now + 1500; }
+    if (watch.looks >= 5 || now < watch.next || document.hidden) return;
+    watch.looks++; watch.next = now + 1000;
+    watch.blank = looksBlank(vig) ? watch.blank + 1 : 0;
+    if (watch.blank === 3) { EasyDraw.crashed(2); startAgain(); }
+  }
   const opts = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat };
 
   // Being able to *sample* a half-float texture (OES_texture_half_float) is not the same
@@ -10197,7 +10297,7 @@ ${OKAY}
     // exceed 1.0 — i.e. only with a half-float target. Without one there is no headroom,
     // so rather than ship indiscriminate bloom we drop post entirely and hand tone
     // mapping back to the renderer, which is exactly how the game looked before.
-    if (halfFloatRenderable()) {
+    if (!EasyDraw.on && halfFloatRenderable()) {
       for (const msaa of [true, false]) {
         if (build(W, H, THREE.HalfFloatType, msaa) && pipelineWorks()) {
           api.tier = msaa ? 'hdr+msaa' : 'hdr';
@@ -10211,7 +10311,7 @@ ${OKAY}
     api.enabled = false;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
-    console.warn('[chair-chase] float render targets unusable on this GPU; '
+    if (!EasyDraw.on) console.warn('[chair-chase] float render targets unusable on this GPU; '
       + 'post-processing disabled, falling back to direct rendering.');
   }
   function dispose() {
@@ -10272,6 +10372,7 @@ ${OKAY}
         matComp.uniforms.tBloomB.value = rtC.texture;
         renderer.setRenderTarget(null);
         blit(matComp, null);
+        watchPicture(gr.vig);
 
         // Last line of defence. Startup probes can still be fooled by a driver that only
         // misbehaves on a real scene, and the failure mode is a completely black screen,
@@ -23142,7 +23243,7 @@ const Webcam = (() => {
   function update(order, dt) {
     if (seen !== racers) reset();
     const me = racers[playerIdx];
-    const live = on && !netSpectate && !freeDrive;
+    const live = on && !netSpectate && !freeDrive && !EasyDraw.on;
     dock.classList.toggle('hidden', !live);
     if (!live || !me) return;
 
@@ -26950,7 +27051,12 @@ addEventListener('hashchange', () => {
 });
 
 // A shared link goes straight to its room; everything else starts at the title.
-if (!joinFromHash()) showTitle();
+if (!joinFromHash()) {
+  showTitle();
+  // back where a graphics crash interrupted (see webglcontextlost)
+  try { const st = sessionStorage.getItem('chairchase.step'); if (st !== null) openMenu(Math.min(2, +st || 0)); } catch (e) {}
+}
+try { sessionStorage.removeItem('chairchase.step'); } catch (e) {}
 // Off with the loading screen once the first frame of the title has been drawn.
 requestAnimationFrame(() => requestAnimationFrame(() => Loader.done()));
 </script>
