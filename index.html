@@ -12750,7 +12750,28 @@ function themeRooftop(batcher, CHUNK, people) {
   const long = (o, x, z, ry, len, r) => { put(o, x, z, ry); const n = Math.max(1, Math.round(len / (r * 1.5))); for (let k = 0; k <= n; k++) { const u = (k / n - 0.5) * (len - r); solid(x + Math.cos(ry) * u, z - Math.sin(ry) * u, r); } contactSpots.push({ x, z, r: len * 0.42 }); return o; };
   // Beside the lane: side 1 is the outside of the lap, -1 the inside. The last value faces the lane.
   const by = (i, side, off) => { i = (i + WP_COUNT) % WP_COUNT; const w = waypoints[i], n = wpNormal(i); return [w.x + n.x * side * off, w.z + n.z * side * off, Math.atan2(-n.x * side, -n.z * side)]; };
-  const sheet = (x, z, w, d, mat, ry, y) => { const m = new THREE.Mesh(PlaneG(1, 1), mat); m.rotation.set(-E, 0, ry || 0); m.scale.set(w, d, 1); m.position.set(x, y || 0.05, z); m.receiveShadow = true; scene.add(m); return m; };
+  const G0 = TRACK_HALF + 1.9;            // where the lawn starts, off the middle of the lane
+  // A flat patch of lawn or decking. Any part that would reach into the lane is cut back to G0,
+  // along the curve of the lane; only what is meant to be driven over is laid `across` it.
+  const sheet = (x, z, w, d, mat, ry, y, across) => {
+    y = y || 0.05; const c = Math.cos(ry || 0), s = Math.sin(ry || 0), nu = Math.ceil(w / 2), nv = Math.ceil(d / 2), pts = []; let cut = false;
+    if (!across) for (let b = 0; b <= nv; b++) for (let a = 0; a <= nu; a++) {
+      const u = (a / nu - 0.5) * w, v = (b / nv - 0.5) * d, p = { x: x + u * c - v * s, z: z - u * s - v * c };
+      p.off = distToTrack(p) - G0; if (p.off < 0) cut = true; pts.push(p);
+    }
+    let m;
+    if (cut) {
+      const pos = [], tri = (...t) => {
+        const out = [];
+        t.forEach((p, k) => { const q = t[(k + 1) % 3]; if (p.off >= 0) out.push(p); if ((p.off >= 0) !== (q.off >= 0)) { const f = p.off / (p.off - q.off); out.push({ x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f }); } });
+        for (let k = 2; k < out.length; k++) for (const p of [out[0], out[k - 1], out[k]]) pos.push(p.x, 0, p.z);
+      };
+      for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) { const k = b * (nu + 1) + a, r = k + nu + 1; tri(pts[k], pts[k + 1], pts[r + 1]); tri(pts[k], pts[r + 1], pts[r]); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, k) => k % 3 === 1 ? 1 : 0), 3));
+      m = new THREE.Mesh(g, mat); m.position.y = y;
+    } else { m = new THREE.Mesh(PlaneG(1, 1), mat); m.rotation.set(-E, 0, ry || 0); m.scale.set(w, d, 1); m.position.set(x, y, z); }
+    m.receiveShadow = true; scene.add(m); return m;
+  };
   const who = (x, z, face, type, cfg) => people.push([x, z, face, type, cfg]);
   const facing = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
   // A knot of people talking, facing each other.
@@ -12761,19 +12782,19 @@ function themeRooftop(batcher, CHUNK, people) {
   // A ribbon of lawn or decking that follows the lane, from o0 to o1 off its middle. It narrows
   // where another part of the lap comes close.
   const strip = (i0, i1, side, o0, o1, mat) => {
-    const pos = [], idx = [];
+    const pos = [], idx = []; let gap = false;
     for (let i = i0; i <= i1; i++) {
       const w = waypoints[i % WP_COUNT], n = wpNormal(i % WP_COUNT); let o = o1 - (Math.min(i - i0, i1 - i, 4) < 4 ? (4 - Math.min(i - i0, i1 - i)) ** 2 * 0.4 : 0);
       while (o > o0 + 0.5 && (distToTrack(_v3a.set(w.x + n.x * side * o, 0, w.z + n.z * side * o)) < o - 0.8 || Math.abs(w.x + n.x * side * o) > bounds.x - 3 || Math.abs(w.z + n.z * side * o) > bounds.z - 3)) o -= 0.5;
       const bent = distToTrack(_v3a.set(w.x + n.x * side * o0, 0, w.z + n.z * side * o0)) < o0 - 0.5;   // the inside of a hairpin: nothing fits
       for (const q of bent ? [o0, o0] : [o0, o]) pos.push(w.x + n.x * side * q, 0.03, w.z + n.z * side * q);
-      if (i > i0) { const k = (i - i0) * 2; if (side > 0) idx.push(k - 2, k - 1, k, k - 1, k + 1, k); else idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+      if (i > i0 && !bent && !gap) { const k = (i - i0) * 2; if (side > 0) idx.push(k - 2, k - 1, k, k - 1, k + 1, k); else idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+      gap = bent;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, k) => k % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx);
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
   };
   // The roof garden: lawn along both sides of the lane, broken where there is something to stand at.
-  const G0 = TRACK_HALF + 1.9;
   for (const [a, b, side, o] of [[50, 98, -1, 17], [100, 186, -1, 22], [196, 270, -1, 22], [276, 310, -1, 22], [347, 436, -1, 20], [92, 184, 1, 20], [214, 250, 1, 20], [262, 318, 1, 21], [350, 416, 1, 20]]) strip(a, b, side, G0, o, turf);
 
   // --- the top floor of the building, along the north side, and the way out onto the roof ---
@@ -12797,13 +12818,13 @@ function themeRooftop(batcher, CHUNK, people) {
 
   // --- the dance floor: lit tiles either side, dark ones where you drive ---
   const F = { x: 11, z: -114, nx: 16, nz: 13, s: 3.1 };
-  { const g = new THREE.Group(); sheet(F.x, F.z, F.nx * F.s + 1.2, F.nz * F.s + 1.2, lam(PAL.soot), 0, 0.045);
+  { const g = new THREE.Group(); sheet(F.x, F.z, F.nx * F.s + 1.2, F.nz * F.s + 1.2, lam(PAL.soot), 0, 0.045, true);
     for (let a = 0; a < F.nx; a++) for (let b = 0; b < F.nz; b++) {
       const x = F.x + (a - (F.nx - 1) / 2) * F.s, z = F.z + (b - (F.nz - 1) / 2) * F.s, lane = Math.abs(z - F.z) < TRACK_HALF + 0.6, k = (a * 7 + b * 5 + ((a * b) % 3)) % 3;
       const m = new THREE.Mesh(PlaneG(1, 1), lane ? lam(palStep((a + b) % 2 ? 'plum-45' : 'plum-60')) : danceMat(k)); m.rotation.x = -E; m.scale.set(F.s - 0.16, F.s - 0.16, 1); m.position.set(x, 0.06, z); m.userData.flat = true; g.add(m);
     }
     g.traverse(m => { m.receiveShadow = !!m.isMesh; }); batcher.add(g, 'dance');
-    for (const s of [-1, 1]) sheet(F.x, F.z + s * TRACK_HALF, F.nx * F.s, 0.6, new THREE.MeshBasicMaterial({ color: UIHEX.clay }), 0, 0.075); }
+    for (const s of [-1, 1]) sheet(F.x, F.z + s * TRACK_HALF, F.nx * F.s, 0.6, new THREE.MeshBasicMaterial({ color: UIHEX.clay }), 0, 0.075, true); }
   put(makeDJStage(), 13, -142.5, 0); for (let k = -4; k <= 4; k++) solid(13 + k * 2.3, -142, 4.2); contactSpots.push({ x: 13, z: -142, r: 13 });
   const bars = new THREE.InstancedMesh(BoxG(1, 1, 1), new THREE.MeshBasicMaterial(), DJ_BARS); bars.frustumCulled = false; scene.add(bars);
   for (let k = 0; k < DJ_BARS; k++) bars.setColorAt(k, new THREE.Color(PAL[k % 4 === 3 ? 'coral' : 'honey']).multiplyScalar(1.25));
