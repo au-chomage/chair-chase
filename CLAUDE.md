@@ -6,6 +6,7 @@ Serve the repo root with any static server to play it.
 ## Art
 
 Read `STYLE.md` before adding or changing any 3D asset, track, colour or light.
+Build anything seen up close with the furniture kit (`kitMesh`, see STYLE.md), not plain boxes.
 A new world prop goes into `STYLED_PROPS` in `index.html` (it is then bevelled,
 thickened and snapped to the palette automatically) and into `PROPS` in
 `tools/style-check.js`. Take colours from `PAL`, and run `node tools/style-check.js`
