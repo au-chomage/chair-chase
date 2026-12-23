@@ -24029,8 +24029,10 @@ function backgroundClock() {
 document.addEventListener('visibilitychange', backgroundClock);
 addEventListener('blur', () => clearInput());
 
+// Online the clock is everybody's, so a machine that stutters has to catch up
+// rather than fall behind: hence the longer step it is allowed to take there.
 function gameFrame(unseen) {
-  const raw = clock.getDelta(), rdt = Math.min(raw, unseen ? 1 : 0.1);   // real time, unscaled
+  const raw = clock.getDelta(), rdt = Math.min(raw, unseen ? 1 : netRace ? 0.5 : 0.1);   // real time, unscaled
   Pace.tick(raw);
   Pad.poll(rdt);
   // The finish sequence runs on real time so it always lasts the same wall-clock
@@ -24086,7 +24088,8 @@ function gameFrame(unseen) {
       controlsOn = false;
       updateNetHold();
     } else if (countdownT > 0) {
-      countdownT -= dt;
+      // Online, GO is a moment on the room's clock, not a count of our own frames.
+      if (netRace) countdownT = netGo + 0.6 - roomClock(); else countdownT -= dt;
       controlsOn = countdownT <= 0.6;
       StartCount.show(countdownT - 0.6);
       if (countSound(countdownT - 0.6)) offTheLine();
@@ -25682,8 +25685,9 @@ const Net = (() => {
   function told(id, k, f) {
     if (k === 'e') { if (menuRoomKind === 'break') Lounge.emote(id, +f[3] | 0); return; }
     if (k === 'a') { if (id === hostId && !isHost()) { hostAi = f[3] === '1'; emit('map'); } return; }
-    if (!liveRace) return;
+    // Comes in just behind the server's word that the race is over.
     if (k === 'o') { if (id === botDriver()) netOrder = String(f[3]).split(','); return; }
+    if (!liveRace) return;
     if (k === 'q') {
       handOver(() => outOfRace.add(id));
       if ((netRace || netSpectate) && !netFinish.some(x => x.id === id)) dropRemote(id);
