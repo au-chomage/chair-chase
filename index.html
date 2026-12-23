@@ -906,6 +906,9 @@
   .nameEdit { position:absolute; right:13px; top:50%; width:20px; height:20px; transform:translateY(-50%);
     color:var(--muted-hi); pointer-events:none; transition:color .15s; }
   .nameField:hover .nameEdit, .nameInput:focus + .nameEdit { color:var(--honey); }
+  #inviteCard .card { width:min(380px,92vw); display:flex; flex-direction:column; align-items:center; gap:14px; text-align:center; }
+  #inviteCard p { margin:0; font-family:var(--f-body); font-stretch:100%; font-size:15px; color:var(--text-2); }
+  #inviteCard .nameInput { width:100%; box-sizing:border-box; text-align:center; }
   .nameInput::placeholder { color:var(--muted); letter-spacing:.5px; }
   .nameInput:focus { border-color:var(--honey); background:rgba(var(--soot-rgb),.9); }
   .titleBtns { display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
@@ -1597,6 +1600,17 @@ const Loader = (() => {
   </div>
   <a id="studio" href="https://auchomage.com/" target="_blank" rel="noopener noreferrer">au ch&ocirc;mage studios &copy;</a>
 </div>
+
+<!-- Somebody who follows an invite link skips the title, and with it the only place
+     to type a name. Asked once, the first time. -->
+<form id="inviteCard" class="screen hidden">
+  <div class="card">
+    <div class="brand small"><span class="l1">You're invited</span></div>
+    <p>What should the others call you?</p>
+    <input id="inviteName" class="nameInput" type="text" maxlength="14" placeholder="Your name" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-label="Your name">
+    <button class="go wide" type="submit">Join the room</button>
+  </div>
+</form>
 
 <div id="about" class="screen side left hidden">
   <div class="card">
@@ -3708,9 +3722,12 @@ const ambientTime = { value: 0 };
 // every mote into a 60-unit box around the camera, so the field follows you round
 // the lap without ever being rebuilt or popping.
 function makeMotes(L) {
-  const N = MOBILE_GPU ? 160 : 320, H = L.outdoor ? 9 : 6.5, pos = new Float32Array(N * 3);
+  // Their own dice, never Math.random: a phone draws fewer of them, and online that
+  // is the stream the whole room builds its track from. Taking a different number
+  // of rolls put the traps on opposite sides of the road on a phone and a computer.
+  const N = MOBILE_GPU ? 160 : 320, H = L.outdoor ? 9 : 6.5, pos = new Float32Array(N * 3), rnd = mulberry32(3725);
   for (let i = 0; i < N; i++) {
-    pos[i * 3] = Math.random() * 60; pos[i * 3 + 1] = Math.random() * H; pos[i * 3 + 2] = Math.random() * 60;
+    pos[i * 3] = rnd() * 60; pos[i * 3 + 1] = rnd() * H; pos[i * 3 + 2] = rnd() * 60;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -9746,6 +9763,7 @@ let netRaceInfo = null;  // the race as the server announced it; rivals' kits ar
 let netHold = null;      // { since, frames, goAt, lifted }
 let netReadyAt = 0;      // when this machine finished loading the race, room clock
 const NET_COUNT = 3.6;   // the countdown, as in a solo race
+let netGo = 0;           // the room-clock moment the lights went green; race times count from it
 const NET_HOLD_OUT = 20; // seconds of waiting before the loading screen offers a way out
 // Watching rather than racing: arrived after the lights, so no chair of our own.
 let netSpectate = false;
@@ -18990,9 +19008,9 @@ function buildScene(mapKey) {
   placePickups();
   placeTraps(mapKey);
   // Same schedule, same hazards, same order, on every machine in the room.
-  Sound.surface(M.surface);
+  offSeed(() => Sound.surface(M.surface));
   scene.traverse(o => { if (o.userData.amb) { o.updateMatrixWorld(true); noteAmbSpot(o); } });
-  Sound.ambience(mapKey);
+  offSeed(() => Sound.ambience(mapKey));
   eventRnd = netSession() ? mulberry32(worldSeed(mapKey) ^ 0x9e3779b9) : Math.random;
   withSeed(eventRnd, () => startEvents(mapKey));
 }
@@ -21433,7 +21451,9 @@ function updateRacer(r, dt, controlsOn) {
         if (netRace && r.isPlayer) {
           // Place is not ours to decide. We only know when packets happened to
           // arrive; the server sees everyone.
+          finishFxT = FINISH_FX;         // first: the results wait for this to play out
           Net.sendFinish(r.totalTime, r.bestLap || 0);
+          recordNetFinish({ id: Net.myId, name: r.name, total: r.totalTime, best: r.bestLap || 0 });
         } else if (netRace && r.isBot) {
           // An AI rival the host drives. Its time goes out in the host's frame and
           // every machine places it from that, the host included.
@@ -22505,6 +22525,9 @@ function racerCollisions() {
     // Two relayed chairs are both somebody else's business: neither position is
     // ours to change, and whichever of them is real will sort it out at home.
     if (a.isRemote && b.isRemote) continue;
+    // Online the race goes on after you finish. A chair parked just past the
+    // line must not be in the way of people with laps to go.
+    if (netRace && (a.finished || b.finished)) continue;
     // Out of Office: nobody is in to bump into.
     if ((abilityOf(a) || {}).ghost || (abilityOf(b) || {}).ghost) continue;
     if (crossing && Math.abs(airY(a) - airY(b)) > 1.8) continue;   // one of them is jumping the other
@@ -23387,11 +23410,24 @@ function pauseView(rdt) {
   if (pauseShift > 0.5) camera.setViewOffset(innerWidth, innerHeight, pauseShift, 0, innerWidth, innerHeight);
   else if (camera.view && camera.view.enabled) camera.clearViewOffset();
 }
+// Whose chair the camera is on. Once you have finished an online race and your
+// moment at the line is over, it is whoever is still out there, best placed first,
+// until they are home as well. The HUD stays yours.
+let camOn = null;
+function camRacer() {
+  const me = racers[playerIdx];
+  if (!netRace || !me || !me.finished || finishFxT > 0 || raceOver) return camOn = me;
+  if (camOn && camOn !== me && !camOn.finished && racers.includes(camOn)) return camOn;
+  let best = null;
+  for (const r of racers) if (r.isRemote && !r.isBot && !r.finished && (!best || r.progress > best.progress)) best = r;
+  if (best !== camOn) camInit = false;
+  return camOn = best || me;
+}
 function updateCamera(dt) {
-  const p = racers[playerIdx];
+  const p = camRacer();
   // Once you cross the line the camera is outside the chair whatever view was
   // chosen, and it stays out until the results are up.
-  const seat = povMode && finishFxT <= 0 && !raceOver;
+  const seat = povMode && finishFxT <= 0 && !raceOver && !(netRace && racers[playerIdx].finished);
   if (seat !== camSeat) { camSeat = seat; camInit = false; }
   // The rider's torso and head sit exactly where the seat camera is, so they go.
   // The chair, the legs and the shadow all stay, which keeps you anchored. From
@@ -23966,7 +24002,37 @@ function crowdTick(dt, active) {
 
 function animate() {
   requestAnimationFrame(animate);
-  const raw = clock.getDelta(), rdt = Math.min(raw, 0.1);   // real time, unscaled
+  gameFrame(false);
+}
+
+// A tab in the background gets no animation frames, which froze its chair on
+// everybody else's screen and, if it was the host's, every AI rival with it. A
+// worker's timer keeps ticking there, so during an online race the game goes on
+// by that clock, without drawing anything.
+let backTimer = null;
+function backgroundTick() {
+  if (document.hidden && netRace && running) gameFrame(true);
+}
+function backgroundClock() {
+  clearInput();                 // a key held while leaving never sends its release
+  if (!document.hidden || !netRace || backTimer) return;
+  try {
+    const u = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' }));
+    backTimer = new Worker(u);
+    URL.revokeObjectURL(u);
+    backTimer.onmessage = () => {
+      if (document.hidden && netRace) backgroundTick();
+      else { backTimer.terminate(); backTimer = null; }
+    };
+  } catch (e) { backTimer = null; }
+}
+document.addEventListener('visibilitychange', backgroundClock);
+addEventListener('blur', () => clearInput());
+
+// Online the clock is everybody's, so a machine that stutters has to catch up
+// rather than fall behind: hence the longer step it is allowed to take there.
+function gameFrame(unseen) {
+  const raw = clock.getDelta(), rdt = Math.min(raw, unseen ? 1 : netRace ? 0.5 : 0.1);   // real time, unscaled
   Pace.tick(raw);
   Pad.poll(rdt);
   // The finish sequence runs on real time so it always lasts the same wall-clock
@@ -23974,13 +24040,15 @@ function animate() {
   // the line, easing back to normal speed rather than snapping out of it.
   let tScale = 1;
   if (finishFxT > 0) {
-    finishFxT = Math.max(0, finishFxT - rdt);
+    finishFxT = Math.max(0, finishFxT - Math.min(raw, 0.5));
     const prog = 1 - finishFxT / FINISH_FX;       // 0 at the line -> 1 at the end
     // Slow motion is deliberately shorter than the sequence. The drama belongs at
     // the line; dragging the whole four seconds at a third speed would make every
     // single race end in treacle. Speed is back to normal well before the camera
     // has finished coming round.
-    tScale = prog < FINISH_SLOW ? 0.30 + 0.70 * Math.pow(prog / FINISH_SLOW, 2.2) : 1;
+    // Not online: other people are still racing, and if we are the host the AI
+    // rivals are ours to drive and would slow down for everyone.
+    if (!netRace) tScale = prog < FINISH_SLOW ? 0.30 + 0.70 * Math.pow(prog / FINISH_SLOW, 2.2) : 1;
   }
   const dt = rdt * tScale;
   elapsed += dt; frame++;
@@ -24008,7 +24076,7 @@ function animate() {
   }
   if (!scene) return;
 
-  if (running && !paused) {
+  if (running && (!paused || netSession())) {
    if (resumeT > 0) {
     // GO is GO here as well: the race moves again on the frame it lands.
     resumeT = Math.max(0, resumeT - dt);
@@ -24020,7 +24088,8 @@ function animate() {
       controlsOn = false;
       updateNetHold();
     } else if (countdownT > 0) {
-      countdownT -= dt;
+      // Online, GO is a moment on the room's clock, not a count of our own frames.
+      if (netRace) countdownT = netGo + 0.6 - roomClock(); else countdownT -= dt;
       controlsOn = countdownT <= 0.6;
       StartCount.show(countdownT - 0.6);
       if (countSound(countdownT - 0.6)) offTheLine();
@@ -24036,8 +24105,12 @@ function animate() {
     // A slow machine gets bigger gaps between pictures, never a slower race: the
     // chairs still move in small steps, just more of them per picture.
     const steps = Math.max(1, Math.ceil(dt / 0.04)), sdt = dt / steps;
+    // Online, race time is read off the clock the whole room shares, so a slow
+    // phone or a hidden tab cannot stretch or shrink anybody's time.
+    const behind = netRace && controlsOn && !netHold ? Math.max(0, roomClock() - netGo - raceT) : 0;
     for (let k = 0; k < steps; k++) {
-      if (controlsOn && !racers[playerIdx].finished) raceT += sdt;
+      if (netRace) raceT += behind / steps;
+      else if (controlsOn && !racers[playerIdx].finished) raceT += sdt;
       for (const r of racers) if (!r.isRemote) updateRacer(r, sdt, controlsOn);
     }
     for (const r of racers) if (r.isRemote) updateRemote(r, dt);
@@ -24075,26 +24148,30 @@ function animate() {
     updateLiveOrder(order, dt);
     Webcam.update(order, dt);
     reactionsTick(order);
-    if (racers[playerIdx].finished && !raceOver) {
+    // Against people the results wait until everybody is over the line (see
+    // checkNetRaceOver). Opening them here froze the race on your own finish: the
+    // order was a guess, and a host took the AI rivals down with them.
+    if (!netRace && racers[playerIdx].finished && !raceOver) {
       raceOver = true;
       order.forEach((r, i) => { if (!r.finished) r.place = i + 1; });
       // Wait for the finish sequence to play out rather than dropping the panel
       // over the top of it. FINISH_FX is real seconds, plus a beat to land on.
       setTimeout(() => showResults(order), FINISH_FX * 1000 + 350);
     }
-    updateCamera(dt);
+    if (!unseen) updateCamera(dt);
    }
   } else if (!running) Curtain.tick(dt);
+  if (unseen) return;
   if (running) pauseView(rdt);
   if (mode !== 'race') SpeedLines.update(1, 0, camLook);   // never leave streaks over a menu
-  liftOn(racers[playerIdx].pos);
+  liftOn(camRacer().pos);
   if (ROOMS && ROOMS.building.mood) ROOMS.building.mood(dt);
   updateSunShadow();
   cullBatches();
   if (skyDome) skyDome.position.copy(camera.position);   // sky travels with you
   RayLook.before(scene, camera);
   Post.render(scene, camera);
-  if (running && !paused) StartCount.tick(rdt);
+  if (running && (!paused || netSession())) StartCount.tick(rdt);
   Webcam.draw(rdt);
   liftOff();
   AbilNotes.draw();
@@ -24289,6 +24366,7 @@ function clearInput() { input.up = input.down = input.left = input.right = input
 function pauseWhere() {
   const map = (MAPS[selMap] || {}).name || '', me = racers[playerIdx];
   if (freeDrive || !me) return map;
+  if (netRace) return map + ' \u00b7 The race carries on without you';
   return map + ' \u00b7 Lap ' + Math.min(me.lap + 1, LAPS) + ' of ' + LAPS + ' \u00b7 ' + ORD_TXT(Math.max(1, hudLastRank));
 }
 function pauseGame() {
@@ -24308,16 +24386,18 @@ function resumeGame() {
   paused = false;
   clearInput();
   Sound.duck(false);
+  document.getElementById('pause').classList.add('hidden');
+  if (netSession()) return;       // nothing stopped, so there is nothing to count back in
   lastCountShown = -1;
   // Paused before the start: count the start again, not a second countdown on top of it.
-  if (countdownT > 0.6 && !netSession()) countdownT = 3.6;
+  if (countdownT > 0.6) countdownT = 3.6;
   else resumeT = 3;
-  document.getElementById('pause').classList.add('hidden');
 }
 document.getElementById('pauseBtn').onclick = () => { Sound.click(); pauseGame(); };
 document.getElementById('resumeBtn').onclick = () => { Sound.click(); resumeGame(); };
 document.getElementById('restartBtn').onclick = () => {
   Sound.click(); bankRun(); paused = false;
+  if (netRace) Net.quitRace();
   document.getElementById('pause').classList.add('hidden');
   if (freeDrive || netRace || netSpectate) {
     // Bowing out is a personal decision. It used to tell the whole room the race
@@ -25095,10 +25175,19 @@ function mulberry32(seed) {
 // of those is a chance to miss one and have the worlds silently diverge again.
 // Only safe because everything it wraps is synchronous — nothing inside can hand
 // control back to the browser while the global is swapped.
+var trueRandom = null;            // the browser's own, while a seeded one stands in (var: withSeed runs before this line does)
 function withSeed(rng, fn) {
-  const real = Math.random;
-  Math.random = rng;
-  try { return fn(); } finally { Math.random = real; }
+  const real = Math.random, outer = trueRandom;
+  Math.random = rng; trueRandom = outer || real;
+  try { return fn(); } finally { Math.random = real; trueRandom = outer; }
+}
+// The way out, for work inside a seeded build that not every machine does. The
+// sound library rolls dice of its own, and only where sound has been switched on.
+function offSeed(fn) {
+  if (!trueRandom) return fn();
+  const seeded = Math.random;
+  Math.random = trueRandom;
+  try { return fn(); } finally { Math.random = seeded; }
 }
 
 // The world seed. Room code plus track, so switching tracks reshuffles the
@@ -25193,7 +25282,28 @@ function nameTagSprite(text) {
 // How far behind live a remote chair is drawn. Snapshots arrive ~15 times a
 // second, so a tenth of a second means there is almost always a pair to
 // interpolate between and the chair glides instead of stepping.
-const REMOTE_DELAY = 0.10;
+// Phones on mobile data deliver them in clumps, though, so every frame carries the
+// sender's own clock: a chair is drawn at the pace it was driven, not the pace the
+// network handed it over, and one with a rough connection is drawn a little later.
+const REMOTE_DELAY = 0.10, REMOTE_DELAY_MAX = 0.35;
+const netPace = new Map();        // who -> { off, late, gap, sent, delay }
+// Local time at which something a sender did at `sent` (their clock) is drawn from.
+function paceStamp(id, sent) {
+  const now = performance.now() / 1000;
+  let q = netPace.get(id);
+  if (!q) netPace.set(id, q = { off: 0, late: 0, gap: 0, sent: 0, delay: REMOTE_DELAY });
+  if (!(sent > 0)) return now;
+  const d = now - sent, step = sent - q.sent;
+  if (!q.sent || step < 0 || step > 2 || Math.abs(d - q.off) > 1.5) { q.off = d; q.late = q.gap = 0; }
+  else {
+    q.off = Math.min(d, q.off + step * 0.002);       // the fastest frame seen lately sets the pace
+    q.late = Math.max(d - q.off, q.late - step * 0.03);
+    q.gap = Math.max(step, q.gap - step * 0.03);
+  }
+  q.sent = sent;
+  q.delay = Math.min(REMOTE_DELAY_MAX, Math.max(REMOTE_DELAY, q.gap + q.late + 0.02));
+  return sent + q.off;
+}
 
 function makeRemoteRacer(peer, slot) {
   const chairKey = CHAIRS[peer.chairKey] ? peer.chairKey : 'ergo';
@@ -25218,7 +25328,11 @@ function addRemote(peer, slot) {
   if (!scene || !racers || racers.some(r => r.netId === peer.id)) return;
   // Free drive has no grid, so arrivals just take the next slot along. In a race
   // the caller passes the position the server decided on.
-  racers.push(makeRemoteRacer(peer, slot === undefined ? racers.length : slot));
+  const r = makeRemoteRacer(peer, slot === undefined ? racers.length : slot);
+  racers.push(r);
+  // Their finish can get here before their chair does, after a dropped connection.
+  const f = netFinish.find(x => x.id === peer.id);
+  if (f) { r.finished = true; r.place = f.place; r.totalTime = f.total; }
   buildLiveOrder();
 }
 
@@ -25227,14 +25341,16 @@ function addRemote(peer, slot) {
 function rekitRemote(peer) {
   const cur = racers && racers.find(r => r.netId === peer.id);
   if (!cur) return;
-  const buf = cur.buf, tag = cur.tag;
+  const buf = cur.buf, tag = cur.tag, slot = cur.gridSlot;
+  const keep = { lap: cur.lap, progress: cur.progress, readyAt: cur.readyAt, trapSeq: cur.trapSeq, finished: cur.finished, place: cur.place, totalTime: cur.totalTime };
   // Detach and disown the tag first. dropRemote disposes whatever tag it finds,
   // and this one is being carried over to the new chair.
   if (tag) { cur.mesh.remove(tag); cur.tag = null; }
   dropRemote(peer.id);
-  addRemote(peer);
+  addRemote(peer, slot);
   const next = racers.find(r => r.netId === peer.id);
   if (!next) return;
+  Object.assign(next, keep);
   if (buf && buf.length) next.buf = buf;
   if (tag) { if (next.tag) next.mesh.remove(next.tag); next.tag = tag; next.mesh.add(tag); }
 }
@@ -25270,7 +25386,10 @@ function updateRemote(r, dt) {
   // wall clock when they arrive. Free drive has no slow motion so the two never
   // disagree; when the finish sequence returns in stage 2, the delay target is
   // what has to slow down, not this subtraction.
-  const target = performance.now() / 1000 - REMOTE_DELAY;
+  // Eased, so a connection getting better or worse never makes the chair jump.
+  const pace = netPace.get(r.isBot ? Net.botDriver() : r.netId), lag = pace ? pace.delay : REMOTE_DELAY;
+  r.netLag = r.netLag === undefined ? lag : r.netLag + Math.max(-0.1 * dt, Math.min(0.1 * dt, lag - r.netLag));
+  const target = performance.now() / 1000 - r.netLag;
   // Keep the pair that brackets the render time; throw away anything older.
   while (buf.length > 2 && buf[1].t <= target) buf.shift();
 
@@ -25404,7 +25523,7 @@ const NetBots = {
   // The host's frame tail: every local rival, in order.
   tail() {
     const bots = racers ? racers.filter(r => r.isBot && !r.isRemote) : [];
-    if (!bots.length) return '';
+    if (!bots.length) return '|0';
     bots.sort((a, b) => a.netId.localeCompare(b.netId));
     let s = '|' + bots.length;
     for (const b of bots) {
@@ -25419,21 +25538,20 @@ const NetBots = {
     return s;
   },
   // Reading that tail on everyone else's machine.
-  read(f, at) {
+  read(f, at, t) {
     const n = +f[at] | 0;
     if (n <= 0 || n > NET_SEATS) return;
-    const t = performance.now() / 1000;
     for (let i = 0; i < n; i++) {
       const o = at + 1 + i * NET_BOT_FIELDS;
       if (f.length < o + NET_BOT_FIELDS) return;
       const r = NetBots.ensureRemote(i);
       if (!r) continue;
       if (!r.isRemote) {
-        // Ours to drive, and we are the host: this is a stale frame from whoever
-        // was host before us, so it is ignored.
-        if (Net.isHost()) continue;
-        // We were driving it but are not the host any more (our connection
-        // dropped and came back as a guest). The host's copy is the real one.
+        // Ours to drive: this is a stale frame from whoever drove it before us,
+        // so it is ignored.
+        if (Net.drivesBots()) continue;
+        // We were driving it but are not any more (our connection dropped and
+        // came back as a guest). The driver's copy is the real one.
         r.ai = null; r.isRemote = true; r.buf = []; r.trapSeq = undefined;
       }
       const fl = +f[o + 5] | 0;
@@ -25447,8 +25565,8 @@ const NetBots = {
       if ((fl & 8) && total > 0 && !r.finished) recordNetFinish({ id: r.netId, total, bot: true });
     }
   },
-  // The host left mid-race and the room picked us. Their rivals would freeze
-  // where they stood, so we take them over from wherever they had got to.
+  // Whoever drove the rivals left mid-race and we are next in line. They would
+  // freeze where they stood, so we take them over from wherever they had got to.
   adopt() {
     if (!netRace || !racers) return;
     let changed = false;
@@ -25480,6 +25598,22 @@ const NetBots = {
   }
 };
 
+// A phone that dims and locks while its owner waits for the others drops out of the
+// room. Browsers without this just carry on as before.
+const KeepAwake = (() => {
+  let want = false, lock = null;
+  async function ask() {
+    if (!want || lock || document.hidden || !navigator.wakeLock) return;
+    try {
+      lock = await navigator.wakeLock.request('screen');
+      lock.addEventListener('release', () => { lock = null; });
+      if (!want) lock.release();
+    } catch (e) { lock = null; }
+  }
+  document.addEventListener('visibilitychange', ask);
+  return { on() { want = true; ask(); }, off() { want = false; if (lock) lock.release().catch(() => {}); } };
+})();
+
 // ---------- the socket ----------
 const Net = (() => {
   let ws = null, code = '', myId = '', hostId = '', open = false;
@@ -25493,7 +25627,99 @@ const Net = (() => {
   // Nothing legitimate opens sockets this fast.
   let connectTimes = [];
   let wantOpen = false;           // did we ask to be connected, or did we leave
+  let gaveUp = false;             // retried enough times; the lobby offers a tap to try again
+  let everIn = false;             // has this room ever let us in
   const SEND_DT = 1 / 15;
+
+  // The room knows who is connected and hears finishes, but nothing else about a
+  // race. The rest the players tell each other, in small frames the room passes on
+  // like any other: s|q (gone back to the lobby), s|f|total|best (I have finished,
+  // for somebody who was not here to see it), s|r|id (I am the one who was id when
+  // the race was called; a dropped connection comes back as somebody new) and
+  // s|a|0 or 1 (the host's AI switch)
+  // and s|o|ids (the final order, from whoever drives the rivals).
+  const outOfRace = new Set();    // here, but no longer in the running race
+  const finished = new Map();     // over the line in the running race: id -> its finish
+  const nowKnownAs = new Map();   // id on the server's grid -> their id today
+  const lostAt = new Map();       // who dropped out of the race without a word, and when
+  const heardAt = new Map();      // when each person last sent a frame
+  let raceSeenAt = 0;             // when we learnt of the running race
+  let gridId = '';                // our own id on that grid
+  let myEnd = null;               // how our part in it ended: { at, total, best, sent }
+
+  // The grid as the people on it are called now.
+  const gridOf = race => (race && Array.isArray(race.grid) ? race.grid : []).map(id => nowKnownAs.get(id) || id);
+  function newRace(race) {
+    liveRace = race;
+    raceSeenAt = performance.now();
+    outOfRace.clear(); finished.clear(); nowKnownAs.clear(); lostAt.clear();
+    gridId = ''; myEnd = null;
+  }
+  // A connection that drops is usually back within seconds. The results hold on
+  // that long for somebody who vanished; anyone leaving on purpose says so.
+  const BACK_SOON = 15000;
+  const backSoon = id => lostAt.has(id) && performance.now() - lostAt.get(id) < BACK_SOON;
+  // Is this person still driving in the running race?
+  function racing(id) {
+    if (finished.has(id) || outOfRace.has(id)) return false;
+    if (id === myId) return netRace;
+    if (!peers.has(id)) return false;
+    // Still connected but long silent: a phone put away. Not worth waiting on.
+    return performance.now() - Math.max(raceSeenAt, heardAt.get(id) || 0) < 45000;
+  }
+  // The AI rivals are driven on one machine: the host's while the host is in the
+  // race, otherwise the first person on the grid who still is.
+  function botDriver() {
+    const inIt = id => (id === myId ? netRace : peers.has(id)) && !outOfRace.has(id);
+    if (netGrid.includes(hostId) && inIt(hostId)) return hostId;
+    return netGrid.find(inIt) || '';
+  }
+  const drivesBots = () => !!myId && botDriver() === myId;
+  // Run something that may change who drives the rivals, and take over if it is us.
+  function handOver(fn) {
+    const was = drivesBots();
+    fn();
+    if (!was && netRace && drivesBots()) NetBots.adopt();
+  }
+  // What somebody who has just arrived cannot know from the server.
+  function catchUp() {
+    if (!liveRace) return;
+    if (gridId && gridId !== myId) send('s|r|' + gridId);
+    if (myEnd && myEnd.at === liveRace.at) send(myEnd.total ? 's|f|' + myEnd.total + '|' + myEnd.best : 's|q');
+  }
+  function told(id, k, f) {
+    if (k === 'e') { if (menuRoomKind === 'break') Lounge.emote(id, +f[3] | 0); return; }
+    if (k === 'a') { if (id === hostId && !isHost()) { hostAi = f[3] === '1'; emit('map'); } return; }
+    // Comes in just behind the server's word that the race is over.
+    if (k === 'o') { if (id === botDriver()) netOrder = String(f[3]).split(','); return; }
+    if (!liveRace) return;
+    if (k === 'q') {
+      handOver(() => outOfRace.add(id));
+      if ((netRace || netSpectate) && !netFinish.some(x => x.id === id)) dropRemote(id);
+    } else if (k === 'f') {
+      const fin = { id, total: +f[3] || 0, best: +f[4] || 0 };
+      finished.set(id, fin);
+      if (netRace || netSpectate) recordNetFinish(fin);
+    } else if (k === 'r') {
+      const i = liveRace.grid ? liveRace.grid.indexOf(f[3]) : -1;
+      if (i < 0) return;
+      handOver(() => {
+        const old = nowKnownAs.get(f[3]) || f[3];
+        nowKnownAs.set(f[3], id); lostAt.delete(old);
+        if (finished.has(old)) finished.set(id, Object.assign({}, finished.get(old), { id }));
+        if (!netRace && !netSpectate) return;
+        if (netGrid.length) netGrid[i] = id;
+        const fin = netFinish.find(x => x.id === old);
+        if (fin) fin.id = id;
+        const r = racers && racers.find(x => x.netId === old);
+        if (r) { r.netId = id; r.buf = []; r.trapSeq = undefined; }
+        else if (!startPending && peers.has(id)) addRemote(peers.get(id), i);
+      });
+    } else return;
+    if (netRace || netSpectate) checkNetRaceOver();
+    if (netSpectate && !raceOver && !watchable()) { endSpectate(); showLobby(); }
+    emit('roster');
+  }
 
   const listeners = { roster: [], map: [], status: [] };
   const emit = (k, v) => listeners[k].forEach(f => f(v));
@@ -25505,12 +25731,11 @@ const Net = (() => {
   }
 
   // A race only counts as watchable while somebody who started it is still in
-  // the room. Otherwise watching it means an empty track and a HUD reporting on
+  // it. Otherwise watching it means an empty track and a HUD reporting on
   // nobody, which is what the button used to do.
   function watchable() {
     if (!liveRace || !Array.isArray(liveRace.grid)) return null;
-    const here = id => id === myId || peers.has(id);
-    return liveRace.grid.some(here) ? liveRace : null;
+    return gridOf(liveRace).some(racing) ? liveRace : null;
   }
 
   function decodeKit(p) {
@@ -25524,14 +25749,16 @@ const Net = (() => {
     // first and never go near JSON.
     if (msg.charCodeAt(0) === 83 /* S */ && msg.charCodeAt(1) === 124 /* | */) {
       const f = msg.split('|');
-      if (f[2] === 'e') { if (menuRoomKind === 'break') Lounge.emote(f[1], +f[3] | 0); return; }
-      // The host's frame carries the AI rivals on its end.
-      if (f.length > 13 && racers && (netRace || netSpectate)) NetBots.read(f, 13);
+      heardAt.set(f[1], performance.now());
+      if (/^[a-z]$/.test(f[2])) { told(f[1], f[2], f); return; }
+      // Last of all, after the rivals, comes the moment it was sent.
+      const t = paceStamp(f[1], +f[14 + (+f[13] | 0) * NET_BOT_FIELDS]);
+      // The driver's frame carries the AI rivals on its end.
+      if (f.length > 13 && racers && (netRace || netSpectate)) NetBots.read(f, 13, t);
       const r = racers && racers.find(x => x.netId === f[1]);
       if (!r || !r.buf) return;
       r.buf.push({
-        t: performance.now() / 1000,
-        x: +f[2], y: +f[3], z: +f[4], ry: +f[5], sp: +f[6], f: +f[7] | 0
+        t, x: +f[2], y: +f[3], z: +f[4], ry: +f[5], sp: +f[6], f: +f[7] | 0
       });
       // Standings read these directly rather than through the position buffer:
       // being a tenth of a second behind on a lap counter would show.
@@ -25547,7 +25774,9 @@ const Net = (() => {
     }
     let d; try { d = JSON.parse(msg); } catch { return; }
     if (d.t === 'welcome') {
-      myId = d.you.id; hostId = d.host; retries = 0;
+      const wasId = myId;
+      myId = d.you.id; hostId = d.host; retries = 0; everIn = true;
+      if (isTouch) KeepAwake.on();
       // A rough anchor immediately so nothing is left without a clock, then
       // proper samples refine it over the next second.
       // Every room has a clock of its own. Keeping the last room's put the host's
@@ -25567,34 +25796,61 @@ const Net = (() => {
       emit('map');
       emit('roster');
       emit('status');
-      if (freeDrive) peers.forEach(p => addRemote(p));
-      // Reconnecting mid-race: put everyone back on the grid slot they started
-      // from, or the chairs pile up at the back.
-      else if (netRace) peers.forEach(p => {
-        const i = netGrid.indexOf(p.id);
-        addRemote(p, i < 0 ? racers.length : i);
-      });
-      // Arriving while a race is on: straight into watching it.
-      liveRace = d.race || null;
-      if (d.race && !netRace && !netSpectate) startSpectate(d.race);
+      const sameRace = !!(d.race && liveRace && liveRace.at === d.race.at);
+      if (sameRace) liveRace = d.race;
+      else if (d.race) newRace(d.race);
+      else if (!netRace) liveRace = null;
+      if (freeDrive) {
+        for (const r of racers.slice()) if (r.isRemote && !peers.has(r.netId)) dropRemote(r.netId);
+        peers.forEach(p => addRemote(p));
+      } else if (netRace && gridId && wasId) {
+        // Back in a race we were already in, under a new id. Our chair never left
+        // our own screen; tell everybody else it is the same one.
+        const i = netRaceInfo ? netRaceInfo.grid.indexOf(gridId) : -1;
+        nowKnownAs.set(gridId, myId);
+        if (i >= 0) netGrid[i] = myId;
+        const mine = netFinish.find(x => x.id === wasId);
+        if (mine) mine.id = myId;
+        for (const r of racers.slice()) if (r.isRemote && !r.isBot && !r.finished && !peers.has(r.netId)) dropRemote(r.netId);
+        // Anyone who was here all along keeps the grid slot they started from.
+        peers.forEach(p => { const k = netGrid.indexOf(p.id); if (k >= 0 && !outOfRace.has(p.id)) addRemote(p, k); });
+      } else if (d.race && !netRace && !netSpectate && wasId && d.race.grid.includes(wasId) && d.age - d.race.at < 15000) {
+        // The race was called in the moment we were gone. We are on its grid.
+        gridId = wasId; nowKnownAs.set(wasId, myId);
+        startNetRace(d.race);
+      }
+      catchUp();
+      if (netRace && myEnd && myEnd.total && !myEnd.sent) sendFinish(myEnd.total, myEnd.best);
+      // Arriving while a race is on: straight into watching it. A moment first, for
+      // the people here to say whether they are still in it.
+      if (d.race && !netRace && !netSpectate && !startPending) setTimeout(() => {
+        if (watchable() && liveRace.at === d.race.at && !netRace && !netSpectate && !freeDrive && mode === 'title') startSpectate(liveRace);
+      }, 700);
     } else if (d.t === 'join') {
       peers.set(d.p.id, decodeKit(d.p));
       // The welcome only says which track, so a newcomer hears the AI switch
       // from the host.
       if (isHost()) sendMap();
+      catchUp();
       if (freeDrive) addRemote(peers.get(d.p.id));
       emit('roster');
     } else if (d.t === 'leave') {
-      peers.delete(d.id);
       const wasHost = isHost();
-      hostId = d.host || hostId;
-      // The host drove the AI rivals. If that is now us, we carry on driving them.
-      if (!wasHost && isHost()) { NetBots.adopt(); sendMap(); }
+      // If they drove the AI rivals and we are next, we carry on driving them.
+      if (netRace && netGrid.includes(d.id) && !outOfRace.has(d.id) && !finished.has(d.id)) {
+        lostAt.set(d.id, performance.now());
+        setTimeout(() => { if (netRace) checkNetRaceOver(); }, BACK_SOON + 100);
+      }
+      handOver(() => { peers.delete(d.id); hostId = d.host || hostId; });
+      netPace.delete(d.id); heardAt.delete(d.id);
+      if (!wasHost && isHost()) sendMap();
       // Their chair goes with them. Left in, it sits frozen on the track for the
       // rest of the race and still counts towards everyone finishing.
-      if (freeDrive || netRace) dropRemote(d.id);
+      // Unless they had finished: they keep their place in the results.
+      if (freeDrive || ((netRace || netSpectate) && !netFinish.some(x => x.id === d.id))) dropRemote(d.id);
       // One fewer person to wait for, which may be the last one.
-      if (netRace) checkNetRaceOver();
+      if (netRace || netSpectate) checkNetRaceOver();
+      if (netSpectate && !raceOver && !watchable()) { endSpectate(); showLobby(); }
       emit('roster');
     } else if (d.t === 'kit') {
       const p = peers.get(d.id);
@@ -25614,7 +25870,6 @@ const Net = (() => {
       emit('roster');
     } else if (d.t === 'map') {
       const mapKey = MAP_KEYS[d.map];
-      if (typeof d.ai === 'number' && !isHost()) hostAi = !!d.ai;
       if (mapKey && !isHost()) { selMap = mapKey; emit('map'); }
     } else if (d.t === 'sync') {
       applyClockSample(d.c, d.age);
@@ -25624,16 +25879,20 @@ const Net = (() => {
       syncClock();
       // Everyone on the grid races. Anyone who arrived after it was decided
       // watches instead of being dropped in with no starting position.
-      liveRace = d.race;
+      newRace(d.race);
       const onGrid = Array.isArray(d.race.grid) && d.race.grid.indexOf(myId) >= 0;
-      if (onGrid) startNetRace(d.race); else startSpectate(d.race);
+      if (onGrid) { gridId = myId; startNetRace(d.race); } else startSpectate(d.race);
     } else if (d.t === 'fin') {
+      finished.set(d.f.id, d.f);
+      if (d.f.id === myId && myEnd) myEnd.sent = true;
       recordNetFinish(d.f);
+      emit('roster');
     } else if (d.t === 'endrace') {
       liveRace = null;
       if (netRace) { endNetRace(); showLobby(); }
       else if (netSpectate) { endSpectate(); showLobby(); }
     } else if (d.t === 'raceover') {
+      gridOf(liveRace).forEach(id => { if (!finished.has(id)) finished.set(id, null); });
       // Everyone has crossed the line. There is nothing left to watch, but the
       // people who were in it keep their results screen.
       liveRace = null;
@@ -25651,14 +25910,15 @@ const Net = (() => {
     connectTimes = connectTimes.filter(t => now - t < 10000);
     if (connectTimes.length >= 8) {
       // Give up loudly rather than taking the browser down with us.
-      wantOpen = false;
+      gaveUp = true;
       clearTimeout(retryHandle);
       closeSocket();
       emit('status');
       return false;
     }
     connectTimes.push(now);
-    liveRace = null;              // a different room knows nothing of the old one
+    gaveUp = false;
+    if (code !== roomCode.toUpperCase()) { liveRace = null; everIn = false; }   // a different room knows nothing of the old one
     code = roomCode.toUpperCase();
     wantOpen = true;
     location.hash = 'r=' + code;
@@ -25679,11 +25939,12 @@ const Net = (() => {
     // stuck on "Connecting..." while a perfectly good connection sits unused.
     sock.onopen = () => {
       if (ws !== sock) return;
-      open = true; retries = 0;
+      open = true; quiet = 0;
       emit('status');
     };
     sock.onmessage = e => {
       if (ws !== sock) return;
+      quiet = 0;
       handle(typeof e.data === 'string' ? e.data : '');
     };
     sock.onclose = () => {
@@ -25709,15 +25970,49 @@ const Net = (() => {
   // used to sit there for ever with nothing to revive it.
   function scheduleRetry() {
     clearTimeout(retryHandle);
-    if (!wantOpen || retries >= 8) { emit('status'); return; }
+    // Mid-race it is worth trying for as long as the race lasts. A room that has
+    // never let us in is most likely full, so that one is given up on sooner.
+    if (!wantOpen || retries >= (netRace ? 60 : everIn ? 8 : 4)) { gaveUp = wantOpen; emit('status'); return; }
     retries++;
     retryHandle = setTimeout(() => {
       if (wantOpen && !ws) connect(code);
     }, Math.min(600 * retries, 5000));
   }
 
+  // A phone that changes network, or wakes up, often holds a socket that is dead
+  // without knowing it: nothing arrives, and nothing says so for minutes. So ask
+  // the room for the time every few seconds and start again if it stops answering.
+  const BEAT = 3000;
+  let quiet = 0, beatAt = performance.now();
+  function lost() { closeSocket(); emit('status'); scheduleRetry(); }
+  setInterval(() => {
+    const now = performance.now(), late = now - beatAt > BEAT * 2;
+    beatAt = now;
+    if (!ws || !open) return;
+    if (late) quiet = 0;            // we were the ones who stopped (building a track, asleep)
+    if (++quiet > 3) { quiet = 0; lost(); return; }
+    send(JSON.stringify({ t: 'sync', c: now }));
+  }, BEAT);
+  // Back from another app or out of a tunnel: find out now rather than in a while.
+  function wake() {
+    if (!wantOpen || document.hidden) return;
+    if (!ws) { retries = 0; connectTimes = []; connect(code); return; }
+    if (!open) return;
+    const sock = ws;
+    quiet = 1;
+    send(JSON.stringify({ t: 'sync', c: performance.now() }));
+    setTimeout(() => { if (ws === sock && quiet > 0 && !document.hidden) lost(); }, 3500);
+  }
+  document.addEventListener('visibilitychange', wake);
+  addEventListener('online', wake);
+  addEventListener('pageshow', e => { if (e.persisted) wake(); });
+
   function leave() {
-    wantOpen = false; retries = 0;
+    if (gridId && !myEnd) quitRace();
+    wantOpen = false; gaveUp = false; everIn = false; retries = 0;
+    KeepAwake.off();
+    outOfRace.clear(); finished.clear(); nowKnownAs.clear(); heardAt.clear(); netPace.clear();
+    gridId = ''; myEnd = null;
     connectTimes = [];
     clearTimeout(retryHandle);
     // Forgetting this was the whole problem: the old room's race came with you
@@ -25736,9 +26031,9 @@ const Net = (() => {
   const sendKit = () => send(JSON.stringify({
     t: 'kit', chair: Object.keys(CHAIRS).indexOf(selChair), char: CHARACTER_SLOTS.indexOf(selChar)
   }));
-  // The AI switch rides on the map message, so the guests' lobby can show the
-  // seats it will fill.
-  const sendMap = () => { if (isHost()) send(JSON.stringify({ t: 'map', map: MAP_KEYS.indexOf(selMap), ai: aiFill ? 1 : 0 })); };
+  // The AI switch goes along with the map, so the guests' lobby can show the seats
+  // it will fill. In a frame of its own: the room drops anything extra in this one.
+  const sendMap = () => { if (isHost()) { send(JSON.stringify({ t: 'map', map: MAP_KEYS.indexOf(selMap) })); send('s|a|' + (aiFill ? 1 : 0)); } };
   // A burst of samples rather than one: the fastest round trip of five is a far
   // better estimate than whichever single one happened to be taken.
   function syncClock(n) {
@@ -25752,7 +26047,21 @@ const Net = (() => {
   }
 
   const sendRace = () => { if (isHost()) send(JSON.stringify({ t: 'race', map: MAP_KEYS.indexOf(selMap) })); };
-  const sendFinish = (total, best) => send(JSON.stringify({ t: 'fin', total, best }));
+  // Kept until the room has it: crossing the line with no connection still counts.
+  const sendFinish = (total, best) => {
+    if (liveRace) myEnd = { at: liveRace.at, total, best, sent: false };
+    finished.set(myId, { id: myId, total, best });
+    send(JSON.stringify({ t: 'fin', total, best }));
+  };
+  const sendOrder = ids => send('s|o|' + ids.join(','));
+  // Back to the lobby while the others race on. Without a word they would keep
+  // waiting for a chair that is never coming.
+  function quitRace() {
+    if (!liveRace) return;
+    outOfRace.add(myId);
+    if (!myEnd) myEnd = { at: liveRace.at, total: 0 };
+    send('s|q');
+  }
   const sendEndRace = () => { if (isHost()) send(JSON.stringify({ t: 'endrace' })); };
 
   // Called once per frame while driving: paces our own position updates and
@@ -25788,16 +26097,17 @@ const Net = (() => {
          // others know when to start the countdown.
          '|' + (netRace && netReadyAt ? netReadyAt.toFixed(3) : 0) +
          // The host drives the AI rivals for everyone; their state rides along.
-         (netRace && isHost() ? NetBots.tail() : ''));
+         (netRace && drivesBots() ? NetBots.tail() : '|0') +
+         // Our own clock, so the others can draw this at the pace it happened.
+         '|' + (performance.now() / 1000).toFixed(3));
   }
 
   // A wave (0) or a spin (1) in the break room. It travels as a position frame, which
-  // the room passes on untouched, so it needs nothing from the server. Not during a
-  // race, when those frames belong to the chairs on the track.
-  const sendEmote = k => { if (!liveRace) send('s|e|' + k); };
+  // the room passes on untouched, so it needs nothing from the server.
+  const sendEmote = k => send('s|e|' + k);
 
   return {
-    connect, leave, tick, sendEmote, sendKit, sendMap, sendRace, sendFinish, sendEndRace, isHost,
+    connect, leave, tick, quitRace, sendOrder, gridOf, botDriver, drivesBots, sendEmote, sendKit, sendMap, sendRace, sendFinish, sendEndRace, isHost,
     get myId() { return myId; },
     get hostId() { return hostId; },
     // Is the room filling empty seats with AI rivals? The host's own switch, or
@@ -25809,11 +26119,16 @@ const Net = (() => {
     },
     on: (k, f) => listeners[k].push(f),
     get code() { return code; },
-    get stalled() { return wantOpen === false && !open && !!code; },
+    isOut: id => outOfRace.has(id), backSoon,
+    racing,
+    finishOf: id => finished.get(id) || null,
+    get stalled() { return gaveUp && !open && !!code; },
+    get everIn() { return everIn; },
     get liveRace() { return watchable(); },
+    get called() { return liveRace; },
     watch: () => { const r = watchable(); if (r) startSpectate(r); },
     get open() { return open; },
-    get connecting() { return wantOpen && !open; },
+    get connecting() { return wantOpen && !open && !gaveUp; },
     get peers() { return [...peers.values()]; },
     get count() { return peers.size + (myId ? 1 : 0); }
   };
@@ -25930,7 +26245,8 @@ function renderLobby() {
   } else if (Net.connecting) {
     note = 'Connecting\u2026';
   } else if (Net.stalled) {
-    note = 'Could not settle on a connection. Tap here to try again, or reload the page.';
+    note = Net.everIn ? 'Lost the connection to the room. Tap here to try again.'
+      : 'Could not get into room ' + Net.code + '. It may be full: eight people is the most. Tap here to try again.';
     warn = true;
   } else if (!Net.open) {
     note = 'Lost the connection to the room. Tap here to try again.';
@@ -25962,6 +26278,14 @@ lobbyNote.addEventListener('click', () => {
   Sound.click();
   Net.retryNow();
 });
+// Whether a race is still on can change without anybody saying so (a phone put
+// away mid-race goes quiet), and the host's Race button hangs on it.
+let lobbyRaceSeen = null;
+setInterval(() => {
+  if (!Net.called || lobbyEl.classList.contains('hidden')) return;
+  const live = !!Net.liveRace;
+  if (live !== lobbyRaceSeen) { lobbyRaceSeen = live; renderLobby(); }
+}, 2000);
 // The manual retry has to clear the churn guard too, or one stall would leave
 // the room permanently unjoinable until a reload.
 
@@ -25975,6 +26299,13 @@ lobbyEl.addEventListener('click', e => { if (e.target === lobbyEl) Lounge.tap(e.
 document.getElementById('lobbyTags').addEventListener('click', e => { if (e.target.closest('.you')) Lounge.tapMe(); });
 document.getElementById('lobbyTv').onclick = () => document.getElementById('lsCur').click();
 
+// Who the results are waiting on, and how long they have left once it is short.
+function waitingFor() {
+  const out = stillOut(), left = Math.ceil((netResultAt - performance.now()) / 1000);
+  if (!out.length) return 'results coming up';
+  const p = out.length === 1 && Net.peers.find(q => q.id === out[0]);
+  return 'waiting for ' + (p ? p.name : out.length === 1 ? 'one more' : out.length + ' more') + (netResultAt && left <= 30 ? ' \u00b7 ' + Math.max(0, left) + 's' : '');
+}
 function updateNetChip() {
   if (!freeDrive && !netRace && !netSpectate) return;
   netChip.classList.toggle('off', !Net.open);
@@ -25984,7 +26315,7 @@ function updateNetChip() {
     !Net.open ? 'reconnecting\u2026'
     : netSpectate ? 'watching \u00b7 ' + racers.length + ' racing'
     : (netRace && mine && mine.finished)
-      ? 'finished \u00b7 waiting for ' + Math.max(1, Net.count - netFinish.filter(x => !x.bot).length) + ' more'
+      ? 'finished \u00b7 ' + waitingFor()
     : netRace ? racers.length + ' racing'
     : Net.count === 1 ? 'just you'
     : Net.count + ' driving';
@@ -26083,7 +26414,7 @@ function updateNetHold() {
   if (!netReadyAt) return;
   if (!h.goAt) {
     // Everyone on the grid who is still in the room, whether or not their chair is on our track yet.
-    const others = Net.peers.filter(q => netGrid.indexOf(q.id) >= 0);
+    const others = Net.peers.filter(q => netGrid.indexOf(q.id) >= 0 && !Net.isOut(q.id));
     // A time from before this race was called is left over from the last one.
     const called = netRaceInfo ? netRaceInfo.at / 1000 - 7 : 0, waiting = [];
     let last = netReadyAt;
@@ -26102,6 +26433,7 @@ function updateNetHold() {
     netHold = null;
     if (!h.lifted) Loader.after();
     countdownT = Math.max(0, h.goAt - now);
+    netGo = h.goAt - 0.6;            // controls come alive at 0.6, which is GO
     lastCountShown = -1;
   }
 }
@@ -26116,7 +26448,7 @@ function afterPaint(fn) {
 function startNetRace(race) {
   // Another track is about to be built (free drive, watching). Dropping the call
   // would leave us out of a race everybody else is waiting to start.
-  if (startPending) { setTimeout(() => { if (Net.liveRace === race) startNetRace(race); }, 120); return; }
+  if (startPending) { setTimeout(() => { if (Net.called === race) startNetRace(race); }, 120); return; }
   netReadyAt = 0;
   // Same rule as spectating: nothing that a teardown will clear gets set until
   // after the teardown has run. The race is carried through instead.
@@ -26139,8 +26471,12 @@ function buildNetRaceNow(race) {
   // Watching when the next race is called is a normal way to arrive here, so
   // spectating has to be shut down as well as free drive.
   endFreeDrive(); endSpectate();
-  netGrid = Array.isArray(race.grid) ? race.grid : [];
-  netFinish = [];
+  clearTimeout(netResultTimer); netResultTimer = 0; netResultAt = 0;
+  // Called away halfway through changing chairs: race in what is on screen, and
+  // let the others know.
+  if (netFlow) { netFlow = false; Net.sendKit(); }
+  netGrid = Net.gridOf(race);
+  netFinish = []; netOrder = null;
   netRaceInfo = race;
   netRace = true;
   lobbyEl.classList.add('hidden');
@@ -26173,7 +26509,7 @@ function buildNetRaceNow(race) {
   me.name = ensureName();
   racers.push(me);
   playerIdx = 0;
-  Net.peers.forEach(p => addRemote(p, slotOf(p.id)));
+  Net.peers.forEach(p => { if (netGrid.includes(p.id) && !Net.isOut(p.id)) addRemote(p, slotOf(p.id)); });
   // The host drives the AI rivals for everybody. Guests' copies appear with the
   // host's first frame, a moment into the countdown.
   if (Net.isHost() && aiFill) NetBots.spawn(race);
@@ -26191,7 +26527,7 @@ function buildNetRaceNow(race) {
   // Everyone counts down to the same instant on the room clock, so a slower
   // machine loses build time rather than start time.
   warmUpScene();
-  netReadyAt = 0;
+  netReadyAt = 0; netGo = 0;
   netHold = { since: roomClock(), frames: 0, goAt: 0 };
   // A tab in the background gets no frames, so the game loop is not there to tell
   // the others we have loaded. A timer still is.
@@ -26207,43 +26543,37 @@ function buildNetRaceNow(race) {
 function recordNetFinish(f) {
   if (!f || netFinish.some(x => x.id === f.id)) return;
   netFinish.push(f);
-  // With AI rivals in the field the server only knows the people's order, so
-  // places are settled by race time, which every machine has the same copy of
-  // (the room clock lines the starts up). Without rivals this is the server's
-  // order anyway: it places people as their times arrive.
-  if (netFinish.some(x => x.bot)) {
-    netFinish.sort((a, b) => (+a.total || 0) - (+b.total || 0));
-    netFinish.forEach((x, i) => {
-      x.place = i + 1;
-      const o = racers && racers.find(y => (y.isPlayer ? Net.myId : y.netId) === x.id);
-      if (o) o.place = i + 1;
-    });
-  }
+  // Places are settled by race time, which every machine has the same copy of (the
+  // room clock lines the starts up). The server's own order is the order the news
+  // arrived in, which is not the same thing in a close finish, and it does not know
+  // about the AI rivals.
+  netFinish.sort((a, b) => (+a.total || 0) - (+b.total || 0) || (a.id < b.id ? -1 : 1));
+  netFinish.forEach((x, i) => {
+    x.place = i + 1;
+    const o = racers && racers.find(y => (y.isPlayer ? Net.myId : y.netId) === x.id);
+    if (o) o.place = i + 1;
+  });
   const r = racers && racers.find(x => (x.isPlayer ? Net.myId : x.netId) === f.id);
   if (r) {
     r.finished = true;
-    r.place = f.place;
     r.totalTime = f.total;
     if (!finishOrder.includes(r)) finishOrder.push(r);
-    if (r.isPlayer) {
-      finishFxT = FINISH_FX; camKick = Math.max(camKick, 0.05); Sound.go();
-      crowdHypeT = 3.2; crowdHypeAmp = f.place === 1 ? 1 : 0.5;
-      Sound.cheer();
-      Haptics.finish(f.place === 1);
-    }
+    if (r.isPlayer) Haptics.finish(r.place === 1);
   }
   // The first person over the line starts a clock on everyone else. Without it,
   // one person wandering off mid-race leaves the rest staring at a HUD for ever.
   // A rival finishing first starts nothing: nobody is waiting on it.
   if ((netRace || netSpectate) && !netResultTimer && !f.bot) {
+    netResultAt = performance.now() + STRAGGLER_WAIT * 1000;
     netResultTimer = setTimeout(netRaceResults, STRAGGLER_WAIT * 1000);
   }
   checkNetRaceOver();
 }
 
 // Long enough for a genuine last lap, short enough that nobody is held hostage.
-const STRAGGLER_WAIT = 60;
-let netResultTimer = 0;
+// First-timers on a phone can be a good minute behind.
+const STRAGGLER_WAIT = 90;
+let netResultTimer = 0, netResultAt = 0;
 
 // The race is done when everyone still in the room has crossed the line. Called
 // on every finish and again whenever somebody leaves, since leaving lowers the
@@ -26251,10 +26581,9 @@ let netResultTimer = 0;
 // Only people who were on the grid can finish. Counting everyone in the room
 // instead would mean a spectator who arrived mid-race kept the rest waiting for
 // a finish that was never coming.
-function expectedFinishers() {
-  const here = id => id === Net.myId || Net.peers.some(p => p.id === id);
-  const n = netGrid.filter(here).length;
-  return Math.max(1, n);
+function stillOut() {
+  const here = id => id === Net.myId || Net.backSoon(id) || Net.peers.some(p => p.id === id);
+  return netGrid.filter(id => here(id) && !Net.isOut(id) && !netFinish.some(x => x.id === id));
 }
 
 function checkNetRaceOver() {
@@ -26263,21 +26592,45 @@ function checkNetRaceOver() {
     const mine = racers.find(x => x.isPlayer);
     if (!mine || !mine.finished) return;          // never end it before your own race
   }
-  if (netFinish.filter(x => !x.bot).length >= expectedFinishers()) netRaceResults();
+  if (netFinish.some(x => !x.bot) && !stillOut().length) netRaceResults();
 }
 function netRaceResults() {
   if ((!netRace && !netSpectate) || raceOver) return;
+  settleOrder();
+  // Last one home: let the moment at the line play out first, as in a solo race.
+  if (finishFxT > 0) { clearTimeout(netResultTimer); netResultTimer = setTimeout(netRaceResults, finishFxT * 1000); return; }
   raceOver = true;
-  clearTimeout(netResultTimer); netResultTimer = 0;
+  if (paused) resumeGame();
+  clearTimeout(netResultTimer); netResultTimer = 0; netResultAt = 0;
   specBar.classList.add('hidden');
-  const order = racers.slice().sort((a, b) => {
+  // Gone back to the lobby, or into the next race, in the meantime: nothing to show.
+  const race = netRaceInfo;
+  setTimeout(() => {
+    if (netRaceInfo !== race || !raceOver || !(netRace || netSpectate)) return;
+    const order = netStandings();
+    order.forEach((r, i) => { r.place = i + 1; });
+    showResults(order);
+  }, 900);
+}
+const netIdOf = r => r.isPlayer && !netSpectate ? Net.myId : r.netId;
+function netStandings() {
+  const said = r => { const i = netOrder ? netOrder.indexOf(netIdOf(r)) : -1; return i < 0 ? 99 : i; };
+  return racers.slice().sort((a, b) => {
+    if (netOrder && said(a) !== said(b)) return said(a) - said(b);
     if (a.finished && b.finished) return a.place - b.place;
     if (a.finished) return -1;
     if (b.finished) return 1;
     return (b.lap * 10000 + (b.progress || 0)) - (a.lap * 10000 + (a.progress || 0));
   });
-  order.forEach((r, i) => { if (!r.place) r.place = i + 1; });
-  setTimeout(() => showResults(order), 900);
+}
+// Rivals still on the track when the last person is home are placed by how far they
+// had got, and every screen sees them a moment apart. So one machine says who was
+// where, and everybody's results read the same.
+let netOrder = null;
+function settleOrder() {
+  if (netOrder || !netRace || !Net.drivesBots()) return;
+  netOrder = netStandings().map(netIdOf);
+  Net.sendOrder(netOrder);
 }
 
 // ---------- spectating ----------
@@ -26311,8 +26664,8 @@ function startSpectate(race) {
 function buildSpectateNow(race) {
   endFreeDrive(); endNetRace();
   // Only now, once nothing else can clear it.
-  netGrid = Array.isArray(race.grid) ? race.grid : [];
-  netFinish = [];
+  netGrid = Net.gridOf(race);
+  netFinish = []; netOrder = null;
   netRaceInfo = race;
   netSpectate = true;
   lobbyEl.classList.add('hidden');
@@ -26337,22 +26690,23 @@ function buildSpectateNow(race) {
 
   Net.peers.forEach(p => {
     const i = netGrid.indexOf(p.id);
-    if (i >= 0) addRemote(p, i);          // only people who are actually racing
+    if (i >= 0 && (Net.racing(p.id) || Net.finishOf(p.id))) addRemote(p, i);          // only people who are actually racing
   });
 
   // Belt and braces. If every racer vanished between pressing Watch and the
   // scene finishing building, there is nothing to look at, and staring at an
   // empty office reads as a broken game rather than an empty race.
-  if (!racers.length) {
-    netSpectate = false;
+  if (!racers.some(r => Net.racing(r.netId))) {
+    endSpectate();
     showLobby();
     lobbyNote.textContent = 'That race finished before you could join it.';
     lobbyNote.classList.add('warn');
     return;
   }
 
-  spectateIdx = 0;
-  playerIdx = 0;
+  // Somebody may have finished before we got here.
+  racers.slice().forEach(r => { const f = Net.finishOf(r.netId); if (f) recordNetFinish(Object.assign({}, f)); });
+  spectateIdx = playerIdx = Math.max(0, racers.findIndex(r => !r.finished));
   buildLiveOrder();
 
   document.getElementById('start').classList.add('hidden');
@@ -26398,7 +26752,7 @@ function updateSpectateBar() {
 
 function endSpectate() {
   netSpectate = false;
-  clearTimeout(netResultTimer); netResultTimer = 0;
+  clearTimeout(netResultTimer); netResultTimer = 0; netResultAt = 0;
   specBar.classList.add('hidden');
   for (const r of [...(racers || [])]) if (r.isRemote) dropRemote(r.netId);
   netGrid = []; netFinish = []; netRaceInfo = null;
@@ -26408,7 +26762,7 @@ function endNetRace() {
   netRace = false;
   netReadyAt = 0;
   if (netHold) { netHold = null; Loader.hide(); }
-  clearTimeout(netResultTimer); netResultTimer = 0;
+  clearTimeout(netResultTimer); netResultTimer = 0; netResultAt = 0;
   netGrid = []; netFinish = []; netRaceInfo = null;
   for (const r of [...(racers || [])]) if (r.isRemote) dropRemote(r.netId);
 }
@@ -26537,9 +26891,32 @@ document.getElementById('lobbyLeaveBtn').onclick = () => {
 };
 
 // Arriving on a shared link: straight into that room, no title screen detour.
+// A name nobody chose: none yet, or the one we made up.
+const noName = () => /^(Employee \d{5})?$/.test(cleanName(Leaderboard.getName()));
+let invitedTo = '';
+function askName(code) {
+  invitedTo = code;
+  showTitle();                  // clears the address, so put the room back in it
+  history.replaceState(null, '', '#r=' + code);
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('inviteCard').classList.remove('hidden');
+  if (!isTouch) document.getElementById('inviteName').focus();
+}
+document.getElementById('inviteCard').onsubmit = e => {
+  e.preventDefault();
+  Sound.unlock(); Sound.select();
+  const el = document.getElementById('inviteName'), n = cleanName(el.value);
+  el.blur();
+  if (n) Leaderboard.setName(n);
+  document.getElementById('inviteCard').classList.add('hidden');
+  joinedByCode = false;
+  Net.connect(invitedTo);
+  showLobby();
+};
 function joinFromHash() {
   const m = (location.hash || '').match(/^#r=([A-Za-z0-9]{4,6})$/);
   if (!m) return false;
+  if (RACE_URL.trim() && noName()) { askName(m[1].toUpperCase()); return true; }
   // A link always carries a code that existed when it was made, so an empty room
   // here means everyone has gone home, not that anything was mistyped.
   joinedByCode = false;
@@ -26565,6 +26942,7 @@ addEventListener('hashchange', () => {
   // room sat on "Connecting..." for ever.
   if (Net.code === code) return;
   joinedByCode = false;
+  document.getElementById('inviteCard').classList.add('hidden');
   endFreeDrive(); endNetRace(); endSpectate();
   Net.leave();
   Net.connect(code);
