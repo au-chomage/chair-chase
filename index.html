@@ -3722,9 +3722,12 @@ const ambientTime = { value: 0 };
 // every mote into a 60-unit box around the camera, so the field follows you round
 // the lap without ever being rebuilt or popping.
 function makeMotes(L) {
-  const N = MOBILE_GPU ? 160 : 320, H = L.outdoor ? 9 : 6.5, pos = new Float32Array(N * 3);
+  // Their own dice, never Math.random: a phone draws fewer of them, and online that
+  // is the stream the whole room builds its track from. Taking a different number
+  // of rolls put the traps on opposite sides of the road on a phone and a computer.
+  const N = MOBILE_GPU ? 160 : 320, H = L.outdoor ? 9 : 6.5, pos = new Float32Array(N * 3), rnd = mulberry32(3725);
   for (let i = 0; i < N; i++) {
-    pos[i * 3] = Math.random() * 60; pos[i * 3 + 1] = Math.random() * H; pos[i * 3 + 2] = Math.random() * 60;
+    pos[i * 3] = rnd() * 60; pos[i * 3 + 1] = rnd() * H; pos[i * 3 + 2] = rnd() * 60;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -19005,9 +19008,9 @@ function buildScene(mapKey) {
   placePickups();
   placeTraps(mapKey);
   // Same schedule, same hazards, same order, on every machine in the room.
-  Sound.surface(M.surface);
+  offSeed(() => Sound.surface(M.surface));
   scene.traverse(o => { if (o.userData.amb) { o.updateMatrixWorld(true); noteAmbSpot(o); } });
-  Sound.ambience(mapKey);
+  offSeed(() => Sound.ambience(mapKey));
   eventRnd = netSession() ? mulberry32(worldSeed(mapKey) ^ 0x9e3779b9) : Math.random;
   withSeed(eventRnd, () => startEvents(mapKey));
 }
@@ -24035,7 +24038,7 @@ function gameFrame(unseen) {
   // the line, easing back to normal speed rather than snapping out of it.
   let tScale = 1;
   if (finishFxT > 0) {
-    finishFxT = Math.max(0, finishFxT - rdt);
+    finishFxT = Math.max(0, finishFxT - Math.min(raw, 0.5));
     const prog = 1 - finishFxT / FINISH_FX;       // 0 at the line -> 1 at the end
     // Slow motion is deliberately shorter than the sequence. The drama belongs at
     // the line; dragging the whole four seconds at a third speed would make every
@@ -25169,10 +25172,19 @@ function mulberry32(seed) {
 // of those is a chance to miss one and have the worlds silently diverge again.
 // Only safe because everything it wraps is synchronous — nothing inside can hand
 // control back to the browser while the global is swapped.
+var trueRandom = null;            // the browser's own, while a seeded one stands in (var: withSeed runs before this line does)
 function withSeed(rng, fn) {
-  const real = Math.random;
-  Math.random = rng;
-  try { return fn(); } finally { Math.random = real; }
+  const real = Math.random, outer = trueRandom;
+  Math.random = rng; trueRandom = outer || real;
+  try { return fn(); } finally { Math.random = real; trueRandom = outer; }
+}
+// The way out, for work inside a seeded build that not every machine does. The
+// sound library rolls dice of its own, and only where sound has been switched on.
+function offSeed(fn) {
+  if (!trueRandom) return fn();
+  const seeded = Math.random;
+  Math.random = trueRandom;
+  try { return fn(); } finally { Math.random = seeded; }
 }
 
 // The world seed. Room code plus track, so switching tracks reshuffles the
@@ -25621,7 +25633,8 @@ const Net = (() => {
   // like any other: s|q (gone back to the lobby), s|f|total|best (I have finished,
   // for somebody who was not here to see it), s|r|id (I am the one who was id when
   // the race was called; a dropped connection comes back as somebody new) and
-  // s|a|0 or 1 (the host's AI switch).
+  // s|a|0 or 1 (the host's AI switch)
+  // and s|o|ids (the final order, from whoever drives the rivals).
   const outOfRace = new Set();    // here, but no longer in the running race
   const finished = new Map();     // over the line in the running race: id -> its finish
   const nowKnownAs = new Map();   // id on the server's grid -> their id today
@@ -25670,6 +25683,7 @@ const Net = (() => {
     if (k === 'e') { if (menuRoomKind === 'break') Lounge.emote(id, +f[3] | 0); return; }
     if (k === 'a') { if (id === hostId && !isHost()) { hostAi = f[3] === '1'; emit('map'); } return; }
     if (!liveRace) return;
+    if (k === 'o') { if (id === botDriver()) netOrder = String(f[3]).split(','); return; }
     if (k === 'q') {
       handOver(() => outOfRace.add(id));
       if ((netRace || netSpectate) && !netFinish.some(x => x.id === id)) dropRemote(id);
@@ -26025,6 +26039,7 @@ const Net = (() => {
     finished.set(myId, { id: myId, total, best });
     send(JSON.stringify({ t: 'fin', total, best }));
   };
+  const sendOrder = ids => send('s|o|' + ids.join(','));
   // Back to the lobby while the others race on. Without a word they would keep
   // waiting for a chair that is never coming.
   function quitRace() {
@@ -26078,7 +26093,7 @@ const Net = (() => {
   const sendEmote = k => send('s|e|' + k);
 
   return {
-    connect, leave, tick, quitRace, gridOf, botDriver, drivesBots, sendEmote, sendKit, sendMap, sendRace, sendFinish, sendEndRace, isHost,
+    connect, leave, tick, quitRace, sendOrder, gridOf, botDriver, drivesBots, sendEmote, sendKit, sendMap, sendRace, sendFinish, sendEndRace, isHost,
     get myId() { return myId; },
     get hostId() { return hostId; },
     // Is the room filling empty seats with AI rivals? The host's own switch, or
@@ -26447,7 +26462,7 @@ function buildNetRaceNow(race) {
   // let the others know.
   if (netFlow) { netFlow = false; Net.sendKit(); }
   netGrid = Net.gridOf(race);
-  netFinish = [];
+  netFinish = []; netOrder = null;
   netRaceInfo = race;
   netRace = true;
   lobbyEl.classList.add('hidden');
@@ -26567,22 +26582,41 @@ function checkNetRaceOver() {
 }
 function netRaceResults() {
   if ((!netRace && !netSpectate) || raceOver) return;
+  settleOrder();
   // Last one home: let the moment at the line play out first, as in a solo race.
   if (finishFxT > 0) { clearTimeout(netResultTimer); netResultTimer = setTimeout(netRaceResults, finishFxT * 1000); return; }
   raceOver = true;
   if (paused) resumeGame();
   clearTimeout(netResultTimer); netResultTimer = 0; netResultAt = 0;
   specBar.classList.add('hidden');
-  const order = racers.slice().sort((a, b) => {
+  // Gone back to the lobby, or into the next race, in the meantime: nothing to show.
+  const race = netRaceInfo;
+  setTimeout(() => {
+    if (netRaceInfo !== race || !raceOver || !(netRace || netSpectate)) return;
+    const order = netStandings();
+    order.forEach((r, i) => { r.place = i + 1; });
+    showResults(order);
+  }, 900);
+}
+const netIdOf = r => r.isPlayer && !netSpectate ? Net.myId : r.netId;
+function netStandings() {
+  const said = r => { const i = netOrder ? netOrder.indexOf(netIdOf(r)) : -1; return i < 0 ? 99 : i; };
+  return racers.slice().sort((a, b) => {
+    if (netOrder && said(a) !== said(b)) return said(a) - said(b);
     if (a.finished && b.finished) return a.place - b.place;
     if (a.finished) return -1;
     if (b.finished) return 1;
     return (b.lap * 10000 + (b.progress || 0)) - (a.lap * 10000 + (a.progress || 0));
   });
-  order.forEach((r, i) => { if (!r.place) r.place = i + 1; });
-  // Gone back to the lobby, or into the next race, in the meantime: nothing to show.
-  const race = netRaceInfo;
-  setTimeout(() => { if (netRaceInfo === race && raceOver && (netRace || netSpectate)) showResults(order); }, 900);
+}
+// Rivals still on the track when the last person is home are placed by how far they
+// had got, and every screen sees them a moment apart. So one machine says who was
+// where, and everybody's results read the same.
+let netOrder = null;
+function settleOrder() {
+  if (netOrder || !netRace || !Net.drivesBots()) return;
+  netOrder = netStandings().map(netIdOf);
+  Net.sendOrder(netOrder);
 }
 
 // ---------- spectating ----------
@@ -26617,7 +26651,7 @@ function buildSpectateNow(race) {
   endFreeDrive(); endNetRace();
   // Only now, once nothing else can clear it.
   netGrid = Net.gridOf(race);
-  netFinish = [];
+  netFinish = []; netOrder = null;
   netRaceInfo = race;
   netSpectate = true;
   lobbyEl.classList.add('hidden');
