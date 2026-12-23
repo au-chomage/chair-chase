@@ -1810,15 +1810,21 @@ const Loader = (() => {
 <script src="/vendor/three.r128.min.js?v=lift" onload="Loader.step(.55)" onerror="Loader.fail()"></script>
 <script src="/vendor/tone.14.8.49.js" onload="Loader.step(.75)" onerror="Loader.fail()"></script>
 <script>
-// A simpler way to draw, for a machine whose graphics driver has crashed under the game:
-// no bloom or multisampled float targets, one pixel per screen pixel, flat clothes, no
-// video-call tiles. Switched on by the crash itself (see webglcontextlost) and kept for a
-// day, so a reload doesn't walk into the same crash.
+// What to leave out on a machine whose graphics driver has crashed under the game (see
+// webglcontextlost). Everyone starts with the full picture, and a crash gives up as
+// little as it can:
+//   1  crowd: background people wear flat colours; all the rest is untouched. Kept a month.
+//   2  on: crashed again even so. No bloom or multisampled float targets, one pixel per
+//      screen pixel, flat clothes for all, no video-call tiles. A day, then back to 1.
 const EasyDraw = (() => {
-  const KEY = 'chairchase.easydraw';
-  let on = false;
-  try { on = Date.now() - (+localStorage.getItem(KEY) || 0) < 864e5; } catch (e) {}
-  return { on, remember() { try { localStorage.setItem(KEY, Date.now()); } catch (e) {} } };
+  const KEY = 'chairchase.easydraw', DAY = 864e5;
+  let level = 0;
+  try {
+    const [l, t] = JSON.parse(localStorage.getItem(KEY)) || [0, 0], age = Date.now() - t;
+    level = !l || age > 30 * DAY ? 0 : age > DAY ? 1 : l;
+  } catch (e) {}
+  return { on: level > 1, crowd: level > 0,
+    crashed() { try { localStorage.setItem(KEY, JSON.stringify([Math.min(2, level + 1), Date.now()])); } catch (e) {} } };
 })();
 const LOGO_URI='/logo.webp?v=2';
 // ================= AUDIO: synthesized muzak + SFX (Tone.js) =================
@@ -5692,9 +5698,10 @@ function bodyMaterial(cfg, mode) {
   const key = mode + row;
   if (_bodyMats[key]) return _bodyMats[key];
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, skinning: mode === 'skin' });
+  const easy = EasyDraw.on || (EasyDraw.crowd && mode !== 'skin');
   const U = { uPal: { value: BodyPal.tex }, uAtlas: { value: null }, uMarks: { value: null }, uRow: { value: row } };
   m.onBeforeCompile = sh => {
-    if (!EasyDraw.on) { U.uAtlas.value = clothAtlasMat().map; U.uMarks.value = markTex(); }
+    if (!easy) { U.uAtlas.value = clothAtlasMat().map; U.uMarks.value = markTex(); }
     Object.assign(sh.uniforms, U);
     const defs = (mode === 'crowd' ? '#define BODY_CROWD\n' : '') + (mode !== 'skin' ? '#define BODY_BAKED\n' : '');
     sh.vertexShader = defs + `uniform float uRow;
@@ -5718,10 +5725,10 @@ varying vec4 vRest; varying vec4 vRestN; varying vec4 vPart; varying float vRow;
       vRow = uRow;
 #endif
       vPart = aPart;`);
-    sh.fragmentShader = defs + (EasyDraw.on ? BODY_EASY_GLSL : BODY_PAINT_GLSL) + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = defs + (easy ? BODY_EASY_GLSL : BODY_PAINT_GLSL) + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       diffuseColor.rgb *= bodyPaint();`);
   };
-  m.customProgramCacheKey = () => 'smoothBody|' + mode + (EasyDraw.on ? '|easy' : '');
+  m.customProgramCacheKey = () => 'smoothBody|' + mode + (easy ? '|easy' : '');
   return (_bodyMats[key] = m);
 }
 const BODY_PIECE_GLSL = `
@@ -5905,7 +5912,7 @@ vec3 bodyPaint() {
   return col;
 }
 `;
-// The same clothes in flat colours, for EasyDraw: no patterns, seams or derivatives.
+// The same clothes in flat colours (EasyDraw): no patterns, seams or derivatives.
 const BODY_EASY_GLSL = `
 uniform sampler2D uPal;
 varying vec4 vRest; varying vec4 vRestN; varying vec4 vPart; varying float vRow;
@@ -10028,18 +10035,18 @@ function cullBatches(cam) {
 // mobile tier thins the crowd and drops the pixel ratio rather than the content.
 const MOBILE_GPU = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900;
 try { renderer = new THREE.WebGLRenderer({ antialias: !MOBILE_GPU }); }
-catch (e) { EasyDraw.remember(); Loader.lost(); throw e; }
+catch (e) { Loader.lost(); throw e; }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, EasyDraw.on ? 1 : MOBILE_GPU ? 1.15 : 1.5));
 // A graphics driver can crash or reset under the game. The browser takes the picture
 // away, then hands it back once; if it goes again soon after, Chrome refuses 3D to the
 // page and leaves it white behind the menus. So the second try must not draw what may
-// have caused the first crash. Every canvas the game painted its textures on can come
-// back blank too, so the page starts again, in EasyDraw and at the same step. A room's
+// have caused the first crash (EasyDraw). Every canvas the game painted its textures on can come
+// back blank too, so the page starts again at the same step. A room's
 // code is in the address, so that finds its way back by itself.
 {
   let gone = 0;
   renderer.domElement.addEventListener('webglcontextlost', () => {
-    if (!document.hidden) EasyDraw.remember();   // a sleeping machine is not a crash
+    if (!document.hidden) EasyDraw.crashed();   // a sleeping machine is not a crash
     clearTimeout(gone); gone = setTimeout(() => Loader.lost(), 6000);
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
