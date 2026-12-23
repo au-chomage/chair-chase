@@ -334,6 +334,19 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
 - Crowd (lod 1) and desk workers (lod 2) wear the same clothes on a coarser body with `farShoeGeo`; limbs
   have a least thickness there, so check that arms and legs survive after changing a width.
 
+### Faces and body language
+
+- **Faces up close are alive.** `FACES` holds each expression as numbers (brows, lids, mouth), so one melts
+  into the next. Ask for one with `setFace(head, 'worry')`, and point the eyes by putting a world
+  position in `head.userData.eyes`. Never swap a painted texture on a near face. The far crowd keeps `faceMat`.
+- **The body goes first.** `raceSense` reads what is about to happen and `sensePose` leans into it: a crouch
+  before a boost, a brace before a hit, relief after. Eyes lead, then the head, then the shoulders.
+- **People notice the race.** `crowdNotice` turns, leans and steps everyone near you. The few nearest the camera
+  are swapped for full figures (`StandIns`), which do the acting. Raise its limits only after checking a phone.
+- **Every map has a mood.** `PLACES` sets how high people hop, how quickly they turn and what they do when idle.
+  The Startup bounces, Headquarters stays composed, the Rooftop dances. A new map needs a row there.
+- New behaviour for the crowd takes its variety from `spotHash`, never `Math.random`, or online worlds differ.
+
 ## Words on the maps
 
 Few written jokes: about two or three on a whole map, never two in view at once. Humour comes from

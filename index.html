@@ -4351,78 +4351,45 @@ const DEFAULT_SKIN = 0xe8b48c;
 // material. SphereGeometry puts u=0.25 on +z, which is the way every figure
 // faces, so the features sit a quarter of the way across the canvas.
 const _faceCache = {};
-// Expressions are just different paintings of the same face, so a racer can
-// grit their teeth on a boost or wince in a crash by swapping one material, and
-// a crowd keeps batching (one material per expression per stand, not per
-// person). cfg.expr picks one when none is passed; blink closes the eyes.
-//   smile  the default: menus, walkers, waiting on the grid
-//   focus  racing: brows down, eyes narrowed, mouth set
-//   grit   boosting: teeth bared
-//   ouch   hit or dazed: wide eyes, brows up, mouth an O
-//   win    first over the line: eyes squeezed shut, open grin
-//   lose   last: sad brows, frown
-//   cheer  crowd: open-mouthed shout
-//   boo    crowd: scowl
-function faceMat(cfg, expr, blink) {
-  expr = expr || cfg.expr || 'smile';
-  const skin = cfg.skin || DEFAULT_SKIN, key = skin + '|' + (cfg.shades ? 2 : cfg.glasses ? 1 : 0) + (cfg.fem ? 'f' : '') + '|' + expr + (blink ? '|b' : '');
+// This one is for people too far off to see an expression change (crowds, desk
+// workers): cfg.expr picks one of three and they keep it, one material per
+// expression per stand. Anybody closer wears a living face, drawn the same (see FACES).
+//   smile  the default    cheer  open-mouthed shout    boo  a scowl
+function faceMat(cfg) {
+  const expr = cfg.expr || 'smile', boo = expr === 'boo';
+  const skin = cfg.skin || DEFAULT_SKIN, key = skin + '|' + (cfg.shades ? 2 : cfg.glasses ? 1 : 0) + (cfg.fem ? 'f' : '') + '|' + expr;
   if (_faceCache[key]) return _faceCache[key];
-  // A glare and a smug look are drawn as the nearest face (a scowl, a smile)
-  // with the brows, lids and mouth painted over at the end.
-  const over = expr === 'glare' || expr === 'smug' ? expr : null;
-  if (over) { expr = over === 'glare' ? 'boo' : 'smile'; blink = false; }
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const x = c.getContext('2d'), cx = 64;
   const INK = '#2a211c', LIP = '#7a3a2e', BROW = '#3a2a22';
   x.fillStyle = hexCss(skin); x.fillRect(0, 0, 256, 128);
-  x.fillStyle = expr === 'ouch' || expr === 'grit' ? 'rgba(214,96,84,.36)' : 'rgba(214,110,96,.26)';    // cheeks
+  x.fillStyle = 'rgba(214,110,96,.26)';    // cheeks
   for (const s of [-1, 1]) { x.beginPath(); x.ellipse(cx + s * 17, 70, 7, 4.5, 0, 0, 7); x.fill(); }
   x.lineCap = 'round'; x.lineJoin = 'round';
   // ---- eyes ----
-  const closed = blink || expr === 'win';
-  if (closed) {
-    x.strokeStyle = INK; x.lineWidth = 2.6;
-    for (const s of [-1, 1]) {
-      x.beginPath();
-      // happy squint arcs for a win, flat lids for a blink
-      if (expr === 'win') x.arc(cx + s * 11, 63, 5, 1.15 * Math.PI, 1.85 * Math.PI);
-      else { x.moveTo(cx + s * 11 - 5, 61); x.quadraticCurveTo(cx + s * 11, 64, cx + s * 11 + 5, 61); }
-      x.stroke();
-    }
-  } else if (expr === 'ouch') {
-    for (const s of [-1, 1]) {
-      x.fillStyle = '#fbf8f2'; x.beginPath(); x.ellipse(cx + s * 11, 59, 5.6, 7, 0, 0, 7); x.fill();
-      x.strokeStyle = INK; x.lineWidth = 1.2; x.stroke();
-      x.fillStyle = INK; x.beginPath(); x.arc(cx + s * 11, 60, 2.2, 0, 7); x.fill();
-    }
-  } else {
-    const narrow = expr === 'focus' || expr === 'grit' || expr === 'boo';
-    x.fillStyle = INK;
-    for (const s of [-1, 1]) { x.beginPath(); x.ellipse(cx + s * 11, narrow ? 61 : 60, 4.2, narrow ? 4.4 : 6.2, 0, 0, 7); x.fill(); }
-    x.fillStyle = 'rgba(255,255,255,.85)';   // catchlights
-    for (const s of [-1, 1]) x.fillRect(cx + s * 11, narrow ? 58 : 56, 2, 2.4);
-    if (narrow) {
-      // a lid line across the top of the eye, so it reads as a squint, not a dot
-      x.strokeStyle = BROW; x.lineWidth = 2;
-      for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 6, 57.5); x.lineTo(cx + s * 16, 57.5); x.stroke(); }
-    }
+  x.fillStyle = INK;
+  for (const s of [-1, 1]) { x.beginPath(); x.ellipse(cx + s * 11, boo ? 61 : 60, 4.2, boo ? 4.4 : 6.2, 0, 0, 7); x.fill(); }
+  x.fillStyle = 'rgba(255,255,255,.85)';   // catchlights
+  for (const s of [-1, 1]) x.fillRect(cx + s * 11, boo ? 58 : 56, 2, 2.4);
+  if (boo) {
+    // a lid line across the top of the eye, so it reads as a squint, not a dot
+    x.strokeStyle = BROW; x.lineWidth = 2;
+    for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 6, 57.5); x.lineTo(cx + s * 16, 57.5); x.stroke(); }
   }
   // ---- lashes ----
   // Women get two short flicks off the outer corner of each eye, thinner brows
-  // and a little colour on the lips. Everything else, every expression
-  // included, is the same face.
+  // and a little colour on the lips. Everything else is the same face.
   if (cfg.fem) {
     x.strokeStyle = INK; x.lineWidth = 1.7;
-    const top = closed ? 62 : expr === 'ouch' ? 52.5 : (expr === 'focus' || expr === 'grit' || expr === 'boo') ? 57.5 : 54.5;
+    const top = boo ? 57.5 : 54.5;
     for (const s of [-1, 1]) {
-      const ex = cx + s * (closed ? 15.5 : expr === 'ouch' ? 15 : 14.2);
+      const ex = cx + s * 14.2;
       x.beginPath(); x.moveTo(ex, top + 1.5); x.lineTo(ex + s * 4, top - 1.5);
       x.moveTo(ex - s * 2.2, top - 0.2); x.lineTo(ex + s * 0.6, top - 3.6); x.stroke();
     }
   }
   // ---- brows: [outer y, inner y] ----
-  const BR = { smile: [49, 48], focus: [46, 51], grit: [45, 52], boo: [45, 52.5], ouch: [43, 41],
-               win: [47, 46], lose: [50, 44.5], cheer: [46, 45] }[expr] || [49, 48];
+  const BR = { smile: [49, 48], boo: [45, 52.5], cheer: [46, 45] }[expr];
   x.strokeStyle = BROW; x.lineWidth = cfg.fem ? 1.9 : 2.6;
   for (const s of [-1, 1]) {
     x.beginPath(); x.moveTo(cx + s * 16, BR[0]);
@@ -4432,22 +4399,12 @@ function faceMat(cfg, expr, blink) {
   }
   // ---- mouth ----
   x.strokeStyle = cfg.fem ? '#a8424a' : LIP; x.lineWidth = cfg.fem ? 2.3 : 1.8;
-  if (expr === 'focus') {
-    x.lineWidth = 2.2; x.beginPath(); x.moveTo(cx - 6, 73); x.lineTo(cx + 6, 72.5); x.stroke();
-  } else if (expr === 'grit') {
-    x.fillStyle = '#fbf8f2'; x.beginPath(); x.roundRect ? x.roundRect(cx - 11, 68, 22, 10, 3.5) : x.rect(cx - 11, 68, 22, 10); x.fill();
-    x.strokeStyle = LIP; x.lineWidth = 1.6; x.stroke();
-    x.lineWidth = 1.1; x.beginPath(); x.moveTo(cx - 10, 73); x.lineTo(cx + 10, 73);
-    for (const k of [-5, 0, 5]) { x.moveTo(cx + k, 68.5); x.lineTo(cx + k, 77.5); }
-    x.stroke();
-  } else if (expr === 'ouch') {
-    x.fillStyle = '#4a1e18'; x.beginPath(); x.ellipse(cx, 75, 4.6, 6, 0, 0, 7); x.fill();
-  } else if (expr === 'win' || expr === 'cheer') {
+  if (expr === 'cheer') {
     // open grin: a D on its back, with a tongue
     x.fillStyle = '#4a1e18'; x.beginPath(); x.moveTo(cx - 10, 68); x.quadraticCurveTo(cx, 85, cx + 10, 68); x.closePath(); x.fill();
     x.fillStyle = '#d0665a'; x.beginPath(); x.ellipse(cx, 76, 4.4, 2.4, 0, 0, 7); x.fill();
     x.fillStyle = '#fbf8f2'; x.fillRect(cx - 7.5, 68, 15, 2.4);
-  } else if (expr === 'lose' || expr === 'boo') {
+  } else if (boo) {
     x.lineWidth = 2.2; x.beginPath(); x.arc(cx, 80, 8, 1.25 * Math.PI, 1.75 * Math.PI); x.stroke();
   } else {
     x.beginPath(); x.arc(cx, 71, 6, 0.25 * Math.PI, 0.75 * Math.PI); x.stroke();   // small smile
@@ -4472,39 +4429,192 @@ function faceMat(cfg, expr, blink) {
     x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 1.6;
     for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 11.5 - 6, 59); x.lineTo(cx + s * 11.5 - 2, 56); x.stroke(); }
   }
-  if (over) faceOver(x, cfg, over, cx);
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
   return (_faceCache[key] = new THREE.MeshLambertMaterial({ map: t }));
 }
-// glare: steep low brows nearly meeting, a tight flat mouth.
-// smug: one brow up, heavy lids, a lopsided smirk.
-function faceOver(x, cfg, expr, cx) {
-  const skin = hexCss(cfg.skin || DEFAULT_SKIN), BROW = '#3a2a22', INK = '#2a211c', LIP = cfg.fem ? '#a8424a' : '#7a3a2e';
-  x.lineCap = 'round';
-  x.fillStyle = skin; x.fillRect(cx - 22, 36, 44, 13.5);          // wipe the brows
-  x.strokeStyle = BROW; x.lineWidth = cfg.fem ? 2.2 : 3;
-  if (expr === 'glare') {
-    for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 17, 44); x.lineTo(cx + s * 5, 53); x.stroke(); }
-    x.fillStyle = skin; x.fillRect(cx - 11, 66, 22, 17);
-    x.strokeStyle = LIP; x.lineWidth = 2.4;
-    x.beginPath(); x.moveTo(cx - 7, 75); x.lineTo(cx + 7, 74); x.stroke();
-    return;
-  }
-  x.beginPath(); x.moveTo(cx - 16, 48); x.lineTo(cx - 6, 48); x.stroke();
-  x.beginPath(); x.moveTo(cx + 6, 46); x.quadraticCurveTo(cx + 11, 40, cx + 16, 44); x.stroke();
-  if (!cfg.shades) {
-    for (const s of [-1, 1]) {
-      x.fillStyle = skin; x.fillRect(cx + s * 11 - 6, 52, 12, 7);
-      x.strokeStyle = INK; x.lineWidth = 2; x.beginPath(); x.moveTo(cx + s * 11 - 5.5, 59); x.lineTo(cx + s * 11 + 5.5, 59); x.stroke();
+// ---------- living faces ----------
+// Anybody close enough to have an expression gets a face that moves: the same drawing as
+// faceMat, but painted by the shader from a handful of numbers (how open the eyes are, where
+// each end of each brow sits, the shape of the mouth). An expression is a row of those
+// numbers, so one runs into the next on springs instead of being swapped, brows a beat ahead
+// of the mouth. On top of that the eyes look at things (head.userData.eyes, a point in the
+// world), flick about when there is nothing to look at, and blink in their own time.
+// Every face shares one shader; a head only owns its numbers, so there is nothing to
+// repaint or upload when somebody pulls a face.
+//   e  eyes:  [open, whites showing, top lid, lower lid, happy squint, shut]
+//   b  brows: [left outer, left inner, right outer, right inner], in pixels down the face
+//   m  mouth: [half width, height, curve, open, teeth, clenched, square, skew]
+//   c  colour in the cheeks
+const FACES = {
+  smile:  { e: [1, 0, 0, 0, 0, 0],       b: [49, 48, 48, 49],         m: [4.3, 75.2, 1.8, 0, 0, 0, 0, 0], c: 0 },
+  focus:  { e: [0.74, 0, 0.62, 0, 0, 0], b: [46, 51, 51, 46],         m: [6, 73, 0, 0, 0, 0, 0, 0], c: 0 },
+  grit:   { e: [0.72, 0, 0.62, 0.3, 0, 0], b: [45, 52, 52, 45],       m: [11, 68, 0, 10, 1, 1, 1, 0], c: 0.1 },
+  ouch:   { e: [1.12, 1, 0, 0, 0, 0],    b: [43, 41, 41, 43],         m: [4.6, 75, -6, 12, 0, 0, 0, 0], c: 0.1 },
+  win:    { e: [1, 0, 0, 0, 1, 1],       b: [47, 46, 46, 47],         m: [10, 68, 0, 9.5, 0.26, 0, 0, 0], c: 0.08 },
+  lose:   { e: [0.9, 0, 0.35, 0, 0, 0],  b: [50, 44.5, 44.5, 50],     m: [5.6, 75, -2.3, 0, 0, 0, 0, 0], c: 0 },
+  cheer:  { e: [1, 0, 0, 0, 0, 0],       b: [46, 45, 45, 46],         m: [10, 68, 0, 9.5, 0.26, 0, 0, 0], c: 0 },
+  boo:    { e: [0.74, 0, 0.62, 0, 0, 0], b: [45, 52.5, 52.5, 45],     m: [5.6, 75, -2.3, 0, 0, 0, 0, 0], c: 0 },
+  glare:  { e: [0.78, 0.25, 0.7, 0.2, 0, 0], b: [44, 53, 53, 44],     m: [7, 74.6, -0.4, 0, 0, 0, 0, -0.6], c: 0.05 },
+  smug:   { e: [0.95, 0, 0.9, 0.15, 0, 0], b: [48, 48, 41.5, 44],     m: [7.5, 72.4, 1.5, 0, 0, 0, 0, -2], c: 0 },
+  // the in-between ones, that only a face that moves has any use for
+  worry:  { e: [1.1, 0.55, 0, 0, 0, 0],  b: [49, 42.5, 42.5, 49],     m: [5, 74.5, -0.9, 1.6, 0, 0, 0, 0.7], c: 0 },
+  wince:  { e: [0.8, 0, 0.5, 1, 0, 0.92], b: [47, 52, 52, 47],        m: [9.5, 69.5, -1, 7, 1, 1, 0.9, 0], c: 0.08 },
+  relief: { e: [0.85, 0, 0.3, 0.2, 0, 0.96], b: [47, 43.5, 43.5, 47],  m: [3.2, 74.5, -2.2, 4.6, 0, 0, 0, 0], c: 0.08 },
+  wow:    { e: [1.14, 0.75, 0, 0, 0, 0], b: [43, 42, 42, 43],         m: [5.4, 72, -1.5, 7.5, 0.1, 0, 0, 0], c: 0.03 },
+  talk:   { e: [1, 0, 0, 0, 0, 0],       b: [47.5, 46.5, 46.5, 47.5], m: [5.6, 72.5, 0.6, 4, 0.3, 0, 0, 0], c: 0 },
+  calm:   { e: [0.9, 0, 0.3, 0, 0, 0],   b: [48.5, 47.5, 47.5, 48.5], m: [4.6, 74.6, 0.9, 0, 0, 0, 0, 0], c: 0 }
+};
+const FACE_N = 19;
+for (const k in FACES) { const f = FACES[k]; f.v = [...f.e, ...f.b, ...f.m, f.c]; }
+// How quickly each number follows, in Hz: lids, then brows, then the mouth.
+const FACE_HZ = [5, 4, 5, 5, 4.5, 6, 4.2, 4.2, 4.2, 4.2, 3.2, 3.2, 3.2, 3.4, 3.4, 3.6, 3.6, 3.2, 1.2];
+const FACE_GLSL = `
+varying vec2 vFace;
+uniform vec4 uE, uB, uM, uN, uG; uniform vec3 uSkin, uKit; uniform float uClench;
+float fPx;
+float fIn(float d) { return clamp(0.5 - d / fPx, 0.0, 1.0); }
+float fLine(float d, float h) { return clamp((h - d) / fPx + 0.5, 0.0, 1.0) - clamp((-h - d) / fPx + 0.5, 0.0, 1.0); }
+float fSeg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, s = b - a; return length(q - s * clamp(dot(q, s) / dot(s, s), 0.0, 1.0)); }
+float fEll(vec2 q, vec2 r) { r = max(r, vec2(0.05)); float k = length(q / r); return k * (k - 1.0) / max(length(q / (r * r)), 1e-4); }
+// the mouth: its top lip and how far below it the bottom one is, across the width
+float lipT(float x) { float u = clamp(x / uM.x, -1.0, 1.0), r = 1.0 - u * u; return uM.y + uM.z * mix(r, sqrt(r), smoothstep(1.0, 5.0, uM.w)) + uN.w * u; }
+float lipB(float x) { float u = min(abs(x) / uM.x, 1.0), n = mix(2.0, 7.0, uN.z); return lipT(x) + max(uM.w, 0.0) * pow(max(1.0 - pow(u, n), 0.0), 1.0 / n); }
+vec3 livingFace() {
+  vec2 p = vec2(vFace.x * 256.0 - 64.0, (1.0 - vFace.y) * 128.0);
+  vec2 w = fwidth(p); fPx = clamp(max(w.x, w.y), 0.02, 6.0);
+  vec3 c = uSkin;
+  if (abs(p.x) > 37.0 || p.y < 34.0 || p.y > 90.0) return c;
+  vec3 INK = vec3(0.165, 0.129, 0.110), WHITE = vec3(0.984, 0.973, 0.949), BROW = vec3(0.227, 0.165, 0.133), DARK = vec3(0.290, 0.118, 0.094);
+  float fem = uKit.x, shut = uG.z, joy = uN.x, ax = abs(p.x), s = p.x < 0.0 ? -1.0 : 1.0;
+  c = mix(c, vec3(0.839, 0.42, 0.366), (0.26 + uG.w) * fIn(fEll(vec2(ax - 17.0, p.y - 70.0 + joy * 1.5), vec2(7.0, 4.5))));
+  // eyes: a white with a dark in front of it that fills it until it looks somewhere
+  float look = clamp(length(uG.xy), 0.0, 1.0), wh = uE.y, lidY = mix(53.5, 59.4, uE.z);
+  vec2 ec = vec2(s * 11.0, 60.0 + uE.z * 1.3 - wh * 0.8), q = p - ec;
+  vec2 er = vec2(4.2 + 1.4 * wh + 0.9 * look * (1.0 - wh), uE.x * 6.2 * (1.0 - shut));
+  if (uKit.z < 0.5) {
+    float eye = fIn(fEll(q, er)) * step(0.02, 1.0 - shut);
+    eye *= 1.0 - fIn(ec.y + er.y - uE.w * 3.4 + q.x * q.x * 0.05 - p.y) * step(0.01, uE.w);
+    eye *= mix(1.0, fIn(lidY - p.y), smoothstep(0.1, 0.4, uE.z));
+    vec2 ir = mix(vec2(4.6, 6.8), vec2(2.5, 2.7), wh); ir = mix(ir, min(ir, vec2(3.5, 5.0)), look * (1.0 - wh));
+    vec2 iq = q - uG.xy * vec2(2.7 + 0.5 * wh, 2.6);
+    float iris = fIn(fEll(iq, ir));
+    vec3 e = mix(WHITE, INK, iris);
+    vec2 g = abs(iq - vec2(0.9, -2.3) * mix(1.0, 0.45, wh)) - vec2(1.0, 1.2) * mix(1.0, 0.6, wh);
+    e = mix(e, WHITE, 0.88 * fIn(max(g.x, g.y)));
+    c = mix(c, e, eye);
+    c = mix(c, INK, fLine(abs(fEll(q, er)), 0.55) * max(wh, look * 0.75) * (1.0 - shut) * mix(1.0, step(lidY, p.y), step(0.1, uE.z)));
+    c = mix(c, BROW, fLine(fSeg(p, vec2(s * 6.0, lidY), vec2(s * 16.0, lidY)), 1.0) * smoothstep(0.1, 0.4, uE.z) * (1.0 - smoothstep(0.3, 0.8, shut)));
+    // shut: a lid curving down, or up when it is a happy one
+    float u = clamp(q.x / 5.0, -1.0, 1.0), k = mix(1.6, -3.2, joy), y = mix(61.0, 61.4, joy) + k * (1.0 - u * u);
+    float d = abs(q.x) > 5.0 ? length(vec2(abs(q.x) - 5.0, p.y - mix(61.0, 61.4, joy))) : abs(p.y - y) / sqrt(1.0 + k * k * u * u * 0.16);
+    c = mix(c, INK, fLine(d, 1.3) * smoothstep(0.5, 0.85, shut));
+    if (fem > 0.5) {
+      float top = mix(max(ec.y - er.y + 0.7, lidY * step(0.1, uE.z)), 62.0, smoothstep(0.4, 0.9, shut)), ex = 14.2 + wh * 0.8 + shut * 1.3;
+      vec2 a = vec2(ax, p.y);
+      c = mix(c, INK, fLine(min(fSeg(a, vec2(ex, top + 1.5), vec2(ex + 4.0, top - 1.5)), fSeg(a, vec2(ex - 2.2, top - 0.2), vec2(ex + 0.6, top - 3.6))), 0.85));
     }
-    if (cfg.glasses) {
-      x.strokeStyle = '#1c1c22'; x.lineWidth = 2.4;
-      for (const s of [-1, 1]) { x.beginPath(); x.arc(cx + s * 11, 60, 9, Math.PI * 1.05, Math.PI * 1.95); x.stroke(); }
-    }
   }
-  x.fillStyle = skin; x.fillRect(cx - 10, 66, 20, 12);
-  x.strokeStyle = LIP; x.lineWidth = 2.3;
-  x.beginPath(); x.moveTo(cx - 7, 73); x.quadraticCurveTo(cx + 1, 75.5, cx + 8, 69); x.stroke();
+  // brows
+  { vec2 b = p.x < 0.0 ? uB.xy : uB.wz; float t = clamp((16.0 - ax) / 10.0, 0.0, 1.0), arch = mix(0.35, 1.5, fem);
+    float y = mix(b.x, b.y, t) - arch * 4.0 * t * (1.0 - t), sl = (b.y - b.x - arch * 4.0 * (1.0 - 2.0 * t)) / 10.0;
+    float d = ax > 16.0 ? length(vec2(ax - 16.0, p.y - b.x)) : ax < 6.0 ? length(vec2(6.0 - ax, p.y - b.y)) : abs(p.y - y) / sqrt(1.0 + sl * sl);
+    c = mix(c, BROW, fLine(d, mix(1.3, 0.95, fem))); }
+  // mouth
+  { vec3 LIP = mix(vec3(0.478, 0.227, 0.180), vec3(0.659, 0.259, 0.290), fem);
+    float x = p.x, over = abs(x) - uM.x, o = uM.w;
+    float T = lipT(x), B = lipB(x), sT = lipT(x + 0.5) - lipT(x - 0.5), sB = lipB(x + 0.4) - lipB(x - 0.4);
+    float dT = abs(p.y - T) / sqrt(1.0 + sT * sT), dB = abs(p.y - B) / sqrt(1.0 + sB * sB * 1.56);
+    // the ends are nearly upright, so keep each lip to the height it really covers
+    float hi = uM.y + min(uM.z, 0.0) - abs(uN.w), lo = uM.y + max(uM.z, 0.0) + abs(uN.w);
+    dT = max(dT, max(hi - p.y, p.y - lo)); dB = max(dB, max(T - p.y, p.y - uM.y - uM.z - o));
+    if (over > 0.0) dT = dB = length(vec2(over, p.y - T));
+    float hole = o < 0.3 ? 0.0 : fIn(max(max((T - p.y) / sqrt(1.0 + sT * sT), (p.y - B) / sqrt(1.0 + sB * sB * 1.56)), over)) * smoothstep(0.3, 1.5, o);
+    vec3 m = DARK;
+    m = mix(m, vec3(0.816, 0.4, 0.353), fIn(fEll(p - vec2(0.0, uM.y + uM.z + o * 0.92), vec2(uM.x * 0.46, o * 0.28))) * smoothstep(5.0, 8.0, o));
+    m = mix(m, WHITE, fIn(p.y - T - uN.y * o) * smoothstep(0.05, 0.2, uN.y));
+    float gr = min(abs(p.y - T - o * 0.5), min(abs(x), abs(abs(x) - uM.x * 0.46)));
+    m = mix(m, LIP, fLine(gr, 0.5) * uClench);
+    c = mix(c, m, hole);
+    c = mix(c, LIP, max(fLine(dT, mix(1.0, 1.15, fem)), fLine(dB, 0.8) * smoothstep(0.3, 1.5, o)) * mix(1.0, 0.75, smoothstep(1.0, 6.0, o))); }
+  // glasses, or shades that hide the eyes and leave the brows to do the talking
+  if (uKit.y > 0.5) {
+    vec3 F = vec3(0.110, 0.110, 0.133);
+    float d = min(abs(length(vec2(ax - 11.0, p.y - 60.0)) - 9.0), min(fSeg(vec2(ax, p.y), vec2(20.0, 59.0), vec2(34.0, 58.0)), fSeg(p, vec2(-2.0, 59.0), vec2(2.0, 59.0))));
+    c = mix(c, F, fLine(d, 1.2));
+  }
+  if (uKit.z > 0.5) {
+    vec3 F = vec3(0.078, 0.078, 0.094);
+    c = mix(c, F, fIn(fEll(vec2(ax - 11.5, p.y - 61.0), vec2(10.5, 7.5))));
+    c = mix(c, F, fLine(min(fSeg(vec2(ax, p.y), vec2(21.0, 59.0), vec2(34.0, 58.0)), fSeg(p, vec2(-2.0, 59.0), vec2(2.0, 59.0))), 1.1));
+    c = mix(c, vec3(1.0), 0.55 * fLine(fSeg(p, vec2(s * 11.5 - 6.0, 59.0), vec2(s * 11.5 - 2.0, 56.0)), 0.8));
+  }
+  return c;
+}`;
+function liveFaceMat(cfg) {
+  const v4 = () => ({ value: new THREE.Vector4() });
+  const U = { uE: v4(), uB: v4(), uM: v4(), uN: v4(), uG: v4(), uClench: { value: 0 }, uSkin: { value: new THREE.Color(cfg.skin || DEFAULT_SKIN) },
+    uKit: { value: new THREE.Vector3(cfg.fem ? 1 : 0, cfg.glasses && !cfg.shades ? 1 : 0, cfg.shades ? 1 : 0) } };
+  const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  m.extensions = { derivatives: true };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec2 vFace;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFace = uv;');
+    sh.fragmentShader = FACE_GLSL + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = livingFace();');
+  };
+  m.customProgramCacheKey = () => 'livingFace';
+  m.userData.rlao = true;   // no head is ever down where the corner shading reaches
+  m.userData.U = U;
+  return m;
+}
+// One face's numbers for this frame. Runs as the head is drawn, so a head nobody can see costs
+// nothing, and a head drawn for the first time (a photo) already has its expression.
+const _fv = new THREE.Vector3(), _fm = new THREE.Matrix4();
+function liveFace(cfg, geo, head) {
+  const f = new THREE.Mesh(geo, liveFaceMat(cfg)), U = f.material.userData.U;
+  const st = f.userData.live = { v: new Float32Array(FACE_N), dv: new Float32Array(FACE_N), t: -1, blink: 1 + f.id * 0.37 % 3, bt: 0, flick: 0, fx: 0, fy: 0, gx: 0, gy: 0, n: f.id * 7 };
+  f.userData.expr = cfg.expr || 'smile';
+  const dice = () => { const q = Math.sin(++st.n * 78.233) * 43758.5453; return q - Math.floor(q); };   // its own, so an online track is still laid out the same
+  f.onBeforeRender = (r, s, cam) => {
+    let dt = elapsed - st.t;
+    const snap = st.t < 0 || dt > 0.5 || dt < 0;
+    if (!snap && dt === 0 && f.userData.expr === st.k) return;
+    st.t = elapsed; st.k = f.userData.expr; if (snap) dt = 0;
+    const T = (FACES[st.k] || FACES.smile).v, v = st.v, dv = st.dv;
+    // eyes: whatever they were told to look at, or somewhere near straight ahead
+    let gx = 0, gy = 0;
+    st.flick -= dt;
+    if (st.flick <= 0) { st.flick = 0.7 + dice() * 1.9; const q = dice(); st.fx = q < 0.45 ? 0 : (dice() - 0.5) * 0.9; st.fy = q < 0.45 ? 0 : (dice() - 0.5) * 0.35; }
+    let at = head.userData.eyes;
+    if (!at && mode !== 'race' && !snap) { _fv.setFromMatrixPosition(cam.matrixWorld); at = _fv; }   // in the menus they know you are there
+    if (at) {
+      _fv.copy(at).applyMatrix4(_fm.copy(head.matrixWorld).invert());
+      const yaw = Math.atan2(_fv.x, _fv.z), far = Math.abs(yaw);
+      if (at === head.userData.eyes || far < 0.75) { gx = Math.max(-1, Math.min(1, yaw / 0.55)); gy = Math.max(-0.8, Math.min(0.8, -Math.atan2(_fv.y, Math.hypot(_fv.x, _fv.z)) / 0.6)); }
+      else at = null;
+    }
+    const lx = gx + st.fx * (at ? 0.18 : 1), ly = gy + st.fy * (at ? 0.3 : 1), jump = Math.hypot(lx - st.gx, ly - st.gy);
+    if (jump > 0.9 && st.blink > 0.25 && dice() < 0.5) st.blink = 0;      // big moves of the eyes hide behind a blink
+    const gk = snap ? 1 : 1 - Math.exp(-dt * 24); st.gx += (lx - st.gx) * gk; st.gy += (ly - st.gy) * gk;
+    // blinks, now and then two together
+    st.blink -= dt; let shut = 0;
+    if (st.blink <= 0) { st.bt += dt; shut = st.bt < 0.06 ? st.bt / 0.06 : Math.max(0, 1 - (st.bt - 0.08) / 0.1); if (st.bt > 0.18) { st.bt = 0; shut = 0; st.blink = dice() < 0.16 ? 0.1 : 1.8 + dice() * 3.6; } }
+    // the expression, on springs
+    for (let i = 0; i < FACE_N; i++) {
+      let to = T[i];
+      if (st.k === 'talk' && i === 13) to = 1 + 5.5 * Math.max(0, Math.sin(elapsed * 9.5 + st.n) * Math.sin(elapsed * 3.7) + 0.35);
+      if (snap) { v[i] = to; dv[i] = 0; continue; }
+      const w = 6.2832 * FACE_HZ[i], n = Math.max(1, Math.ceil(dt / 0.016)), h = dt / n;
+      for (let k = 0; k < n; k++) { dv[i] += (w * w * (to - v[i]) - 1.5 * w * dv[i]) * h; v[i] += dv[i] * h; }
+    }
+    const cl = (x, a, b) => Math.max(a, Math.min(b, x));
+    U.uE.value.set(cl(v[0], 0.1, 1.3), cl(v[1], 0, 1), cl(v[2], 0, 1), cl(v[3], 0, 1));
+    U.uB.value.set(v[6], v[7], v[8], v[9]);
+    U.uM.value.set(Math.max(1.5, v[10]), v[11], v[12], Math.max(0, v[13]));
+    U.uN.value.set(cl(v[4], 0, 1), cl(v[14], 0, 1), cl(v[16], 0, 1), v[17]);
+    U.uG.value.set(st.gx, st.gy, Math.max(cl(v[5], 0, 1), shut), Math.max(0, v[18]));
+    U.uClench.value = cl(v[15], 0, 1);
+  };
+  return f;
 }
 // Skin, hair and clothes all vary person to person in a crowd, and giving every
 // colour its own materials would split each instanced batch many ways (one
@@ -4514,12 +4624,12 @@ function faceOver(x, cfg, expr, cx) {
 // people still costs one draw per body part.
 function tagSkin(g, cfg) {
   g.userData.person = true;   // styleProp leaves people alone: they are the reference look
-  const skin = cfg.skin || DEFAULT_SKIN, sm = lam(skin), fm = faceMat(cfg);
+  const skin = cfg.skin || DEFAULT_SKIN, sm = lam(skin), near = g.userData.head && g.userData.head.userData.face.userData.live, fm = near ? null : faceMat(cfg);
   g.traverse(o => {
     if (!o.isMesh) return;
     const hex = o.material.userData.clothHex;
     if (o.material === sm) o.userData.tint = { mat: lam(0xffffff), color: skin };
-    else if (o.material === fm) o.userData.tint = { mat: faceMat({ skin: 0xffffff, glasses: cfg.glasses, shades: cfg.shades, fem: cfg.fem, expr: cfg.expr }), color: skin };
+    else if (fm && o.material === fm) o.userData.tint = { mat: faceMat({ skin: 0xffffff, glasses: cfg.glasses, shades: cfg.shades, fem: cfg.fem, expr: cfg.expr }), color: skin };
     else if (o.userData.hair) o.userData.tint = { mat: lam(0xffffff), color: o.userData.hair };
     else if (o.userData.shoe !== undefined) o.userData.tint = { mat: lam(0xffffff), color: o.userData.shoe };
     else if (hex !== undefined) o.userData.tint = { mat: clothAtlasMat(), color: { hex, tile: Math.max(0, CLOTH_TILES.indexOf(o.material.userData.clothPat || 'plain')) } };
@@ -4900,16 +5010,16 @@ function holdInHand(arm, obj, dy, dz) {
 
 // The head, with its face, ears, hair and whatever is on it, on its own pivot
 // at the top of the neck so it can turn.
-function personHead(parent, cfg, y, z, lod) {
+function personHead(parent, cfg, y, z, lod, live) {
   const head = new THREE.Group();
   head.position.set(0, y, z);
   head.userData.anim = true;
   parent.add(head);
   // one smooth shape with the ears grown on (see headGeo)
-  const face = new THREE.Mesh(lod === 2 ? SphG(0.31, 10, 7) : lod ? SphG(0.31, 12, 9) : headGeo(!hairHidesEars(cfg)), faceMat(cfg));
+  const geo = lod === 2 ? SphG(0.31, 10, 7) : lod ? SphG(0.31, 12, 9) : headGeo(!hairHidesEars(cfg));
+  const face = !lod || live ? liveFace(cfg, geo, head) : new THREE.Mesh(geo, faceMat(cfg));
   head.add(face);
-  // Kept so the racer's animation can swap expressions (see setFace).
-  head.userData.face = face; face.userData.faceCfg = cfg;
+  head.userData.face = face;   // for setFace
   addHeadgear(head, cfg, 0, 0, 0.31, { lod });
   // Long hair falls onto the back, so it hangs from the body rather than
   // turning with the head.
@@ -5894,7 +6004,7 @@ function seatFit(rider, key) {
 // The smooth body. seated poses it on a chair (thighs forward, shins down,
 // leaning back into the backrest); otherwise it stands. Returns the same
 // userData as the block bodies did: legs, arms, head, torso, upper.
-function buildSmoothBody(cfg, seated, lod) {
+function buildSmoothBody(cfg, seated, lod, live) {
   lod = lod || 0;
   const B = BODY, S = B.seat, g = new THREE.Group(), M = outfitMats(cfg);
   const shX = bodyShX(cfg);
@@ -5913,7 +6023,7 @@ function buildSmoothBody(cfg, seated, lod) {
   const T = dressTorso(body, cfg);
   const arms = [-1, 1].map(s => rigArm(body, new THREE.Vector3(s * shX, B.shY, 0), s, M.skin, lod));
   const neck = grp(body, 0, B.neckY, -0.01), headFix = grp(neck);
-  const head = personHead(headFix, cfg, B.headUp, 0, lod);
+  const head = personHead(headFix, cfg, B.headUp, 0, lod, live);
   // bind in the A pose
   for (const [i, a] of arms.entries()) { const s = i ? 1 : -1; a.children[0].quaternion.copy(_armRest(s, new THREE.Vector3(s * Math.sin(B.bindOut), -Math.cos(B.bindOut), 0))); }
   g.updateMatrixWorld(true);
@@ -6068,8 +6178,8 @@ function smoothRider(cfg, lod) {
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
-function smoothStanding(cfg, pose, lod) {
-  const g = buildSmoothBody(cfg, false, lod), ud = g.userData, arms = ud.arms;
+function smoothStanding(cfg, pose, lod, live) {
+  const g = buildSmoothBody(cfg, false, lod, live), ud = g.userData, arms = ud.arms;
   if (cfg.tote) {
     const tm = clothP(cfg.tote);
     crossStrap(ud.torso, tm, false);
@@ -6078,7 +6188,8 @@ function smoothStanding(cfg, pose, lod) {
     if (cfg.toteMark) { const d = markDecal(cfg.toteMark, 0.46, cfg.toteInk || PAL.ink); d.rotation.y = Math.PI; d.position.z = -0.073; bag.add(d); }
   }
   const P = ARM_POSES[pose] || ARM_POSES.stand;
-  arms[0].rotation.set(P[0], 0, P[1]); arms[1].rotation.set(P[2], 0, P[3]);
+  arms[0].rotation.set(P[0], P[6] || 0, P[1]); arms[1].rotation.set(P[2], P[7] || 0, P[3]);
+  arms.forEach((a, i) => { a.userData.elbow.rotation.x = P[4 + i] || 0; });
   if (cfg.tablet) {
     const tb = new THREE.Mesh(partG(0.05, 0.62, 0.46, 0.02, 0), lam(0x2b2d33));
     holdInHand(arms[0], tb, 0.1, 0); tb.position.x = -0.15;
@@ -6095,7 +6206,7 @@ function smoothStanding(cfg, pose, lod) {
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   tagSkin(g, cfg);
-  if (lod) bakeBody(g, cfg);
+  if (lod && !live) bakeBody(g, cfg);
   return g;
 }
 // Seated: the racer, and (at lod 2) the people at their desks.
@@ -6107,7 +6218,8 @@ function buildRider(cfg, lod) {
 // Arm poses, as the outer-group rotations the racer's own animation writes.
 // [left x, left z, right x, right z]. Negative x swings an arm forward and up;
 // negative z lifts the left arm out sideways and positive z the right, so the
-// opposite signs bring a hand in towards the middle.
+// opposite signs bring a hand in towards the middle. The ones added further down (see
+// ARM_AT) go on with both elbows and both twists.
 const ARM_POSES = {
   stand:    [0, 0, 0, 0],
   cheer:    [-0.35, -2.5, -0.35, 2.5],
@@ -6122,9 +6234,10 @@ const ARM_POSES = {
 
 // Standing: the character screen, the crowd, crossers, the walking meeting.
 // Same torso, neck, head, arms and hands as the racer, on straight legs.
-function buildStanding(cfg, pose, lod) {
+// live keeps a crowd-detail figure jointed instead of baking it (see StandIns).
+function buildStanding(cfg, pose, lod, live) {
   lod = lod || 0;
-  return smoothStanding(cfg, pose, lod);
+  return smoothStanding(cfg, pose, lod, live);
 }
 
 // Standing people idle the way a racer on the grid does: a little breath, a
@@ -6148,11 +6261,12 @@ function animatePerson(g, T, walk) {
     legs[1].rotation.x = -sw * 0.52 - Math.max(0, -fwd);
     // a smooth body bends at the knee: the leg swinging through folds, the planted one stays soft
     if (ud.knees) { ud.knees[0].rotation.x = 0.06 + 0.62 * Math.max(0, Math.sin(ph + 1.9)); ud.knees[1].rotation.x = 0.06 + 0.62 * Math.max(0, Math.sin(ph + 1.9 + Math.PI)); }
-    arms[0].rotation.x = P[0] - sw * 0.42;
+    const gait = mode === 'race' && !ud.charKey ? place.gait : 1;     // how people walk here
+    arms[0].rotation.x = P[0] - sw * 0.42 * gait;
     arms[0].rotation.z = P[1] - 0.05 - Math.abs(sw) * 0.04;
-    if (!ud.mop) { arms[1].rotation.x = P[2] + sw * 0.42; arms[1].rotation.z = P[3] + 0.05 + Math.abs(sw) * 0.04; }
+    if (!ud.mop) { arms[1].rotation.x = P[2] + sw * 0.42 * gait; arms[1].rotation.z = P[3] + 0.05 + Math.abs(sw) * 0.04; }
     g.rotation.z = Math.cos(ph) * 0.035;                  // weight over the planted foot
-    g.rotation.x = 0.05 + Math.abs(Math.sin(ph)) * 0.02;  // lean into the walk
+    g.rotation.x = 0.05 * gait + Math.abs(Math.sin(ph)) * 0.02;  // lean into the walk
     if (head) {
       head.rotation.y = Math.sin(T * 0.9) * 0.25;
       head.rotation.x = -0.04 - Math.abs(Math.sin(ph)) * 0.03;
@@ -6224,15 +6338,16 @@ function makePhone() {
 }
 // The body is buildStanding's, at crowd detail, with the arms posed for the
 // behaviour and the prop put in the hand.
-// build a spectator with a behavior: cheer | airplane | selfie | coffee | sign | boo | stand
+// build a spectator with a behavior: a key of ARM_POSES
 // Shouting, scowling or just smiling, by what they are doing. One face per
 // behaviour, so a stand costs at most three face batches, not one per person.
 const CROWD_FACE = { dance: 'cheer', cheer: 'cheer', airplane: 'cheer', sign: 'cheer', selfie: 'cheer', boo: 'boo' };
-function buildSpectator(cfg, type) {
+function buildSpectator(cfg, type, live) {
   if (CROWD_FACE[type]) cfg = Object.assign({}, cfg, { expr: CROWD_FACE[type] });
-  const g = buildStanding(cfg, type, 1);
+  const g = buildStanding(cfg, type, 1, live);
   const arms = g.userData.arms;
   const parts = {};
+  let held = null;       // puts what they are holding back in the hand, for figures that move
   if (type === 'sign') {
     const h = handAt(arms[0]).add(handAt(arms[1])).multiplyScalar(0.5);
     const stick = new THREE.Mesh(BoxG(0.06, 0.7, 0.06), wood(0x8a6a44)); stick.position.set(0, h.y + 0.2, h.z + 0.05); g.add(stick);
@@ -6244,16 +6359,23 @@ function buildSpectator(cfg, type) {
   } else if (type === 'selfie') {
     const h = handAt(arms[0]).add(handAt(arms[1])).multiplyScalar(0.5);
     const phone = makePhone(); phone.position.set(0, h.y + 0.12, h.z + 0.04); phone.rotation.x = -0.3; g.add(phone);
+    held = () => { const q = handAt(arms[0]).add(handAt(arms[1])).multiplyScalar(0.5); phone.position.set(q.x, q.y + 0.12, q.z + 0.04); };
     const flash = new THREE.Mesh(PlaneG(0.34, 0.34), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
     flash.position.set(0, h.y + 0.17, h.z + 0.11); g.add(flash); parts.flash = flash;
   } else if (type === 'coffee') {
-    const cup = makeCup(); cup.position.copy(handAt(arms[1])).add(new THREE.Vector3(0, 0.12, 0.04)); g.add(cup);
+    const cup = makeCup(); g.add(cup);
+    held = P => { const q = handAt(arms[1]); cup.position.set(q.x, q.y + 0.12, q.z + 0.04); cup.rotation.x = P ? -Math.max(0, q.y - 2.5) * 1.4 * (q.y < 3 ? 1 : 0) : 0; };
+    held();
     parts.cup = cup; parts.cupHome = cup.position.clone();
     const splash = new THREE.Mesh(CircleG(0.36, 12), new THREE.MeshBasicMaterial({ color: 0x6b4a2f, transparent: true, opacity: 0 }));
     splash.rotation.x = -Math.PI / 2; splash.position.set(0.66, 0.02, 0.5); g.add(splash); parts.splash = splash;
+  } else if (type === 'phone') {
+    const phone = makePhone(); phone.rotation.set(-0.5, Math.PI / 2, 0, 'YXZ'); g.add(phone);
+    held = () => { const q = handAt(arms[1]); phone.position.set(q.x + 0.015, q.y + 0.04, q.z + 0.03); };
+    held();
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = false; });
-  return { group: g, parts, type };
+  return { group: g, parts, type, held };
 }
 
 // ---------- cubicle life: seated workers at desks ----------
@@ -6267,7 +6389,7 @@ function makeSeated(cfg, lod) {
   r.scale.setScalar(CUBE_SCALE);
   // Hands forward on the keyboard rather than resting on the armrests.
   r.userData.arms[0].rotation.set(-0.5, 0, 0.12); r.userData.arms[1].rotation.set(-0.5, 0, -0.12);
-  if (r.userData.smooth && (lod === undefined || lod)) { tagSkin(r, cfg); bakeBody(r, cfg); }
+  if (r.userData.smooth && (lod === undefined || lod)) { tagSkin(r, cfg); bakeBody(r, cfg); const hd = r.userData.head; hd.traverse(o => { if (o.isMesh) o.userData.headOf = hd; }); }
   g.add(r);
   return g;
 }
@@ -9697,13 +9819,14 @@ function makeBatcher() {
         const key = o.geometry.uuid + '|' + mat.uuid + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0);
         let b = c.get(key);
         if (!b) { b = { geo: o.geometry, mat, cast: o.castShadow, recv: o.receiveShadow, mats: [], cols: [] }; c.set(key, b); }
+        const hd = o.userData.headOf; if (hd) (b.heads || (b.heads = [])).push([b.mats.length, hd]);
         b.mats.push(o.matrixWorld.clone());
         b.cols.push(tint ? tint.color : null);
       });
       if (obj.userData.reach) c.reach = Math.max(c.reach || 8, obj.userData.reach);   // big pieces: how far they go from their own origin
     },
     flush(target) {
-      const v = new THREE.Vector3();
+      const v = new THREE.Vector3(), heads = new Map();
       for (const [id, c] of chunks) {
         const box = new THREE.Box3(); const made = []; let g0 = 1e9, g1 = -1e9;
         const lods = [];
@@ -9724,6 +9847,11 @@ function makeBatcher() {
           applyTints(im, b.cols);
           im.castShadow = b.cast; im.receiveShadow = b.recv;
           im.frustumCulled = false;
+          if (b.heads) for (const [i, hd] of b.heads) {
+            let h = heads.get(hd);
+            if (!h) { const e = hd.matrixWorld.elements; heads.set(hd, h = { x: e[12], z: e[14], yaw: Math.atan2(e[8], e[10]), at: hd.matrixWorld.clone(), hy: 0, hx: 0, parts: [] }); deskHeads.push(h); }
+            h.parts.push({ im, i, rel: h.at.clone().invert().multiply(b.mats[i]) });
+          }
           target.add(im); made.push(im);
         }
         if (made.length && !box.isEmpty()) {
@@ -9763,21 +9891,23 @@ function updateSunShadow() {
   sunLight.updateMatrixWorld();
 }
 const _cRoot = new THREE.Matrix4(), _cTmp = new THREE.Matrix4(), _cQuat = new THREE.Quaternion();
-const _cEuler = new THREE.Euler(), _cPos = new THREE.Vector3(), _cScale = new THREE.Vector3(1, 1, 1);
+const _cEuler = new THREE.Euler(), _cPos = new THREE.Vector3(), _cScale = new THREE.Vector3(1, 1, 1), _cNone = new THREE.Vector3(0, 0, 0), _cHead = new THREE.Matrix4();
 function writeCrowdMatrices(s) {
   // YXZ so the flinch (x) and the sway (z) happen in the person's own frame,
   // after they have turned to follow you (y). With x at 0 this is the same
   // matrix the old XYZ order gave.
   _cEuler.set(s.tilt, s.rotY + s.look, s.lean, 'YXZ');
   _cQuat.setFromEuler(_cEuler);
-  _cPos.set(s.px, s.bob, s.pz);
-  _cRoot.compose(_cPos, _cQuat, _cScale);
+  _cPos.set(s.px + s.sx, s.bob, s.pz + s.sz);
+  _cRoot.compose(_cPos, _cQuat, s.live ? _cNone : _cScale);   // a stand-in is up: nothing here
+  if (s.hy || s.hx) _cHead.multiplyMatrices(_cRoot, s.piv).multiply(_cTmp.makeRotationFromEuler(_cEuler.set(s.hx, s.hy, 0, 'YXZ')));
+  else _cHead.multiplyMatrices(_cRoot, s.piv);
   for (let k = 0; k < s.slots.length; k++) {
     const sl = s.slots[k];
-    _cTmp.multiplyMatrices(_cRoot, sl.local);
+    if (sl.head) _cTmp.multiplyMatrices(_cHead, sl.head); else _cTmp.multiplyMatrices(_cRoot, sl.local);
     sl.batch.im.setMatrixAt(sl.idx, _cTmp);
   }
-  if (s.propGroup) { s.propGroup.position.y = s.bob; s.propGroup.rotation.set(s.tilt, s.rotY + s.look, s.lean, 'YXZ'); }
+  if (s.propGroup) { s.propGroup.visible = !(s.live && (s.parts.cup || s.parts.flash)); s.propGroup.position.set(s.px + s.sx, s.bob, s.pz + s.sz); s.propGroup.rotation.set(s.tilt, s.rotY + s.look, s.lean, 'YXZ'); }
   if (s.chunk) s.chunk.dirty = true;
 }
 function cullCrowdChunks() {
@@ -18239,6 +18369,7 @@ function buildScene(mapKey) {
   setTrack(mapKey);
   ROOMS = M.rooms ? { walls: [], loose: {}, lamps: [], clear: [], building: enterBuilding(mapKey) } : null;
   resetStartupSystems();
+  StandIns.reset(); deskHeads = []; place = PLACES[mapKey] || PLACES.office;
   ambSpots = [];
   scene = new THREE.Scene();
   const L = LIGHTING[mapKey] || LIGHTING.office;
@@ -18585,7 +18716,7 @@ function buildScene(mapKey) {
   const ANIM_PART_KEYS = ['plane', 'cup', 'splash', 'flash', 'sign'];
   const addPerson = (cfg, type, px, pz, rotY, chunkId) => {
       const spec = buildSpectator(cfg, type);
-      const person = spec.group;
+      const person = spec.group, hd = person.userData.head;
 
       // Read each body part's transform relative to the spectator root, so the root
       // pose (bob / lean) can be re-applied to instances every frame.
@@ -18613,19 +18744,21 @@ function buildScene(mapKey) {
       let ch = crowdChunkMap.get(chunkId);
       if (!ch) { ch = { batches: new Map(), box: new THREE.Box3() }; crowdChunkMap.set(chunkId, ch); }
       ch.box.expandByPoint(new THREE.Vector3(px, 0, pz));
-      const slots = [];
+      const slots = [], piv = new THREE.Matrix4().copyPosition(hd.matrixWorld), pivI = piv.clone().invert();
       for (const o of bodyParts) {
+        let onHead = false; for (let p = o; p; p = p.parent) if (p === hd) onHead = true;
         const tint = o.userData.tint;
         let mat = tint ? tint.mat : o.material;
         if (o.geometry.userData.soft) mat = softMat(mat);   // a tint's plain material needs the bevel patch too
         const key = o.geometry.uuid + '|' + mat.uuid;
         let b = ch.batches.get(key);
         if (!b) { b = { geo: o.geometry, mat, locals: [], cols: [] }; ch.batches.set(key, b); }
-        slots.push({ batch: b, idx: b.locals.length, local: o.matrixWorld.clone() });
+        slots.push({ batch: b, idx: b.locals.length, local: o.matrixWorld.clone(), head: onHead ? pivI.clone().multiply(o.matrixWorld) : null });
         b.locals.push(null);
         b.cols.push(tint ? tint.color : null);
       }
       crowd.push({ px, pz, rotY, bob: 0, lean: 0, look: 0, tilt: 0, reactT: 0, reactBig: false, flinchT: 0, passed: false, slots, chunk: null, propGroup,
+        cfg, piv, hy: 0, hx: 0, who: null, pal: null, pair: 0, odd: 0, heat: 0, close: -9, ax: 0, az: 0, step: 0, stepV: 0, sx: 0, sz: 0, live: false, rig: null,
         parts: spec.parts, type, phase: Math.random() * 6.28, spd: 6 + Math.random() * 4,
         t: Math.random() * 3, flashT: 1 + Math.random() * 2 });
       crowd[crowd.length - 1]._chunkId = chunkId;
@@ -18647,8 +18780,19 @@ function buildScene(mapKey) {
   for (const [x, z, face, type, as] of roomPeople) {
     let cfg; do cfg = pickSpectator(); while (cfg.janitor);
     if (party) cfg = as || partyWear(cfg, x, z);
-    addPerson(cfg, type, x, z, face, party ? 'rt' + Math.floor((x + 212) / 108) + '_' + Math.floor((z + 195) / 108) : 'rm:' + (ROOMS.building.cell || areaAt)(x, z));
+    addPerson(cfg, as ? type : placeType(type, x, z), x, z, face, party ? 'rt' + Math.floor((x + 212) / 108) + '_' + Math.floor((z + 195) / 108) : 'rm:' + (ROOMS.building.cell || areaAt)(x, z));
   }
+  // Who is talking to whom: the nearest person in front of you, if you are in front of them.
+  crowd.forEach((s, i) => {
+    if (s.pal || s.type === 'dance') return;
+    let bd = 16, pal = null, pi = 0;
+    crowd.forEach((o, k) => {
+      const dx = o.px - s.px, dz = o.pz - s.pz, d2 = dx * dx + dz * dz;
+      if (k === i || o.pal || d2 >= bd || Math.abs(normAngle(Math.atan2(dx, dz) - s.rotY)) > 1 || Math.abs(normAngle(Math.atan2(-dx, -dz) - o.rotY)) > 1) return;
+      bd = d2; pal = o; pi = k;
+    });
+    if (pal) { s.pal = pal; pal.pal = s; s.pair = pal.pair = i; pal.odd = 1; }
+  });
   // materialise one InstancedMesh per (geometry, material) per region
   for (const [id, ch] of crowdChunkMap) {
     ch.meshes = [];
@@ -18895,10 +19039,6 @@ function showLoadVeil(kick) {
 // same shader variants get built. Then everything goes back as it was.
 // Called before the countdown is set, so in an online race a slow machine
 // spends its own countdown on this rather than starting late.
-// Everything setFace can be asked for: the expressions updateRacer picks, and
-// the three it blinks in.
-const FACE_SET = [['smile', false], ['smile', true], ['focus', false], ['focus', true], ['lose', false], ['lose', true],
-  ['win', false], ['ouch', false], ['grit', false], ['cheer', false], ['boo', false]];
 function warmUpScene() {
   if (!scene || !camera || !renderer) return;
   const saved = [];
@@ -18907,21 +19047,6 @@ function warmUpScene() {
   const zoo = [], nParticles = particles.length;
   const at = racers && racers[0] ? racers[0].pos : new THREE.Vector3();
   try {
-    // Every face a rider can pull, painted now. Each expression is its own
-    // canvas texture, so the first crash or the first boost used to paint and
-    // upload one mid-race. On stand-in heads before the surface finish runs,
-    // so they get the same corner shading as the face each rider starts with
-    // (they used to arrive without it and look a shade flatter).
-    const faces = new Set();
-    for (const r of racers || []) if (r.mesh) r.mesh.traverse(o => {
-      if (!o.userData.faceCfg) return;
-      for (const [e, b] of FACE_SET) {
-        const m = faceMat(o.userData.faceCfg, e, b);
-        if (faces.has(m)) continue;
-        faces.add(m);
-        const h = new THREE.Mesh(o.geometry, m); scene.add(h); zoo.push(h);
-      }
-    });
     // The surface finish patches the track's own materials first, as it would
     // on the first race frame. The visitors below join after it, the way they
     // do mid-race, so they get the variant they will really be drawn with.
@@ -19228,6 +19353,260 @@ function setupCrossers() {
   setupRoutines();
 }
 const CROSS_START = TRACK_HALF + 4.5;
+// ---------- the people along the track ----------
+// Everybody out there is a frozen figure in an instanced batch, which is what makes two
+// hundred of them affordable. Three things bring them to life, dearest last:
+//   1. Every head is its own instance, so heads turn: to the racer coming, or to whoever
+//      they are talking to. Desk workers too (deskHeads).
+//   2. Anyone about to be passed close leans away and shuffles back a step.
+//   3. The few nearest the camera swap places with a real, jointed figure standing in exactly
+//      the same pose (a stand-in), which can then act: lift the coffee clear, step back
+//      without hanging up, clap, dance. Past you, they swap back.
+// What they do comes from the place: a start-up bounces, Headquarters barely raises an eyebrow.
+//   hop    how far they leave the ground      body   how much of a turn is shoulders, not head
+//   quick  how fast heads and arms go         gait   how much walkers swing their arms
+//   swap   what the same spot holds here instead: standing about looks different everywhere
+//   idle   what they do between racers        pass   and when one goes by
+const PLACES = {
+  office:    { hop: 0.8,  body: 0.5,  quick: 1,    gait: 1,    swap: { stand: ['stand', 'phone', 'fold'] },   idle: ['stretch', 'watch', 'chin'],  pass: ['wave', 'fist'] },
+  warehouse: { hop: 0.8,  body: 0.55, quick: 0.95, gait: 1.05, swap: { stand: ['hips', 'fold', 'stand'] },    idle: ['stretch', 'nod', 'watch'],   pass: ['thumb', 'wave'] },
+  startup:   { hop: 1.45, body: 0.75, quick: 1.3,  gait: 1.45, swap: { stand: ['stand', 'phone', 'hips'] },   idle: ['bounce', 'pitch', 'fist'],   pass: ['jump', 'fist', 'wave'] },
+  carpark:   { hop: 0.75, body: 0.5,  quick: 0.9,  gait: 0.9,  swap: { stand: ['phone', 'fold', 'stand'] },   idle: ['watch', 'nod', 'stretch'],   pass: ['wave', 'thumb'] },
+  hq:        { hop: 0.06, body: 0.12, quick: 0.65, gait: 0.6,  swap: { stand: ['behind', 'phone', 'fold'], cheer: ['applaud', 'behind', 'applaud'], boo: ['fold'], airplane: ['behind'] },
+               idle: ['nod', 'chin', 'nod'], pass: ['clap', 'nod'], calm: true },
+  rooftop:   { hop: 1,    body: 0.6,  quick: 1.1,  gait: 1.15, swap: {},                                      idle: ['groove', 'laugh', 'groove'], pass: ['jump', 'wave', 'fist'] },
+  servers:   { hop: 0.45, body: 0.35, quick: 0.85, gait: 0.8,  swap: { stand: ['fold', 'chin', 'stand'], cheer: ['cheer', 'applaud'] }, idle: ['chin', 'nod', 'watch'], pass: ['thumb', 'nod'], calm: true }
+};
+let place = PLACES.office;
+const spotHash = (x, z) => Math.abs(Math.round(x * 7.3) * 31 + Math.round(z * 5.1) * 17);   // by where they stand: nothing taken from the seeded numbers
+function placeType(type, x, z) { const s = place.swap[type]; return s ? s[spotHash(x, z) % s.length] : type; }
+
+// Where an arm goes to put its hand somewhere, as [shoulder x, y, z, elbow] for the right arm;
+// solved on the standing body. The left is the mirror image.
+const ARM_AT = {
+  ear: [-1.8, -0.38, 0.14, -2.13], mouth: [-1.45, -0.54, -0.42, -1.57], cup: [-0.09, -0.45, 0.02, -1.49], up: [0, 0.2, 2.6, -0.35],
+  hips: [0.73, -0.7, 0.47, -1.06], behind: [0.39, -0.18, -0.4, -0.12], fold: [0.01, -1.08, 0.43, -1.33],
+  clapO: [-0.44, -0.69, 0.12, -1.64], clapC: [-0.85, -0.8, -0.32, -1.36], chin: [-1.18, -0.55, -0.55, -1.72], wave: [-2.33, -0.43, 0.49, -0.5],
+  stop: [-0.98, -0.28, -0.05, -1.05], stretch: [-2.95, 0, 0.1, -0.3], talkA: [-0.06, -0.25, -0.04, -1.31], talkB: [-0.42, -0.03, 0.11, -1.62],
+  watch: [-0.97, -0.86, -0.59, -1.11], thumb: [-0.38, -0.27, 0, -1.46], hold: [0.02, -0.5, 0.12, -1.3], fist: [-0.3, 0, 2.35, -1.3], side: [0, 0, 0.12, -0.14]
+};
+const _mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const armR = (P, k) => { const a = typeof k === 'string' ? ARM_AT[k] : k; P.a1x = a[0]; P.a1y = a[1]; P.a1z = a[2]; P.e1 = a[3]; return P; };
+const armL = (P, k) => { const a = typeof k === 'string' ? ARM_AT[k] : k; P.a0x = a[0]; P.a0y = -a[1]; P.a0z = -a[2]; P.e0 = a[3]; return P; };
+const both = (P, k) => armL(armR(P, k), k);
+// The poses above that people are frozen in, in the shape ARM_POSES wants.
+for (const [k, l, r] of [['phone', 'side', 'ear'], ['fold', [0.14, -1.07, 0.42, -1.37], 'fold'], ['hips', 'hips', 'hips'], ['behind', 'behind', 'behind'], ['applaud', 'clapO', 'clapO'], ['chin', [-0.2, -1, 0.1, -1.45], 'chin']]) {
+  const L = typeof l === 'string' ? ARM_AT[l] : l, R = ARM_AT[r];
+  ARM_POSES[k] = [L[0], -L[2], R[0], R[2], L[3], R[3], -L[1], R[1]];
+}
+
+// What somebody does with a few seconds to themselves (t runs from 0 to about 4).
+const IDLES = {
+  stretch: t => { const w = _win(t, 0.4, 2.8, 0.6); return w < 0.05 ? null : both({ hx: -0.3 * w, lean: -0.07 * w, face: w > 0.6 ? 'relief' : 'smile' }, 'stretch'); },
+  watch: t => { const w = _win(t, 0.5, 2.6, 0.3); return w < 0.05 ? null : armL({ hx: 0.36, hy: 0.25, face: 'focus' }, 'watch'); },
+  chin: t => { const w = _win(t, 0.3, 3.4, 0.3); return w < 0.05 ? null : armL(armR({ hx: 0.08, hz: 0.1, face: 'calm' }, 'chin'), [-0.2, -1, 0.1, -1.45]); },
+  nod: t => ({ hx: 0.05 + 0.13 * Math.max(0, Math.sin(t * 5)) * _win(t, 0.5, 2.6, 0.3), face: 'calm' }),
+  bounce: t => { const b = Math.abs(Math.sin(t * 6.5)); return both({ hop: 0.16 * b, knee: 0.3 * (1 - b), face: 'cheer' }, _mix(ARM_AT.talkA, ARM_AT.talkB, b)); },
+  pitch: t => { const a = 0.5 + 0.5 * Math.sin(t * 5.3), b = 0.5 + 0.5 * Math.sin(t * 4.1 + 2); return armL(armR({ hx: Math.sin(t * 6) * 0.07, hop: 0.05 * a, face: 'talk' }, _mix(ARM_AT.talkA, ARM_AT.talkB, a)), _mix(ARM_AT.talkA, ARM_AT.stop, b)); },
+  fist: t => { const b = Math.abs(Math.sin(t * 8)); return armR({ hx: -0.12, hop: 0.1 * b, face: 'win' }, [-0.3, 0, 2.35, -1.5 + 0.9 * b]); },
+  laugh: t => { const w = _win(t, 0.4, 2.8, 0.25); return w < 0.05 ? null : armR({ hx: -0.3 * w, lean: -0.05 * w, hop: 0.04 * Math.abs(Math.sin(t * 13)) * w, face: 'win' }, [-0.35, -0.6, -0.25, -1.7]); },
+  groove: () => {      // on the DJ's beat
+    const b = elapsed * 138 / 60, d = 0.5 + 0.5 * Math.cos(b * 6.2832), s = Math.sin(b * Math.PI);
+    return armL(armR({ hx: 0.02 + 0.14 * d, hz: 0.09 * s, knee: 0.28 * d, sway: 0.09 * s, face: 'smile' }, _mix(ARM_AT.talkA, ARM_AT.talkB, 0.5 + 0.5 * s)), _mix(ARM_AT.talkA, ARM_AT.talkB, 0.5 - 0.5 * s));
+  }
+};
+// And as somebody goes past.
+const PASSES = {
+  wave: t => armR({ hz: 0.08, face: 'win' }, [-2.33, -0.43, 0.49 + Math.sin(t * 11) * 0.24, -0.6 + Math.sin(t * 11) * 0.3]),
+  thumb: () => armR({ hx: 0.06, face: 'smile' }, 'thumb'),
+  nod: t => ({ hx: 0.2 * _win(t, 0.1, 0.8, 0.25), face: 'smile' }),
+  clap: t => both({ hx: 0.03, face: 'calm' }, _mix(ARM_AT.clapO, ARM_AT.clapC, Math.pow(0.5 + 0.5 * Math.sin(t * 13), 2))),
+  fist: t => IDLES.fist(t),
+  jump: t => { const b = Math.abs(Math.sin(t * 7)); return both({ hx: -0.2, hop: 0.45 * b, knee: 0.35 * (1 - b), face: 'cheer' }, [-0.35, 0, 2.45, -0.7 + 0.5 * b]); }
+};
+// Talking to whoever is opposite, with their hands; or listening.
+function chatPose(t, turn, k) {
+  if (!turn) return { hx: 0.05 + Math.max(0, Math.sin(t * 4.2)) * 0.14, face: k % 3 ? 'smile' : 'calm' };
+  const a = 0.5 + 0.5 * Math.sin(t * 5.2), b = _sm((Math.sin(t * 2.1) - 0.1) / 0.4);
+  return armL(armR({ hx: Math.sin(t * 6) * 0.05, face: 'talk' }, _mix(ARM_AT.talkA, ARM_AT.talkB, a)), _mix(ARM_AT.side, ARM_AT.talkB, b));
+}
+
+// Which racer somebody watches, and how much they need to get out of the way of one.
+// heat runs from 0 to 1 as a racer who will come within arm's reach gets close.
+function noticeRace(s, dt) {
+  let best = null, bd = 900, heat = 0, wx = 0, wz = 0;
+  for (const r of racers) {
+    if (!r.pos) continue;
+    const dx = s.px - r.pos.x, dz = s.pz - r.pos.z, d2 = dx * dx + dz * dz;
+    if (d2 > 900) continue;
+    const c = d2 * (r === racers[playerIdx] ? 0.45 : 1) * (r === s.who ? 0.7 : 1);
+    if (c < bd) { bd = c; best = r; }
+    if (countdownT > 0 || Math.abs(r.speed) < 9) continue;
+    const vx = Math.sin(r.dir) * r.speed, vz = Math.cos(r.dir) * r.speed, v2 = vx * vx + vz * vz, t = (dx * vx + dz * vz) / v2;
+    if (t < -0.12 || t > 0.95) continue;
+    const mx = dx - vx * t, mz = dz - vz * t, miss = Math.hypot(mx, mz);
+    if (miss > 8) continue;
+    const h = (1 - Math.max(0, t) * 0.7) * Math.min(1, 1.55 - miss / 8);
+    if (h > heat) { heat = h; wx = mx / (miss || 1); wz = mz / (miss || 1); }
+  }
+  s.who = best;
+  if (heat > s.heat) { s.heat += (heat - s.heat) * Math.min(1, dt * 12); s.ax = wx; s.az = wz; if (heat > 0.45) s.close = elapsed; }
+  else s.heat = Math.max(0, s.heat - dt * 1.3);
+}
+// The whole figure's part of it, shared by the frozen and the live: turning, leaning, stepping.
+function crowdNotice(s, dt, dc2) {
+  const near = dc2 < 900;
+  if (near) noticeRace(s, dt); else { s.who = null; s.heat = 0; }
+  let want = 0, hx = 0;
+  const w = s.who, p = s.pal;
+  if (w) {
+    want = normAngle(Math.atan2(w.pos.x - s.px, w.pos.z - s.pz) - s.rotY);
+    const d2 = (w.pos.x - s.px) ** 2 + (w.pos.z - s.pz) ** 2, k = Math.min(1, (900 - d2) / 300);
+    // people deep in a chat look up only when somebody is really coming
+    want *= p && d2 > 260 ? 0 : k;
+    if (Math.abs(want) > 2.5) want = 0;
+  }
+  if (!want && near) {
+    if (p) { want = normAngle(Math.atan2(p.px - s.px, p.pz - s.pz) - s.rotY); hx = 0.05 + 0.06 * Math.sin(elapsed * 4 + s.phase); }
+    else want = Math.sin(elapsed * 0.5 * place.quick + s.phase) * 0.35;
+  }
+  const body = Math.max(-1, Math.min(1, want * place.body)), head = Math.max(-1.15, Math.min(1.15, want - body));
+  const kb = Math.min(1, dt * 3.2 * place.quick), kh = Math.min(1, dt * 8 * place.quick);
+  s.look += (body - s.look) * kb; if (Math.abs(s.look - body) < 0.003) s.look = body;
+  s.hy += (head - s.hy) * kh; if (Math.abs(s.hy - head) < 0.003) s.hy = head;
+  s.hx += (hx - s.hx) * kh; if (Math.abs(s.hx - hx) < 0.003) s.hx = hx;
+  // shuffle back out of the way, and forward again after a moment
+  const step = s.heat > 0.72 && s.type !== 'dance' ? (s.type === 'phone' ? 0.75 : 0.5) * (place.calm ? 0.6 : 1) : 0, was = s.step;
+  if (step || s.step) {
+    s.step += (step - s.step) * Math.min(1, dt * (step > s.step ? 9 : 1.6)); if (!step && s.step < 0.01) s.step = 0;
+    s.sx = s.ax * s.step; s.sz = s.az * s.step;
+  }
+  s.stepV = (s.step - was) / Math.max(dt, 1e-3);
+}
+
+// ---- stand-ins ----
+const StandIns = (() => {
+  const MAX = MOBILE_GPU ? 4 : 9, REACH = MOBILE_GPU ? 26 : 36, KEEP = 40;
+  let on = [], made = [];
+  const F = new THREE.Vector3(), near = [];
+  function reset() { for (const s of made) drop(s); on = []; made = []; }
+  function drop(s) { if (s.rig) { s.rig.g.userData.smooth.skeleton.dispose(); s.rig.g.userData.head.userData.face.material.dispose(); s.rig = null; } }
+  function make(s) {
+    const spec = buildSpectator(s.cfg, s.type, true), g = spec.group;
+    g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = false; });
+    g.rotation.order = 'YXZ';
+    for (const k of ['plane', 'sign']) if (spec.parts[k]) g.remove(spec.parts[k]);   // these fly and wave on their own already
+    s.rig = { g, parts: spec.parts, held: spec.held, k: spotHash(s.px, s.pz), walk: 0 };
+    made.push(s);
+    if (made.length > KEEP) { const i = made.findIndex(q => !q.live); if (i >= 0) drop(made.splice(i, 1)[0]); }
+  }
+  function enter(s) {
+    if (!s.rig) make(s);
+    s.live = true; on.push(s); s.rig.g.userData._lay = undefined;
+    scene.add(s.rig.g); writeCrowdMatrices(s);
+  }
+  function leave(s) { s.live = false; on.splice(on.indexOf(s), 1); scene.remove(s.rig.g); writeCrowdMatrices(s); }
+  function tick(dt) {
+    camera.getWorldDirection(F);
+    const c = camera.position; near.length = 0;
+    const dist = s => { const dx = s.px - c.x, dz = s.pz - c.z; return dx * F.x + dz * F.z < -1.5 ? 1e4 : Math.hypot(dx, dz); };
+    for (const s of crowd) { if (s.chunk && !s.chunk.visible) continue; if (Math.abs(s.px - c.x) > REACH || Math.abs(s.pz - c.z) > REACH) continue; const d = dist(s); if (d < REACH) { s._d = d; near.push(s); } }
+    near.sort((a, b) => a._d - b._d);
+    for (let i = on.length - 1; i >= 0; i--) { const s = on[i], d = dist(s); if (d > REACH + 9 || (s.chunk && !s.chunk.visible) || (on.length > MAX && near.indexOf(s) >= MAX)) leave(s); }
+    for (let i = 0; i < Math.min(MAX, near.length); i++) if (!near[i].live && on.length < MAX) { enter(near[i]); break; }   // one a frame
+    for (const s of on) act(s, dt);
+  }
+  function act(s, dt) {
+    const R = s.rig, g = R.g, ud = g.userData, arms = ud.arms, head = ud.head, T = elapsed + s.phase, type = s.type;
+    // back to the pose they were frozen in; everything else is laid over it
+    const B = ARM_POSES[type] || ARM_POSES.stand;
+    arms[0].rotation.set(B[0], B[6] || 0, B[1]); arms[1].rotation.set(B[2], B[7] || 0, B[3]); ud.baseY = [B[6] || 0, B[7] || 0];
+    head.rotation.set(s.hx, s.hy, 0);
+    let P = null, face = CROWD_FACE[type] || (place.calm ? 'calm' : 'smile'), fast = 1;
+    const since = elapsed - s.close, hot = s.heat > 0.35, after = since < 1.9;
+    if (s.flinchT > 0) P = { fast: 2, a0x: -0.6, a0z: -0.9, e0: -1.2, a1x: -0.6, a1z: 0.9, e1: -1.2, hx: -0.1, face: 'ouch' };
+    else if (crowdHypeT > 0 && type !== 'sign' && !(place.calm && type === 'applaud')) P = PASSES.jump(T);
+    else if (type === 'coffee') {
+      // the cup goes up and out of the way first; the rest of them follows
+      if (hot) P = armL(armR({ fast: 2.2, hx: -0.05, lean: -0.06, face: 'wow' }, 'up'), [-0.5, -0.2, 0.5, -1.2]);
+      else if (after) P = armR({ hx: 0.3, hy: -0.12, face: since < 1.2 ? 'worry' : 'relief' }, 'cup');       // is it all still in there?
+      else { const sip = _win(T % 7, 1, 2.9, 0.4); P = armR({ hx: -0.14 * sip, face: sip > 0.7 ? 'relief' : face }, _mix(ARM_AT.cup, ARM_AT.mouth, sip)); }
+    } else if (type === 'phone') {
+      // one hand out to keep them off, and never a break in the conversation
+      if (hot) P = armL(armR({ fast: 1.9, lean: -0.05, face: 'wow' }, 'ear'), 'stop');
+      else if (after) P = armL(armR({ hx: 0.05, face: 'glare' }, 'ear'), 'talkB');
+      else P = armL(armR({ hx: 0.06 * Math.sin(T * 1.7), hz: 0.07, face: Math.sin(T * 0.9) > -0.35 ? 'talk' : 'calm' }, 'ear'), _mix(ARM_AT.side, ARM_AT.talkA, _sm(Math.sin(T * 1.3) * 1.5)));
+    } else if (type === 'sign' || type === 'airplane') P = hot ? { hx: -0.1, lean: -0.06, face: 'win' } : null;
+    else if (type === 'selfie') P = { hx: 0.03, hz: 0.12 * Math.sin(T * 0.8), face: s.flashT < 0.5 || hot ? 'win' : 'smug' };
+    else if (type === 'boo') { const k = Math.sin(T * 15) * 0.3; P = hot || after ? armR({ hx: 0.05, lean: 0.05, face: 'glare' }, [-0.35, 0, 2.3, -1.1 + k]) : null; }
+    else if (type === 'dance') P = Math.floor(T / 4) % 2 ? IDLES.groove() : (() => { const b = elapsed * 138 / 60, d = 0.5 + 0.5 * Math.cos(b * 6.2832), u = Math.floor(b / 2) % 2; const A = [-0.4, 0, 2.5 - 0.2 * d, -0.5 - 0.7 * d]; return Object.assign(u ? armR(armL({}, 'talkB'), A) : armL(armR({}, 'talkB'), A), { hx: 0.12 * d, knee: 0.3 * d, face: 'cheer' }); })();
+    else if (hot && !place.calm && since < 0.5 && s.heat > 0.88 && R.k % 3 === 0) P = { fast: 2, a0x: -0.5, a0z: -0.8, e0: -1.1, a1x: -0.5, a1z: 0.8, e1: -1.1, lean: -0.08, face: 'wow' };   // that was close
+    else if (hot || after) P = PASSES[place.pass[R.k % place.pass.length]](Math.max(0, since) + R.k % 5 * 0.1);
+    else if (s.pal && !s.who) P = chatPose(T, Math.floor((elapsed + s.pair * 1.7) / 2.8) % 2 === s.odd, R.k);
+    else if (type === 'applaud') P = PASSES.clap(T * (0.35 + 0.15 * (R.k % 3)));
+    else if (type === 'cheer') { const b = Math.abs(Math.sin(elapsed * s.spd + s.phase)); P = Math.floor(T / 3.5) % 2 ? both({ hx: -0.1, face: 'cheer' }, [-0.35, 0, 2.45 - 0.35 * b, -0.7 + 0.5 * b]) : PASSES.clap(T); }
+    else { const u = T % 7.5; if (u < 4) P = IDLES[place.idle[(R.k + Math.floor(T / 7.5)) % place.idle.length]](u); }
+    setFace(head, P && P.face || face);
+    head.userData.eyes = s.who ? R.eyes = (R.eyes || new THREE.Vector3()).set(s.who.pos.x, 2.6, s.who.pos.z) : s.pal ? R.eyes = (R.eyes || new THREE.Vector3()).set(s.pal.px, 3.05, s.pal.pz) : null;
+    if (P && P.hy !== undefined) P.hy += s.hy * 0.4;
+    if (P && P.hx !== undefined) P.hx += s.hx * 0.5;
+    g.rotation.set(0, 0, 0);                              // the layer's lean goes on the body, and the root's own on top
+    poseLayer(g, P, dt * place.quick, false, [B[4] || 0, B[5] || 0]);
+    const lean = g.rotation.x, ease = Math.min(1, dt * 10);
+    // legs: soft knees to a beat, and small quick steps when they back away
+    R.knee = (R.knee || 0) + ((P && P.knee || 0) - (R.knee || 0)) * ease; R.hop = (R.hop || 0) + ((P && P.hop || 0) * Math.min(1, place.hop + 0.2) - (R.hop || 0)) * Math.min(1, dt * 18); R.sway = (R.sway || 0) + ((P && P.sway || 0) - (R.sway || 0)) * ease;
+    const v = Math.min(1, Math.abs(s.stepV) * 0.5); R.walk += dt * (6 + 14 * v); R.gait = (R.gait || 0) + (v - (R.gait || 0)) * Math.min(1, dt * 14);
+    for (let i = 0; i < 2; i++) {
+      const sw = Math.sin(R.walk + i * Math.PI) * 0.5 * R.gait;
+      ud.legs[i].rotation.x = sw - R.knee; ud.knees[i].rotation.x = R.knee * 2 + Math.max(0, -sw) * 0.9;
+    }
+    const drop = BODY.kneeDrop * (1 - Math.cos(R.knee)) + BODY.shinLen * (1 - Math.cos(R.knee));
+    g.position.set(s.px + s.sx, s.bob + R.hop - drop, s.pz + s.sz);
+    g.rotation.set(s.tilt + lean, s.rotY + s.look, s.lean + R.sway);
+    if (R.held) R.held(P && type === 'coffee' ? P : null);
+    if (R.parts.flash && s.parts.flash) R.parts.flash.material.opacity = s.parts.flash.material.opacity;
+  }
+  return { tick, reset, get on() { return on; } };
+})();
+
+// ---- desk workers ----
+// Their bodies are part of the furniture's batches, but the head is a few instances of its
+// own, so it can come up from the screen and follow you past.
+let deskHeads = [];
+const _dhM = new THREE.Matrix4(), _dhR = new THREE.Matrix4(), _dhE = new THREE.Euler();
+function deskTick(dt) {
+  if (!racers) return;
+  const c = camera.position;
+  for (const h of deskHeads) {
+    const dx = h.x - c.x, dz = h.z - c.z;
+    if (dx * dx + dz * dz > 1600) continue;
+    let want = 0, wx = 0, bd = 324;
+    for (const r of racers) {
+      if (!r.pos || Math.abs(r.speed) < 5) continue;
+      const rx = r.pos.x - h.x, rz = r.pos.z - h.z, d2 = rx * rx + rz * rz;
+      if (d2 < bd) { const a = normAngle(Math.atan2(rx, rz) - h.yaw); bd = d2; want = Math.abs(a) > 2.7 ? 0 : Math.max(-1.25, Math.min(1.25, a)); wx = -0.12; }
+    }
+    if (!want) { const q = Math.sin(elapsed * 0.4 + h.x); want = q > 0.8 ? (q - 0.8) * 3 : 0; }   // a look round, now and then
+    if (Math.abs(want - h.hy) < 0.004 && Math.abs(wx - h.hx) < 0.004) continue;
+    const k = Math.min(1, dt * 6 * place.quick); h.hy += (want - h.hy) * k; h.hx += (wx - h.hx) * k;
+    _dhR.makeRotationFromEuler(_dhE.set(h.hx, h.hy, 0, 'YXZ'));
+    for (const q of h.parts) { q.im.setMatrixAt(q.i, _dhM.multiplyMatrices(h.at, _dhR).multiply(q.rel)); q.im.instanceMatrix.needsUpdate = true; }
+  }
+}
+// Walkers, the pair by the start, the coffee run: heads and eyes go to whoever is coming.
+function watchRace(p, yaw, dt) {
+  const head = p.userData.head; if (!head || !racers) return null;
+  const at = _watchP.setFromMatrixPosition(p.matrixWorld); let who = null, bd = 484;
+  for (const r of racers) { if (!r.pos || Math.abs(r.speed) < 6) continue; const d2 = (r.pos.x - at.x) ** 2 + (r.pos.z - at.z) ** 2; if (d2 < bd) { bd = d2; who = r; } }
+  const W = p.userData.watch || (p.userData.watch = { k: 0, hy: 0, eyes: new THREE.Vector3() });
+  if (who) { const a = normAngle(Math.atan2(who.pos.x - at.x, who.pos.z - at.z) - yaw); if (Math.abs(a) > 2.6) who = null; else { W.to = Math.max(-1.2, Math.min(1.2, a)); W.eyes.set(who.pos.x, 2.6, who.pos.z); } }
+  head.userData.eyes = who ? W.eyes : null;
+  W.k += ((who ? 1 : 0) - W.k) * Math.min(1, dt * 6 * place.quick);
+  if (W.k > 0.01) { W.hy += ((W.to || 0) - W.hy) * Math.min(1, dt * 9); head.rotation.y += (W.hy - head.rotation.y) * W.k; } else W.hy = head.rotation.y;
+  return who && bd < 170 ? who : null;
+}
+const _watchP = new THREE.Vector3();
+
 // ---------- people getting on with their day ----------
 // Beside every track, on the strip the crossers walk out from: a pair chatting
 // (one talks with their hands, the other nods, now and then both laugh) and
@@ -19276,12 +19655,19 @@ function setupRoutines() {
   }
 }
 const _rtA = new THREE.Vector3();
-function updateRoutines() {
+function updateRoutines(dt) {
   for (const R of routines) {
     const obj = R.g || R.p;
     if (camera && obj.position.distanceToSquared(camera.position) > 90 * 90) continue;   // nobody is watching
-    if (R.kind === 'pair') routinePair(R, elapsed + R.ph);
-    else routineRun(R, elapsed + R.ph);
+    if (R.kind === 'pair') {
+      routinePair(R, elapsed + R.ph);
+      for (const p of [R.a, R.b]) if (watchRace(p, R.g.rotation.y + p.rotation.y, dt)) setFace(p.userData.head, 'wow');
+    } else {
+      routineRun(R, elapsed + R.ph);
+      // the cup goes up out of the way
+      const near = watchRace(R.p, R.p.rotation.y, dt), a = R.p.userData.arms[1], u = R.up = (R.up || 0) + ((near ? 1 : 0) - (R.up || 0)) * Math.min(1, dt * 9), A = ARM_AT.up;
+      if (u > 0.01) { a.rotation.x += (A[0] - a.rotation.x) * u; a.rotation.z += (A[2] - a.rotation.z) * u; a.userData.elbow.rotation.x += (A[3] - a.userData.elbow.rotation.x) * u; if (near) setFace(R.p.userData.head, 'wow'); }
+    }
   }
 }
 function routinePair(R, T) {
@@ -19293,7 +19679,7 @@ function routinePair(R, T) {
       ud.head.rotation.x = -0.35 * laugh; p.position.y = Math.abs(Math.sin(T * 13)) * 0.05 * laugh;
       arm.rotation.x = -0.35 * laugh; arm.rotation.z = (i ? 0.45 : -0.45) * laugh;   // hand to the belly
       if (arm.userData.elbow) arm.userData.elbow.rotation.x = -1.7 * laugh;
-      setFace(ud.head, 'cheer', false); return;
+      setFace(ud.head, 'cheer'); return;
     }
     p.position.y = 0;
     if (i === turn) {
@@ -19306,10 +19692,10 @@ function routinePair(R, T) {
       ud.arms[0].rotation.x += (-0.4 - 0.15 * Math.max(0, -c) - ud.arms[0].rotation.x) * k2; ud.arms[0].rotation.z += (0.25 - ud.arms[0].rotation.z) * k2;
       if (e(ud.arms[0])) e(ud.arms[0]).rotation.x += (-1.05 - 0.4 * Math.max(0, -c) - e(ud.arms[0]).rotation.x) * k2;
       ud.head.rotation.y = Math.sin(T * 1.3) * 0.15; ud.head.rotation.x = Math.sin(T * 6) * 0.06;
-      setFace(ud.head, Math.sin(T * 7.3) > 0.3 ? 'cheer' : 'smile', false);
+      setFace(ud.head, 'talk');
     } else {
       ud.head.rotation.y = 0; ud.head.rotation.x = 0.05 + Math.max(0, Math.sin(T * 4.2)) * 0.16;   // nodding
-      setFace(ud.head, 'smile', ((T * 0.37) % 1) < 0.05);
+      setFace(ud.head, 'smile');
     }
   });
 }
@@ -19332,14 +19718,14 @@ function routineRun(R, T) {
     const sip = _win(still, 0.8, 2.3, 0.35);
     ud.arms[1].rotation.x = -0.25 - 0.45 * sip; ud.arms[1].rotation.z = -0.2 - 0.25 * sip; ud.head.rotation.x = -0.22 * sip;
     if (ud.arms[1].userData.elbow) ud.arms[1].userData.elbow.rotation.x = -1.35 - 1.0 * sip;
-    setFace(ud.head, sip > 0.6 ? 'win' : 'smile', false);
+    setFace(ud.head, sip > 0.6 ? 'win' : 'smile');
     if (still > stop - 1.1) yaw += (still - (stop - 1.1)) / 1.1 * Math.PI;   // turning round
     p.position.set(_rtA.x, 0, _rtA.z);
   } else {
     animatePerson(p, T, true);
     ud.arms[1].rotation.x = -0.25; ud.arms[1].rotation.z = -0.2;   // cup held up
     if (ud.arms[1].userData.elbow) ud.arms[1].userData.elbow.rotation.x = -1.35;
-    setFace(ud.head, 'smile', false);
+    setFace(ud.head, 'smile');
     p.position.set(_rtA.x, Math.abs(Math.cos(T * 7)) * 0.1, _rtA.z);
   }
   p.rotation.y = yaw;
@@ -19433,7 +19819,7 @@ function updateCrossers(dt) {
       if (c.mesh.position.y <= 0.1 || c.kt > 1.8) {
         c.active = false; c.knocked = false; c.mesh.visible = false;
         c.mesh.rotation.set(0, 0, 0);
-        if (c.mesh.userData.head) setFace(c.mesh.userData.head, 'smile', false);
+        if (c.mesh.userData.head) setFace(c.mesh.userData.head, 'smile');
         const mop = c.mesh.userData.mop;
         if (mop) mop.rotation.set(0, 0, 0);
         if (!netSession()) c.cd = c.jan ? 7 + Math.random() * 9 : CROSS_CD();
@@ -19481,6 +19867,7 @@ function updateCrossers(dt) {
     if (c.easeT > 0) { c.easeT -= dt; easePose(c.mesh, dt * 9, () => animatePerson(c.mesh, T, true)); } else animatePerson(c.mesh, T, true);
     const wd = n.clone().multiplyScalar(-c.side), face = Math.atan2(wd.x, wd.z);
     c.mesh.rotation.y += normAngle(face - c.mesh.rotation.y) * (c.easeT > 0 ? Math.min(1, dt * 7) : 1);
+    setFace(c.mesh.userData.head, watchRace(c.mesh, c.mesh.rotation.y, dt) ? 'worry' : 'smile');
     // carried upright while walking, with the head of the mop swinging gently
     if (c.jan) {
       const mop = c.mesh.userData.mop;
@@ -19518,11 +19905,11 @@ function crosserPose(c, dt, mx, mz) {
       for (const a of arms) if (a.userData.elbow) a.userData.elbow.rotation.x = -0.35;
     }
     if (legs) { legs[0].rotation.x = -0.6; legs[1].rotation.x = 0.5; }
-    if (ud.head) setFace(ud.head, 'ouch', false);
+    if (ud.head) setFace(ud.head, 'ouch');
     if (c.leapT <= 0) c.mesh.rotation.x = 0;
     return;
   }
-  if (ud.head) setFace(ud.head, c.startleT > 0 ? 'glare' : 'smile', false);
+  if (ud.head) setFace(ud.head, c.startleT > 0 ? 'glare' : 'smile');
   c.mesh.rotation.y += normAngle(Math.atan2(mx, mz) - c.mesh.rotation.y) * Math.min(1, dt * 9);
   c.mesh.position.y = 0;
   if (legs) legs[0].rotation.x = legs[1].rotation.x = 0;
@@ -19543,7 +19930,7 @@ function crosserPose(c, dt, mx, mz) {
 }
 function knockCrosser(c, r) {
   c.knocked = true; c.kt = 0; c.leapT = 0;
-  if (c.mesh.userData.head) setFace(c.mesh.userData.head, 'ouch', false);
+  if (c.mesh.userData.head) setFace(c.mesh.userData.head, 'ouch');
   if (c.startleT > 0) {
     c.startleT = 0;
     const ud = c.mesh.userData, P = ARM_POSES[ud.pose] || ARM_POSES.stand;
@@ -19617,15 +20004,8 @@ function cashDrift(r, maxS) {
 // updateRacer because remote chairs need exactly this and none of the physics
 // above it: whether a rider is pumping or reclining has to look the same
 // whether the speed came from the keyboard or off the wire.
-// Swap a head's painted face. Cached materials, so this is a pointer change
-// and only when the expression actually changes.
-function setFace(head, expr, blink) {
-  const f = head.userData.face; if (!f) return;
-  const k = expr + (blink ? 'b' : '');
-  if (f.userData.expr === k) return;
-  f.userData.expr = k;
-  f.material = faceMat(f.userData.faceCfg, expr, blink);
-}
+// What a living face should be heading for. The face gets there by itself, and blinks by itself.
+function setFace(head, expr) { const f = head.userData.face; if (f && f.userData.live) f.userData.expr = expr; }
 // ---------- secondary motion ----------
 // Damped springs, so bodies, heads and chairs overshoot and settle instead of
 // easing flat onto their target. freq is in Hz, damp is the damping ratio (1 is
@@ -19701,6 +20081,111 @@ function chairFeel(r, dt) {
   m.scale.set(sxz, 1 + sq, sxz);
 }
 
+// ---------- seeing it coming ----------
+// What a racer has noticed: who is alongside, what is about to be hit and from which side, a
+// jump coming up, a boost about to fire. The body acts on it before the thing itself happens
+// (crouch, brace, duck a shoulder) and lets go afterwards, and the eyes and head go there
+// first. All of it is worked out from positions and speeds, so rivals and online chairs do it
+// too, and none of it touches the driving.
+const BRACE_T = 0.5;                 // seconds before a hit that they see it
+const COIL = 0.18;                   // the crouch at the start of a boost
+const AI_WIND = 0.22;                // rivals crouch first and boost after; you never wait for yours
+function raceSense(r, dt) {
+  const F = r._feel || (r._feel = { brace: 0, bx: 0, bz: 1, worry: 0, jump: 0, relief: 0, coil: 0, held: 0, scan: Math.random() * 0.1, ob: 0, ox: 0, oz: 0, at: new THREE.Vector3(), lead: 0, keep: 0, who: null });
+  const head = r.mesh.userData.head;
+  if (!r.pos || mode !== 'race' || !racers || r.finished) { F.brace = F.jump = F.coil = F.worry = F.relief = F.lead = 0; F.boost = false; if (head) head.userData.eyes = null; return F; }
+  F.relief = Math.max(0, F.relief - dt);
+  const spd = r.speed, vx = Math.sin(r.dir) * spd, vz = Math.cos(r.dir) * spd, fx = Math.sin(r.heading), fz = Math.cos(r.heading);
+  const grid = countdownT > 0.6;
+  // ---- the other racers ----
+  let hit = 0, hx = 0, hz = 0, near = null, nd = 81, chased = 0;
+  for (const o of racers) {
+    if (o === r || !o.pos) continue;
+    const px = o.pos.x - r.pos.x, pz = o.pos.z - r.pos.z, d2 = px * px + pz * pz;
+    if (d2 > 200 || d2 < 0.01) continue;
+    const cost = d2 * (o === F.who ? 0.6 : 1);      // stay on whoever they are already watching
+    if (cost < nd) { nd = cost; near = o; }
+    if (grid) continue;
+    const rx = Math.sin(o.dir) * o.speed - vx, rz = Math.cos(o.dir) * o.speed - vz, a = rx * rx + rz * rz, dot = -(px * rx + pz * rz), d = Math.sqrt(d2);
+    if (px * fx + pz * fz < 0 && d < 9 && dot / d > 1.5) chased = Math.max(chased, 1 - d / 9);
+    if (a < 9 || dot / d < 4) continue;
+    const t = dot / a; if (t > BRACE_T || Math.hypot(px + rx * t, pz + rz * t) > 2.5) continue;
+    const k = 1 - t / BRACE_T; if (k > hit) { hit = k; hx = px / d; hz = pz / d; }
+  }
+  // ---- furniture and people in the way ----
+  if ((F.scan -= dt) <= 0) {
+    F.scan = 0.08; F.ob = 0;
+    if (!grid && spd > 11 && !(r.air && r.air.t > 0)) {
+      const ux = Math.sin(r.dir), uz = Math.cos(r.dir), reach = spd * BRACE_T + 2;
+      const see = (x, z, rad) => {
+        const px = x - r.pos.x, pz = z - r.pos.z, along = px * ux + pz * uz; if (along < 0 || along > reach + rad) return;
+        if (Math.abs(px * uz - pz * ux) > rad + 0.75) return;
+        const k = 1 - Math.max(0, along - rad - 1.1) / (spd * BRACE_T); if (k > F.ob) { const d = Math.hypot(px, pz) || 1; F.ob = k; F.ox = px / d; F.oz = pz / d; }
+      };
+      for (const o of obstacles) if (Math.abs(o.position.x - r.pos.x) < 24 && Math.abs(o.position.z - r.pos.z) < 24) see(o.position.x, o.position.z, o.userData.radius);
+      for (const c of crossers) if (c.active && !c.knocked) see(c.mesh.position.x, c.mesh.position.z, 0.7);
+    }
+    F.jump = 0;
+    if (spd > 17 && !(r.air && r.air.t > 0)) for (const j of jumpPads) {
+      const px = j.x - r.pos.x, pz = j.z - r.pos.z, along = px * fx + pz * fz;
+      if (along > 0 && along < spd * 0.55 + j.r && Math.abs(px * fz - pz * fx) < j.r) F.jump = 1;
+    }
+  }
+  if (F.ob > hit) { hit = F.ob; hx = F.ox; hz = F.oz; }
+  if (hit > 0) { const k = Math.min(1, dt * 14); F.bx += (hx * fz - hz * fx - F.bx) * k; F.bz += (hx * fx + hz * fz - F.bz) * k; }
+  // up fast, down slowly; and if nothing came of it, a breath out
+  const want = hit > 0 ? 0.35 + 0.65 * hit : 0;
+  F.brace += (want - F.brace) * Math.min(1, dt * (want > F.brace ? 20 : 5));
+  if (F.brace > 0.4) F.held = 0.35; else if (F.held > 0 && (F.held -= dt) <= 0 && !(r.crashCd > 0.2 || r.wobbleT > 0 || r.slowT > 0 || elapsed - (r._fxHit === undefined ? -9 : r._fxHit) < 1)) F.relief = 1.1;
+  const was = F.worry; F.worry += (chased - F.worry) * Math.min(1, dt * (chased > F.worry ? 3 : 0.9));
+  if (was >= 0.3 && F.worry < 0.3) F.relief = 1.0;
+  if (F.worry > 0.45 && r._glanceCd > 1.2) r._glanceCd = 0.3 + Math.random() * 0.9;    // keep checking on them
+  // ---- a boost: crouch, go, and sit back up when it runs out ----
+  const boosting = r.boostT > 0;
+  if (r.windT > 0) F.coil = Math.max(F.coil, 0.05);
+  else if (boosting && !F.boost) F.coil = r.ai ? 0.03 : COIL;
+  else F.coil = Math.max(0, F.coil - dt);
+  if (!boosting && F.boost) { const S = r._sp || (r._sp = {}); S.tpV = (S.tpV || 0) + 1.6; S.hxV = (S.hxV || 0) + 2.4; S.sqV = (S.sqV || 0) - 1.6; if (F.worry < 0.3) F.relief = 0.8; }
+  F.boost = boosting;
+  // ---- where they are looking ----
+  let eyes = null;
+  if (F.brace > 0.3) eyes = F.at.set(r.pos.x + (F.bx * fz + F.bz * fx) * 3, 1.6, r.pos.z + (F.bz * fz - F.bx * fx) * 3);
+  else {
+    if (near !== F.who) F.keep = 0; F.who = near; F.keep += dt;
+    // On the grid they size each other up between looks at the line; racing, a rival alongside
+    // gets a look every so often rather than a stare.
+    const T = elapsed + (r.legPhase || 0), look = near && (grid ? T * 0.42 % 1 < 0.45 : F.keep % 3.4 < 1.5);
+    if (look) eyes = F.at.set(near.pos.x, 2.5, near.pos.z);
+    else if (!grid && r.nextWp !== undefined && spd > 4) { const w = waypoints[(r.nextWp + 5) % WP_COUNT]; eyes = F.at.set(w.x, 2.2, w.z); }
+  }
+  if (head) head.userData.eyes = eyes;
+  // The head starts to go where the eyes are, and into a bend before the chair does.
+  let lead = 0;
+  if (eyes) { lead = normAngle(Math.atan2(eyes.x - r.pos.x, eyes.z - r.pos.z) - r.heading); lead = Math.abs(lead) > 2.2 ? 0 : Math.max(-1, Math.min(1, lead)) * 0.5; }
+  F.lead += (lead - F.lead) * Math.min(1, dt * 7);
+  return F;
+}
+// Those moments as poses for the layer below. fast ones snap in; the way back is the springs'.
+function sensePose(r, F) {
+  if (r.crashCd > 0.3 || r.wobbleT > 0 || r.slowT > 0) return null;
+  if (F.coil > 0) return { fast: 2.4, a0x: 0.12, a1x: 0.12, e0: -0.95, e1: -0.95, hx: -0.16, lean: 0.42, ty: 0, face: 'grit' };
+  if (r.air && r.air.t > 0) {
+    const u = 1 - r.air.t / r.air.dur, up = Math.sin(Math.PI * Math.min(1, u * 1.1)), w = Math.sin(elapsed * 13) * 0.14 * up;
+    return { fast: 1.7, a0x: -0.5, a0z: -0.5 - 0.95 * up + w, a1x: -0.5, a1z: 0.5 + 0.95 * up + w, e0: -0.35, e1: -0.35, hx: u < 0.55 ? -0.15 : 0.22, lean: -0.1 + 0.3 * u, face: u < 0.5 ? 'cheer' : 'wow' };
+  }
+  if (F.brace > 0.3) {
+    const b = Math.min(1, F.brace * 1.15), s = F.bx;
+    if (Math.abs(s) > 0.75) {   // from the side: that arm up, shoulder in, head away
+      const P = { fast: 2.2, hx: 0.16, hy: -s * 0.45 * b, hz: s * 0.16 * b, lean: 0.12, ty: s * 0.3 * b, face: 'wince' };
+      return s > 0 ? Object.assign(P, { a1x: -0.75 * b, a1z: 0.75 * b, a1y: -0.5 * b, e1: -1.75 * b }) : Object.assign(P, { a0x: -0.75 * b, a0z: -0.75 * b, a0y: 0.5 * b, e0: -1.75 * b });
+    }
+    if (F.bz < 0) return { fast: 2, hx: 0.2, lean: 0.2, ty: 0, face: 'wince' };       // from behind: head down between the shoulders
+    return { fast: 2.2, a0x: -1.15 * b, a0z: 0.05, a0y: 0.75 * b, e0: -1.55 * b, a1x: -1.0 * b, a1z: -0.05, a1y: -0.75 * b, e1: -1.55 * b, hx: 0.26, hy: -s * 0.4, lean: -0.1, face: 'wince' };
+  }
+  if (F.jump) return { fast: 1.8, e0: -0.8, e1: -0.8, hx: -0.2, lean: 0.34, face: 'grit' };
+  return null;
+}
+
 function animateRider(r, dt) {
   if (!r.legs) return;
   const ud = r.mesh.userData, arms = ud.arms, head = ud.head, upper = r.upper;
@@ -19719,7 +20204,7 @@ function animateRider(r, dt) {
   const accRaw = (r.speed - (r._aSpd === undefined ? r.speed : r._aSpd)) / Math.max(dt, 1e-3);
   r._aSpd = r.speed;
   r._acc = (r._acc || 0) + (Math.max(-60, Math.min(60, accRaw)) - (r._acc || 0)) * Math.min(dt * 10, 1);
-  const S = feelEvents(r);
+  const S = feelEvents(r), F = raceSense(r, dt), air = r.air && r.air.t > 0, tight = F.brace > 0.3 || F.coil > 0 || F.jump;
 
   // Every so often, glance over a shoulder at whoever is closest behind.
   r._glanceCd = (r._glanceCd === undefined ? 2 + Math.random() * 3 : r._glanceCd) - dt;
@@ -19746,6 +20231,13 @@ function animateRider(r, dt) {
   let legA = 0, legB = 0, liftA = 0, liftB = 0, swing = 0, upX = 0;
   if (r.finished) {
     upX = r.place === 1 ? -0.12 : lastPlace ? 0.28 : -0.05;
+  } else if (air) {
+    // knees up over the top, then feet reaching for the floor
+    const u = 1 - r.air.t / r.air.dur;
+    legA = -0.2 - 0.6 * Math.sin(Math.PI * Math.min(1, u * 1.2)); legB = legA + 0.12; liftA = liftB = 0.35 * Math.sin(Math.PI * u);
+  } else if (tight && spd > 0.4) {
+    // feet planted: dug in under them to spring off, or out in front to take the hit
+    legA = legB = F.brace > 0.3 ? -0.42 : LEG_BACK * 0.8;
   } else if (r.boostT > 0) {
     // coasting on boost: recline into the chair and kick the legs up
     legA = -0.85; legB = -0.7; upX = -0.26;
@@ -19762,7 +20254,7 @@ function animateRider(r, dt) {
     // waiting on the grid: idle feet
     legA = Math.sin(T * 2.1) * 0.1; legB = Math.sin(T * 2.1 + 2) * 0.1;
   }
-  if (spd > 0.4 && r.boostT <= 0 && !r.finished) { r.legs[0].rotation.x = legA; r.legs[1].rotation.x = legB; }
+  if (spd > 0.4 && r.boostT <= 0 && !r.finished && !air && !tight) { r.legs[0].rotation.x = legA; r.legs[1].rotation.x = legB; }
   else { r.legs[0].rotation.x = lerp(r.legs[0].rotation.x, legA); r.legs[1].rotation.x = lerp(r.legs[1].rotation.x, legB); }
   if (ud.legRig) [liftA, liftB].forEach((l, i) => { const L = ud.legRig[i]; L.thigh.rotation.x = lerp(L.thigh.rotation.x, L.rest - l); });
   if (upper) {
@@ -19799,8 +20291,8 @@ function animateRider(r, dt) {
 
   // ---- head ----
   if (head) {
-    let hy = r._turn * 0.5 + glance * 1.0, hx = 0, hz = 0;
-    if (!r.finished && spd <= 0.4) hy = Math.sin(T * 0.7) * 0.45;          // looking around on the grid
+    let hy = r._turn * 0.3 + F.lead * (1 - Math.min(1, Math.abs(glance))) + glance * 1.0, hx = 0, hz = 0;
+    if (!r.finished && spd <= 0.4) hy = Math.sin(T * 0.7) * (r.pos ? 0.3 : 0.45) + F.lead;          // looking around on the grid
     if (r.finished) { hx = r.place === 1 ? -0.3 : lastPlace ? 0.4 : 0; hy = r.place === 1 ? 0 : Math.sin(T * 0.8) * 0.3; }
     if (dazed) { hz = Math.sin(T * 9) * 0.3; hx += Math.cos(T * 9) * 0.15; }
     head.rotation.y = lerp(head.rotation.y, Math.max(-1.3, Math.min(1.3, hy)));
@@ -19820,15 +20312,13 @@ function animateRider(r, dt) {
     if (r.finished) expr = r.place === 1 ? 'win' : lastPlace ? 'lose' : 'smile';
     else if (dazed || r.crashCd > 0.3) expr = 'ouch';
     else if (r.boostT > 0 || r.driftBoostT > 0) expr = 'grit';
+    else if (F.worry > 0.45) expr = 'worry';
+    else if (F.relief > 0) expr = F.relief > 0.45 ? 'relief' : 'smile';   // a breath out, then pleased about it
     else if (spd > 8) expr = 'focus';
     // Overtake reactions (see Webcam): a grin for getting past, a sulk for being
     // passed. A knock still wins, since nobody looks smug while spinning out.
     if (r._reactT > 0) { r._reactT -= dt; if (!r.finished && expr !== 'ouch') expr = r._reactExpr; }
-    // A blink every few seconds, skipped while the eyes are doing something else.
-    r._blinkCd = (r._blinkCd === undefined ? Math.random() * 4 : r._blinkCd) - dt;
-    if (r._blinkCd < 0) r._blinkCd = 2.5 + Math.random() * 3.5;
-    const blink = r._blinkCd < 0.12 && (expr === 'smile' || expr === 'focus' || expr === 'lose');
-    setFace(head, expr, blink);
+    setFace(head, expr);
   }
 
   // ---- chair ----
@@ -20005,14 +20495,14 @@ function poseLayer(fig, P, dt, seated, baseE) {
   const e0 = arms[0].userData.elbow, e1 = arms[1].userData.elbow;
   // what the race animation wants this frame
   const base = {
-    a0x: arms[0].rotation.x, a0y: 0, a0z: arms[0].rotation.z, a1x: arms[1].rotation.x, a1y: 0, a1z: arms[1].rotation.z,
+    a0x: arms[0].rotation.x, a0y: ud.baseY ? ud.baseY[0] : 0, a0z: arms[0].rotation.z, a1x: arms[1].rotation.x, a1y: ud.baseY ? ud.baseY[1] : 0, a1z: arms[1].rotation.z,
     e0: baseE[0], e1: baseE[1],
     hx: head ? head.rotation.x : 0, hy: head ? head.rotation.y : 0, hz: head ? head.rotation.z : 0,
     lean: upper ? upper.rotation.x : fig.rotation.x, ty: upper ? upper.rotation.y : 0
   };
   // Blend weight on a soft spring: about a third of a second in, a touch slower out.
   const wt = P ? 1 : 0;
-  L.w = Math.max(0, Math.min(1, springTo(L, 'w', wt, P ? 1.6 : 1.2, 1.0, dt)));
+  L.w = Math.max(0, Math.min(1, springTo(L, 'w', wt, P ? 1.6 * (P.fast || 1) : 1.2, 1.0, dt)));
   const w = _sm(L.w), live = w > 0.002;
   const out = {};
   for (const ch of POSE_CH) {
@@ -20020,7 +20510,7 @@ function poseLayer(fig, P, dt, seated, baseE) {
     if (L[ch] === undefined || !live) { L[ch] = tgt; L[ch + 'V'] = 0; }
     // Arms move quickest, the head lags them, the torso is slowest: that
     // order is the follow-through that makes it read as one body.
-    const f = ch[0] === 'h' ? 2.6 : ch === 'lean' || ch === 'ty' ? 1.8 : 3.4;
+    const f = (ch[0] === 'h' ? 2.6 : ch === 'lean' || ch === 'ty' ? 1.8 : 3.4) * (P && P.fast || 1);
     const v = live ? springTo(L, ch, tgt, f, 0.62, dt) : tgt;
     out[ch] = b + (v - b) * w;
   }
@@ -20029,7 +20519,7 @@ function poseLayer(fig, P, dt, seated, baseE) {
   if (e1) e1.rotation.x = Math.min(0, out.e1);
   if (head) { head.rotation.x = out.hx; head.rotation.y = out.hy; head.rotation.z = out.hz; }
   if (upper) { upper.rotation.x = out.lean; upper.rotation.y = out.ty; } else if (live) fig.rotation.x = out.lean;
-  if (head && P && P.face && w > 0.45) setFace(head, P.face, false);
+  if (head && P && P.face && w > 0.45) setFace(head, P.face);
   if (ud.props) for (const k in ud.props) ud.props[k].visible = !!(P && P.props && P.props[k] && w > 0.35);
   // a shrug lifts both shoulders
   const shrug = (P && P.shrug || 0) * w;
@@ -20284,6 +20774,8 @@ function riderPersonality(r, dt, T, spd) {
       P = F.f(t, true);
       if (P && P.bounce && ud.legs) ud.legs[0].rotation.x = Math.abs(Math.sin(tt * 14)) * 0.16;
     }
+  } else if (r._feel && (P = sensePose(r, r._feel))) {
+    if (r._gest && r._gest.k !== 'slump') r._gest = null;
   } else if (r._gest && !r.finished) {
     const g = r._gest; g.t += dt;
     if (g.t >= g.d) r._gest = null;
@@ -20675,13 +21167,14 @@ function updateRacer(r, dt, controlsOn) {
     // one held back; and because the AI's target speed scales with the boosted
     // ceiling, giving it more boost mostly makes it run wider. Left deliberately
     // loose. See the notes before changing it.
-    if (controlsOn && !r.finished && r.boost >= 100 && Math.abs(diff) < 0.12) {
+    if (r.windT > 0) { if ((r.windT -= dt) <= 0 && !r.finished) r.boostT = 1.3; }
+    else if (controlsOn && !r.finished && r.boost >= 100 && Math.abs(diff) < 0.12) {
       let odds = 0.004;
       for (const o of racers) {
         if (o === r || o.finished) continue;
         if (Math.abs(o.progress - r.progress) < 14) { odds = 0.03; break; }
       }
-      if (Math.random() < odds) { r.boostT = 1.3; r.boost = 0; }
+      if (Math.random() < odds) { r.windT = AI_WIND; r.boost = 0; }
     }
     }
   }
@@ -22600,8 +23093,8 @@ const Webcam = (() => {
     for (const t of tiles) {
       const r = t === you ? me : t.who;
       const f = r && r.mesh.userData.head && r.mesh.userData.head.userData.face;
-      const e = f && f.userData.expr ? f.userData.expr.replace(/b$/, '') : 'smile';
-      const speak = e !== 'smile' && e !== 'focus';
+      const e = f && f.userData.expr || 'smile';
+      const speak = !['smile', 'focus', 'worry', 'calm'].includes(e);
       if (speak !== t.speak) { t.speak = speak; t.el.classList.toggle('speak', speak); }
     }
   }
@@ -23295,28 +23788,21 @@ const Pace = (() => {
 // Everyone along the lane: jumping, booing, waving, turning to watch you go by.
 function crowdTick(dt, active) {
   const camP = racers[playerIdx].pos;
-  // The crowd watches whoever the camera follows: heads turn as you come
-  // past, a pass at speed gets a cheer (a bigger one mid-drift or on boost),
+  // A pass at speed gets a cheer (a bigger one mid-drift or on boost),
   // and boo-ers boo harder.
   const me = racers[playerIdx];
   const meFast = active && !me.finished && Math.abs(me.speed) > 14, meHot = me.driftActive || me.boostT > 0;
   let passes = 0;
+  const hop = place.hop;
   cullCrowdChunks();
   for (const s of crowd) {
     const dxc = s.px - camP.x, dzc = s.pz - camP.z, dc2 = dxc * dxc + dzc * dzc;
     if (dc2 > 6400) continue; // beyond ~80 units: hidden by fog
     if (s.chunk && !s.chunk.visible) continue;  // and skip whatever is off-camera
     const p = s.parts;
-    const bob0 = s.bob, lean0 = s.lean, look0 = s.look, tilt0 = s.tilt;
-    // Follow you within 30 units, then ease back to facing the track. Turning
-    // the whole figure rather than a head keeps them in the instanced batch.
-    let wantLook = 0;
-    if (dc2 < 900) {
-      wantLook = normAngle(Math.atan2(-dxc, -dzc) - s.rotY);
-      wantLook = Math.max(-1.1, Math.min(1.1, wantLook)) * Math.min(1, (900 - dc2) / 300);
-    }
-    s.look += (wantLook - s.look) * Math.min(1, dt * 4);
-    if (Math.abs(s.look - wantLook) < 0.003) s.look = wantLook;  // settle, so it stops rewriting
+    const bob0 = s.bob, lean0 = s.lean, look0 = s.look, tilt0 = s.tilt, hy0 = s.hy, hx0 = s.hx, step0 = s.step;
+    // Heads, shoulders and feet: see crowdNotice.
+    crowdNotice(s, dt, dc2);
     if (dc2 < 81) {
       if (!s.passed && meFast) { s.passed = true; s.reactT = meHot ? 1.5 : 1.0; s.reactBig = meHot; passes += meHot ? 2 : 1; }
     } else if (dc2 > 400) s.passed = false;
@@ -23327,10 +23813,10 @@ function crowdTick(dt, active) {
       // boo) never write bob or lean in their own branch, so anything left
       // non-zero here would freeze them mid-jump for the rest of the race.
       const k = Math.min(1, crowdHypeT / 2.0) * crowdHypeAmp;
-      s.bob = Math.abs(Math.sin(elapsed * (s.spd + 5.5) + s.phase)) * 0.88 * k;
+      s.bob = Math.abs(Math.sin(elapsed * (s.spd + 5.5) + s.phase)) * 0.88 * k * hop;
       s.lean = Math.sin(elapsed * 7.5 + s.phase * 1.7) * 0.18 * k;
     } else if (s.type === 'cheer') {
-      s.bob = Math.abs(Math.sin(elapsed * s.spd + s.phase)) * 0.28;
+      s.bob = Math.abs(Math.sin(elapsed * s.spd + s.phase)) * 0.28 * hop;
     } else if (s.type === 'dance') {   // on the beat, side to side
       const b = elapsed * 138 / 60 + (s.phase > 4.7 ? 0.5 : 0);
       s.bob = Math.abs(Math.sin(b * Math.PI)) * 0.22; s.lean = Math.sin(b * Math.PI / 2 + Math.floor(s.phase) * Math.PI) * 0.13;
@@ -23373,7 +23859,7 @@ function crowdTick(dt, active) {
     } else if (s.type === 'boo') {
       s.lean = Math.sin(elapsed * 4 + s.phase) * 0.06;
     } else {
-      s.bob = Math.abs(Math.sin(elapsed * s.spd + s.phase)) * 0.12;
+      s.bob = s.type === 'stand' ? Math.abs(Math.sin(elapsed * s.spd + s.phase)) * 0.12 * hop * (s.pal ? 0.3 : 1) : 0;
     }
     // Reactions sit on top of whatever the behaviour did. Both fade to zero,
     // because airplane, coffee and boo never write bob or lean themselves.
@@ -23382,8 +23868,8 @@ function crowdTick(dt, active) {
       const k = Math.max(0, Math.min(1, s.reactT / 0.5));
       if (s.type === 'boo') s.lean = Math.sin(elapsed * 15 + s.phase) * 0.13 * k;
       else {
-        s.bob = Math.abs(Math.sin(elapsed * (s.reactBig ? 11 : 9) + s.phase)) * (s.reactBig ? 0.8 : 0.5) * k;
-        s.lean = Math.sin(elapsed * 6.5 + s.phase) * 0.1 * k;
+        s.bob = Math.abs(Math.sin(elapsed * (s.reactBig ? 11 : 9) + s.phase)) * (s.reactBig ? 0.8 : 0.5) * k * hop * (s.type === 'phone' ? 0 : s.type === 'coffee' ? 0.15 : s.type === 'selfie' ? 0.4 : 1);
+        s.lean = Math.sin(elapsed * 6.5 + s.phase) * 0.1 * k * Math.min(1, hop);
       }
     }
     // Rocked back by a crash nearby, then upright again.
@@ -23392,8 +23878,10 @@ function crowdTick(dt, active) {
       s.tilt = -0.38 * Math.sin(Math.PI * s.flinchT / 1.1);
     }
     // only touch the instance buffer when the root pose actually moved
-    if (s.bob !== bob0 || s.lean !== lean0 || s.look !== look0 || s.tilt !== tilt0) writeCrowdMatrices(s);
+    if (s.bob !== bob0 || s.lean !== lean0 || s.look !== look0 || s.tilt !== tilt0 || (!s.live && (s.hy !== hy0 || s.hx !== hx0)) || s.step !== step0) writeCrowdMatrices(s);
   }
+  StandIns.tick(dt);
+  deskTick(dt);
   flushCrowdMatrices();
   crowdSwellCd -= dt;
   if (passes >= 2 && crowdSwellCd <= 0) { crowdSwellCd = 0.7; Sound.swell(Math.min(0.06, 0.015 * passes)); }
@@ -23492,7 +23980,7 @@ function animate() {
     updateParticles(dt);
     updatePapers(dt);
     if (active) updateCrossers(dt);
-    updateRoutines();
+    updateRoutines(dt);
     updatePickups(dt);
     if (active) updateTraps(dt);
     for (let k = 0; k < slickSheens.length; k++) slickSheens[k].material.opacity = 0.06 + Math.abs(Math.sin(elapsed * 1.6 + k * 1.7)) * 0.07;
