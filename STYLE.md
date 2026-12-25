@@ -336,7 +336,7 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   Draw on what French fashion is known for (a trench, a work jacket, bouclé, a scarf), never on one label's own design or
   logo. `ATELIER` holds three colours only clothes may use. A new look goes at the end of
   `LOOK_SLOTS` (online sends its position). A back print needs a jacket or gilet; a top can only take a front `print`.
-- **The wardrobe draws itself.** The clothes on the rail are photos of the real outfits (`LookPics`), so a new look needs no artwork.
+- **The wardrobe draws itself.** The outfit tiles are photos of the real outfits (`LookPics`), so a new look needs no artwork.
 - **Clothes have to survive the poses.** Arms are bound held out (`BODY.bindOut`), and anything that hangs (a coat's
   tails) is melted into the body before the arms are, or a raised arm pulls it out like a wing. A coat is cut in at the
   waist on women (`fem`) and falls straight on men. Check a new look on all seven characters, standing, in their `SHOW` poses and seated.

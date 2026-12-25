@@ -1200,30 +1200,25 @@
     background:linear-gradient(to top, rgba(var(--soot-rgb),.95) 0%, rgba(var(--soot-rgb),.85) 48%, rgba(var(--soot-rgb),0) 100%);
     pointer-events:none; }
   #optDots { margin-bottom:6px; }
-  /* What they wear: a wardrobe with the real clothes on a rail (LookPics). One rail that
-     scrolls by thumb, or four in full where there is the wall for them (below). Until a
+  /* What they wear: a tile for each outfit with the real clothes on it (LookPics). One row that
+     scrolls by thumb, or all of them where there is the wall for it (below). Until a
      picture is ready its place shows the jacket's colour over the trousers'. */
   #lookRow { width:100%; margin-top:6px; }
   #lookRow.hidden, #menuDesc.hidden { display:none !important; }
   #lookName { display:inline-flex; align-items:center; gap:8px; font-family:var(--f-body); font-stretch:100%; font-weight:bold; font-size:13px; line-height:20px; color:var(--text); }
   /* the brand, as the label sewn into the collar */
   #lookName b { padding:0 7px; font-size:11.5px; line-height:18px; color:var(--paper-ink); background:var(--paper); border-radius:var(--r-xs); text-shadow:none; }
-  #lookRail { --w:58px; --h:72px; position:relative; display:flex; gap:0; margin-top:6px; padding:0 6px; overflow-x:auto; pointer-events:auto; touch-action:pan-x; scrollbar-width:none;
-    background:linear-gradient(to bottom, rgba(var(--paper-ink-rgb),.5), rgba(var(--paper-ink-rgb),0) 26px) local, var(--cork); border-radius:var(--r-m); box-shadow:inset 0 0 0 2px rgba(var(--soot-rgb),.45); }
+  #lookRail { --w:58px; --h:66px; position:relative; display:flex; gap:6px; margin-top:6px; padding:3px; overflow-x:auto; pointer-events:auto; touch-action:pan-x; scrollbar-width:none; }
   #lookRail::-webkit-scrollbar { display:none; }
-  .lookSw { position:relative; flex:0 0 auto; width:var(--w); height:var(--h); padding:0; border:0; background:none; cursor:pointer; }
-  /* the rail itself, one length a garment */
-  .lookSw::before { content:''; position:absolute; left:0; right:0; top:7px; height:4px; background:linear-gradient(to bottom, var(--muted-hi), var(--faint) 60%, var(--ink-4)); }
-  .lookSw:first-child::before { left:-6px; } .lookSw:last-child::before { right:-6px; }
-  .lookSw::after { content:''; position:absolute; inset:14px 3px 4px; z-index:0; border-radius:var(--r-m); }
-  .lookSw:hover::after { background:rgba(var(--paper-rgb),.34); }
-  .lookSw.on::after { background:var(--paper); box-shadow:0 0 0 3px var(--clay); }
-  .lookSw:focus-visible { outline:none; } .lookSw:focus-visible::after { box-shadow:0 0 0 3px var(--white); }
-  .lookSw i { position:absolute; z-index:1; inset:5px 0 4px; transform-origin:50% 4px; background:center top / contain no-repeat; filter:drop-shadow(0 3px 2px rgba(0,0,0,.28)); }
-  .lookSw i:not(.pic) { inset:20px 30% 12px; border-radius:var(--r-s); background:linear-gradient(to bottom, var(--a) 0 62%, var(--b) 62%); }
-  .lookSw.swing i { animation:hangerSwing .9s ease-out; }
-  @keyframes hangerSwing { 0% { transform:none; } 18% { transform:rotate(9deg); } 42% { transform:rotate(-6deg); } 66% { transform:rotate(3deg); } 84% { transform:rotate(-1.5deg); } 100% { transform:none; } }
-  @media (prefers-reduced-motion:reduce) { .lookSw.swing i { animation:none; } }
+  .lookSw { position:relative; flex:0 0 auto; width:var(--w); height:var(--h); padding:0; border:0; background:var(--cork); border-radius:var(--r-m); overflow:hidden; cursor:pointer; }
+  .lookSw:hover { background:rgba(var(--paper-rgb),.8); }
+  .lookSw.on { background:var(--paper); box-shadow:0 0 0 3px var(--clay); }
+  .lookSw:focus-visible { outline:none; box-shadow:0 0 0 3px var(--white); }
+  .lookSw i { position:absolute; inset:7% 0 0; transform-origin:50% 100%; background:center top / auto 100% no-repeat; }
+  .lookSw i:not(.pic) { inset:20% 30% 0; border-radius:var(--r-s) var(--r-s) 0 0; background:linear-gradient(to bottom, var(--a) 0 70%, var(--b) 70%); }
+  .lookSw.pop i { animation:lookPop .3s ease-out; }
+  @keyframes lookPop { 0% { transform:none; } 45% { transform:scale(1.09); } 100% { transform:none; } }
+  @media (prefers-reduced-motion:reduce) { .lookSw.pop i { animation:none; } }
   #statPanel { margin-top:11px; }
   #menuHint { position:static; bottom:auto; left:auto; transform:none; margin-top:12px; }
   /* Every button sits in one block that never moves: the arrows, then Back and Next under
@@ -1254,8 +1249,8 @@
     #menuHint { display:none; }
   }
   @media (min-aspect-ratio: 11/10) and (min-height:521px) {
-    /* The wall above the card is bare, so the whole collection hangs there. */
-    #lookRail { display:grid; grid-template-columns:repeat(8, 1fr); overflow:hidden; --h:clamp(56px, 13.4vh - 24px, 108px); margin:8px -8px 0; padding:0 4px; }
+    /* The wall above the card is bare, so the whole collection fits there. */
+    #lookRail { display:grid; grid-template-columns:repeat(8, 1fr); overflow:hidden; --h:clamp(50px, 13.4vh - 30px, 102px); margin:8px -6px 0; }
     .lookSw { width:auto; }
   }
   @media (min-aspect-ratio: 11/10) and (min-height:640px) {
@@ -1277,7 +1272,7 @@
     #menuInfo.hasTip #menuDesc { display:none; }
     #statPanel { margin-top:6px; gap:6px; }
     .mBtn { bottom:calc(14px + var(--sab)); }
-    #lookRow { margin-top:2px; } #lookRail { --w:46px; --h:56px; margin-top:4px; }
+    #lookRow { margin-top:2px; } #lookRail { --w:46px; --h:50px; margin-top:4px; }
     #menuInfo { gap:3px; }
   }
   /* Held upright: the same block across the bottom, by the thumbs, the arrows either side
@@ -10977,8 +10972,8 @@ const Photos = (() => {
   };
 })();
 
-// The wardrobe's pictures: the clothes themselves off the 3D body, with nobody in them, on a
-// hanger. So a new look needs no artwork. The two cuts (men's and women's) are kept apart, and
+// The wardrobe's pictures: the clothes themselves off the 3D body, with nobody in them.
+// So a new look needs no artwork. The two cuts (men's and women's) are kept apart, and
 // a character's own clothes are theirs alone. One is taken every few frames, while you choose.
 const LookPics = (() => {
   const W = 168, H = 208, NECK = 40, urls = {}, queue = [];
@@ -11000,14 +10995,10 @@ const LookPics = (() => {
     // no neck: cut in a curve that follows the back of the collar
     x.globalCompositeOperation = 'destination-out';
     x.beginPath(); x.rect(0, 0, W, NECK - 7); x.ellipse(W / 2, NECK - 7, 24, 9, 0, 0, Math.PI); x.fill();
-    // the clothes run on below the picture
-    x.globalCompositeOperation = 'destination-in';
-    const g = x.createLinearGradient(0, H * 0.8, 0, H); g.addColorStop(0, uiRgba('ink', 1)); g.addColorStop(1, uiRgba('ink', 0));
-    x.fillStyle = g; x.fillRect(0, 0, W, H);
-    x.globalCompositeOperation = 'destination-over';
-    x.strokeStyle = UI['ink-3']; x.lineWidth = 5; x.lineCap = 'round';
-    x.beginPath(); x.moveTo(W / 2, NECK + 14); x.lineTo(W / 2, 20); x.arc(W / 2 - 8, 13, 8, 0.6, -Math.PI, true); x.stroke();
-    return (urls[keyOf(chr, look)] = 'url(' + c.toDataURL() + ')');
+    // close in on the clothes: they run off the foot of the tile
+    const o = document.createElement('canvas'); o.width = 136; o.height = 150;
+    o.getContext('2d').drawImage(c, (o.width - W) / 2, 4 - NECK + 7);
+    return (urls[keyOf(chr, look)] = 'url(' + o.toDataURL() + ')');
   }
   return {
     // the picture, or the other cut's while this one is on its way
@@ -12621,7 +12612,7 @@ function openMenu(step) {
   menuUI.dataset.step = step;
   refreshMenu(dir);
 }
-// The wardrobe: their own clothes first, then the collections, each hanging as it is worn.
+// The wardrobe: their own clothes first, then the collections.
 const lookRow = document.getElementById('lookRow'), lookRail = document.getElementById('lookRail'), lookName = document.getElementById('lookName');
 const lookLabel = k => LOOKS[k] ? BRANDS[LOOKS[k].by] + ', ' + LOOKS[k].name.toLowerCase() : 'Own clothes';
 function nameLook(k) {
@@ -12636,7 +12627,7 @@ for (const k of LOOK_MENU) {
   // a mouse reads the labels without trying anything on
   b.onpointerenter = e => { if (e.pointerType === 'mouse') nameLook(k); };
   b.onpointerleave = e => { if (e.pointerType === 'mouse') nameLook(lookOf(selChar)); };
-  b.onanimationend = () => b.classList.remove('swing');
+  b.onanimationend = () => b.classList.remove('pop');
   lookRail.appendChild(b);
 }
 function drawLookPics() {
@@ -12648,7 +12639,7 @@ function drawLookPics() {
 function drawLooks() {
   const on = stepIdx === 1;
   lookRow.classList.toggle('hidden', !on);
-  LookPics.want(selChar);   // from the chair screen on, so they are hanging there when you arrive
+  LookPics.want(selChar);   // from the chair screen on, so they are there when you arrive
   if (!on) return;
   const mine = lookOf(selChar);
   nameLook(mine); drawLookPics();
@@ -12659,14 +12650,14 @@ function drawLooks() {
     b.style.setProperty('--a', hexCss(c.cardigan || c.vest || c.shirt));
     b.style.setProperty('--b', hexCss(c.skirt || c.pants));
     b.classList.toggle('on', sel); b.setAttribute('aria-pressed', sel);
-    // keep the pick in view on a phone, where the rail scrolls
+    // keep the pick in view on a phone, where the row scrolls
     if (sel && lookRail.scrollWidth > lookRail.clientWidth) lookRail.scrollLeft = b.offsetLeft - (lookRail.clientWidth - b.offsetWidth) / 2;
   }
 }
 function pickLook(k) {
   if (k === lookOf(selChar)) return;
   setLook(selChar, k); drawLooks();
-  for (const b of lookRail.children) b.classList.toggle('swing', b.dataset.look === k);
+  for (const b of lookRail.children) b.classList.toggle('pop', b.dataset.look === k);
   MenuStage.redress(k);
   Sound.nav();
 }
