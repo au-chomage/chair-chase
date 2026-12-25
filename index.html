@@ -5544,9 +5544,9 @@ function bodyShape(cfg, seated) {
   // from the shoulders, starting inside the chest so no edge shows: no waist, no folds.
   const ct = cfg.coat && !seated ? cfg.fem ? { y0: 2.1, y1: 0.56, r0: 0.4 * shW, r1: 0.55, zs: 0.6, th: cfg.coatTh || 0.058 }
     : { y0: 2.4, y1: 0.56, r0: 0.365, r1: 0.46, zs: 0.6, th: cfg.coatTh || 0.058, straight: true } : null;
-  // Seated, a skirt or coat isn't a tube round straight legs: it lies on the
-  // lap. These shapes are made where the thighs will be once they swing
-  // forward, and hang from the hips, which don't move when sitting.
+  // Seated, a skirt or coat isn't a tube round straight legs. A skirt lies on the lap: it is
+  // made where the thighs will be once they swing forward, and hangs from the hips, which
+  // don't move when sitting. A coat's fronts are wrapped round the thighs and go where they go.
   const lap = seated && cfg.skirt, tails = seated && cfg.coat;
   const flare = (S, x, y, z) => {
     const t = Math.max(0, Math.min(1, (S.y0 - y) / (S.y0 - S.y1))), ang = Math.atan2(x, z);
@@ -5600,21 +5600,21 @@ function bodyShape(cfg, seated) {
       const er = 0.05, ex = Math.abs(q.rad) - ct.th + er, ey = q.cap + er, ez = z > 0 ? gap - ax + er : -9;
       dS = Math.min(Math.max(ex, ey, ez), 0) + Math.hypot(Math.max(ex, 0), Math.max(ey, 0), Math.max(ez, 0)) - er;
     }
-    if (lap || tails) {
-      // cloth over the thighs where they will be (forward from the hip), a
-      // little proud of them, not under them, ending above the knee
+    if (lap) {
+      // cloth over the thighs where they will be (forward from the hip), a little proud of
+      // them, not under them, ending above the knee; it dips a little between the two legs
       const th = SDF.cap(ax, y, z, [hx, hipY, -0.05], [hx, hipY, 0.7], 0.16 + 0.04, 0.14 + 0.035);
-      const clip = Math.max(hipY - 0.15 - y, z - 0.68);
-      if (lap) {
-        // a skirt bridges the two legs, dipping a little between them
-        const both = SDF.smin(th, SDF.cap(-ax, y, z, [hx, hipY, -0.05], [hx, hipY, 0.7], 0.16 + 0.04, 0.14 + 0.035), 0.16);
-        dS = Math.max(both, clip);
-      } else {
-        // a coat's fronts lie on the outer half of each thigh, open between
-        // the legs, and fall over the outside towards the seat
-        const fall = SDF.rbox(ax, y, z, hx + 0.16 + 0.02, hipY - 0.06, 0.29, 0.035, 0.15, 0.4, 0.03);
-        dS = Math.max(SDF.smin(th, fall, 0.08), Math.max(0.1 - ax, z - 0.7, hipY - 0.22 - y));
-      }
+      const both = SDF.smin(th, SDF.cap(-ax, y, z, [hx, hipY, -0.05], [hx, hipY, 0.7], 0.16 + 0.04, 0.14 + 0.035), 0.16);
+      dS = Math.max(both, Math.max(hipY - 0.15 - y, z - 0.68));
+    }
+    if (tails) {
+      // the front of each thigh and its outside, falling a little past it (behind a standing
+      // thigh is under a sitting one), open between the legs, and close round the hips
+      const wrap = SDF.cap(ax, y, z, hip, knee, LR[0][0] + 0.04, LR[0][1] + 0.05);
+      const fall = SDF.rbox(ax, y, z, hx + 0.15, hipY - 0.27, -0.07, 0.04, 0.33, 0.16, 0.04);
+      const hips = SDF.rbox(x, y, z, 0, P.y - 0.02, 0, P.hx + 0.045, P.hy + 0.03, P.hz + 0.03, P.r);
+      const d7 = SDF.smin(SDF.smin(wrap, fall, 0.1), hips, 0.08);
+      dS = _smax(_smax(d7, hipY - 0.56 - y, 0.05), (z > -0.1 ? 0.1 : 0.1 + (z + 0.1) * 2) - ax, 0.05);
     }
     if (out) { out[0] = dT; out[1] = dP; out[2] = dTh; out[3] = dSh; out[4] = dU; out[5] = dF; out[6] = dN; out[7] = dS; out[8] = dV; }
     let d = SDF.smin(dT, dV, 0.02);
@@ -5633,8 +5633,8 @@ function bodyShape(cfg, seated) {
   const zr = sk ? sk.r1 * sk.zs + 0.08 : 0.45;
   const lo = [-(sh[0] + Math.sin(a) * B.armLen + 0.16), ankle[1] - 0.16, -zr];
   const hi = [-lo[0], nk1[1] + 0.18, zr];
-  if (seated) hi[2] = 0.84;
-  return { f, eval: eval_, parts, lo, hi, seated: !!seated, joints: { sh, elb, wri, hip, knee, ankle, shX, nk0, nk1 } };
+  if (lap) hi[2] = 0.84;
+  return { f, eval: eval_, parts, lo, hi, seated: !!seated, wrapped: !!tails, joints: { sh, elb, wri, hip, knee, ankle, shX, nk0, nk1 } };
 }
 // Bones, in the order of the skeleton.
 const BONE = { hips: 0, chest: 1, neck: 2, head: 3, ua: 4, fa: 6, th: 8, sh: 10 };   // + side (0 left, 1 right)
@@ -5660,7 +5660,8 @@ function bodyWeights(shape, pos) {
     }
     { // skirts and coat tails hang from the hips and swing with the thighs: the
       // left half with the left leg, the right with the right, the middle with both
-      const es = e(7), down = shape.seated ? 0 : _smoothstep(1.9, 1.48, y), lr = _smoothstep(-0.16, 0.16, x);
+      const es = e(7), down = !shape.seated ? _smoothstep(1.9, 1.48, y) : shape.wrapped ? _smoothstep(B.hipY + 0.08, B.hipY - 0.14, y) : 0;
+      const lr = shape.wrapped ? s : _smoothstep(-0.16, 0.16, x);
       w[BONE.hips] += es * (1 - down);
       w[BONE.th] += es * down * (1 - lr); w[BONE.th + 1] += es * down * lr;
     }
@@ -5697,7 +5698,7 @@ function bodyGeometry(cfg, lod, seated) {
   seated = !!seated && !!(cfg.skirt || cfg.coat);
   // a long coat's thin hem needs a finer mesh, or its edge comes out nibbled. The wardrobe's
   // little pictures (LookPics) make do with a rough one, which is quick to build
-  const cell = cfg.rough ? 0.07 : !lod && !seated && cfg.coat ? 0.036 : [0.05, 0.14, 0.17][lod || 0], key = bodyShapeKey(cfg) + '|' + cell + (seated ? 's' : '');
+  const cell = cfg.rough ? 0.07 : !lod && cfg.coat ? 0.036 : [0.05, 0.14, 0.17][lod || 0], key = bodyShapeKey(cfg) + '|' + cell + (seated ? 's' : '');
   if (_bodyGeo[key]) return _bodyGeo[key];
   const S = bodyShape(cfg, seated), m = meshSDF(S.f, S.lo, S.hi, cell);
   const W = bodyWeights(S, m.pos), ao = bodyAO(S.f, m.pos, m.nrm);
