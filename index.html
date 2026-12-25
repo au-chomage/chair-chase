@@ -1203,11 +1203,11 @@
   /* What they wear: a tile for each outfit with the real clothes on it (LookPics). One row that
      scrolls by thumb, or all of them where there is the wall for it (below). Until a
      picture is ready its place shows the jacket's colour over the trousers'. */
-  #lookRow { width:100%; margin-top:6px; }
-  #lookRow.hidden, #menuDesc.hidden { display:none !important; }
-  #lookName { display:inline-flex; align-items:center; gap:8px; font-family:var(--f-body); font-stretch:100%; font-weight:bold; font-size:13px; line-height:20px; color:var(--text); }
+  #lookRow, #touchRow { width:100%; margin-top:6px; }
+  #lookRow.hidden, #touchRow.hidden, #menuDesc.hidden { display:none !important; }
+  #lookName, #touchName { display:inline-flex; align-items:center; gap:8px; font-family:var(--f-body); font-stretch:100%; font-weight:bold; font-size:13px; line-height:20px; color:var(--text); }
   /* the brand, as the label sewn into the collar */
-  #lookName b { padding:0 7px; font-size:11.5px; line-height:18px; color:var(--paper-ink); background:var(--paper); border-radius:var(--r-xs); text-shadow:none; }
+  #lookName b, #touchName b { padding:0 7px; font-size:11.5px; line-height:18px; color:var(--paper-ink); background:var(--paper); border-radius:var(--r-xs); text-shadow:none; }
   #lookRail { --w:58px; --h:66px; position:relative; display:flex; gap:6px; margin-top:6px; padding:3px; overflow-x:auto; pointer-events:auto; touch-action:pan-x; scrollbar-width:none; }
   #lookRail::-webkit-scrollbar { display:none; }
   .lookSw { position:relative; flex:0 0 auto; width:var(--w); height:var(--h); padding:0; border:0; background:var(--cork); border-radius:var(--r-m); overflow:hidden; cursor:pointer; }
@@ -1216,6 +1216,11 @@
   .lookSw:focus-visible { outline:none; box-shadow:0 0 0 3px var(--white); }
   .lookSw i { position:absolute; inset:7% 0 0; transform-origin:50% 100%; background:center top / auto 100% no-repeat; }
   .lookSw i:not(.pic) { inset:20% 30% 0; border-radius:var(--r-s) var(--r-s) 0 0; background:linear-gradient(to bottom, var(--a) 0 70%, var(--b) 70%); }
+  /* The one thing on the back of the chair: the same tiles, few enough for one row anywhere. */
+  #touchRail { display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; margin-top:6px; padding:3px; pointer-events:auto; }
+  #touchRail .lookSw { width:auto; height:auto; aspect-ratio:1; }
+  #touchRail .lookSw i { inset:0; background-size:contain; background-position:center; }
+  #touchRail .lookSw svg { position:absolute; inset:28%; width:44%; height:44%; color:var(--paper-ink); }
   .lookSw.pop i { animation:lookPop .3s ease-out; }
   @keyframes lookPop { 0% { transform:none; } 45% { transform:scale(1.09); } 100% { transform:none; } }
   @media (prefers-reduced-motion:reduce) { .lookSw.pop i { animation:none; } }
@@ -1272,9 +1277,11 @@
     #menuInfo.hasTip #menuDesc { display:none; }
     #statPanel { margin-top:6px; gap:6px; }
     .mBtn { bottom:calc(14px + var(--sab)); }
-    #lookRow { margin-top:2px; } #lookRail { --w:46px; --h:50px; margin-top:4px; }
+    #lookRow, #touchRow { margin-top:2px; } #lookRail { --w:46px; --h:50px; margin-top:4px; }
+    #menuUI[data-step="0"] #menuDesc { display:none; }   /* keeps the card under the sound button */
     #menuInfo { gap:3px; }
   }
+  @media (min-aspect-ratio: 11/10) and (max-height:380px) { #menuUI[data-step="0"] #statPanel { gap:2px; } }
   /* Held upright: the same block across the bottom, by the thumbs, the arrows either side
      of the text and clear of the pick. */
   @media (max-aspect-ratio: 11/10) {
@@ -1284,7 +1291,7 @@
     .mArrow { width:58px; height:64px; bottom:calc(4.5vh + 72px); }
     #arrowL { left:var(--edge); } #arrowR { right:var(--edge); }
     #menuInfo > * { max-width:calc(var(--row) - 140px); }
-    #menuInfo > #lookRow { max-width:var(--row); }   /* above the arrows, so it has the width */
+    #menuInfo > #lookRow, #menuInfo > #touchRow { max-width:var(--row); }   /* above the arrows, so it has the width */
     #statPanel { width:100%; }
     .stat { grid-template-columns:78px 1fr; }
   }
@@ -1624,6 +1631,7 @@ const Loader = (() => {
       <div id="menuName"></div>
       <div id="menuDesc"></div>
       <div id="lookRow" class="hidden"><div id="lookName" aria-live="polite"></div><div id="lookRail" role="group" aria-label="Outfit"></div></div>
+      <div id="touchRow" class="hidden"><div id="touchName" aria-live="polite"></div><div id="touchRail" role="group" aria-label="Personal touch"></div></div>
       <div id="menuAbility" class="hidden"></div>
       <div id="menuAbilityTip" class="hidden"></div>
       <div id="statPanel" class="hidden"></div>
@@ -9778,6 +9786,416 @@ function bakeStatic(root) {
   anims.forEach(bakeStatic);
 }
 
+// ---------- personal touches ----------
+// One thing a player leaves on the back of their chair: a jacket, a tote bag, a desk
+// plant, a scarf or a balloon. It is only for show and never touches the driving. Each one moves in its own
+// way, worked out from how the chair itself is moving, so it does the same on the grid,
+// in the break room and on a friend's screen, and nothing about it has to be sent.
+const TOUCHES = {
+  jacket:  { name: 'Jacket' },
+  tote:    { name: 'Tote bag' },
+  plant:   { name: 'Desk plant' },
+  scarf:   { name: 'Long scarf' },
+  balloon: { name: 'Balloon' }
+};
+// Online a touch is its position in this list, 0 being none: positions never move, new
+// ones go at the end, and a retired one leaves a null. TOUCH_MENU is the order shown.
+const TOUCH_SLOTS = ['', 'jacket', 'tote', 'plant', 'scarf', 'balloon'];
+const TOUCH_MENU = TOUCH_SLOTS.filter(k => k !== null);
+const TOUCH_KEY = 'chairchase.touch';
+let myTouch = '';
+try { const k = localStorage.getItem(TOUCH_KEY); if (TOUCHES[k]) myTouch = k; } catch (e) {}
+function setTouch(k) { myTouch = TOUCHES[k] ? k : ''; try { localStorage.setItem(TOUCH_KEY, myTouch); } catch (e) {} }
+
+// The shape of a chair's back, measured from the chair itself, so a new chair needs no
+// numbers here: how far back and forward it goes and how wide it is at each height, and
+// how high it is at each distance from the middle. TOUCH_FIT holds the exceptions.
+const _backs = {};
+function chairBack(key, top) {
+  if (_backs[key]) return _backs[key];
+  top.updateMatrixWorld(true);
+  const Y0 = 0.9, DY = 0.1, NY = 32, NX = 12, DX = 0.08, inv = new THREE.Matrix4().copy(top.matrixWorld).invert(), m = new THREE.Matrix4(), v = new THREE.Vector3();
+  const rear = Array(NY).fill(null), front = Array(NY).fill(null), wide = Array(NY).fill(null), high = Array(NX).fill(null);
+  const walk = o => {
+    if (o.userData.upper || o.userData.touch) return;       // the rider, or what is already on it
+    if (o.isMesh && o.visible) {
+      m.multiplyMatrices(inv, o.matrixWorld);
+      const pa = o.geometry.attributes.position;
+      for (let i = 0; i < pa.count; i++) {
+        v.fromBufferAttribute(pa, i).applyMatrix4(m);
+        const j = Math.round((v.y - Y0) / DY), ax = Math.abs(v.x), c = Math.round(ax / DX);
+        if (j < 0 || j >= NY || v.z > -0.42) continue;
+        if (ax < 0.8) rear[j] = Math.min(rear[j] === null ? 0 : rear[j], v.z);
+        if (v.y > 1.75) { front[j] = Math.max(front[j] === null ? -9 : front[j], v.z); wide[j] = Math.max(wide[j] || 0, ax); if (c < NX) high[c] = Math.max(high[c] || 0, v.y); }
+      }
+    }
+    for (const c of o.children) walk(c);
+  };
+  walk(top);
+  // big flat parts have no points in the middle: take the neighbours'
+  const fill = a => { const k = a.map((q, i) => q === null ? -1 : i).filter(i => i >= 0); return a.map((q, i) => { if (q !== null) return q; let p = -1, n = -1; for (const j of k) { if (j < i) p = j; else if (n < 0) n = j; } return p < 0 ? a[n] : n < 0 ? a[p] : a[p] + (a[n] - a[p]) * (i - p) / (n - p); }); };
+  // cloth bridges the dips, so a height counts whatever sticks out just above and below it
+  const R0 = fill(rear), R = R0.map((_, i) => Math.min(...R0.slice(Math.max(0, i - 1), i + 2))), F = fill(front), W0 = fill(wide), W = W0.map((_, i) => Math.min(Math.max(...W0.slice(0, i + 1)), Math.max(...W0.slice(i)))), T = fill(high);
+  const at = (a, y) => { const q = Math.max(0, Math.min(NY - 1.001, (y - Y0) / DY)), i = Math.floor(q); return a[i] + (a[i + 1] - a[i]) * (q - i); };
+  const tx = x => { const q = Math.min(NX - 1.001, Math.abs(x) / DX), i = Math.floor(q); return T[i] + (T[i + 1] - T[i]) * (q - i); };
+  const B = { rear: y => at(R, y), front: y => at(F, y), wide: y => at(W, y), top: tx, y: Math.max(T[0], T[1], T[2]) };
+  return (_backs[key] = Object.assign(B, TOUCH_FIT[key] && TOUCH_FIT[key](B)));
+}
+// The throne's back is a fan of blades with nothing to drape over: things hang from the big
+// sword down the back of it, whose guard is as good as any coat hook.
+const TOUCH_FIT = {
+  throne: B => ({ sword: true, y: 2.74, top: () => 2.74, front: () => -1.02, rear: y => y > 2.84 ? -1.2 : -1.27, wide: () => 0.5 })
+};
+
+// ---- things that hang ----
+// A hanging thing is a line of points on a string, and a shape drawn hanging straight down
+// from the origin that is bent along that line. Works in the chair's own frame.
+class TouchLine {
+  // a: where it hangs from. len and n: how long, in how many pieces. up: 1 floats instead
+  constructor(a, len, n, o) {
+    this.a = new THREE.Vector3(...a); this.n = n; this.d = len / n; this.o = Object.assign({ g: 20, cruise: 0.4, gust: 1, pull: 0.5, damp: 1.6 }, o);
+    this.up = this.o.up ? 1 : -1; this.p = []; this.v = []; this.S = []; this.N = [];
+    for (let i = 0; i <= n; i++) { this.p.push(this.a.clone()); this.v.push(new THREE.Vector3()); this.S.push(new THREE.Vector3()); this.N.push(new THREE.Vector3()); }
+    this.rest();
+  }
+  rest() { this.p.forEach((p, i) => { p.copy(this.a); p.y += this.up * i * this.d; this.v[i].set(0, 0, 0); }); this.settle(); }
+  // f: the push on it this moment (see touchTick), wall(p): keeps a point out of the chair
+  step(h, f, T, wall) {
+    const { p, v, n, d, o } = this, keep = Math.exp(-o.damp * h);
+    for (let i = 1; i <= n; i++) {
+      const q = v[i], u = i / n, w = f.wave * o.cruise * 9 * u;
+      q.x += (f.x + Math.sin(T * 7.3 - u * 5 + n) * w) * h; q.z += f.z * h;
+      q.y += (this.up * o.g + f.y + Math.sin(T * 11.7 - u * 7) * w * 0.8) * h; q.multiplyScalar(keep);
+      _tcQ.copy(p[i]); p[i].addScaledVector(q, h); q.copy(_tcQ);        // v holds where it was until the end of the step
+    }
+    for (let k = 0; k < 3; k++) for (let i = 1; i <= n; i++) {
+      _tcQ.copy(p[i]).sub(p[i - 1]); const l = _tcQ.length() || 1e-4, e = (l - d) / l * (i === 1 ? 1 : 0.5);
+      p[i].addScaledVector(_tcQ, -e); if (i > 1) p[i - 1].addScaledVector(_tcQ, e);
+      // touching the chair stops it, it doesn't bounce off
+      if (wall && (i > 1 || n === 1 || this.up > 0)) { _tcQ.copy(p[i]); wall(p[i], i); v[i].add(p[i]).sub(_tcQ); }
+    }
+    for (let i = 1; i <= n; i++) { v[i].subVectors(p[i], v[i]).divideScalar(h); if (v[i].lengthSq() > 900) v[i].setLength(30); }
+  }
+  // the line's own axes at each point: S across it, N out of the front of it
+  settle() {
+    const { p, S, N, n } = this;
+    for (let i = 0; i <= n; i++) {
+      _tcQ.copy(p[Math.min(n, i + 1)]).sub(p[Math.max(0, i - 1)]).normalize();
+      S[i].set(1, 0, 0).addScaledVector(_tcQ, -_tcQ.x); if (S[i].lengthSq() < 0.02) S[i].set(0, 0, 1).addScaledVector(_tcQ, -_tcQ.z); S[i].normalize();
+      N[i].crossVectors(_tcQ, S[i]);
+    }
+  }
+}
+const _tcQ = new THREE.Vector3(), _tcP = new THREE.Vector3(), _tcS = new THREE.Vector3(), _tcN = new THREE.Vector3(), _tcC = new THREE.Vector3();
+
+// The parts of a touch in one mesh, and which line each part follows. make(H) draws a part
+// hanging from the origin; ease is how far down it is still held where it was tied; ripple(x, d) is
+// how much a point flutters on top of what the line does. shear is how far down it still hangs square.
+const H_ACROSS = new THREE.Vector3(1, 0, 0);
+class TouchMesh {
+  constructor() { this.H = new KitHardware(0); this.parts = []; }
+  add(line, make, o) {
+    const from = this.H.P.length / 3; make(this.H);
+    this.parts.push(Object.assign({ line, from, to: this.H.P.length / 3 }, o)); return this;
+  }
+  build() {
+    const g = this.H.build(), P = g.attributes.position, m = this.mesh = new THREE.Mesh(g, kitMat(PAL.graphite));
+    P.usage = g.attributes.normal.usage = THREE.DynamicDrawUsage;
+    this.P0 = P.array.slice(); this.N0 = g.attributes.normal.array.slice();
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, -1), 5);
+    m.castShadow = true; this.bend(0, 0); return m;
+  }
+  bend(T, flap) {
+    const g = this.mesh.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, P0 = this.P0, N0 = this.N0;
+    for (const { line, from, to, ease, ripple, shear } of this.parts) {
+      if (!line) continue;
+      const { p, S, N: B, n, d, a, up } = line;
+      for (let i = from * 3; i < to * 3; i += 3) {
+        const x = P0[i], y = P0[i + 1], z = P0[i + 2], s = -y / d, k = Math.max(0, Math.min(n - 1, Math.floor(s))), f = s - k, c = Math.max(0, Math.min(1, f));
+        if (n > 1 && f > 0 && f < 1) {      // a smooth curve through the points
+          const A = p[k ? k - 1 : 0], C = p[k], D = p[k + 1], E = p[k + 2 > n ? n : k + 2], f2 = f * f, f3 = f2 * f, a0 = (2 * f2 - f - f3) / 2, a1 = (3 * f3 - 5 * f2 + 2) / 2, a2 = (4 * f2 - 3 * f3 + f) / 2, a3 = (f3 - f2) / 2;
+          _tcC.set(A.x * a0 + C.x * a1 + D.x * a2 + E.x * a3, A.y * a0 + C.y * a1 + D.y * a2 + E.y * a3, A.z * a0 + C.z * a1 + D.z * a2 + E.z * a3);
+        } else _tcC.copy(p[k]).lerp(p[k + 1], f); _tcS.copy(S[k]).lerp(S[k + 1], c).normalize(); _tcN.copy(B[k]).lerp(B[k + 1], c).normalize();
+        if (shear) _tcS.lerp(H_ACROSS, Math.max(0, 1 + y / shear)).normalize();     // held along its top edge, so it slants instead of turning
+        let w = 0, dw = 0;
+        if (ripple && y < 0) { const A = ripple(x, -y) * flap, q = T * 15 + y * 5 + x * 2.2; w = Math.sin(q) * A; dw = Math.cos(q) * 5 * A; }
+        _tcP.copy(_tcC).addScaledVector(_tcS, x).addScaledVector(_tcN, z + w);
+        const e = ease && s >= 0 ? Math.min(1, -y / ease) : 1, e2 = e * e * (3 - 2 * e);
+        P[i] = _tcP.x * e2 + (a.x + x) * (1 - e2); P[i + 1] = _tcP.y * e2 + (a.y - up * y) * (1 - e2); P[i + 2] = _tcP.z * e2 + (a.z + z * -up) * (1 - e2);
+        // the third axis is along the line
+        const nx = N0[i], ny = N0[i + 1] - N0[i + 2] * dw, nz = N0[i + 2]; _tcQ.crossVectors(_tcN, _tcS);
+        _tcP.copy(_tcS).multiplyScalar(nx).addScaledVector(_tcQ, ny).addScaledVector(_tcN, nz).normalize();
+        N[i] = _tcP.x; N[i + 1] = _tcP.y; N[i + 2] = _tcP.z;
+      }
+    }
+    g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
+  }
+}
+// A strap or band going right round the back at a height: flat, close to it all the way.
+function touchBand(H, x, y, zf, zb, w, th, hex, gloss) {
+  const pts = [], zm = (zf + zb) / 2, hz = (zf - zb) / 2 + th * 0.5, hx = x + th * 0.5;
+  for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), e = v => Math.sign(v) * Math.pow(Math.abs(v), 0.42); pts.push([e(c) * hx, y, zm + e(s) * hz]); }
+  H.tube(pts, w / 2, hex, gloss, { closed: true, fil: 0, flat: [th / w, 1], across: null, up: [0, 1, 0], sides: 12 });
+}
+
+const TOUCH_BUILD = {
+  // Draped over the top the way everyone leaves one: shoulders over the corners, the back
+  // of it hanging behind, sleeves at the sides. The boost gets under the hem.
+  jacket(B) {
+    const T = new TouchMesh(), body = PAL.forest, trim = PAL.ecru, lining = PAL.oat, W = Math.max(0.6, Math.min(0.8, B.wide(B.y - 0.35) + 0.05)), L = 1.3, G = 0.05;
+    const lift = 0.09, y0 = B.y - 0.02, zb = Math.min(B.rear(y0 - 0.1), B.rear(y0 - 0.3)) - G - 0.03, zf = B.front(y0 - 0.12) + G;
+    // the shoulder line: the chair's top, never dropping faster than cloth would
+    const line = x => { const ax = Math.abs(x); let h = 0; for (let q = -2; q <= 2; q++) h += Math.min(y0, B.top(Math.min(ax + q * 0.06, W - 0.1))); return Math.max(h / 5, y0 - 0.95 * ax * ax - 0.08) - 0.16 * Math.pow(ax / W, 3); };
+    const back = new TouchLine([0, y0 - 0.1, zb], L, 8, { g: 21, cruise: 0.34, gust: 2.2, pull: 0.17, damp: 2.4 });
+    const fold = (x, d) => (0.03 * Math.cos(x * 10.5 + 0.7) + 0.014 * Math.cos(x * 19)) * _smoothstep(0.1, 0.8, d), wrap = x => 0.16 * Math.pow(Math.abs(x) / W, 4);
+    const drop = (x, d) => (line(x) - y0) * (1 - _smoothstep(0, 1.0, d) * 0.75), flare = d => 1 - 0.06 * Math.sin(Math.min(1, d / L) * Math.PI);
+    // a point on the back panel, hanging from the line: off is out from it, toward the camera
+    const panel = (x, d, off) => [x * flare(d), -d + drop(x, d), wrap(x) - fold(x, d) - off];
+    const sheet = (H, X, D, f, hex, side, col) => {      // a grid of points with its normals worked out from the surface
+      const pos = [], nrm = [], idx = [], nx = X.length, u = new THREE.Vector3(), w = new THREE.Vector3(), e = 0.01;
+      for (const d of D) for (const x of X) {
+        const p = f(x, d), a = f(x + e, d), b = f(x - e, d), c = f(x, d + e), g = f(x, d - e); pos.push(...p);
+        u.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]); w.set(c[0] - g[0], c[1] - g[1], c[2] - g[2]); u.cross(w).normalize().multiplyScalar(side); nrm.push(u.x, u.y, u.z);
+      }
+      for (let j = 0; j < D.length - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; idx.push(a, a + 1, a + nx, a + 1, a + nx + 1, a + nx); }
+      const at = H.C.length; H.add(pos, nrm, idx, hex, 0.12); const c = new THREE.Color();
+      if (col) for (let i = 0; i < pos.length / 3; i++) { c.setHex(hex).multiplyScalar(col(pos[i * 3], D[Math.floor(i / nx)])); H.C[at + i * 3] = c.r; H.C[at + i * 3 + 1] = c.g; H.C[at + i * 3 + 2] = c.b; }
+    };
+    const X = []; for (let i = 0; i <= 20; i++) X.push((i / 10 - 1) * W); const steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+    const shade = (x, d) => 0.9 + 0.12 * Math.cos(x * 10.5 + 0.7) * _smoothstep(0.1, 0.8, d), rip = (x, d) => 0.1 * Math.pow(Math.min(1, d / L), 1.5), TH = 0.05;
+    T.add(back, H => {
+      sheet(H, X, steps(0, L - 0.17, 13), (x, d) => panel(x, d, TH), body, 1, shade);
+      // the ribbed hem, a stripe in it
+      for (const [a, b, c] of [[L - 0.17, L - 0.115, trim], [L - 0.115, L - 0.075, body], [L - 0.075, L, trim]]) sheet(H, X, [a, (a + b) / 2, b], (x, d) => panel(x, d, TH - 0.01), c, 1);
+      sheet(H, X, steps(0, L, 9), (x, d) => panel(x, d, 0), lining, -1);
+      const edge = (P, n, hex) => { const pos = [], nrm = [], idx = []; P.forEach(([a, b], i) => { pos.push(...a, ...b); nrm.push(...n, ...n); if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k, k + 1, k - 1); } }); H.add(pos, nrm, idx, hex, 0.12); };
+      edge(X.map(x => [panel(x, L, 0), panel(x, L, TH - 0.01)]), [0, -1, 0], trim);
+      for (const s of [-1, 1]) edge(steps(0, L, 9).map(d => [panel(s * W, d, 0), panel(s * W, d, TH)]), [s, 0, 0], body);
+    }, { ease: 0.25, ripple: rip, shear: 1.6 });
+    // over the top and a little way down the front, open where the neck was
+    const zm = (zb + zf) / 2, hz = (zf - zb) / 2, len = x => 0.05 + 0.5 * _smoothstep(0.24, 0.5, Math.abs(x)) * Math.min(1, B.sword ? 0.2 : 1);
+    const over = off => (x, t) => {     // t 0 at the back, 1 over the top to the front, past 1 down it
+      const y = line(x) - 0.1, z0 = wrap(x);
+      if (t <= 0) return [x, y - t * 0.01, zb + z0 - off];
+      if (t < 1) { const a = t * Math.PI; return [x, y + Math.sin(a) * (0.1 + lift + off), zb + z0 + (zf - zb - z0) * (1 - Math.cos(a)) / 2 - Math.cos(a) * off]; }
+      const q = (t - 1) * len(x); return [x * (1 - 0.1 * (t - 1)), y - q, zf + off];
+    };
+    T.add(null, H => {
+      sheet(H, X, [...steps(0, 1, 8), ...steps(1, 2, 4).slice(1)], over(TH), body, -1);
+      sheet(H, X, [...steps(0, 1, 8), ...steps(1, 2, 4).slice(1)], over(0.004), lining, 1);
+      // a knitted collar standing up round the neck
+      const c = [], cy = line(0); for (let i = 0; i <= 12; i++) { const a = (i / 12 - 0.5) * 2.5, x = Math.sin(a) * 0.27; c.push([x, line(x) + 0.1 + lift * 0.2, zm - hz * 0.1 - Math.cos(a) * Math.min(0.2, hz + 0.04) + 0.06]); }
+      H.tube(c, 0.075, trim, 0.1, { fil: 0, flat: [0.42, 1], up: [0, 1, 0], sides: 12, cap: 0.5 });
+    });
+    // the chair on the back, laid on the same surface so it flaps with it
+    const id = markId('chair'), D = steps(0.24, 0.8, 8), MX = steps(-0.56, 0.56, 10), decal = new TouchMesh();
+    decal.add(back, H => sheet(H, MX, D, (x, d) => panel(x, d, TH + 0.012), 0xffffff, 1), { ease: 0.25, ripple: rip, shear: 1.6 });
+    // sleeves: from the shoulder's end, a cuff in the trim
+    const sleeves = [-1, 1].map(s => {
+      const a = [s * (W - 0.03), line(W) - 0.06, zb + (B.sword ? 0.02 : Math.min(0.14, hz))];
+      const l = new TouchLine(a, 1.05, 6, { g: 20, cruise: 0.45, gust: 1.8, pull: 0.45, damp: 1.6 }); l.side = s;
+      T.add(l, H => {
+        H.tube([[0, 0.1, 0.02], [s * 0.05, 0, 0], [s * 0.05, -0.25, 0], [s * 0.03, -0.6, 0], [0, -0.92, 0]], t => 0.17 - 0.055 * t, trim, 0.1, { fil: 0.1, flat: [1, 0.72], across: [1, 0, 0], sides: 16, cap: 0.6 });
+        H.tube([[0, -0.9, 0], [0, -0.98, 0]], 0.124, body, 0.1, { fil: 0, flat: [1, 0.74], across: [1, 0, 0], sides: 14, cap: 0.1 });
+        H.tube([[0, -0.985, 0], [0, -1.05, 0]], 0.115, trim, 0.1, { fil: 0, flat: [1, 0.74], across: [1, 0, 0], sides: 14, cap: 0.2 });
+      }, { ease: 0.3 }); return l;
+    });
+    const mesh = T.build(), badge = decal.build(), uv = badge.geometry.attributes.uv; let k = 0;
+    for (const d of D) for (const x of MX) uv.setXY(k++, ((id % 4) + 0.5 - x / 1.12) / 4, ((id >> 2) + (d - D[0]) / (D[D.length - 1] - D[0])) / 8);
+    badge.material = markDecal('chair', 1, trim).material; badge.castShadow = false;
+    const wall = p => { const z = B.rear(p.y) - G; if (p.y < y0 + 0.3 && p.z > z) p.z = z; };
+    // a sleeve stays at the edge of the back wherever that swings, and clear of the chair: beside it, or behind it once it is blown across
+    const beside = s => (p, i) => {
+      const k = Math.min(back.n - 0.001, i * 0.175 / back.d), j = Math.floor(k), b = back.p[j].x + (back.p[j + 1].x - back.p[j].x) * (k - j), x = b * s + W + Math.min(0.1, 0.05 * i);
+      if (p.x * s < x) p.x = s * x;
+      const lack = B.wide(p.y) + 0.12 - p.x * s, z = B.rear(p.y) - 0.13 + Math.max(0, 0.5 - lack * 3);
+      if (lack > 0 && p.y < y0 + 0.2 && p.z > z) p.z = z;
+    };
+    return { meshes: [mesh, badge], lines: [[back, wall], ...sleeves.map(l => [l, beside(l.side)])], bend: (t, f) => { T.bend(t, f); decal.bend(t, f); } };
+  },
+
+  // A canvas bag by one handle over the corner. A pendulum: out in the corners, forward under braking.
+  tote(B) {
+    const T = new TouchMesh(), canvas = PAL.linen, band = PAL.rust, sw = B.sword;
+    const x0 = sw ? 0.24 : Math.min(0.5, B.wide(B.y - 0.4) - 0.2), yc = (sw ? B.y : B.top(x0)) - 0.02, drop = B.y > 2.8 ? 0.62 : 0.42, zr = Math.min(B.rear(yc - 0.1), B.rear(yc - 0.35)) - 0.05;
+    const l = new TouchLine([x0, yc - 0.06, zr - 0.02], drop + 0.86, 1, { g: 20, cruise: 0.12, gust: 0.35, pull: 0.42, damp: 1.1 });
+    T.add(null, H => {     // both handles over the top edge and a little way down the front
+      const zf = sw ? -1.08 : B.front(yc - 0.1) + 0.035;
+      for (const s of [-1, 1]) H.tube([[x0 + s * 0.05, yc - 0.1, zr], [x0 + s * 0.05, yc + 0.05, zr], [x0 + s * 0.05, yc + 0.06, zf], [x0 + s * 0.05, yc - 0.3, zf]], 0.036, band, 0.12, { fil: 0.05, flat: [1, 0.4], across: [1, 0, 0], sides: 10 });
+      if (!sw) H.tube([[x0 - 0.05, yc - 0.28, zf], [x0, yc - 0.34, zf], [x0 + 0.05, yc - 0.28, zf]], 0.036, band, 0.12, { fil: 0.04, flat: [1, 0.4], up: [0, 0, 1], sides: 10 });
+    });
+    T.add(l, H => {
+      const m = -drop, hw = 0.4, h = 0.8, dp = 0.11;
+      for (const [s, z] of [[-1, 0.0], [1, 0.0]]) for (const f of [-1, 1]) H.tube([[s * 0.05, 0.02, z], [s * 0.21, m + 0.02, f * dp * 0.75], [s * 0.21, m - 0.16, f * (dp + 0.012)]], 0.036, band, 0.12, { fil: 0.06, flat: [1, 0.4], across: [1, 0, 0], sides: 10 });
+      // the bag: closed rings from the mouth down, wider at the bottom where things sit
+      const R = [[0, hw * 0.94, dp * 0.8], [-0.02, hw * 0.96, dp * 0.86], [-0.2, hw * 0.96, dp * 1.05], [-0.45, hw, dp * 1.35], [-0.68, hw * 1.0, dp * 1.45], [-0.77, hw * 0.96, dp * 1.25], [-h, hw * 0.86, dp * 0.9]];
+      const ring = ([y, a, b]) => { const o = []; for (let i = 0; i < 36; i++) { const t = i / 36 * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), e = (v, p) => Math.sign(v) * Math.pow(Math.abs(v), p); o.push([e(c, 0.45) * a, m + y + 0.012 * Math.sin(t * 2 + 1) * (y > -0.1 ? 1 : 0), e(s, 0.62) * b]); } return o; };
+      const loft = (rs, hex, inside) => {
+        const pos = [], idx = [], n = 36; rs.forEach(r => ring(r).forEach(p => pos.push(...p))); for (let j = 0; j < rs.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; idx.push(a, b, a + n, b, b + n, a + n); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const N = g.attributes.normal.array;
+        const s = (N[0] > 0) === !inside ? 1 : -1; for (let i = 0; i < N.length; i++) N[i] *= s; H.add(pos, N, idx, hex, 0.06);
+      };
+      loft(R, canvas); loft([[-0.0, hw * 0.94, dp * 0.8], [-0.03, hw * 0.92, dp * 0.72], [-0.3, hw * 0.86, dp * 0.7]], PAL.oat, true);
+      loft([[-0.018, hw * 0.968, dp * 0.9], [-0.085, hw * 0.968, dp * 0.99]], PAL.oat);                   // the turned hem
+      H.slab(hw * 1.72, dp * 1.8, 0.03, 0.05, hAt(0, m - h + 0.004, 0), canvas, 0.06, { b: 0.01 });
+      // what is in it: a rolled magazine and a baguette-shaped nothing in particular
+      H.tube([[-0.16, m - 0.4, 0], [-0.2, m + 0.17, 0.01]], 0.055, PAL.sky || PAL.water, 0.3, { cap: 0.05, sides: 16 });
+      H.box(0.2, 0.5, 0.06, 0.02, hAt(0.13, m - 0.13, 0.0, 0, 0, -0.1), PAL.honey, 0.3);
+      H.box(0.18, 0.49, 0.045, 0.004, hAt(0.133, m - 0.118, 0.0, 0, 0, -0.1), PAL.paper, 0.2);
+    });
+    const mesh = T.build(), tag = markDecal('studio', 0.62, PAL.ink), g = new THREE.Group(); tag.rotation.y = Math.PI; tag.position.set(0, -drop - 0.42, -0.162); g.add(tag);
+    const wall = p => { if (p.y > yc - 0.4) return; const z = Math.min(B.rear(p.y), B.rear(p.y + 0.4), B.rear(p.y + 0.75)) - 0.17; if (p.z > z) p.z = z; };
+    return { meshes: [mesh, g], lines: [[l, wall]], bend(t, f) {
+      T.bend(t, f); g.position.copy(l.p[0]); _tcQ.subVectors(l.p[0], l.p[1]).normalize(); g.matrix.makeBasis(l.S[0], _tcQ, l.N[0]); g.quaternion.setFromRotationMatrix(g.matrix);
+    } };
+  },
+
+  // A pot belted to the back like luggage. The pot sits still; the leaves have opinions.
+  plant(B) {
+    const r = 0.32, h = 0.46, y = B.sword ? 1.42 : Math.max(1.42, B.y - 1.42), belt = y + 0.27, z = Math.min(B.rear(y), B.rear(y + 0.25), B.rear(y + h)) - r - 0.02;
+    const g = kitGeoAt(H => {
+      kitPot(H, 0, y, z, r, h, PAL.terracotta);
+      H.lathe([[0, -0.03], [r * 0.82, -0.03], [r * 0.82, 0.03], [0, 0.03]], hAt(0, y, z), ...HW.black, 24);
+      // the belt goes round the pot and the chair, a buckle at the back
+      const w = B.sword ? 0.2 : B.wide(Math.max(1.8, belt)) - 0.03, zf = B.sword ? -1.02 : B.front(Math.max(1.85, belt)) + 0.025, pts = [];
+      const zs = B.rear(belt) + 0.02, a0 = 0.35; for (let i = 0; i <= 14; i++) { const a = a0 - (Math.PI + 2 * a0) * i / 14; pts.push([Math.cos(a) * (r * 0.93 + 0.02), belt, z + Math.sin(a) * (r * 0.93 + 0.02)]); }
+      pts.push([-w * 0.74, belt, zs], [-w, belt, zs + 0.13], [-w, belt, zf - 0.07], [-w * 0.86, belt, zf], [w * 0.86, belt, zf], [w, belt, zf - 0.07], [w, belt, zs + 0.13], [w * 0.74, belt, zs]);
+      H.tube(pts, 0.055, PAL.brown, 0.4, { closed: true, fil: 0.05, flat: [0.3, 1], up: [0, 1, 0], sides: 10 });
+      H.box(0.15, 0.15, 0.035, 0.012, hAt(0, belt, z - r * 0.93 - 0.04), ...HW.brass); H.box(0.09, 0.09, 0.045, 0.004, hAt(0, belt, z - r * 0.93 - 0.04), PAL.brown, 0.4);
+    }), y1 = y + h * 0.9;
+    const leaves = kitGeoAt(H => kitPlant(H, 'broad', 0, y1, z, 0.78, 'touch'));
+    // leaves that grew into the chair turned away from it instead
+    const mk = q => { const m = new THREE.Mesh(q, kitMat(PAL.graphite)); m.castShadow = true; return m; }, L = mk(leaves), P = leaves.attributes.position; P.usage = THREE.DynamicDrawUsage;
+    for (let i = 0; i < P.count; i++) { const py = P.getY(i), lim = (B.sword || py < B.y + 0.1 ? Math.min(B.rear(py), B.rear(py + 0.1)) : -0.72) - 0.03, pz = P.getZ(i); if (pz > lim) P.setZ(i, lim - (pz - lim) * 0.12); }
+    leaves.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, y1 + 0.5, z), 3);
+    const P0 = P.array.slice(), S = { x: 0, xV: 0, z: 0, zV: 0, shake: 0 };
+    return { meshes: [mk(g), L], lines: [], kick(k) { S.shake = Math.min(1.4, S.shake + k); S.xV += k * 5 * (S.x > 0 ? -1 : 1); S.zV -= k * 3; }, bend(t, flap, f, dt) {
+      S.shake *= Math.exp(-dt * 2.1);
+      if (f) { springTo(S, 'x', Math.max(-0.5, Math.min(0.5, f.x * 0.013)), 2.3, 0.14, dt); springTo(S, 'z', Math.max(-0.55, Math.min(0.1, f.z * 0.013)), 2.5, 0.16, dt); }
+      const A = P.array, sh = S.shake * 0.16 + flap * 0.035;
+      for (let i = 0; i < A.length; i += 3) {
+        const x = P0[i], q = Math.max(0, P0[i + 1] - y1), zz = P0[i + 2], b = q * (0.35 + q * 0.75), ph = Math.atan2(zz - z, x) * 3;     // each stalk on its own beat
+        const dx = b * (S.x + Math.sin(t * 31 + ph) * sh), dz = b * (S.z + Math.cos(t * 27 + ph * 1.7) * sh * 0.6);
+        A[i] = x + dx; A[i + 1] = P0[i + 1] - (dx * dx + dz * dz) * 0.4; A[i + 2] = zz + Math.min(dz, 0.02);
+      }
+      P.needsUpdate = true;
+    } };
+  },
+
+  // Tied round the top, both ends loose. Flies straight out behind when you are quick.
+  scarf(B) {
+    const T = new TouchMesh(), A = PAL.brick, C = PAL.ecru, y = B.sword ? 2.98 : B.y - (B.y > 2.8 ? 0.2 : 0.3), w = B.sword ? 0.1 : Math.min(B.wide(y - 0.08), B.wide(y), B.wide(y + 0.12)) - 0.05, zf = B.sword ? -1.05 : B.front(y) + 0.03, zb = B.sword ? -1.23 : Math.min(B.rear(y), B.rear(y + 0.1)) - 0.02;
+    const kx = B.sword ? 0 : w * 0.42, kz = zb - 0.1;
+    T.add(null, H => {
+      touchBand(H, w, y, zf, zb, 0.27, 0.07, A, 0.06);
+      for (const q of [-0.055, 0.055]) touchBand(H, w + 0.004, y + q, zf + 0.004, zb - 0.004, 0.035, 0.074, C, 0.06);
+      // the knot: one turn over the other
+      H.pad(0.3, 0.24, 0.17, 0.1, hAt(kx, y, kz + 0.01, H_X, 0, 0), A, 0.06, { crown: 0.03 });
+      H.tube([[kx - 0.03, y + 0.15, kz + 0.06], [kx, y + 0.12, kz - 0.08], [kx + 0.02, y - 0.12, kz - 0.08], [kx + 0.04, y - 0.16, kz + 0.04]], 0.11, A, 0.06, { fil: 0.1, flat: [1, 0.5], across: [1, 0.1, 0], sides: 14 });
+    });
+    const tail = (x, len, tw, o) => {
+      const l = new TouchLine([kx + x, y - 0.07, kz - 0.02], len, 10, Object.assign({ g: 17, cruise: 1.25, gust: 2.2, pull: 0.45, damp: 1.5 }, o)), hw = 0.155, th = 0.032;
+      T.add(l, H => {
+        // stripes across it, gathered where it leaves the knot; a rounded edge all along
+        const n = 26, body = len - 0.13, K = 12, wAt = d => hw * (0.55 + 0.45 * _smoothstep(0, 0.3, d));
+        for (let i = 0; i < n; i++) {
+          const a = i / n * body, b = (i + 1) / n * body, u = i / n, cream = u > 0.52 && u < 0.56 || u > 0.62 && u < 0.72 || u > 0.77 && u < 0.81, pos = [], nrm = [], idx = [];
+          for (const d of [a, b]) for (let k = 0; k < K; k++) { const q = k / K * Math.PI * 2, c = Math.cos(q), s = Math.sin(q), sx = Math.sign(c) * Math.pow(Math.abs(c), 0.5), sz = Math.sign(s) * Math.pow(Math.abs(s), 0.6); pos.push(sx * wAt(d), -d, sz * th + 0.03 * Math.sin(sx * 2.4) * (1 - d / len)); nrm.push(c * 0.35, 0, s); }
+          for (let k = 0; k < K; k++) { const e = (k + 1) % K; idx.push(k, e, k + K, e, e + K, k + K); }
+          H.add(pos, nrm, idx, cream ? C : A, 0.05);
+        }
+        H.box(hw * 2 - 0.02, 0.03, th * 1.9, 0.012, hAt(0, -body, 0), A, 0.05);
+        for (let k = 0; k < 7; k++) H.tube([[(k / 3 - 1) * (hw - 0.025), -body, 0], [(k / 3 - 1) * (hw - 0.012), -body - 0.12 - 0.015 * (k % 2), 0.008 * (k % 3 - 1)]], 0.02, k % 2 ? C : A, 0.05, { cap: 0.6, sides: 6 });
+      }, { ease: 0.12, ripple: (q, d) => 0.05 * Math.min(1, d) }); return l;
+    };
+    const ls = [tail(-0.05, 1.55, 0, {}), tail(0.07, 1.2, 0, { g: 19, cruise: 1.05 })];
+    const wall = p => { if (p.y > y + 0.35) return; const z = Math.min(B.rear(p.y), -0.5) - 0.07; if (p.z > z) p.z = z; };
+    return { meshes: [T.build()], lines: ls.map(l => [l, wall]), bend: (t, f) => T.bend(t, f) };
+  },
+
+  // On a string, high enough to stay off the road ahead. It is always a moment late.
+  balloon(B) {
+    const T = new TouchMesh(), sw = B.sword, x = sw ? -0.3 : -Math.min(0.5, B.wide(B.y - 0.3) - 0.12), ty = sw ? B.y : B.top(x), z = sw ? -1.15 : (B.front(ty - 0.1) + B.rear(ty - 0.1)) / 2, R = 0.4;
+    const L = Math.max(1.35, 4.75 - ty), l = new TouchLine([x, ty + 0.03, z], L, 7, { up: 1, g: 11, cruise: 0.3, gust: 0.3, pull: 0.26, damp: 2.0 });
+    T.add(null, H => {   // tied off round the top edge
+      const zf = sw ? -1.08 : B.front(ty - 0.12) + 0.012, zb = sw ? -1.24 : B.rear(ty - 0.05) - 0.012;
+      for (const q of [0, 0.045]) H.tube([[x + q, ty - 0.13, zf], [x + q, ty + 0.025, zf], [x + q, ty + 0.025, zb], [x + q, ty - 0.13, zb]], 0.016, PAL.ecru, 0.2, { closed: true, fil: 0.04, sides: 8 });
+      H.pad(0.1, 0.08, 0.07, 0.03, hAt(x + 0.02, ty + 0.055, z), PAL.ecru, 0.2, { crown: 0.01 });
+    });
+    T.add(l, H => {
+      const P = []; for (let i = 0; i <= 14; i++) P.push([0, -L * i / 14, 0]); H.tube(P, 0.014, PAL.ecru, 0.2, { fil: 0, sides: 7 });
+      // drawn upside down, because the line it is on goes up
+      const prof = []; for (let i = 0; i <= 22; i++) { const a = i / 22 * Math.PI, c = Math.cos(a), s = Math.sin(a); prof.push([Math.max(0, s * R * (1 - 0.1 * Math.max(0, c))), -L - 0.09 - R * 1.12 + c * R * (c > 0 ? 1.12 : 1.0)]); }
+      H.lathe(prof.reverse(), null, PAL.terracotta, 0.95, 34);
+      H.lathe([[0, -L - 0.1], [0.028, -L - 0.09], [0.034, -L - 0.05], [0.07, -L - 0.005], [0.055, -L], [0, -L - 0.02]], null, PAL.terracotta, 0.6, 16);
+      H.tube([[0.03, -L - 0.055, 0], [0, -L - 0.055, 0.03], [-0.03, -L - 0.055, 0], [0, -L - 0.055, -0.03]], 0.014, PAL.ecru, 0.2, { closed: true, fil: 0.02, sides: 6 });
+    });
+    const far = L * 0.6, wall = (p, i) => {      // never so far over that it drops into the view
+      const u = i / l.n, m = far * u, dx = p.x - x, dz = p.z - z, q = Math.hypot(dx, dz); if (q > m) { p.x = x + dx / q * m; p.z = z + dz / q * m; }
+    };
+    return { meshes: [T.build()], lines: [[l, wall]], bend: t => T.bend(t, 0) };
+  }
+};
+// kit parts as a plain geometry, at their closest detail
+function kitGeoAt(make) { const H = new KitHardware(0); make(H); const g = H.build(); return g; }
+
+// Put a touch on a chair, or take it off. fig is what buildChair gave, or a holder round it.
+const touchChair = fig => fig.userData.top ? fig : fig.children[0];
+function wearTouch(fig, key, touch) {
+  const c = touchChair(fig), ud = c.userData, was = ud.touch;
+  touch = TOUCHES[touch] ? touch : '';
+  if ((was ? was.key : '') === touch) return;
+  if (was) { ud.top.remove(was.grp); was.grp.traverse(o => { if (o.isMesh && !o.userData.shared) o.geometry.dispose(); }); ud.touch = null; }
+  if (!touch) return;
+  const t = TOUCH_BUILD[touch](chairBack(key, ud.top)), grp = new THREE.Group();
+  grp.userData.touch = true; for (const m of t.meshes) grp.add(m);
+  ud.top.add(grp);
+  ud.touch = Object.assign(t, { key: touch, grp, T: 0, at: new THREE.Vector3(), vel: new THREE.Vector3(), acc: new THREE.Vector3(), fresh: true, puff: 0 });
+  for (let i = 0; i < 40; i++) touchStep(ud.touch, 1 / 60, STILL);          // hanging as it will hang
+  t.bend(0, 0, STILL, 1 / 60);
+}
+const STILL = { x: 0, y: 0, z: 0, wx: 0, wz: 0, boost: 0, wave: 0, ax: 0, az: 0 };
+const _tcF = { x: 0, y: 0, z: 0, wave: 0 }, _tcR = new THREE.Quaternion(), _tcM = new THREE.Vector3(), _tcW = new THREE.Vector3();
+function touchStep(t, dt, m) {
+  const n = Math.max(1, Math.min(12, Math.ceil(dt / 0.0085))), h = Math.min(dt, 0.1) / n;
+  for (const [l, wall] of t.lines) {
+    const o = l.o, k = o.g * (o.cruise + o.gust * m.boost);
+    _tcF.x = m.wx * k + m.ax * o.pull; _tcF.z = m.wz * k + m.az * o.pull; _tcF.y = 0; _tcF.wave = m.wave;
+    for (let i = 0; i < n; i++) l.step(h, _tcF, t.T + i * h, wall);
+    l.settle();
+  }
+}
+// One frame of it. How the chair moves is read off where it is, so nobody has to say.
+// boost: 0 to 1, a boost's extra gust.
+const _touchM = Object.assign({}, STILL);
+function touchTick(fig, dt, boost) {
+  const c = touchChair(fig), t = c && c.userData.touch;
+  if (!t || !(dt > 0)) return;
+  t.grp.updateWorldMatrix(true, false); t.grp.matrixWorld.decompose(_tcM, _tcR, _tcW);
+  _tcQ.subVectors(_tcM, t.at).divideScalar(dt); t.at.copy(_tcM); _tcQ.y = 0;
+  if (t.fresh || _tcQ.lengthSq() > 8100) { t.fresh = false; t.vel.set(0, 0, 0); t.acc.set(0, 0, 0); _tcQ.set(0, 0, 0); }      // just put there, not driven there
+  _tcP.copy(t.vel); t.vel.lerp(_tcQ, Math.min(1, dt * 14)); _tcP.subVectors(t.vel, _tcP).divideScalar(dt); if (_tcP.lengthSq() > 4900) _tcP.setLength(70);
+  t.acc.lerp(_tcP, Math.min(1, dt * 14)); t.T += dt;
+  // into the chair's own frame
+  _tcR.invert(); _tcP.copy(t.vel).applyQuaternion(_tcR).divideScalar(45); _tcC.copy(t.acc).applyQuaternion(_tcR);
+  const s = Math.min(1.5, Math.hypot(_tcP.x, _tcP.z)), M = _touchM;
+  t.puff = Math.max(0, t.puff - dt * 0.9);
+  M.boost = boost * Math.min(1, s * 1.4); M.wx = -_tcP.x * s; M.wz = -_tcP.z * s; M.ax = -_tcC.x; M.az = -_tcC.z;
+  if (t.puff > 0) { M.wz -= t.puff * 0.9; M.boost = Math.max(M.boost, t.puff * 0.5); }
+  const calm = REDUCED_MOTION ? 0.25 : 1, flap = (0.1 + s * 0.9 + M.boost * 1.6 + t.puff) * calm;
+  M.wave = (0.06 + s * 0.6 + M.boost + t.puff * 0.6) * calm;
+  touchStep(t, dt, M);
+  t.bend(t.T, flap, { x: M.ax + M.wx * 14, z: M.az * 0.6 + M.wz * (12 + 22 * M.boost) }, dt);
+}
+// The same for a racer: boosts blow, knocks shake.
+function racerTouch(r, dt) {
+  const t = r.mesh.userData.touch; if (!t) return;
+  const hit = Math.max(r.crashCd || 0, r.wobbleT || 0);
+  if (t.kick && hit > (t.hit || 0) + 0.1) t.kick(1);
+  t.hit = hit; t.gust = (t.gust || 0) + ((r.boostT > 0 || r.driftBoostT > 0 ? 1 : 0) - (t.gust || 0)) * Math.min(1, dt * 5);
+  touchTick(r.mesh, dt, t.gust);
+}
+
 // ---------- props ----------
 function makeDesk() {
   // A manager's desk: two drawer pedestals under a deep top, a modesty panel between them.
@@ -11012,6 +11430,31 @@ const LookPics = (() => {
   };
 })();
 
+// The same for what goes on a chair: each one on its own, as it hangs.
+const TouchPics = (() => {
+  const S = 192, TOP = 1.5;    // of a balloon, only the balloon
+  let queue = null, wait = 4;
+  function take(k) {
+    const big = takePhoto(() => {
+      const c = buildChair('ergo', null, 1); wearTouch(c, 'ergo', k);
+      const g = c.userData.touch.grp, fig = new THREE.Group(); fig.add(g); fig.rotation.y = Math.PI - 0.45; fig.updateMatrixWorld(true);
+      const b = new THREE.Box3(), v = new THREE.Vector3(), pts = [];
+      fig.traverse(m => { if (m.isMesh && m.visible) for (let p = m.geometry.attributes.position, i = 0; i < p.count; i++) pts.push(v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).clone()); });
+      b.setFromPoints(pts);
+      if (k === 'balloon') b.setFromPoints(pts.filter(p => p.y > b.max.y - TOP));
+      const c0 = b.getCenter(new THREE.Vector3()), s = b.getSize(v), h = Math.max(s.x, s.y) * 1.16;
+      return { fig, fov: 14, from: [c0.x, c0.y + 0.3, c0.z + h / 2 / Math.tan(7 * Math.PI / 180)], at: c0.toArray() };
+    }, S * 2, S * 2, true);
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = S; x.imageSmoothingQuality = 'high';
+    x.drawImage(big, 0, 0, S, S); tonePhoto(x, S, S);
+    const i = touchRail.querySelector('[data-touch=' + k + '] i'); i.classList.add('pic'); i.style.backgroundImage = 'url(' + c.toDataURL() + ')';
+  }
+  return {
+    want() { if (!queue) queue = TOUCH_MENU.filter(k => k); },
+    tick() { if (queue && queue.length && wait-- <= 0) { wait = 3; take(queue.shift()); } }
+  };
+})();
+
 // ---------- the leaderboard on the wall ----------
 // A felt board in an oak frame hangs over the desk on the cubicle's left wall. Opening the
 // leaderboard turns the camera square on to it, and the rows are laid over the felt, so the
@@ -11482,6 +11925,7 @@ const MenuStage = (() => {
     if (ud.rollers) for (const w of ud.rollers) w.rotation.x += d / w.userData.roll;
     if (ud.casters && d > 1e-3) for (const c of ud.casters) c.rotation.y = Math.atan2(dx, dz) - a.root.rotation.y;
     if (ud.hover) { ud.top.position.y = 0; copilotHover(a.idle, ud, clockT, dt); }
+    touchTick(a.fig, dt, 0);
   }
 
   // ---- maps ----
@@ -11526,6 +11970,15 @@ const MenuStage = (() => {
     if (!REDUCED_MOTION && !hold && a.turn === null && !a.away) { a.turn = 0; a.next = a.clk + SHOW_EVERY * FIDGETS[a.key].per; }
     pose1(a, 0);
   }
+  // Something new on the chair in front of you: it comes round to show its back, and a
+  // breeze goes through so you see how the thing moves.
+  function retouch(k) {
+    const a = cur; if (!a || a.kind !== 0) return;
+    wearTouch(a.fig, a.key, k);
+    const t = touchChair(a.fig).userData.touch; if (!t) return;
+    t.puff = REDUCED_MOTION ? 0 : 1; if (t.kick) t.kick(0.9);
+    a.face = 2.75;
+  }
   function off(a) { a.state = 'off'; a.out = false; a.root.visible = false; }
   function leave(a, dir, quick) {
     if (a.key === 'itguy') eotmScreen.material.color.setScalar(1);
@@ -11540,6 +11993,7 @@ const MenuStage = (() => {
     const now = performance.now() / 1000, hurry = now - lastPress < 0.55; lastPress = now;
     measure(); aim();
     const a = build(kind, key), fresh = kindNow !== kind;
+    if (kind === 0) { wearTouch(a.fig, key, myTouch); a.face = undefined; }
     if (cur === a && a.state === 'in') return;
     for (const b of cache.values()) if (b !== a && b.state === 'out') off(b);
     if (cur && cur !== a) leave(cur, dir, hurry && cur.kind === kind);
@@ -11584,7 +12038,10 @@ const MenuStage = (() => {
     else {
       if (a.state === 'in') { a.state = 'idle'; a.go(1); a.root.position.y = 0; a.root.rotation.z = a.fig.rotation.x = a.fig.rotation.z = a.fig.position.y = 0; a.root.rotation.y = RY; }
       if (R.after) R.after(a, a.t - a.dur);
-      a.root.rotation.y += dt * 0.55 * clamp1((a.t - a.dur) * 1.5);
+      if (a.face !== undefined) {
+        const d = normAngle(a.face - a.root.rotation.y); a.root.rotation.y += d * Math.min(1, dt * 7);
+        if (Math.abs(d) < 0.06) a.face = undefined;
+      } else a.root.rotation.y += dt * 0.55 * clamp1((a.t - a.dur) * 1.5);
       a.root.position.x += (drag - a.root.position.x) * Math.min(dt * 12, 1);
     }
     chairMotion(a, dt);
@@ -11679,7 +12136,7 @@ const MenuStage = (() => {
     if (Math.abs(cam.ox) + Math.abs(cam.oy) > 0.5) mCam.setViewOffset(innerWidth, innerHeight, cam.ox, cam.oy, innerWidth, innerHeight); else if (mCam.view && mCam.view.enabled) mCam.clearViewOffset();
   }
   return {
-    show, redress, update, measure, furnish, jumpy,
+    show, redress, retouch, update, measure, furnish, jumpy,
     // back to the title, or off to the break room: nobody is left standing about
     clear() { for (const a of cache.values()) off(a); if (cur && eotmScreen) eotmScreen.material.color.setScalar(1); cur = null; kindNow = null; for (const c of cups) c.g.visible = false; },
     room(brk) { grp.visible = !brk; lightTick(0, true); L.lamp.distance = brk ? 15 : 9; if (brk) L.lamp.position.set(0, 5.2, 0.6); else L.lamp.position.set(1.15, 3.1, -2.3); if (brk) { Object.assign(cam, { ox: 0, oy: 0 }); mCam.clearViewOffset(); Object.assign(cam, { x: mCam.position.x, y: mCam.position.y, z: mCam.position.z }); } else Object.assign(cam, { x: mCam.position.x, y: mCam.position.y, z: mCam.position.z }); },
@@ -12023,9 +12480,9 @@ const Lounge = (() => {
   }
 
   // ---- who is here ----
-  function seatFig(s, ck, hk, look) {
+  function seatFig(s, ck, hk, look, touch) {
     if (s.fig) s.g.remove(s.fig);
-    s.kit = ck + '|' + hk + '|' + look; s.key = hk; s.fig = buildChair(ck, dressed(hk, look)); s.g.add(s.fig);
+    s.kit = ck + '|' + hk + '|' + look + '|' + touch; s.key = hk; s.fig = buildChair(ck, dressed(hk, look)); wearTouch(s.fig, ck, touch); s.g.add(s.fig);
     const ud = s.fig.userData;
     s.canSpin = !REDUCED_MOTION && (ud.swivel || ud.hover);
     fidgetProps(s.fig, hk, true);
@@ -12035,8 +12492,8 @@ const Lounge = (() => {
     const s = { id, i, g: new THREE.Group(), next: 1 + Math.random() * 4, act: null, spin: 0 };
     grp.add(s.g); sitters.set(id, s); return s;
   }
-  function person(id, name, ck, hk, look, host) {
-    const kit = (CHAIRS[ck] ? ck : 'ergo') + '|' + (CHARACTERS[hk] ? hk : 'manager') + '|' + (LOOKS[look] ? look : '');
+  function person(id, name, ck, hk, look, touch, host) {
+    const kit = (CHAIRS[ck] ? ck : 'ergo') + '|' + (CHARACTERS[hk] ? hk : 'manager') + '|' + (LOOKS[look] ? look : '') + '|' + (TOUCHES[touch] ? touch : '');
     let s = sitters.get(id); const fresh = !s;
     if (fresh) { s = newSitter(id, 0); s.person = true; }
     if (s.kit !== kit) { const swap = !!s.kit; seatFig(s, ...kit.split('|')); if (swap && !s.move) { s.canSpin ? twirl(s) : wave(s); } }   // shows off the new chair or outfit
@@ -12061,7 +12518,7 @@ const Lounge = (() => {
   // Whoever was here before you is simply sitting there; whoever comes after rolls in.
   function sync(opening) {
     if (!grp) return;
-    const people = [['me', Net.myName, selChair, selChar, lookOf(selChar), Net.isHost()]].concat(Net.peers.map(p => [p.id, p.name, p.chairKey, p.charKey, p.look, p.id === Net.hostId]));
+    const people = [['me', Net.myName, selChair, selChar, lookOf(selChar), myTouch, Net.isHost()]].concat(Net.peers.map(p => [p.id, p.name, p.chairKey, p.charKey, p.look, p.touch, p.id === Net.hostId]));
     const still = opening || Net.myId !== lastId, n = Math.min(8, Math.max(NAMED_SEATS, people.length));
     lastId = Net.myId;
     const shuffle = n !== seatN; seatN = n;
@@ -12162,7 +12619,7 @@ const Lounge = (() => {
         s.g.rotation.y += normAngle(s.home.ry + (s.turn || 0) + Math.sin(elapsed * 0.5 + r.legPhase) * 0.05 - s.g.rotation.y) * Math.min(dt * 4, 1); r.dir = r.heading = 0;
       }
       if (s.act) { s.act.t += dt; r.act = s.act.t < s.act.d ? s.act.f(s.act.t) : null; if (s.act.t >= s.act.d) s.act = null; } else r.act = null;
-      animateRider(r, dt);
+      animateRider(r, dt); touchTick(s.fig, dt, 0);
     } else {
       const ud = s.fig.userData; for (const w of ud.rollers) w.rotation.x += v * dt / w.userData.roll;
       if (s.scr) {
@@ -12549,7 +13006,7 @@ function refreshMenu(dir) {
   document.getElementById('menuName').textContent = info.name;
   document.getElementById('menuDesc').textContent = info.desc;
   document.getElementById('menuDesc').classList.remove('hidden');
-  drawLooks();
+  drawLooks(); drawTouches();
   // Ability keys never collide with chair or map keys, so this needs no step index.
   const ma = document.getElementById('menuAbility'), mt = document.getElementById('menuAbilityTip'), abl = ABILITIES[key];
   if (abl) {
@@ -12667,6 +13124,39 @@ function cycleLook(dir) {
   const n = LOOK_MENU.length;
   pickLook(LOOK_MENU[(LOOK_MENU.indexOf(lookOf(selChar)) + dir + n) % n]);
 }
+// ---- the personal touch, on the chair screen ----
+const touchRow = document.getElementById('touchRow'), touchRail = document.getElementById('touchRail'), touchName = document.getElementById('touchName');
+const touchLabel = k => TOUCHES[k] ? TOUCHES[k].name : 'Nothing on it';
+function nameTouch(k) {
+  touchName.textContent = touchLabel(k);
+  const b = document.createElement('b'); b.textContent = 'On your chair'; touchName.prepend(b);
+}
+for (const k of TOUCH_MENU) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'lookSw'; b.dataset.touch = k; b.setAttribute('aria-label', touchLabel(k));
+  b.innerHTML = k ? '<i></i>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.8 5.8 L18.2 18.2"/></svg>';
+  b.onclick = () => { pickTouch(k); b.blur(); };
+  b.onpointerenter = e => { if (e.pointerType === 'mouse') nameTouch(k); };
+  b.onpointerleave = e => { if (e.pointerType === 'mouse') nameTouch(myTouch); };
+  b.onanimationend = () => b.classList.remove('pop');
+  touchRail.appendChild(b);
+}
+function drawTouches() {
+  const on = stepIdx === 0;
+  touchRow.classList.toggle('hidden', !on);
+  if (!on) return;
+  nameTouch(myTouch); TouchPics.want();
+  for (const b of touchRail.children) { const sel = b.dataset.touch === myTouch; b.classList.toggle('on', sel); b.setAttribute('aria-pressed', sel); }
+}
+function pickTouch(k) {
+  if (k !== myTouch) {
+    setTouch(k); drawTouches();
+    for (const b of touchRail.children) b.classList.toggle('pop', b.dataset.touch === k);
+    Sound.nav();
+  }
+  MenuStage.retouch(k);
+}
+function cycleTouch(dir) { const n = TOUCH_MENU.length; pickTouch(TOUCH_MENU[(TOUCH_MENU.indexOf(myTouch) + dir + n) % n]); }
 function cycleOption(dir) {
   const n = menuSteps[stepIdx].keys.length;
   optIdx = (optIdx + dir + n) % n;
@@ -19469,10 +19959,11 @@ function mergedShadowProxy(root) {
   return proxy;
 }
 
-function makeRacer(chairKey, charCfg, isPlayer, gridSlot, charKey) {
+function makeRacer(chairKey, charCfg, isPlayer, gridSlot, charKey, touch) {
   const stats = CHAIRS[chairKey];
   const mesh = buildChair(chairKey, charCfg, isPlayer ? 0 : 1);
   RayLook.markDirty();   // its materials still need the corner shading
+  if (touch) wearTouch(mesh, chairKey, touch);
   mesh.add(mergedShadowProxy(mesh));
   // travelling patch so the chair keeps its footing as it moves
   const patch = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contactMaterial(0.7));
@@ -19656,7 +20147,7 @@ function buildRaceNow() {
     const k = pool.findIndex(c => aiNames[i].fem || !CHARACTERS[c].fem);
     charKeys[i] = pool.splice(k, 1)[0];
   }
-  racers.push(makeRacer(selChair, dressed(selChar, lookOf(selChar)), true, 0, selChar));
+  racers.push(makeRacer(selChair, dressed(selChar, lookOf(selChar)), true, 0, selChar, myTouch));
   racers[0].name = cleanName(Leaderboard.getName()) || 'You';
   for (let i = 0; i < RIVALS; i++) {
     const ck = chairKeys[Math.floor(Math.random() * chairKeys.length)];
@@ -23411,7 +23902,7 @@ const Curtain = (() => {
     if (!cast || !racers.includes(star)) { cast = null; return; }
     t += dt;
     if (crowdHypeT > 0) crowdHypeT = Math.max(0, crowdHypeT - dt);
-    for (const r of cast) { if (r.place > 1) r.act = sulk(r, elapsed + r.place); animateRider(r, dt); }
+    for (const r of cast) { if (r.place > 1) r.act = sulk(r, elapsed + r.place); animateRider(r, dt); racerTouch(r, dt); }
     updateAbilities(dt, false); updateParticles(dt); updatePapers(dt);
     crowdTick(dt, false);
     const W = innerWidth, H = innerHeight, f = free(), w = f.r - f.l, h = f.b - f.t, still = REDUCED_MOTION ? 1 : 0;
@@ -24476,7 +24967,7 @@ function gameFrame(unseen) {
     MenuStage.update(dt);
     WallBoard.frame();
     RayLook.before(mScene, mCam); Post.render(mScene, mCam);
-    Photos.tick(); LookPics.tick();
+    Photos.tick(); LookPics.tick(); TouchPics.tick();
     return;
   }
   if (!scene) return;
@@ -24519,6 +25010,7 @@ function gameFrame(unseen) {
       for (const r of racers) if (!r.isRemote) updateRacer(r, sdt, controlsOn);
     }
     for (const r of racers) if (r.isRemote) updateRemote(r, dt);
+    for (const r of racers) racerTouch(r, dt);
     // Races need this every bit as much as free drive does. Gating it on
     // freeDrive alone meant nobody sent a single position frame during a race:
     // everyone sat frozen on the grid on everyone else's screen, and with no lap
@@ -24630,7 +25122,7 @@ addEventListener('keydown', e => {
   if (mode === 'menu') {
     if (e.code === 'ArrowLeft') { cycleOption(-1); e.preventDefault(); }
     if (e.code === 'ArrowRight') { cycleOption(1); e.preventDefault(); }
-    if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { cycleLook(e.code === 'ArrowUp' ? -1 : 1); e.preventDefault(); }
+    if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { (stepIdx ? cycleLook : cycleTouch)(e.code === 'ArrowUp' ? -1 : 1); e.preventDefault(); }
     if (e.code === 'Enter') { document.getElementById('nextBtn').click(); e.preventDefault(); }
     return;
   }
@@ -25827,8 +26319,8 @@ function makeRemoteRacer(peer, slot) {
   // second player's own chair and the first player's remote chair both landed on
   // slot 1, one inside the other.
   const look = peer.look || '';
-  const r = makeRacer(chairKey, dressed(charKey, look), false, slot, charKey);
-  r.look = look;
+  const r = makeRacer(chairKey, dressed(charKey, look), false, slot, charKey, peer.touch);
+  r.look = look; r.touch = peer.touch || '';
   r.ai = null;
   r.isRemote = true;
   r.netId = peer.id;
@@ -26197,18 +26689,18 @@ const Net = (() => {
     fn();
     if (!was && netRace && drivesBots()) NetBots.adopt();
   }
-  // What each person here is wearing. The server only knows chairs and characters, so
-  // everyone says it themselves: on arriving, to each newcomer, and when they change.
-  const looks = new Map();
-  const sendLook = () => send('s|l|' + Math.max(0, LOOK_SLOTS.indexOf(lookOf(selChar))));
-  function wears(id, n) {
-    const look = LOOK_SLOTS[n] || '', p = peers.get(id);
-    if ((looks.get(id) || '') === look) return;
-    looks.set(id, look);
+  // What each person here is wearing, and the touch on their chair. The server only knows
+  // chairs and characters, so everyone says it themselves: on arriving, to each newcomer, and when they change.
+  const looks = new Map(), touches = new Map();
+  const sendLook = () => send('s|l|' + Math.max(0, LOOK_SLOTS.indexOf(lookOf(selChar))) + '|' + Math.max(0, TOUCH_SLOTS.indexOf(myTouch)));
+  function wears(id, n, m) {
+    const look = LOOK_SLOTS[n] || '', touch = TOUCH_SLOTS[m] || '', p = peers.get(id);
+    if ((looks.get(id) || '') === look && (touches.get(id) || '') === touch) return;
+    looks.set(id, look); touches.set(id, touch);
     if (!p) return;
-    p.look = look;
+    p.look = look; p.touch = touch;
     const r = racers && racers.find(x => x.netId === id);
-    if (r && r.look !== look && (freeDrive || netRace || netSpectate)) rekitRemote(p);
+    if (r && (r.look !== look || r.touch !== touch) && (freeDrive || netRace || netSpectate)) rekitRemote(p);
     emit('roster');
   }
   // What somebody who has just arrived cannot know from the server.
@@ -26220,7 +26712,7 @@ const Net = (() => {
   }
   function told(id, k, f) {
     if (k === 'e') { if (menuRoomKind === 'break') Lounge.emote(id, +f[3] | 0); return; }
-    if (k === 'l') { wears(id, +f[3] | 0); return; }
+    if (k === 'l') { wears(id, +f[3] | 0, +f[4] | 0); return; }
     if (k === 'a') { if (id === hostId && !isHost()) { hostAi = f[3] === '1'; emit('map'); } return; }
     // Comes in just behind the server's word that the race is over.
     if (k === 'o') { if (id === botDriver()) netOrder = String(f[3]).split(','); return; }
@@ -26273,7 +26765,7 @@ const Net = (() => {
   function decodeKit(p) {
     const ck = Object.keys(CHAIRS)[p.chair] || 'ergo';
     const hk = CHARACTER_SLOTS[p.char] || 'manager';
-    return { id: p.id, name: p.name, chairKey: ck, charKey: hk, look: looks.get(p.id) || '' };
+    return { id: p.id, name: p.name, chairKey: ck, charKey: hk, look: looks.get(p.id) || '', touch: touches.get(p.id) || '' };
   }
 
   function handle(msg) {
@@ -26374,7 +26866,7 @@ const Net = (() => {
         setTimeout(() => { if (netRace) checkNetRaceOver(); }, BACK_SOON + 100);
       }
       handOver(() => { peers.delete(d.id); hostId = d.host || hostId; });
-      netPace.delete(d.id); heardAt.delete(d.id); looks.delete(d.id);
+      netPace.delete(d.id); heardAt.delete(d.id); looks.delete(d.id); touches.delete(d.id);
       if (!wasHost && isHost()) sendMap();
       // Their chair goes with them. Left in, it sits frozen on the track for the
       // rest of the race and still counts towards everyone finishing.
@@ -26543,7 +27035,7 @@ const Net = (() => {
     if (gridId && !myEnd) quitRace();
     wantOpen = false; gaveUp = false; everIn = false; retries = 0;
     KeepAwake.off();
-    outOfRace.clear(); finished.clear(); nowKnownAs.clear(); heardAt.clear(); netPace.clear(); looks.clear();
+    outOfRace.clear(); finished.clear(); nowKnownAs.clear(); heardAt.clear(); netPace.clear(); looks.clear(); touches.clear();
     gridId = ''; myEnd = null;
     connectTimes = [];
     clearTimeout(retryHandle);
@@ -26902,7 +27394,7 @@ function buildFreeDriveNow() {
   withSeed(mulberry32(worldSeed(selMap) ^ 0x5bf03635), () => setupCrossers());
   clearPapers();
 
-  racers.push(makeRacer(selChair, dressed(selChar, lookOf(selChar)), true, 0, selChar));
+  racers.push(makeRacer(selChair, dressed(selChar, lookOf(selChar)), true, 0, selChar, myTouch));
   racers[0].name = Net.myName;
   playerIdx = 0;
   Net.peers.forEach(p => addRemote(p));
@@ -27039,7 +27531,7 @@ function buildNetRaceNow(race) {
   // place. Working it out locally from the roster would put you on the front row
   // of your own screen and the back row of theirs.
   const slotOf = id => { const i = netGrid.indexOf(id); return i < 0 ? netGrid.length : i; };
-  const me = makeRacer(selChair, dressed(selChar, lookOf(selChar)), true, slotOf(Net.myId), selChar);
+  const me = makeRacer(selChair, dressed(selChar, lookOf(selChar)), true, slotOf(Net.myId), selChar, myTouch);
   me.name = Net.myName;
   racers.push(me);
   playerIdx = 0;

@@ -313,6 +313,26 @@ being looked at from half a metre away in the menu.
   (`SH.seam`'s last argument) instead of being cut off by an `if`.
 - Swivel chairs share `raceBase` and `seatMech`; every caster is a `raceCaster`.
 
+### Personal touches
+
+One thing a player leaves on the back of their chair, or nothing (`TOUCHES`, picked under the
+chair's name). It never changes how the chair drives, and rivals carry none, so one on the track
+always belongs to a person.
+
+- **The fun is how it moves.** Every touch has its own answer to speed, corners, braking and
+  knocks. No text, no sound, no pop-up about it. One that only sits there isn't worth adding.
+- **It fits the chair by measuring it.** `chairBack` reads the back of each chair (how high, how
+  wide, how deep at each height) and a touch in `TOUCH_BUILD` is built from that, so a new chair
+  needs nothing here unless there is something odd to hang from (`TOUCH_FIT`, the throne's sword).
+- **Two pieces.** `TouchLine` is a hanging line that swings; `TouchMesh` is furniture kit parts bent
+  along those lines, in one mesh. `wall` keeps a line out of the chair. A jacket's sleeves also
+  follow the edge of its back, or they end up through it.
+- **It stays behind the backrest and off the road.** The balloon floats above the view ahead and
+  under the lowest ceiling (6.1 in the Open Office).
+- **`TOUCH_SLOTS` is the number sent online.** Add to the end; put `null` where one is retired.
+- Look at a new one on all seven chairs, close up, in both corners, on boost and braking. Standing
+  still hides everything that goes wrong.
+
 ## The people
 
 One body for everyone: `BODY` holds the skeleton's lengths, `TORSO` the clothes over it. Racers,
