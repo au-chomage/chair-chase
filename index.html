@@ -938,6 +938,14 @@
   .joinErr { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; color:var(--warn);
     margin:0; max-width:34ch; }
   .joinErr.hidden { display:none; }
+  .nameNote { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin:6px 0 0; width:fit-content; max-width:min(490px,100%);
+    box-sizing:border-box; padding:6px 12px; border-radius:var(--r-s); background:rgba(var(--soot-rgb),.82); }
+  .nameNote .joinErr { font-size:13px; color:var(--text); }
+  .nameNote .joinLink { color:var(--honey); }
+  .nameNote .joinOpen { display:flex; }
+  .nameNote .codeInput { letter-spacing:2px; width:min(210px,56vw); }
+  .nameNote .copyBtn { padding:0 18px; }
+  #nameKey { white-space:nowrap; letter-spacing:.5px; color:var(--paper); user-select:all; }
 
   #board .brand { margin-bottom:22px; flex-shrink:0; }
   .boardTabs { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin:14px 0 18px; }
@@ -1270,6 +1278,7 @@
     .nameInput { width:100%; }
     .nameField { display:block; }
     .joinRow { align-items:center; margin:12px auto 0; }
+    .nameNote { justify-content:center; margin:6px auto 0; }
     .tagline { margin:12px auto 0; }
     /* Pinned to the bottom right of the viewport, which on a narrow screen is
        exactly where the tagline ends up. Back into the flow it goes. */
@@ -1593,6 +1602,15 @@ const Loader = (() => {
   <div class="titleInner">
     <img id="titleLogo" class="titleLogo" alt="Chair Chase">
     <div class="nameRow"><label class="nameField" title="Tap to change your name"><input id="playerName" class="nameInput" type="text" maxlength="14" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name, tap to change it"><svg class="nameEdit" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.2 4.6 L19.4 8.8 L8.6 19.6 L3.6 20.4 L4.4 15.4 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.8 7 L17 11.2" stroke="currentColor" stroke-width="2.2"/></svg></label></div>
+    <!-- Only there when a name was refused. -->
+    <div class="nameNote hidden" id="nameNote">
+      <p class="joinErr" id="nameWhy" role="status"></p>
+      <button class="joinLink" id="nameMine">That's me</button>
+      <form class="joinOpen hidden" id="nameCodeRow">
+        <input id="nameCode" class="codeInput" type="text" maxlength="14" placeholder="YOUR CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Your name code">
+        <button class="copyBtn" type="submit">Use</button>
+      </form>
+    </div>
     <div class="titleBtns">
       <button class="go" id="startBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg></span>Start</button>
       <button class="go netGo" id="netBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" aria-hidden="true"><circle cx="8.6" cy="6.6" r="3.4" fill="currentColor"/><path d="M2.4 20.5 C2.4 15.6 5.2 13.2 8.6 13.2 C12 13.2 14.8 15.6 14.8 20.5 Z" fill="currentColor"/><circle cx="18" cy="8.4" r="2.7" fill="currentColor" opacity=".62"/><path d="M14.2 20.5 C14.2 16.6 15.9 14.8 18 14.8 C20.1 14.8 21.8 16.6 21.8 20.5 Z" fill="currentColor" opacity=".62"/></svg></span>Race a colleague</button>
@@ -1620,6 +1638,7 @@ const Loader = (() => {
     <div class="brand small"><span class="l1">You're invited</span></div>
     <p>What should the others call you?</p>
     <input id="inviteName" class="nameInput" type="text" maxlength="14" placeholder="Your name" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-label="Your name">
+    <p class="joinErr hidden" id="inviteErr" role="status"></p>
     <button class="go wide" type="submit">Join the room</button>
   </div>
 </form>
@@ -1680,6 +1699,10 @@ const Loader = (() => {
           <li><b>Every chair slides differently.</b> The Gaming Chair swings out furthest, the Folding Chair hardly at all.</li>
           <li><b>Race the most in a day</b> and you are Employee of the Month, up on the desk monitor.</li>
         </ul>
+      </section>
+      <section class="aboutSec support hidden" id="nameSec">
+        <p><b id="nameIs"></b> is your name. Playing on another device? Type it there, then enter this code: <b id="nameKey"></b></p>
+        <button class="copyBtn" id="nameCopy">Copy code</button>
       </section>
       <section class="aboutSec support">
         <p>Chair Chase is free. Chipping in pays for new tracks, chairs and characters.</p>
@@ -11813,7 +11836,7 @@ const Lounge = (() => {
   // Whoever was here before you is simply sitting there; whoever comes after rolls in.
   function sync(opening) {
     if (!grp) return;
-    const people = [['me', ensureName(), selChair, selChar, Net.isHost()]].concat(Net.peers.map(p => [p.id, p.name, p.chairKey, p.charKey, p.id === Net.hostId]));
+    const people = [['me', Net.myName, selChair, selChar, Net.isHost()]].concat(Net.peers.map(p => [p.id, p.name, p.chairKey, p.charKey, p.id === Net.hostId]));
     const still = opening || Net.myId !== lastId, n = Math.min(8, Math.max(NAMED_SEATS, people.length));
     lastId = Net.myId;
     const shuffle = n !== seatN; seatN = n;
@@ -24651,17 +24674,33 @@ const Leaderboard = (() => {
       } : { name: e.name, map: e.map, chair: e.chair, chr: e.chr, bestLap: e.bestLap, dist: e.dist, hr: e.hr || 0, races: 1, ts: e.ts };
       writeLocal(all);
     },
-    submit(entry, useBeacon) {
-      this.mergeLocal(entry);
+    submit(entry, useBeacon, again) {
+      if (!again) this.mergeLocal(entry);
       if (!LEADERBOARD_URL) return Promise.resolve({ ok: true, online: false });
-      const url = base() + '/submit', payload = JSON.stringify(entry);
+      const url = base() + '/submit', payload = JSON.stringify({ ...entry, key: Names.key() });
       // On tab close a normal fetch gets cancelled, so hand it to the browser to deliver.
       if (useBeacon && navigator.sendBeacon) {
         try { navigator.sendBeacon(url, payload); return Promise.resolve({ ok: true, online: true }); } catch (e) {}
       }
       return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload })
-        .then(r => ({ ok: r.ok, online: true }))
+        .then(async r => {
+          // Not our name after all: the run still counts, under the name we go back to.
+          if (r.status === 409 && !again) {
+            Names.refused(entry.name, (await r.json()).why);
+            return this.submit({ ...entry, name: ensureName() }, false, true);
+          }
+          return { ok: r.ok, online: true };
+        })
         .catch(() => ({ ok: false, online: false }));
+    },
+    // May this browser use this name? null when the server cannot be asked.
+    async mayUse(name, key) {
+      if (!LEADERBOARD_URL) return null;
+      try {
+        const r = await fetch(base() + '/name', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, key }), signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined });
+        return r.ok ? await r.json() : null;
+      } catch (e) { return null; }
     },
     // Employee of the Month. Returns null when there is no backend or nobody has
     // raced yet, and the screen shows a vacant plaque rather than a fake winner.
@@ -24703,6 +24742,79 @@ const Leaderboard = (() => {
       return { rows, online: false };
     }
   };
+})();
+
+// ---------- whose name is it ----------
+// A name belongs to the first browser that uses it. The browser keeps a random
+// code to prove it; the servers keep only hashes of that code and do the checking,
+// for the boards and for rooms. Typing the code on another device moves the name there.
+const Names = (() => {
+  const KEY = 'chairchase.key', TAG = 'chairchase.tag', GOOD = 'chairchase.goodname';
+  const mem = {};              // private browsing: good for this visit
+  const get = k => { try { return localStorage.getItem(k) || mem[k] || ''; } catch (e) { return mem[k] || ''; } };
+  const set = (k, v) => { mem[k] = v; try { localStorage.setItem(k, v); } catch (e) {} };
+  const madeUp = n => /^Employee \d{4,5}$/.test(n);
+  const el = id => document.getElementById(id);
+  const tidy = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+  function key() {
+    let k = get(KEY);
+    if (!k) {
+      for (const b of crypto.getRandomValues(new Uint32Array(12))) k += CODE_ALPHABET[b % CODE_ALPHABET.length];
+      set(KEY, k); makeTag(k);
+    }
+    return k;
+  }
+  // What race rooms see instead of the code. Worked out ahead of time, because
+  // joining a room does not wait for it.
+  async function makeTag(k) {
+    try {
+      const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('room:' + k));
+      set(TAG, [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 24));
+    } catch (e) {}
+  }
+  function put(n) { Leaderboard.setName(n); nameInput.value = ensureName(); }
+  function say(msg, mine) {
+    el('nameWhy').textContent = msg;
+    el('nameNote').classList.toggle('hidden', !msg);
+    el('nameMine').classList.toggle('hidden', !mine);
+    el('nameCodeRow').classList.add('hidden');
+  }
+  let wanted = '';
+  const whyNot = (name, why) => why === 'rude' ? 'Please pick another name.' : '\u201c' + name + '\u201d belongs to another player.';
+  // Back to the last name that was fine, or a fresh employee number.
+  function refused(name, why) {
+    const good = get(GOOD);
+    if (good === name) set(GOOD, '');
+    if (cleanName(Leaderboard.getName()) === name) put(good === name ? '' : good);
+    if (madeUp(name)) return;
+    wanted = name;
+    say(whyNot(name, why), why === 'taken');
+  }
+  // Settles the name in use. Returns why it was refused, or ''.
+  async function settle() {
+    const name = ensureName();
+    if (madeUp(name)) { set(GOOD, name); return ''; }
+    const r = await Leaderboard.mayUse(name, key());
+    if (!r || cleanName(Leaderboard.getName()) !== name) return '';   // no answer, or they typed on
+    if (!r.ok) { refused(name, r.why); return whyNot(name, r.why); }
+    set(GOOD, r.name);
+    if (r.name !== name) put(r.name);
+    return '';
+  }
+  async function useCode(code) {
+    const k = tidy(code), r = k.length === 12 ? await Leaderboard.mayUse(wanted, k) : { ok: false };
+    if (!r) { el('nameWhy').textContent = 'No connection. Try again in a moment.'; return; }
+    if (!r.ok) { el('nameWhy').textContent = 'That code is not for \u201c' + wanted + '\u201d.'; return; }
+    set(KEY, k); set(TAG, ''); makeTag(k); set(GOOD, r.name); put(r.name); say('');
+  }
+  const shown = () => key().replace(/(.{4})(?=.)/g, '$1-');
+  function about() {
+    const n = get(GOOD), on = !!n && !madeUp(n) && n === cleanName(Leaderboard.getName());
+    el('nameSec').classList.toggle('hidden', !on);
+    if (on) { el('nameIs').textContent = n; el('nameKey').textContent = shown(); }
+  }
+  return { key, refused, settle, useCode, about, say, shown, tag: () => (key(), get(TAG)) };
 })();
 
 let boardMap = null, boardBy = 'lap';
@@ -24956,7 +25068,24 @@ function boardDelta(above, mine) {
 
 const nameInput = document.getElementById('playerName');
 nameInput.value = Leaderboard.getName();
-nameInput.addEventListener('input', () => Leaderboard.setName(cleanName(nameInput.value)));
+nameInput.addEventListener('input', () => { Leaderboard.setName(cleanName(nameInput.value)); Names.say(''); });
+nameInput.addEventListener('change', () => Names.settle());
+document.getElementById('nameMine').onclick = () => {
+  Sound.unlock(); Sound.click();
+  document.getElementById('nameMine').classList.add('hidden');
+  document.getElementById('nameCodeRow').classList.remove('hidden');
+  document.getElementById('nameCode').focus();
+};
+document.getElementById('nameCodeRow').onsubmit = e => {
+  e.preventDefault(); Sound.click();
+  Names.useCode(document.getElementById('nameCode').value);
+};
+document.getElementById('nameCopy').onclick = async () => {
+  const btn = document.getElementById('nameCopy');
+  Sound.click();
+  if (await copyText(Names.shown(), document.getElementById('nameKey'))) btn.textContent = 'Copied';
+  setTimeout(() => { btn.textContent = 'Copy code'; }, 1800);
+};
 // Selecting the whole default name on focus makes replacing it one step.
 let nameJustFocused = false;
 nameInput.addEventListener('focus', () => { nameInput.select(); nameJustFocused = true; });
@@ -24971,6 +25100,7 @@ document.getElementById('aboutBtn').onclick = () => {
   document.getElementById('about').classList.remove('hidden');
   document.querySelector('.aboutScroll').scrollTop = 0;   // always open at the top
   showControls(likelyDevice());
+  Names.about();
 };
 // Controls tabs on the About screen. Opens on the device you're most likely
 // holding: a connected pad, else a touch screen, else the keyboard.
@@ -25729,6 +25859,7 @@ const Net = (() => {
   let connectTimes = [];
   let wantOpen = false;           // did we ask to be connected, or did we leave
   let gaveUp = false;             // retried enough times; the lobby offers a tap to try again
+  let myName = '';                // what the room calls us: "Sam 2" if there is a Sam already
   let everIn = false;             // has this room ever let us in
   const SEND_DT = 1 / 15;
 
@@ -25828,7 +25959,7 @@ const Net = (() => {
   function url() {
     const n = encodeURIComponent(ensureName());
     return wsBase() + '/room/' + code + '?name=' + n + '&chair=' + Object.keys(CHAIRS).indexOf(selChair) +
-           '&char=' + CHARACTER_SLOTS.indexOf(selChar);
+           '&char=' + CHARACTER_SLOTS.indexOf(selChar) + '&tag=' + Names.tag();
   }
 
   // A race only counts as watchable while somebody who started it is still in
@@ -25876,7 +26007,7 @@ const Net = (() => {
     let d; try { d = JSON.parse(msg); } catch { return; }
     if (d.t === 'welcome') {
       const wasId = myId;
-      myId = d.you.id; hostId = d.host; retries = 0; everIn = true;
+      myId = d.you.id; myName = d.you.name || ''; hostId = d.host; retries = 0; everIn = true;
       if (isTouch) KeepAwake.on();
       // A rough anchor immediately so nothing is left without a clock, then
       // proper samples refine it over the next second.
@@ -26120,7 +26251,7 @@ const Net = (() => {
     // into the next one, so a brand new room offered a race to watch that had
     // finished in a different room minutes ago.
     liveRace = null;
-    peers = new Map(); myId = ''; hostId = ''; hostAi = false;
+    peers = new Map(); myId = ''; myName = ''; hostId = ''; hostAi = false;
     roomEpochSet = false; roomEpochRtt = Infinity;   // the next room has its own clock
     closeSocket();
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -26210,6 +26341,7 @@ const Net = (() => {
   return {
     connect, leave, tick, quitRace, sendOrder, gridOf, botDriver, drivesBots, sendEmote, sendKit, sendMap, sendRace, sendFinish, sendEndRace, isHost,
     get myId() { return myId; },
+    get myName() { return myName || ensureName(); },
     get hostId() { return hostId; },
     // Is the room filling empty seats with AI rivals? The host's own switch, or
     // what a guest last heard from the host.
@@ -26470,7 +26602,7 @@ function buildFreeDriveNow() {
   clearPapers();
 
   racers.push(makeRacer(selChair, CHARACTERS[selChar], true, 0, selChar));
-  racers[0].name = ensureName();
+  racers[0].name = Net.myName;
   playerIdx = 0;
   Net.peers.forEach(p => addRemote(p));
   buildLiveOrder();
@@ -26607,7 +26739,7 @@ function buildNetRaceNow(race) {
   // of your own screen and the back row of theirs.
   const slotOf = id => { const i = netGrid.indexOf(id); return i < 0 ? netGrid.length : i; };
   const me = makeRacer(selChair, CHARACTERS[selChar], true, slotOf(Net.myId), selChar);
-  me.name = ensureName();
+  me.name = Net.myName;
   racers.push(me);
   playerIdx = 0;
   Net.peers.forEach(p => { if (netGrid.includes(p.id) && !Net.isOut(p.id)) addRemote(p, slotOf(p.id)); });
@@ -27003,12 +27135,19 @@ function askName(code) {
   document.getElementById('inviteCard').classList.remove('hidden');
   if (!isTouch) document.getElementById('inviteName').focus();
 }
-document.getElementById('inviteCard').onsubmit = e => {
+document.getElementById('inviteCard').onsubmit = async e => {
   e.preventDefault();
   Sound.unlock(); Sound.select();
   const el = document.getElementById('inviteName'), n = cleanName(el.value);
   el.blur();
-  if (n) Leaderboard.setName(n);
+  if (n) {
+    Leaderboard.setName(n);
+    const no = await Names.settle();
+    const err = document.getElementById('inviteErr');
+    err.textContent = no; err.classList.toggle('hidden', !no);
+    if (no) { el.select(); return; }
+    if (document.getElementById('inviteCard').classList.contains('hidden')) return;   // pressed twice
+  }
   document.getElementById('inviteCard').classList.add('hidden');
   joinedByCode = false;
   Net.connect(invitedTo);
@@ -27051,12 +27190,14 @@ addEventListener('hashchange', () => {
 });
 
 // A shared link goes straight to its room; everything else starts at the title.
+Names.tag();
 if (!joinFromHash()) {
   showTitle();
   // back where a graphics crash interrupted (see webglcontextlost)
   try { const st = sessionStorage.getItem('chairchase.step'); if (st !== null) openMenu(Math.min(2, +st || 0)); } catch (e) {}
 }
 try { sessionStorage.removeItem('chairchase.step'); } catch (e) {}
+Names.settle();     // claims the name already in use here, or says it is somebody else's
 // Off with the loading screen once the first frame of the title has been drawn.
 requestAnimationFrame(() => requestAnimationFrame(() => Loader.done()));
 </script>
