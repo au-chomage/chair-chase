@@ -329,6 +329,11 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   colour. Keep what marks a character out: the intern's cap, IT's glasses, the CEO's coat and shades.
 - **Labels come from this world.** `MARKS` holds them: au chômage studios (always lower case), swivel,
   CASTER, lumbar, and the shops on Level -3's street. Small on the chest, large on the back, never both loud. No real brands.
+- **Players dress from `LOOKS`.** Each is a complete outfit from one brand that any character can wear; `dressed`
+  puts it on them and keeps the face, hair, glasses and hat (`LOOK_KEEPS`), so people still know who it is. A brand
+  keeps its own cut and cloth: au chômage studios is varsity and wide denim, swivel is quilted and slim, CASTER is
+  workwear and boots, lumbar is soft and tonal, Accoudoir is long tailoring with no label. A new look goes at the end of
+  `LOOK_SLOTS` (online sends its position). A back print needs a jacket or gilet; a top can only take a front `print`.
 - Clothes are painted in `BODY_PAINT_GLSL`. Take every derivative at the top of `bodyPaint` and use
   `textureGrad` below it, or the cloth turns black on some graphics cards.
 - Crowd (lod 1) and desk workers (lod 2) wear the same clothes on a coarser body with `farShoeGeo`; limbs
