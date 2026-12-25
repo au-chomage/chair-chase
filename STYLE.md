@@ -334,6 +334,9 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   keeps its own cut and cloth: au chômage studios is varsity and wide denim, swivel is quilted and slim, CASTER is
   workwear and boots, lumbar is soft and tonal, Accoudoir is long tailoring with no label. A new look goes at the end of
   `LOOK_SLOTS` (online sends its position). A back print needs a jacket or gilet; a top can only take a front `print`.
+- **Clothes have to survive the poses.** Arms are bound held out (`BODY.bindOut`), and anything that hangs (a coat's
+  tails) is melted into the body before the arms are, or a raised arm pulls it out like a wing. A coat is cut in at the
+  waist on women (`fem`) and falls straight on men. Check a new look on all seven characters, standing, in their `SHOW` poses and seated.
 - Clothes are painted in `BODY_PAINT_GLSL`. Take every derivative at the top of `bodyPaint` and use
   `textureGrad` below it, or the cloth turns black on some graphics cards.
 - Crowd (lod 1) and desk workers (lod 2) wear the same clothes on a coarser body with `farShoeGeo`; limbs

@@ -5215,7 +5215,7 @@ const TORSO = {
 };
 // The torso narrows from the chest to the waist: how wide it is at height y (in its
 // own frame) as a share of the chest. A tailored jacket is cut in, a casual one hangs.
-const bodyTaper = cfg => (cfg.trim === 'tailored' ? 0.86 : cfg.cardigan ? 0.94 : cfg.vest ? 0.93 : 0.88) - (cfg.fem ? 0.05 : 0);
+const bodyTaper = cfg => (cfg.coat && !cfg.fem ? 0.97 : cfg.trim === 'tailored' ? 0.86 : cfg.cardigan ? 0.94 : cfg.vest ? 0.93 : 0.88) - (cfg.fem ? 0.05 : 0);
 const taperAt = (k, y) => { const t = Math.max(0, Math.min(1, (0.2 - y) / 0.46)); return 1 - (1 - k) * t * t * (3 - 2 * t); };
 // The outermost surface at the chest, in the torso's frame (half sizes).
 function torsoShell(cfg) {
@@ -5421,11 +5421,11 @@ function meshSDF(f, lo, hi, c) {
 //          the skin under the arm never belongs to the torso
 const BODY = {
   hipY: 1.68, hipX: 0.2, kneeDrop: 0.78, shinLen: 0.73,
-  shY: 2.56, armLen: 0.886, armR: [0.106, 0.095, 0.083], bindOut: 0.34,
+  shY: 2.56, armLen: 0.886, armR: [0.106, 0.095, 0.083], bindOut: 0.6,
   neckY: 2.65, neckTop: 2.88, headUp: 0.4,
   pelvis: { y: 1.74, hx: 0.345, hy: 0.17, hz: 0.2, r: 0.145 },
   hemY: 1.77,          // where a jacket ends at the hip
-  waistY: 1.83, cuffY: 1.84, tieTop: 2.64, tieKnot: 2.55, tieEnd: 1.9,
+  waistY: 1.83, cuff: 0.764, tieTop: 2.64, tieKnot: 2.55, tieEnd: 1.9,
   // the lap, and how a pair of legs rests with nothing said about the chair (see SEAT_FIT)
   seat: { y: 1.45, z: 0.02, recline: -0.14, neck: 0.3 }
 };
@@ -5490,7 +5490,7 @@ function _collar(cfg, x, y, z, open) {
 function bodyShape(cfg, seated) {
   const B = BODY, shW = cfg.fem ? 0.91 : 1, shX = bodyShX(cfg), legK = cfg.legK || 1, tap = bodyTaper(cfg);
   // a coarse grid loses anything much thinner than its cells, so far limbs have a least thickness
-  const least = cfg.far ? [0, 0.1, 0.122][cfg.far] : 0, AR = B.armR.map(r => Math.max(r, cfg.far === 2 ? 0.112 : 0));
+  const least = cfg.far ? [0, 0.1, 0.122][cfg.far] : 0, AR = B.armR.map(r => Math.max(r, cfg.far === 2 ? 0.13 : 0));
   const LR = LEG_CUTS[cfg.skirt ? 'bare' : cfg.cut || 'straight'].map(p => p.map(r => Math.max(r * legK, least))), hemL = cfg.far ? 0 : legHem(cfg);
   const T = TORSO, top = T.top;
   const L = cfg.vest ? T.top : cfg.cardigan ? T.layer : T.top;
@@ -5508,14 +5508,17 @@ function bodyShape(cfg, seated) {
   // skirt: an A-line from the waist to above the knee, a little oval, with soft folds
   const sk = cfg.skirt && !seated ? { y0: 1.9, y1: 1.02, r0: 0.36, r1: 0.54, zs: 0.8 } : null;
   // coat tails: the same idea, longer and hollow, open down the front
-  const ct = cfg.coat && !seated ? { y0: 2.1, y1: 0.56, r0: 0.4 * shW, r1: 0.55, zs: 0.6, th: cfg.coatTh || 0.058 } : null;
+  // A woman's coat is cut in at the waist and swings out below it. A man's falls straight
+  // from the shoulders, starting inside the chest so no edge shows: no waist, no folds.
+  const ct = cfg.coat && !seated ? cfg.fem ? { y0: 2.1, y1: 0.56, r0: 0.4 * shW, r1: 0.55, zs: 0.6, th: cfg.coatTh || 0.058 }
+    : { y0: 2.4, y1: 0.56, r0: 0.365, r1: 0.46, zs: 0.6, th: cfg.coatTh || 0.058, straight: true } : null;
   // Seated, a skirt or coat isn't a tube round straight legs: it lies on the
   // lap. These shapes are made where the thighs will be once they swing
   // forward, and hang from the hips, which don't move when sitting.
   const lap = seated && cfg.skirt, tails = seated && cfg.coat;
   const flare = (S, x, y, z) => {
     const t = Math.max(0, Math.min(1, (S.y0 - y) / (S.y0 - S.y1))), ang = Math.atan2(x, z);
-    const r = S.r0 + (S.r1 - S.r0) * Math.sqrt(t) + 0.014 * t * Math.cos(ang * 7);
+    const r = S.r0 + (S.r1 - S.r0) * (S.straight ? t : Math.sqrt(t)) + (S.straight ? 0 : 0.014 * t * Math.cos(ang * 7));
     const zz = z / S.zs, rad = Math.sqrt(x * x + zz * zz) - r;
     const cap = Math.max(y - S.y0, S.y1 - y);
     return { rad: rad * (0.5 + 0.5 * S.zs), cap, t };
@@ -5558,12 +5561,12 @@ function bodyShape(cfg, seated) {
     if (sk) { const q = flare(sk, x, y, z); dS = -SDF.smin(-q.rad, -(q.cap - 0.02), 0.06); }
     if (ct) {
       const q = flare(ct, x, y, z);
-      // rounded edges (smooth max), so the hem and the front edges read as
-      // folded cloth rather than a cut
-      let shell = -SDF.smin(-(Math.abs(q.rad) - ct.th), -q.cap, 0.05);
-      // open down the front, a little wider towards the hem
-      if (z > 0) shell = -SDF.smin(-shell, ax - (0.06 + 0.11 * q.t), 0.05);
-      dS = shell;
+      // open down the front, a little wider towards the hem, and never over the shirt
+      const gap = Math.max(0.06 + 0.11 * q.t, ct.straight && open && y > B.waistY ? _openW(open, y) + 0.01 : 0);
+      // every edge is truly round (a smooth max leaves the thin hem ragged), so
+      // the hem and the front edges read as folded cloth rather than a cut
+      const er = 0.05, ex = Math.abs(q.rad) - ct.th + er, ey = q.cap + er, ez = z > 0 ? gap - ax + er : -9;
+      dS = Math.min(Math.max(ex, ey, ez), 0) + Math.hypot(Math.max(ex, 0), Math.max(ey, 0), Math.max(ez, 0)) - er;
     }
     if (lap || tails) {
       // cloth over the thighs where they will be (forward from the hip), a
@@ -5585,11 +5588,13 @@ function bodyShape(cfg, seated) {
     let d = SDF.smin(dT, dV, 0.02);
     d = SDF.smin(d, dP, 0.1);
     d = SDF.smin(d, SDF.smin(dTh, dSh, 0.03), 0.09);
+    // the coat before the arms: melted together, a raised arm pulls the coat out like a wing
+    if (ct) d = SDF.smin(d, dS, 0.08);
     // shoulders melt in; further down the arm stays its own shape
     d = SDF.smin(d, SDF.smin(dU, dF, 0.05), y > 2.42 ? 0.06 : 0.0);
     d = SDF.smin(d, dN, 0.07);
     if (sk || lap) d = SDF.smin(d, dS, 0.03);
-    if (ct || tails) d = SDF.smin(d, dS, ct ? 0.08 : 0.03);
+    if (tails) d = SDF.smin(d, dS, 0.03);
     return d;
   };
   const f = (x, y, z) => eval_(x, y, z, null);
@@ -5658,7 +5663,8 @@ function bodyAO(f, pos, nrm) {
 const _bodyGeo = {};
 function bodyGeometry(cfg, lod, seated) {
   seated = !!seated && !!(cfg.skirt || cfg.coat);
-  const cell = [0.05, 0.14, 0.17][lod || 0], key = bodyShapeKey(cfg) + '|' + cell + (seated ? 's' : '');
+  // a long coat's thin hem needs a finer mesh, or its edge comes out nibbled
+  const cell = !lod && !seated && cfg.coat ? 0.036 : [0.05, 0.14, 0.17][lod || 0], key = bodyShapeKey(cfg) + '|' + cell + (seated ? 's' : '');
   if (_bodyGeo[key]) return _bodyGeo[key];
   const S = bodyShape(cfg, seated), m = meshSDF(S.f, S.lo, S.hi, cell);
   const W = bodyWeights(S, m.pos), ao = bodyAO(S.f, m.pos, m.nrm);
@@ -5825,7 +5831,10 @@ varying vec4 vRest; varying vec4 vRestN; varying vec4 vPart; varying float vRow;
 #endif
       vPart = aPart;`);
     sh.fragmentShader = defs + (easy ? BODY_EASY_GLSL : BODY_PAINT_GLSL) + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      diffuseColor.rgb *= bodyPaint();`);
+      diffuseColor.rgb *= bodyPaint();`)
+      // A triangle seen edge-on can have its light and shading read from outside itself, and
+      // come back hundreds of times too bright: one such pixel blooms into a glowing ball.
+      .replace('#include <envmap_fragment>', 'outgoingLight = clamp(outgoingLight, 0.0, 1.5);\n#include <envmap_fragment>');
   };
   m.customProgramCacheKey = () => 'smoothBody|' + mode + (easy ? '|easy' : '');
   return (_bodyMats[key] = m);
@@ -5981,12 +5990,13 @@ vec3 bodyPaint() {
     col = mix(col, uTrim, dc);
   }
   vec3 sleeve = cloth(tiles.w, uSleeve);
-  float cuffY = ${BODY.cuffY.toFixed(2)};
+  // measured along the arm, not up the body: the arms are held out when the cloth is painted
+  float cuff = dot(vec2(ax - 0.452, P.y - ${BODY.shY.toFixed(3)}), vec2(${(-Math.sin(BODY.bindOut)).toFixed(4)}, ${Math.cos(BODY.bindOut).toFixed(4)})) + ${BODY.cuff.toFixed(3)};
   if (layer > 0.5 && layer < 1.5) {
-    if (rib) { sleeve = mix(sleeve, knit, edge(cuffY + 0.02 - P.y)); sleeve = mix(sleeve, uInk, edge(0.011 - abs(P.y - cuffY + 0.03))); }
-    else if (work) sleeve *= mix(1.0, seam(P.y - cuffY), step(0.5, arm));
-    else sleeve = mix(sleeve, shirt, edge(cuffY - 0.035 - P.y));
-  } else sleeve *= mix(1.0, seam(P.y - cuffY), step(0.5, arm));
+    if (rib) { sleeve = mix(sleeve, knit, edge(0.02 - cuff)); sleeve = mix(sleeve, uInk, edge(0.011 - abs(cuff + 0.03))); }
+    else if (work) sleeve *= mix(1.0, seam(cuff), step(0.5, arm));
+    else sleeve = mix(sleeve, shirt, edge(-0.035 - cuff));
+  } else sleeve *= mix(1.0, seam(cuff), step(0.5, arm));
   col = mix(col, sleeve, edgeW(arm - 0.5, gWPart.x));
   // legs: trousers down to the hem, then the sock
   vec3 lg = pants;
