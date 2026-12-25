@@ -1200,17 +1200,25 @@
     background:linear-gradient(to top, rgba(var(--soot-rgb),.95) 0%, rgba(var(--soot-rgb),.85) 48%, rgba(var(--soot-rgb),0) 100%);
     pointer-events:none; }
   #optDots { margin-bottom:6px; }
-  /* What they wear: one swatch a look, jacket and trousers. Separate chips on a rail that
-     scrolls by thumb, or laid out in full where there is the room (below). */
-  #lookRow { width:100%; margin-top:5px; }
+  /* What they wear: a tile for each outfit with the real clothes on it (LookPics). One row that
+     scrolls by thumb, or all of them where there is the wall for it (below). Until a
+     picture is ready its place shows the jacket's colour over the trousers'. */
+  #lookRow { width:100%; margin-top:6px; }
   #lookRow.hidden, #menuDesc.hidden { display:none !important; }
-  #lookName { font-family:var(--f-body); font-stretch:100%; font-weight:bold; font-size:13px; color:var(--text); }
-  #lookRail { position:relative; display:flex; gap:8px; margin-top:4px; padding:4px; overflow-x:auto; pointer-events:auto; touch-action:pan-x; scrollbar-width:none; }
+  #lookName { display:inline-flex; align-items:center; gap:8px; font-family:var(--f-body); font-stretch:100%; font-weight:bold; font-size:13px; line-height:20px; color:var(--text); }
+  /* the brand, as the label sewn into the collar */
+  #lookName b { padding:0 7px; font-size:11.5px; line-height:18px; color:var(--paper-ink); background:var(--paper); border-radius:var(--r-xs); text-shadow:none; }
+  #lookRail { --w:58px; --h:66px; position:relative; display:flex; gap:6px; margin-top:6px; padding:3px; overflow-x:auto; pointer-events:auto; touch-action:pan-x; scrollbar-width:none; }
   #lookRail::-webkit-scrollbar { display:none; }
-  .lookSw { flex:0 0 auto; width:34px; height:34px; padding:0; border:2px solid rgba(var(--white-rgb),.3); border-radius:var(--r-m); cursor:pointer;
-    background:linear-gradient(135deg, var(--a) 0 56%, var(--b) 56%); }
-  .lookSw:hover { border-color:var(--white); }
-  .lookSw.on { border-color:var(--ink-2); box-shadow:0 0 0 3px var(--clay); }
+  .lookSw { position:relative; flex:0 0 auto; width:var(--w); height:var(--h); padding:0; border:0; background:var(--cork); border-radius:var(--r-m); overflow:hidden; cursor:pointer; }
+  .lookSw:hover { background:rgba(var(--paper-rgb),.8); }
+  .lookSw.on { background:var(--paper); box-shadow:0 0 0 3px var(--clay); }
+  .lookSw:focus-visible { outline:none; box-shadow:0 0 0 3px var(--white); }
+  .lookSw i { position:absolute; inset:7% 0 0; transform-origin:50% 100%; background:center top / auto 100% no-repeat; }
+  .lookSw i:not(.pic) { inset:20% 30% 0; border-radius:var(--r-s) var(--r-s) 0 0; background:linear-gradient(to bottom, var(--a) 0 70%, var(--b) 70%); }
+  .lookSw.pop i { animation:lookPop .3s ease-out; }
+  @keyframes lookPop { 0% { transform:none; } 45% { transform:scale(1.09); } 100% { transform:none; } }
+  @media (prefers-reduced-motion:reduce) { .lookSw.pop i { animation:none; } }
   #statPanel { margin-top:11px; }
   #menuHint { position:static; bottom:auto; left:auto; transform:none; margin-top:12px; }
   /* Every button sits in one block that never moves: the arrows, then Back and Next under
@@ -1241,8 +1249,16 @@
     #menuHint { display:none; }
   }
   @media (min-aspect-ratio: 11/10) and (min-height:521px) {
-    #lookRail { display:grid; grid-template-columns:repeat(8, 1fr); gap:7px; margin:4px -4px 0; overflow:visible; }
-    .lookSw { width:auto; height:auto; aspect-ratio:1; }
+    /* The wall above the card is bare, so the whole collection fits there. */
+    #lookRail { display:grid; grid-template-columns:repeat(8, 1fr); overflow:hidden; --h:clamp(50px, 13.4vh - 30px, 102px); margin:8px -6px 0; }
+    .lookSw { width:auto; }
+  }
+  @media (min-aspect-ratio: 11/10) and (min-height:640px) {
+    #lookRail { grid-template-columns:repeat(4, 1fr); }
+  }
+  /* on a laptop the clothes take the room of the line about the character */
+  @media (min-aspect-ratio: 11/10) and (min-height:521px) and (max-height:780px) {
+    #menuUI[data-step="1"] #menuInfo.hasTip #menuDesc { display:none; }
   }
   @media (min-aspect-ratio: 11/10) and (max-height:520px) {
     #menuTitle { top:calc(8px + var(--sat)); }
@@ -1256,6 +1272,8 @@
     #menuInfo.hasTip #menuDesc { display:none; }
     #statPanel { margin-top:6px; gap:6px; }
     .mBtn { bottom:calc(14px + var(--sab)); }
+    #lookRow { margin-top:2px; } #lookRail { --w:46px; --h:50px; margin-top:4px; }
+    #menuInfo { gap:3px; }
   }
   /* Held upright: the same block across the bottom, by the thumbs, the arrows either side
      of the text and clear of the pick. */
@@ -1270,6 +1288,7 @@
     #statPanel { width:100%; }
     .stat { grid-template-columns:78px 1fr; }
   }
+  @media (max-aspect-ratio: 11/10) and (min-width:761px) { #lookRow { margin-bottom:16px; } }
   @media (max-aspect-ratio: 11/10) and (max-width:760px) { .mArrow { bottom:calc(76px + var(--sab)); } }
   /* Keeps the longest title off the sound button. */
   @media (max-width:430px) { #menuTitle { left:calc(50% - 26px); } #menuTitle span { font-size:calc(var(--tape) * .84); } }
@@ -2865,7 +2884,10 @@ const WARDROBE = {
   burgundy: 0x6e2a36, plum: 0x634566, blush: 0xd8a3a0, brick: 0x9c3b32,
   brown: 0x4a2f20, sneaker: 0xf2efe8
 };
-const W_ = WARDROBE;
+// Three more for the brands' collections only: French workwear blue, a pale yellow and a
+// deep red. Props are never snapped to these.
+const ATELIER = { cobalt: 0x2f4a8a, butter: 0xeeddaa, cherry: 0x85242f };
+const W_ = Object.assign({}, WARDROBE, ATELIER);
 const TIGHTS = 0x2b2a33;   // dark tights under a skirt
 // The racers are office tribes. Each keeps the one thing that marks
 // out who has which ability at a glance (the manager's tie, the intern's cap,
@@ -2893,33 +2915,33 @@ const CHARACTER_SLOTS = ['manager', 'intern', 'itguy', null, 'founder', 'ceo', '
 // ---------- the brands' collections ----------
 // Complete outfits that any character can put on. Each brand has a cut and a cloth of
 // its own, so a look reads as that brand before you see the label:
-//   au chômage studios   the Paris studio: varsity jackets, sweatshirts, wide denim
-//   swivel               sporty: quilted gilets, slim trousers, bright soles
-//   CASTER               workwear: heavy jackets, boots, a big print on the back
-//   lumbar               soft: hoodies and loungewear in one colour
-//   Accoudoir            long, quiet tailoring. Never a label
+//   au chômage studios   the Left Bank studio: sailor stripes, varsity jackets, wide denim, a red scarf
+//   swivel               sixties space age gone sporty: white on white, one bold colour, slim trousers
+//   CASTER               French workwear: the blue work jacket, raw denim, corduroy, boots
+//   lumbar               soft: big knits and loungewear in tones of one colour
+//   Accoudoir            the couture house: a belted trench, a long coat, a braided jacket. Never a label
 // `by` is the brand, `name` the piece, and `hat` recolours a cap or a beanie to go with it.
 const BRANDS = { studio: 'au chômage studios', swivel: 'swivel', caster: 'CASTER', lumbar: 'lumbar', accoudoir: 'Accoudoir' };
 const LOOKS = {
-  studioRed:    { by:'studio', name:'Varsity jacket', hat:W_.burgundy, shirt:W_.white, shirtPat:'breton', cardigan:W_.burgundy, outerSleeves:W_.ecru, trim:'rib', collar:'stand', trimCol:W_.burgundy, ink:W_.ecru, chest:'studioSmall', back:'studio', pants:W_.lightDenim, cut:'wide', turnup:true, socks:W_.white, shoes:W_.sneaker, sole:W_.burgundy },
-  studioNavy:   { by:'studio', name:'Bomber jacket', hat:W_.navy, shirt:W_.ecru, cardigan:W_.navy, trim:'rib', collar:'stand', trimCol:W_.navy, ink:W_.blush, chest:'studioSmall', back:'studio', pants:W_.oat, cut:'wide', socks:W_.navy, shoes:W_.sneaker, sole:W_.navy },
-  studioSweat:  { by:'studio', name:'Studio sweatshirt', hat:W_.forest, shirt:W_.ecru, print:'studio', ink:W_.forest, pants:W_.denim, cut:'wide', turnup:true, socks:W_.forest, shoes:W_.sneaker, sole:W_.forest },
-  swivelRust:   { by:'swivel', name:'Quilted gilet', hat:W_.charcoal, shirt:W_.charcoal, vest:W_.rust, outerPat:'quilt', trim:'hoodie', collar:'hood', trimCol:W_.white, ink:W_.ecru, chest:'swivelSmall', back:'swivel', pants:W_.ink, cut:'slim', socks:W_.white, shoes:W_.sneaker, sole:W_.rust },
-  swivelFrost:  { by:'swivel', name:'Winter gilet', hat:W_.denim, shirt:W_.denim, vest:W_.sky, outerPat:'quilt', trim:'hoodie', collar:'hood', trimCol:W_.white, ink:W_.navy, chest:'swivelSmall', back:'swivel', pants:W_.navy, cut:'slim', socks:W_.white, shoes:W_.sneaker, sole:W_.lightDenim },
-  swivelTeam:   { by:'swivel', name:'Team top', hat:W_.plum, shirt:W_.plum, sleeves:W_.blush, print:'swivel', ink:W_.ecru, pants:W_.charcoal, cut:'slim', socks:W_.blush, shoes:W_.sneaker, sole:W_.plum },
-  casterYard:   { by:'caster', name:'Yard jacket', hat:W_.ink, shirt:W_.ecru, cardigan:W_.mustard, trim:'work', trimCol:W_.ink, collar:'stand', ink:W_.ink, back:'caster', pants:W_.charcoal, cut:'wide', turnup:true, socks:W_.mustard, shoes:W_.ink, shoeKind:'boot' },
-  casterDenim:  { by:'caster', name:'Denim jacket', hat:W_.mustard, shirt:W_.mustard, shirtPat:'stripe', cardigan:W_.denim, trim:'work', trimCol:W_.ecru, collar:'stand', ink:W_.ecru, back:'caster', pants:W_.denim, cut:'straight', turnup:true, socks:W_.mustard, shoes:W_.brown, shoeKind:'boot' },
-  casterRaglan: { by:'caster', name:'Raglan top', hat:W_.navy, shirt:W_.oat, sleeves:W_.navy, print:'caster', ink:W_.navy, pants:W_.olive, cut:'wide', turnup:true, socks:W_.ecru, shoes:W_.brown, shoeKind:'boot' },
-  lumbarSage:   { by:'lumbar', name:'Sage lounge set', hat:W_.sage, shirt:W_.sage, trim:'hoodie', collar:'hood', trimCol:W_.ecru, print:'lumbar', ink:W_.ecru, pants:W_.sage, cut:'wide', socks:W_.ecru, shoes:W_.sneaker, sole:W_.sage },
-  lumbarBlush:  { by:'lumbar', name:'Blush hoodie', hat:W_.blush, shirt:W_.blush, trim:'hoodie', collar:'hood', trimCol:W_.white, print:'lumbar', ink:W_.burgundy, pants:W_.heather, cut:'wide', socks:W_.white, shoes:W_.sneaker, sole:W_.blush },
-  lumbarKnit:   { by:'lumbar', name:'Ribbed hoodie', hat:W_.oat, shirt:W_.ecru, shirtPat:'knit', trim:'hoodie', collar:'hood', trimCol:W_.camel, print:'lumbar', ink:W_.brown, pants:W_.camel, cut:'wide', socks:W_.ecru, shoes:W_.sneaker, sole:W_.tan },
-  accPlum:      { by:'accoudoir', name:'Plum long coat', hat:W_.plum, shirt:W_.ink, shirtPat:'knit', turtle:true, cardigan:W_.plum, coat:true, trim:'tailored', pants:W_.ink, cut:'slim', shoes:W_.brown },
-  accInk:       { by:'accoudoir', name:'Black long coat', hat:W_.ink, shirt:W_.ecru, shirtPat:'knit', turtle:true, cardigan:W_.ink, coat:true, trim:'tailored', pants:W_.grey, pantsPat:'tweed', cut:'wide', shoes:W_.ink },
-  accTweed:     { by:'accoudoir', name:'Tweed blazer', hat:W_.brown, shirt:W_.white, cardigan:W_.camel, outerPat:'tweed', trim:'tailored', collar:'shirt', trimCol:W_.white, pants:W_.navy, cut:'slim', socks:W_.burgundy, shoes:W_.brown }
+  studioRed:    { by:'studio', name:'Varsity jacket', hat:W_.cherry, shirt:W_.white, shirtPat:'breton', cardigan:W_.cherry, outerSleeves:W_.ecru, trim:'rib', collar:'stand', trimCol:W_.cherry, ink:W_.ecru, chest:'studioSmall', back:'studio', pants:W_.lightDenim, cut:'wide', turnup:true, socks:W_.white, shoes:W_.sneaker, sole:W_.cherry },
+  studioSailor: { by:'studio', name:'Sailor top', hat:W_.navy, shirt:W_.ecru, shirtPat:'breton', scarf:W_.cherry, pants:W_.navy, cut:'wide', turnup:true, socks:W_.cherry, shoes:W_.sneaker, sole:W_.navy },
+  studioSweat:  { by:'studio', name:'Studio sweatshirt', hat:W_.cherry, shirt:W_.butter, print:'studio', ink:W_.cherry, pants:W_.denim, cut:'wide', turnup:true, socks:W_.cherry, shoes:W_.sneaker, sole:W_.cherry },
+  swivelRust:   { by:'swivel', name:'Quilted gilet', hat:W_.ink, shirt:W_.ink, vest:W_.rust, outerPat:'quilt', trim:'hoodie', collar:'hood', trimCol:W_.white, ink:W_.ecru, chest:'swivelSmall', back:'swivel', pants:W_.ink, cut:'slim', socks:W_.white, shoes:W_.sneaker, sole:W_.rust },
+  swivelMoon:   { by:'swivel', name:'Moon jacket', hat:W_.white, shirt:W_.ink, turtle:true, shirtPat:'knit', cardigan:W_.white, trim:'boucle', trimCol:W_.ink, ink:W_.ink, collar:'stand', back:'swivel', pants:W_.white, cut:'slim', shoes:W_.sneaker, shoeKind:'boot' },
+  swivelTrack:  { by:'swivel', name:'Tracksuit', hat:W_.cobalt, shirt:W_.white, cardigan:W_.cobalt, trim:'rib', collar:'stand', trimCol:W_.cobalt, ink:W_.white, chest:'swivelSmall', back:'swivel', pants:W_.cobalt, cut:'straight', socks:W_.white, shoes:W_.sneaker, sole:W_.cobalt },
+  casterBlue:   { by:'caster', name:'Work jacket', hat:W_.cobalt, shirt:W_.white, shirtPat:'breton', cardigan:W_.cobalt, trim:'chore', trimCol:W_.navy, collar:'stand', ink:W_.ecru, back:'caster', pants:W_.ecru, cut:'wide', turnup:true, socks:W_.cobalt, shoes:W_.brown, shoeKind:'boot' },
+  casterDenim:  { by:'caster', name:'Raw denim', hat:W_.navy, shirt:W_.ecru, cardigan:W_.denim, trim:'work', trimCol:W_.mustard, collar:'stand', ink:W_.ecru, back:'caster', pants:W_.denim, cut:'wide', turnup:true, socks:W_.ecru, shoes:W_.camel, shoeKind:'boot' },
+  casterCord:   { by:'caster', name:'Corduroy jacket', hat:W_.brown, shirt:W_.butter, shirtPat:'knit', turtle:true, cardigan:W_.camel, outerPat:'cord', trim:'chore', trimCol:W_.brown, collar:'stand', pants:W_.brown, pantsPat:'cord', cut:'wide', socks:W_.butter, shoes:W_.ink, shoeKind:'boot' },
+  lumbarOat:    { by:'lumbar', name:'Rollneck and scarf', hat:W_.oat, shirt:W_.oat, shirtPat:'knit', turtle:true, scarf:W_.camel, pants:W_.ecru, cut:'wide', socks:W_.oat, shoes:W_.camel },
+  lumbarBlush:  { by:'lumbar', name:'Blush hoodie', hat:W_.cherry, shirt:W_.blush, trim:'hoodie', collar:'hood', trimCol:W_.white, print:'lumbar', ink:W_.cherry, pants:W_.cherry, cut:'wide', socks:W_.white, shoes:W_.sneaker, sole:W_.cherry },
+  lumbarSage:   { by:'lumbar', name:'Big cardigan', hat:W_.sage, shirt:W_.ecru, cardigan:W_.sage, outerPat:'knit', pants:W_.oat, cut:'wide', socks:W_.ecru, shoes:W_.sneaker, sole:W_.sage },
+  accTrench:    { by:'accoudoir', name:'Belted trench', hat:W_.navy, shirt:W_.white, shirtPat:'breton', cardigan:W_.tan, coat:'trench', trim:'tailored', collar:'stand', pants:W_.navy, cut:'slim', shoes:W_.ink },
+  accInk:       { by:'accoudoir', name:'Long black coat', hat:W_.ink, shirt:W_.ink, shirtPat:'knit', turtle:true, cardigan:W_.ink, coat:true, trim:'tailored', scarf:W_.cherry, pants:W_.grey, pantsPat:'tweed', cut:'wide', shoes:W_.ink },
+  accBoucle:    { by:'accoudoir', name:'Braided jacket', hat:W_.forest, shirt:W_.ecru, turtle:true, shirtPat:'knit', cardigan:W_.forest, outerPat:'boucle', trim:'boucle', trimCol:W_.ecru, ink:W_.mustard, pants:W_.ecru, cut:'wide', shoes:W_.brown }
 };
 // Online a look is its position in this list, 0 being their own clothes: positions never
 // move, new looks go at the end, and a retired one leaves a null. LOOK_MENU is the order shown.
-const LOOK_SLOTS = ['', 'studioRed', 'studioNavy', 'studioSweat', 'swivelRust', 'swivelFrost', 'swivelTeam', 'casterYard', 'casterDenim', 'casterRaglan', 'lumbarSage', 'lumbarBlush', 'lumbarKnit', 'accPlum', 'accInk', 'accTweed'];
+const LOOK_SLOTS = ['', 'studioRed', 'studioSailor', 'studioSweat', 'swivelRust', 'swivelMoon', 'swivelTrack', 'casterBlue', 'casterDenim', 'casterCord', 'lumbarOat', 'lumbarBlush', 'lumbarSage', 'accTrench', 'accInk', 'accBoucle'];
 const LOOK_MENU = LOOK_SLOTS.filter(k => k !== null);
 // What stays whatever they wear: the face, the hair and the one thing that marks them out.
 const LOOK_KEEPS = ['name', 'desc', 'fem', 'skin', 'hair', 'hairStyle', 'cap', 'beanie', 'glasses', 'shades', 'airpods', 'tablet'];
@@ -4035,6 +4057,15 @@ const CLOTH_PATTERNS = {
     for (let i = 0; i < 900; i++) {
       g.fillStyle = 'rgba(0,0,0,' + (0.04 + Math.random() * 0.1) + ')';
       if (Math.random() < 0.5) g.fillRect(Math.random() * 64, Math.random() * 64, 3, 1); else g.fillRect(Math.random() * 64, Math.random() * 64, 1, 3);
+    }
+  },
+  // Corduroy: fat cords with a shadow between them.
+  cord:    g => { for (let x = 0; x < 64; x += 5.333) { g.fillStyle = 'rgba(0,0,0,.34)'; g.fillRect(x, 0, 1.6, 64); g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(x + 1.6, 0, 1, 64); } },
+  // Bouclé: a loose basket weave of thick and thin loops.
+  boucle:  g => {
+    for (let y = 0; y < 64; y += 8) for (let x = 0; x < 64; x += 8) {
+      g.fillStyle = (x + y) / 8 % 2 ? 'rgba(0,0,0,.2)' : 'rgba(0,0,0,.06)'; g.fillRect(x + 1, y + 2, 6, 3);
+      g.fillStyle = 'rgba(0,0,0,.13)'; g.fillRect(x + ((y / 8) % 2 ? 2 : 5), y, 2, 8);
     }
   }
 };
@@ -5299,6 +5330,7 @@ function dressTorso(parent, cfg) {
     put(RBoxG(0.16, 0.21, 0.026, 0.012, 3), lam(0xf6f4ef), 0, by, fz + 0.014, 'trim');
     put(BoxG(0.12, 0.045, 0.03), lm, 0, by + 0.07, fz + 0.016, 'trim');
   }
+  if (cfg.scarf) put(scarfGeo(), _sharedMat('scarf' + cfg.scarf, () => new THREE.MeshLambertMaterial({ color: cfg.scarf })), 0, -TORSO.y, sh.hz - 0.25, 'scarf');
   T.userData.shell = sh;
   return T;
 }
@@ -5512,9 +5544,9 @@ function bodyShape(cfg, seated) {
   // from the shoulders, starting inside the chest so no edge shows: no waist, no folds.
   const ct = cfg.coat && !seated ? cfg.fem ? { y0: 2.1, y1: 0.56, r0: 0.4 * shW, r1: 0.55, zs: 0.6, th: cfg.coatTh || 0.058 }
     : { y0: 2.4, y1: 0.56, r0: 0.365, r1: 0.46, zs: 0.6, th: cfg.coatTh || 0.058, straight: true } : null;
-  // Seated, a skirt or coat isn't a tube round straight legs: it lies on the
-  // lap. These shapes are made where the thighs will be once they swing
-  // forward, and hang from the hips, which don't move when sitting.
+  // Seated, a skirt or coat isn't a tube round straight legs. A skirt lies on the lap: it is
+  // made where the thighs will be once they swing forward, and hangs from the hips, which
+  // don't move when sitting. A coat's fronts are wrapped round the thighs and go where they go.
   const lap = seated && cfg.skirt, tails = seated && cfg.coat;
   const flare = (S, x, y, z) => {
     const t = Math.max(0, Math.min(1, (S.y0 - y) / (S.y0 - S.y1))), ang = Math.atan2(x, z);
@@ -5568,21 +5600,21 @@ function bodyShape(cfg, seated) {
       const er = 0.05, ex = Math.abs(q.rad) - ct.th + er, ey = q.cap + er, ez = z > 0 ? gap - ax + er : -9;
       dS = Math.min(Math.max(ex, ey, ez), 0) + Math.hypot(Math.max(ex, 0), Math.max(ey, 0), Math.max(ez, 0)) - er;
     }
-    if (lap || tails) {
-      // cloth over the thighs where they will be (forward from the hip), a
-      // little proud of them, not under them, ending above the knee
+    if (lap) {
+      // cloth over the thighs where they will be (forward from the hip), a little proud of
+      // them, not under them, ending above the knee; it dips a little between the two legs
       const th = SDF.cap(ax, y, z, [hx, hipY, -0.05], [hx, hipY, 0.7], 0.16 + 0.04, 0.14 + 0.035);
-      const clip = Math.max(hipY - 0.15 - y, z - 0.68);
-      if (lap) {
-        // a skirt bridges the two legs, dipping a little between them
-        const both = SDF.smin(th, SDF.cap(-ax, y, z, [hx, hipY, -0.05], [hx, hipY, 0.7], 0.16 + 0.04, 0.14 + 0.035), 0.16);
-        dS = Math.max(both, clip);
-      } else {
-        // a coat's fronts lie on the outer half of each thigh, open between
-        // the legs, and fall over the outside towards the seat
-        const fall = SDF.rbox(ax, y, z, hx + 0.16 + 0.02, hipY - 0.06, 0.29, 0.035, 0.15, 0.4, 0.03);
-        dS = Math.max(SDF.smin(th, fall, 0.08), Math.max(0.1 - ax, z - 0.7, hipY - 0.22 - y));
-      }
+      const both = SDF.smin(th, SDF.cap(-ax, y, z, [hx, hipY, -0.05], [hx, hipY, 0.7], 0.16 + 0.04, 0.14 + 0.035), 0.16);
+      dS = Math.max(both, Math.max(hipY - 0.15 - y, z - 0.68));
+    }
+    if (tails) {
+      // the front of each thigh and its outside, falling a little past it (behind a standing
+      // thigh is under a sitting one), open between the legs, and close round the hips
+      const wrap = SDF.cap(ax, y, z, hip, knee, LR[0][0] + 0.04, LR[0][1] + 0.05);
+      const fall = SDF.rbox(ax, y, z, hx + 0.15, hipY - 0.27, -0.07, 0.04, 0.33, 0.16, 0.04);
+      const hips = SDF.rbox(x, y, z, 0, P.y - 0.02, 0, P.hx + 0.045, P.hy + 0.03, P.hz + 0.03, P.r);
+      const d7 = SDF.smin(SDF.smin(wrap, fall, 0.1), hips, 0.08);
+      dS = _smax(_smax(d7, hipY - 0.56 - y, 0.05), (z > -0.1 ? 0.1 : 0.1 + (z + 0.1) * 2) - ax, 0.05);
     }
     if (out) { out[0] = dT; out[1] = dP; out[2] = dTh; out[3] = dSh; out[4] = dU; out[5] = dF; out[6] = dN; out[7] = dS; out[8] = dV; }
     let d = SDF.smin(dT, dV, 0.02);
@@ -5601,8 +5633,8 @@ function bodyShape(cfg, seated) {
   const zr = sk ? sk.r1 * sk.zs + 0.08 : 0.45;
   const lo = [-(sh[0] + Math.sin(a) * B.armLen + 0.16), ankle[1] - 0.16, -zr];
   const hi = [-lo[0], nk1[1] + 0.18, zr];
-  if (seated) hi[2] = 0.84;
-  return { f, eval: eval_, parts, lo, hi, seated: !!seated, joints: { sh, elb, wri, hip, knee, ankle, shX, nk0, nk1 } };
+  if (lap) hi[2] = 0.84;
+  return { f, eval: eval_, parts, lo, hi, seated: !!seated, wrapped: !!tails, joints: { sh, elb, wri, hip, knee, ankle, shX, nk0, nk1 } };
 }
 // Bones, in the order of the skeleton.
 const BONE = { hips: 0, chest: 1, neck: 2, head: 3, ua: 4, fa: 6, th: 8, sh: 10 };   // + side (0 left, 1 right)
@@ -5628,7 +5660,8 @@ function bodyWeights(shape, pos) {
     }
     { // skirts and coat tails hang from the hips and swing with the thighs: the
       // left half with the left leg, the right with the right, the middle with both
-      const es = e(7), down = shape.seated ? 0 : _smoothstep(1.9, 1.48, y), lr = _smoothstep(-0.16, 0.16, x);
+      const es = e(7), down = !shape.seated ? _smoothstep(1.9, 1.48, y) : shape.wrapped ? _smoothstep(B.hipY + 0.08, B.hipY - 0.14, y) : 0;
+      const lr = shape.wrapped ? s : _smoothstep(-0.16, 0.16, x);
       w[BONE.hips] += es * (1 - down);
       w[BONE.th] += es * down * (1 - lr); w[BONE.th + 1] += es * down * lr;
     }
@@ -5663,8 +5696,9 @@ function bodyAO(f, pos, nrm) {
 const _bodyGeo = {};
 function bodyGeometry(cfg, lod, seated) {
   seated = !!seated && !!(cfg.skirt || cfg.coat);
-  // a long coat's thin hem needs a finer mesh, or its edge comes out nibbled
-  const cell = !lod && !seated && cfg.coat ? 0.036 : [0.05, 0.14, 0.17][lod || 0], key = bodyShapeKey(cfg) + '|' + cell + (seated ? 's' : '');
+  // a long coat's thin hem needs a finer mesh, or its edge comes out nibbled. The wardrobe's
+  // little pictures (LookPics) make do with a rough one, which is quick to build
+  const cell = cfg.rough ? 0.07 : !lod && cfg.coat ? 0.036 : [0.05, 0.14, 0.17][lod || 0], key = bodyShapeKey(cfg) + '|' + cell + (seated ? 's' : '');
   if (_bodyGeo[key]) return _bodyGeo[key];
   const S = bodyShape(cfg, seated), m = meshSDF(S.f, S.lo, S.hi, cell);
   const W = bodyWeights(S, m.pos), ao = bodyAO(S.f, m.pos, m.nrm);
@@ -5694,7 +5728,9 @@ function bodyGeometry(cfg, lod, seated) {
 //   tailored   suits, blazers, long coats: lapels, buttons, pockets, a pressed crease
 //   work       overshirts and denim jackets: chest pockets, a buttoned front, stitching
 //   hoodie     drawcords and a pouch pocket on the top itself
-const BODY_TRIMS = ['rib', 'tailored', 'work', 'hoodie'];
+//   boucle     a braided jacket: contrast braid round every edge, two pockets, bright buttons
+//   chore      the French work jacket: three big patch pockets and a buttoned front
+const BODY_TRIMS = ['rib', 'tailored', 'work', 'hoodie', 'boucle', 'chore'];
 // ---------- labels ----------
 // The brands people wear, all from inside the game's own world: the studio that
 // made it, the makers of the chairs and what goes under them, the shops on the Paris street
@@ -5774,7 +5810,7 @@ const BodyPal = (() => {
     const open = cfg.cardigan ? bodyOpen(cfg) : [0, 0, 2, 2.5];
     const extra = [tile(cfg.shirtPat), tile(cfg.outerPat), tile(cfg.pantsPat), sleeveTile,
       cfg.vest ? 2 : cfg.cardigan ? 1 : 0, cfg.turtle ? 1 : 0, cfg.tie ? 1 : 0, cfg.skirt ? 1 : 0,
-      cfg.coat ? 1 : 0, cfg.outerSleeves ? 1 : 0, 1 + BODY_TRIMS.indexOf(cfg.trim), Math.round(legHem(cfg) * 200),
+      cfg.coat === 'trench' ? 2 : cfg.coat ? 1 : 0, cfg.outerSleeves ? 1 : 0, 1 + BODY_TRIMS.indexOf(cfg.trim), Math.round(legHem(cfg) * 200),
       Math.round(open[0] * 1000), Math.round(open[1] * 1000), Math.round((open[2] - 1.5) * 200), Math.round((open[3] - 1.5) * 200)];
     const marks = [markId(cfg.chest), markId(cfg.back), markId(cfg.print), cfg.turnup ? 1 : 0];
     const key = cols.join(',') + '|' + extra.join(',') + '|' + late.join(',') + '|' + marks.join(',');
@@ -5905,7 +5941,7 @@ vec3 bodyPaint() {
 #endif
   float arm = vPart.x, leg = vPart.y, shell = vPart.z, neck = vPart.w;
   float layer = kind.x, turtle = kind.y, tie = kind.z, skirt = kind.w, coat = kind2.x, trim = kind2.z, hem = kind2.w / 200.0;
-  bool rib = trim > 0.5 && trim < 1.5, tailored = trim > 1.5 && trim < 2.5, work = trim > 2.5 && trim < 3.5, hoodie = trim > 3.5;
+  bool rib = trim > 0.5 && trim < 1.5, tailored = trim > 1.5 && trim < 2.5, work = trim > 2.5 && trim < 3.5, hoodie = trim > 3.5 && trim < 4.5, boucle = trim > 4.5 && trim < 5.5, chore = trim > 5.5, trench = coat > 1.5;
   bool front = P.z > 0.0;
   vec3 shirt = cloth(tiles.x, uShirt), outer = cloth(tiles.y, uOuter), pants = cloth(tiles.z, uPants);
   vec3 col, shade = vec3(1.0);
@@ -5941,6 +5977,7 @@ vec3 bodyPaint() {
       if (coat < 0.5) lay = mix(lay, uTrim, sq);
       ls *= mix(1.0, seam(P.y - 1.965), step(abs(ax - 0.27), 0.085)) * mix(1.0, boxSeam(vec2(ax, P.y), vec2(0.27, 1.935), vec2(0.085, 0.03)), step(abs(ax - 0.27), 0.1));
       float bt = max(dotAt(P.xy, vec2(w + 0.045, 2.0), 0.019), dotAt(P.xy, vec2(w + 0.045, 1.88), 0.019));
+      if (trench) bt = 0.0;      // its buttons go on over the skirt of the coat, below
       lay = mix(lay, uOuter * 0.35, bt);
     } else if (work) {
       // a stitched hem, a placket with buttons, two flapped chest pockets
@@ -5953,6 +5990,26 @@ vec3 bodyPaint() {
         lay = mix(lay, uTrim, dotAt(p2, vec2(0.28, 2.33), 0.015));
         for (int i = 0; i < 5; i++) lay = mix(lay, uTrim, dotAt(P.xy, vec2(w + 0.038, 1.9 + 0.14 * float(i)), 0.016));
       } else ls *= seam(P.y - 2.42) * mix(1.0, seam(ax - 0.17 - 0.1 * (P.y - 1.8)), step(P.y, 2.42));          // a yoke
+    } else if (boucle) {
+      // braid round the hem and down both fronts, and along the top of two pockets
+      float br = edge(0.021 - abs(P.y - hemY - 0.045));
+      if (front) {
+        vec2 lo = vec2(ax - 0.27, P.y - 1.98);
+        br = max(br, edge(0.034 - ax + w));
+        br = max(br, edge(0.08 - abs(lo.x)) * edge(0.015 - abs(lo.y - 0.05)));
+        ls *= mix(1.0, boxSeam(lo, vec2(0.0), vec2(0.08, 0.065)), step(abs(lo.x), 0.1) * step(abs(lo.y), 0.09));
+      }
+      lay = mix(lay, uTrim, br);
+      if (front) for (int i = 0; i < 4; i++) lay = mix(lay, uInk, dotAt(P.xy, vec2(w + 0.06, 1.92 + 0.15 * float(i)), 0.017));
+    } else if (chore) {
+      ls *= seam(P.y - hemY - 0.045);
+      if (front) {
+        vec2 lo = vec2(ax - 0.275, P.y - 1.965), hi = vec2(P.x - 0.275, P.y - 2.31);
+        ls *= seam(ax - w - 0.07);
+        ls *= mix(1.0, boxSeam(lo, vec2(0.0), vec2(0.092, 0.095)) * seam(lo.y - 0.065), step(abs(lo.x), 0.092) * step(abs(lo.y), 0.12));
+        ls *= mix(1.0, boxSeam(hi, vec2(0.0), vec2(0.068, 0.075)) * seam(hi.y - 0.05), step(abs(hi.x), 0.068) * step(abs(hi.y), 0.1));
+        for (int i = 0; i < 4; i++) lay = mix(lay, uTrim, dotAt(P.xy, vec2(w + 0.036, 1.92 + 0.17 * float(i)), 0.018));
+      }
     }
     lay = mix(lay, uInk, front ? mark(mk.x, vec2(0.265, 2.36), 0.19, 1.0) : mark(mk.y, vec2(0.0, 2.3), 0.62, -1.0));
     col = mix(col, lay, cov);
@@ -5977,7 +6034,7 @@ vec3 bodyPaint() {
   // what stands round the neck: the shirt's collar inside a jacket, or the jacket's own
   float rn = length(vec2(P.x, P.z + 0.01));
   if (turtle < 0.5 && P.y > 2.55) {
-    float in1 = rib || work ? 0.17 : 0.215;
+    float in1 = rib || work || boucle || chore || trench ? 0.17 : 0.215;
     col = mix(col, shirt * 1.04, edge(in1 - rn) * edge(P.y - 2.6) * (tie > 0.5 && front ? 1.0 - edge(tieW(P.y) - ax) : 1.0));
   }
   if (rib) col = mix(col, knit, edge(P.y - 2.655 + 0.26 * P.z) * edge(rn - 0.15) * edge(0.23 - rn) * (front ? edge(ax - uOpen.y) : 1.0));
@@ -5994,7 +6051,8 @@ vec3 bodyPaint() {
   float cuff = dot(vec2(ax - 0.452, P.y - ${BODY.shY.toFixed(3)}), vec2(${(-Math.sin(BODY.bindOut)).toFixed(4)}, ${Math.cos(BODY.bindOut).toFixed(4)})) + ${BODY.cuff.toFixed(3)};
   if (layer > 0.5 && layer < 1.5) {
     if (rib) { sleeve = mix(sleeve, knit, edge(0.02 - cuff)); sleeve = mix(sleeve, uInk, edge(0.011 - abs(cuff + 0.03))); }
-    else if (work) sleeve *= mix(1.0, seam(cuff), step(0.5, arm));
+    else if (work || chore) sleeve *= mix(1.0, seam(cuff), step(0.5, arm));
+    else if (boucle) sleeve = mix(sleeve, uTrim, edge(0.021 - abs(cuff + 0.02)));
     else sleeve = mix(sleeve, shirt, edge(-0.035 - cuff));
   } else sleeve *= mix(1.0, seam(cuff), step(0.5, arm));
   col = mix(col, sleeve, edgeW(arm - 0.5, gWPart.x));
@@ -6011,6 +6069,19 @@ vec3 bodyPaint() {
   vec3 sh = coat > 0.5 ? outer : cloth(tiles.z, uSkirt);
   float inner = coat > 0.5 ? step(dot(normalize(vRestN.xz), normalize(P.xz + vec2(0.0001))), 0.0) : 0.0;
   col = mix(col, sh * mix(1.0, 0.72, inner), edgeW(shell - 0.5, gWPart.z));
+  if (trench) {
+    // a belt tied at the waist, two rows of buttons and a storm flap on one shoulder
+    float on = (1.0 - inner) * edgeW(0.5 - arm, gWPart.x), by = P.y - 2.0;
+    vec3 dark = uOuter * 0.42;
+    if (front) for (int i = 0; i < 4; i++) col = mix(col, dark, on * dotAt(vec2(ax, P.y), vec2(0.2 - 0.012 * float(i), 1.66 + 0.18 * float(i) + (i > 1 ? 0.09 : 0.0)), 0.02));
+    if (front && P.x < 0.0) shade *= mix(1.0, seam(P.y - 2.3 + 0.25 * (ax - 0.2)), step(0.17, ax) * on);
+    col = mix(col, outer * 0.78, on * edge(0.036 - abs(by)));
+    shade *= mix(1.0, seam(abs(by) - 0.036), on);
+    if (front) {
+      float bk = max(abs(P.x) - 0.05, abs(by) - 0.05);
+      col = mix(col, dark, edge(0.013 - abs(bk + 0.013)));
+    }
+  }
   col = mix(col, turtle > 0.5 ? shirt : uSkin, edgeW(neck - 0.5, gWPart.w));
   col *= shade * vRestN.w;
 #ifdef BODY_BAKED
@@ -6038,7 +6109,7 @@ vec3 bodyPaint() {
   col = mix(col, pal(2.0).rgb, step(0.5, vest));
   col = mix(col, pal(3.0).rgb, step(0.5, vPart.x));
   col = mix(col, mix(mix(pal(6.0).rgb, pal(4.0).rgb, step(kind2.w / 200.0, P.y)), pal(6.0).rgb, kind.w), step(0.5, vPart.y));
-  col = mix(col, mix(pal(5.0).rgb, pal(2.0).rgb, kind2.x), step(0.5, vPart.z));
+  col = mix(col, mix(pal(5.0).rgb, pal(2.0).rgb, min(kind2.x, 1.0)), step(0.5, vPart.z));
   col = mix(col, mix(pal(0.0).rgb, pal(1.0).rgb, kind.y), step(0.5, vPart.w)) * vRestN.w;
   return id > 0.5 ? bodyPiece(id, pal(0.0).rgb, pal(8.0).rgb) : col;
 }
@@ -6054,6 +6125,18 @@ function _sdfGeo(key, f, lo, hi, c) {
   g.setAttribute('normal', new THREE.BufferAttribute(m.nrm, 3));
   g.setIndex(m.idx); g.computeBoundingSphere();
   return (_partGeo[key] = g);
+}
+// A big scarf wound once round the neck, one end down the front with a fringe. In the standing
+// body's own heights, made for a chest 0.25 deep.
+function scarfGeo() {
+  return _sdfGeo('scarf', (x, y, z) => {
+    const a = Math.atan2(x, z), rn = Math.hypot(x, (z - 0.01) * 0.94);
+    // soft folds run round it, a little off level
+    const ring = Math.hypot(rn - 0.205, (y - 2.69 + 0.05 * Math.cos(a) + 0.02 * Math.sin(a)) * 0.82) - 0.078 - 0.009 * Math.sin((y - 2.69) * 62 + a * 1.5);
+    const k = Math.max(0, Math.min(1, (2.62 - y) / 0.5)), fringe = y < 2.14 ? 0.014 * Math.cos(x * 150) : 0;
+    const end = SDF.rbox(x, y, z, 0.1 + 0.02 * k, 2.36, 0.272 - 0.03 * _smoothstep(2.45, 2.62, y), 0.082 + 0.012 * k, 0.29, 0.034 + fringe, 0.03);
+    return SDF.smin(ring, end, 0.05);
+  }, [-0.36, 2.02, -0.34], [0.36, 2.86, 0.4], 0.028);
 }
 // In the forearm's frame (down the arm is -y), centred on the hand; in is the
 // side the body is on, where the thumb sits.
@@ -10840,40 +10923,44 @@ function chairPhoto(key) {
     return { fig, fov, from: [c.x, c.y + d * 0.16, c.z + d], at: [c.x, c.y, c.z] };
   }));
 }
-function takePhoto(pose) {
-  const S = EOTM_PX, sc = new THREE.Scene(), { fig, fov, from, at } = pose();
+function takePhoto(pose, W = EOTM_PX, S = W, clear) {
+  const sc = new THREE.Scene(), { fig, fov, from, at } = pose();
   const sun = new THREE.DirectionalLight(0xffe6c4, 0.62); sun.position.set(-3, 5, 6);
   sc.add(fig, sun, new THREE.HemisphereLight(0xfff0dc, 0x85766a, 0.95));
-  const cam = new THREE.PerspectiveCamera(fov, 1, 0.5, 40);
+  const cam = new THREE.PerspectiveCamera(fov, W / S, 0.5, 40);
   cam.position.set(...from); cam.lookAt(...at);
   // Kept untoned: the monitor it is shown on gets the room's tone curve.
-  const rt = new THREE.WebGLRenderTarget(S, S), buf = new Uint8Array(S * S * 4);
+  const rt = new THREE.WebGLRenderTarget(W, S), buf = new Uint8Array(W * S * 4);
   const tm = renderer.toneMapping, was = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
-  renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(PAL.tan, 1);
+  renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(PAL.tan, clear ? 0 : 1);
   renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam);
-  renderer.readRenderTargetPixels(rt, 0, 0, S, S, buf);
+  renderer.readRenderTargetPixels(rt, 0, 0, W, S, buf);
   renderer.setRenderTarget(was); renderer.setClearColor(cc, ca); renderer.toneMapping = tm; rt.dispose();
-  const c = document.createElement('canvas'); c.width = c.height = S;
-  const x = c.getContext('2d'), img = x.createImageData(S, S);
-  for (let y = 0; y < S; y++) img.data.set(buf.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);   // GL rows run bottom up
+  const c = document.createElement('canvas'); c.width = W; c.height = S;
+  const x = c.getContext('2d'), img = x.createImageData(W, S);
+  for (let y = 0; y < S; y++) img.data.set(buf.subarray((S - 1 - y) * W * 4, (S - y) * W * 4), y * W * 4);   // GL rows run bottom up
   x.putImageData(img, 0, 0);
   return c;
+}
+// the room's tone curve, which the monitor would have given them
+let _photoCurve = null;
+function tonePhoto(x, W, H) {
+  if (!_photoCurve) { _photoCurve = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) { const v = i / 255 * 1.12 / 0.6; _photoCurve[i] = 255 * (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081); } }
+  const img = x.getImageData(0, 0, W, H), d = img.data;
+  for (let i = 0; i < d.length; i++) if (i % 4 < 3) d[i] = _photoCurve[d[i]];
+  x.putImageData(img, 0, 0);
 }
 // The same photos on the 2D screens. Mark an element data-chr or data-chair and call
 // fill(): the screen is painted first and missing photos follow, one a frame.
 const Photos = (() => {
   const S = 144, urls = {}, queue = [];
-  let curve = null, wait = 0;
+  let wait = 0;
   function url(chr, chair) {
     const k = chr || 'chair:' + chair;
     if (urls[k]) return urls[k];
     const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = S;
     x.imageSmoothingQuality = 'high'; x.drawImage(chr ? eotmPhoto(chr) : chairPhoto(chair), 0, 0, S, S);
-    // the room's tone curve, which the monitor would have given it
-    if (!curve) { curve = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) { const v = i / 255 * 1.12 / 0.6; curve[i] = 255 * (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081); } }
-    const img = x.getImageData(0, 0, S, S), d = img.data;
-    for (let i = 0; i < d.length; i++) if (i % 4 < 3) d[i] = curve[d[i]];
-    x.putImageData(img, 0, 0);
+    tonePhoto(x, S, S);
     return (urls[k] = 'url(' + c.toDataURL() + ')');
   }
   const put = el => { el.style.backgroundImage = url(el.dataset.chr, el.dataset.chair); el.classList.add('on'); };
@@ -10883,6 +10970,45 @@ const Photos = (() => {
       for (const el of root.querySelectorAll('[data-chr], [data-chair]')) if (urls[el.dataset.chr || 'chair:' + el.dataset.chair]) put(el); else queue.push(el);
     },
     tick() { if (wait > 0) { wait--; return; } const el = queue.shift(); if (el && el.isConnected) put(el); }
+  };
+})();
+
+// The wardrobe's pictures: the clothes themselves off the 3D body, with nobody in them.
+// So a new look needs no artwork. The two cuts (men's and women's) are kept apart, and
+// a character's own clothes are theirs alone. One is taken every few frames, while you choose.
+const LookPics = (() => {
+  const W = 168, H = 208, NECK = 40, urls = {}, queue = [];
+  let wait = 0;
+  const cut = chr => CHARACTERS[chr].fem ? 'f|' : 'm|', keyOf = (chr, look) => look ? cut(chr) + look : chr;
+  function take(chr, look) {
+    const cfg = Object.assign({}, dressed(chr, look));
+    for (const k of LOOK_KEEPS) if (k !== 'fem') delete cfg[k];
+    cfg.skin = PAL.soot; cfg.rough = true;                 // the inside of the collar; a quick mesh
+    const big = takePhoto(() => {
+      const fig = buildStanding(cfg), ud = fig.userData;
+      ud.head.visible = false; for (const a of ud.arms) a.userData.hand.visible = false;
+      fig.rotation.y = 0.32; fig.updateMatrixWorld(true);
+      return { fig, fov: 12.6, from: [0, 2.2, 7.9], at: [0, 2.12, 0] };
+    }, W * 2, H * 2, true);
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H;
+    x.imageSmoothingQuality = 'high'; x.drawImage(big, 0, 0, W, H);
+    tonePhoto(x, W, H);
+    // no neck: cut in a curve that follows the back of the collar
+    x.globalCompositeOperation = 'destination-out';
+    x.beginPath(); x.rect(0, 0, W, NECK - 7); x.ellipse(W / 2, NECK - 7, 24, 9, 0, 0, Math.PI); x.fill();
+    // close in on the clothes: they run off the foot of the tile
+    const o = document.createElement('canvas'); o.width = 136; o.height = 150;
+    o.getContext('2d').drawImage(c, (o.width - W) / 2, 4 - NECK + 7);
+    return (urls[keyOf(chr, look)] = 'url(' + o.toDataURL() + ')');
+  }
+  return {
+    // the picture, or the other cut's while this one is on its way
+    get: (chr, look) => urls[keyOf(chr, look)] || (look && (urls['m|' + look] || urls['f|' + look])) || '',
+    want(chr) { queue.length = 0; for (const l of LOOK_MENU) if (!urls[keyOf(chr, l)]) queue.push([chr, l]); wait = Math.max(wait, 6); },
+    tick() {
+      if (!queue.length || wait-- > 0) return;
+      wait = 5; take(...queue.shift()); drawLookPics();
+    }
   };
 })();
 
@@ -12487,23 +12613,37 @@ function openMenu(step) {
   menuUI.dataset.step = step;
   refreshMenu(dir);
 }
-// The rail under the character: their own clothes first, then the collections. A swatch is
-// the look's jacket and trousers.
+// The wardrobe: their own clothes first, then the collections.
 const lookRow = document.getElementById('lookRow'), lookRail = document.getElementById('lookRail'), lookName = document.getElementById('lookName');
 const lookLabel = k => LOOKS[k] ? BRANDS[LOOKS[k].by] + ', ' + LOOKS[k].name.toLowerCase() : 'Own clothes';
+function nameLook(k) {
+  lookName.textContent = LOOKS[k] ? LOOKS[k].name : 'Own clothes';
+  if (LOOKS[k]) { const b = document.createElement('b'); b.textContent = BRANDS[LOOKS[k].by]; lookName.prepend(b); }
+}
 for (const k of LOOK_MENU) {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'lookSw'; b.dataset.look = k;
-  b.title = lookLabel(k); b.setAttribute('aria-label', lookLabel(k));
+  b.setAttribute('aria-label', lookLabel(k)); b.appendChild(document.createElement('i'));
   b.onclick = () => { pickLook(k); b.blur(); };   // so Enter still means Next
+  // a mouse reads the labels without trying anything on
+  b.onpointerenter = e => { if (e.pointerType === 'mouse') nameLook(k); };
+  b.onpointerleave = e => { if (e.pointerType === 'mouse') nameLook(lookOf(selChar)); };
+  b.onanimationend = () => b.classList.remove('pop');
   lookRail.appendChild(b);
+}
+function drawLookPics() {
+  for (const b of lookRail.children) {
+    const u = LookPics.get(selChar, b.dataset.look), i = b.firstChild;
+    i.classList.toggle('pic', !!u); i.style.backgroundImage = u;
+  }
 }
 function drawLooks() {
   const on = stepIdx === 1;
   lookRow.classList.toggle('hidden', !on);
+  LookPics.want(selChar);   // from the chair screen on, so they are there when you arrive
   if (!on) return;
   const mine = lookOf(selChar);
-  lookName.textContent = lookLabel(mine);
+  nameLook(mine); drawLookPics();
   // the line about the character describes their own clothes
   document.getElementById('menuDesc').classList.toggle('hidden', !!mine);
   for (const b of lookRail.children) {
@@ -12511,13 +12651,14 @@ function drawLooks() {
     b.style.setProperty('--a', hexCss(c.cardigan || c.vest || c.shirt));
     b.style.setProperty('--b', hexCss(c.skirt || c.pants));
     b.classList.toggle('on', sel); b.setAttribute('aria-pressed', sel);
-    // keep the pick in view on a phone, where the rail scrolls
+    // keep the pick in view on a phone, where the row scrolls
     if (sel && lookRail.scrollWidth > lookRail.clientWidth) lookRail.scrollLeft = b.offsetLeft - (lookRail.clientWidth - b.offsetWidth) / 2;
   }
 }
 function pickLook(k) {
   if (k === lookOf(selChar)) return;
   setLook(selChar, k); drawLooks();
+  for (const b of lookRail.children) b.classList.toggle('pop', b.dataset.look === k);
   MenuStage.redress(k);
   Sound.nav();
 }
@@ -24335,7 +24476,7 @@ function gameFrame(unseen) {
     MenuStage.update(dt);
     WallBoard.frame();
     RayLook.before(mScene, mCam); Post.render(mScene, mCam);
-    Photos.tick();
+    Photos.tick(); LookPics.tick();
     return;
   }
   if (!scene) return;
