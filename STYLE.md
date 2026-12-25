@@ -331,9 +331,12 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   CASTER, lumbar, and the shops on Level -3's street. Small on the chest, large on the back, never both loud. No real brands.
 - **Players dress from `LOOKS`.** Each is a complete outfit from one brand that any character can wear; `dressed`
   puts it on them and keeps the face, hair, glasses and hat (`LOOK_KEEPS`), so people still know who it is. A brand
-  keeps its own cut and cloth: au chômage studios is varsity and wide denim, swivel is quilted and slim, CASTER is
-  workwear and boots, lumbar is soft and tonal, Accoudoir is long tailoring with no label. A new look goes at the end of
+  keeps its own cut and cloth: au chômage studios is sailor stripes, varsity and wide denim, swivel is white-on-white space
+  age and one bold colour, CASTER is French workwear and boots, lumbar is soft and tonal, Accoudoir is couture with no label.
+  Draw on what French fashion is known for (a trench, a work jacket, bouclé, a scarf), never on one label's own design or
+  logo. `ATELIER` holds three colours only clothes may use. A new look goes at the end of
   `LOOK_SLOTS` (online sends its position). A back print needs a jacket or gilet; a top can only take a front `print`.
+- **The wardrobe draws itself.** The clothes on the rail are photos of the real outfits (`LookPics`), so a new look needs no artwork.
 - **Clothes have to survive the poses.** Arms are bound held out (`BODY.bindOut`), and anything that hangs (a coat's
   tails) is melted into the body before the arms are, or a raised arm pulls it out like a wing. A coat is cut in at the
   waist on women (`fem`) and falls straight on men. Check a new look on all seven characters, standing, in their `SHOW` poses and seated.
