@@ -262,6 +262,11 @@ company's campus: no real company's building, logo or product.
 - The offices are spotless: pale wood, white desks, one plant. The one dark room is the
   design studio, where everything is under a sheet.
 - The one joke is the keynote: a new chair to launch, and it is the same chair.
+- What holds things up is visible and lands on something: the canopy's timber columns end under
+  its beams in steel shoes (`BOUGHS` and the beam radii go together), and the kitchen shelves hang
+  from the ceiling because there is only glass behind them.
+- Flower beds are kinds you could name (lavender, tulips, daisies, rudbeckia), with leaves much smaller
+  than the mound they grow on. Dust sheets hang in folds from the highest edge of what is under them.
 
 Level -3 is a car park that goes down three floors and comes back up into the rain. It gets
 stranger the deeper you go: carpet and brass for the CEO, then the car wash, the bikes,
