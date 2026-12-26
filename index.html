@@ -9497,7 +9497,7 @@ function crateWood(H) {
 function crateKit(H) {
   const lv = H.lv; if (lv === 2) { H.face(0.01, 0.01, hAt(0, 1, 0), PAL.walnut, 0.1); return; }
   for (const s of [-1, 1]) for (const x of [-1.4, 1.4]) for (const y of [0.35, 2.57]) { H.slab(0.26, 0.26, 0.02, 0.03, hAt(x, y, s * 1.358, s * H_X), ...HW.dark, { sharp: lv > 0, b: 0.006, open: true }); if (!lv) for (const [a, b] of [[-1, 1], [1, -1]]) H.disc(0.03, 0.014, 0.005, hAt(x + a * 0.065, y + b * 0.065, s * 1.37, s * H_X), ...HW.steel, 8); }
-  for (const s of [-1, 1]) H.tube([-1, -0.92, -0.6, 0, 0.6, 0.92, 1].map((t, i) => [s * (i % 6 ? 1.66 : 1.56), 1.45 + 0.36 * t * t, t * 0.42]), 0.045, PAL.linen, 0.1, { fil: 0, sides: 10, cap: false });
+  for (const s of [-1, 1]) { H.tube([-1, -0.97, -0.85, -0.6, -0.3, 0, 0.3, 0.6, 0.85, 0.97, 1].filter((t, i) => !lv || i % 5 === 0 || i % 5 === 2).map(t => [s * (Math.abs(t) === 1 ? 1.54 : 1.6 + 0.07 * (1 - t * t)), 1.5 + 0.3 * Math.pow(Math.abs(t), 2.6), t * 0.4]), 0.045, PAL.tan, 0.1, { fil: 0.04, sides: 10, cap: false }); if (!lv) for (const e of [-1, 1]) H.lathe([[0, 0], [0.085, 0.01], [0.09, 0.05], [0.05, 0.09], [0, 0.1]], hAt(s * 1.555, 1.8, e * 0.4, 0, 0, -s * H_X), PAL.tan, 0.1, 10); }
 }
 // The alarm lamp's foot and the cage round it, hanging from the ceiling.
 function beaconKit(H) { H.lathe([[0, 0], [0.56, 0], [0.56, -0.08], [0.46, -0.14], [0.46, -0.3], [0, -0.3]], null, ...HW.dark, 30); for (let k = 0; k < 4; k++) { const a = k * H_X + 0.4, c = Math.cos(a), s = Math.sin(a); H.tube([[c * 0.48, -0.24, s * 0.48], [c * 0.5, -0.6, s * 0.5], [c * 0.34, -0.9, s * 0.34], [0, -0.98, 0]], 0.025, ...HW.steel, { fil: 0.16, cap: false, sides: 9 }); } kitRing(H, 0.5, 0.025, hAt(0, -0.56, 0), ...HW.steel, 9, 24); }
@@ -18719,16 +18719,40 @@ function makeChillerTank(k) {
 }
 // Facilities tried everything else first. Waddles on the spot, each in its own time.
 function makePenguin(k) {
-  const g = new THREE.Group(), S = new THREE.SphereGeometry(1, 16, 12), band = [PAL.terracotta, PAL.honey, PAL.denim][(k || 0) % 3];
+  const g = new THREE.Group(), S = new THREE.SphereGeometry(1, 8, 6), B = new THREE.SphereGeometry(1, 10, 7), band = [PAL.terracotta, PAL.honey, PAL.denim][(k || 0) % 3];
   const mat = _sharedMat('waddle', () => { const m = new THREE.MeshLambertMaterial({ vertexColors: true });
     m.onBeforeCompile = sh => { sh.uniforms.uTime = ambientTime; sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
         { float w = sin(uTime * 4.2 + instanceMatrix[3].x * 3.1 + instanceMatrix[3].z) * 0.13; transformed.xy = mat2(cos(w), sin(w), -sin(w), cos(w)) * transformed.xy; transformed.y += abs(w) * 0.5; }
       #endif`); }; m.customProgramCacheKey = () => 'waddle'; return m; });
-  g.add(new THREE.Mesh(joinGeo('penguin' + (k || 0) % 3, () => [[S, PAL.ink, 0, 0.95, 0, 0, 0, 0, 0.62, 0.86, 0.56], [S, PAL.paper, 0, 0.88, 0.14, 0, 0, 0, 0.5, 0.7, 0.48], [S, PAL.ink, 0, 1.86, 0.02, 0, 0, 0, 0.42, 0.4, 0.4], [S, PAL.paper, 0, 1.8, 0.14, 0, 0, 0, 0.31, 0.26, 0.31],
-    [new THREE.ConeGeometry(0.13, 0.36, 10), PAL.honey, 0, 1.8, 0.56, Math.PI / 2], [S, PAL.soot, -0.15, 1.93, 0.38, 0, 0, 0, 0.055], [S, PAL.soot, 0.15, 1.93, 0.38, 0, 0, 0, 0.055],
-    [S, PAL.ink, -0.66, 1.0, 0.02, 0, 0, -0.35, 0.12, 0.52, 0.28], [S, PAL.ink, 0.66, 1.0, 0.02, 0, 0, 0.35, 0.12, 0.52, 0.28], [S, PAL.signal, -0.24, 0.09, 0.2, 0, 0, 0, 0.22, 0.09, 0.34], [S, PAL.signal, 0.24, 0.09, 0.2, 0, 0, 0, 0.22, 0.09, 0.34],
-    [new THREE.TorusGeometry(0.4, 0.07, 6, 18), band, 0, 1.52, 0.03, Math.PI / 2 - 0.12], [new THREE.BoxGeometry(0.26, 0.34, 0.05), PAL.paper, 0, 1.02, 0.63, -0.1], [new THREE.BoxGeometry(0.05, 0.42, 0.04), band, 0, 1.3, 0.58, -0.2]]), mat));
+  const geo = joinGeo('penguin' + (k || 0) % 3, () => {
+    const min = SDF.smin, f = (x, y, z) => {
+      let d = min(_ell(x, y, z, 0, 0.84, 0, 0.47, 0.74, 0.45), _ell(x, y, z, 0, 1.25, 0.05, 0.35, 0.42, 0.35), 0.16); d = min(d, SDF.cap(x, y, z, [0, 1.45, 0.02], [0, 1.8, 0.03], 0.28, 0.25), 0.1);
+      d = min(d, _ell(x, y, z, 0, 1.9, 0.05, 0.29, 0.3, 0.33), 0.08); return min(d, SDF.cap(x * 0.7, y, z, [0, 0.42, -0.3], [0, 0.16, -0.6], 0.13, 0.04), 0.08);
+    }, body = _sdfGeo('penguinBody', f, [-0.6, -0.02, -0.8], [0.6, 2.35, 0.6], 0.1), L = [[body, PAL.ink]];
+    // his white front is laid on as its own sheet, so its edge is a clean line
+    const P = [], N = [], I = [], NU = 12, NV = 13, n = new THREE.Vector3();
+    for (let v = 0; v <= NV; v++) {
+      const t = v / NV, y = 0.14 + 1.42 * t, w = 1.12 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + 0.88 * t)), 0.6) * (1 - 0.25 * t);
+      for (let u = 0; u <= NU; u++) { const a = (u / NU * 2 - 1) * w, sx = Math.sin(a), cz = Math.cos(a); let r = 0.9; for (let k = 0; k < 40; k++) r -= f(sx * r, y, cz * r) * 0.8;
+        const x = sx * r, z = cz * r, e = 0.01; n.set(f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)).normalize(); P.push(x + n.x * 0.018, y + n.y * 0.018, z + n.z * 0.018); N.push(n.x, n.y, n.z); }
+    }
+    for (let v = 0; v < NV; v++) for (let u = 0; u < NU; u++) { const a = v * (NU + 1) + u, b = a + NU + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }
+    const front = new THREE.BufferGeometry(); front.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); front.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); front.setIndex(I); L.push([front, PAL.paper]);
+    // a flipper is a long flat paddle: broad at the shoulder, bent back a little to the tip
+    const fin = new THREE.SphereGeometry(1, 10, 10), F = fin.attributes.position; for (let i = 0; i < F.count; i++) { const y = F.getY(i); F.setXYZ(i, F.getX(i) * 0.05, y * 0.46, F.getZ(i) * (0.15 + 0.045 * y) - 0.09 * (1 - y) * (1 - y) * 0.5); } fin.computeVertexNormals();
+    for (const s of [-1, 1]) L.push([fin, PAL.ink, s * 0.5, 1.0, 0.03, 0, 0, s * 0.3]);
+    for (const s of [-1, 1]) {
+      for (const t of [-1, 0, 1]) L.push([S, PAL.signal, s * 0.2 + t * 0.075, 0.05, 0.36 - Math.abs(t) * 0.03, 0, t * 0.36, 0, 0.05, 0.045, 0.17]); L.push([S, PAL.signal, s * 0.2, 0.08, 0.16, 0, 0, 0, 0.12, 0.08, 0.15]);
+      L.push([B, PAL.paper, s * 0.182, 1.975, 0.258, -0.2, s * 0.66, 0, 0.066, 0.066, 0.03], [S, PAL.soot, s * 0.196, 1.98, 0.276, -0.2, s * 0.66, 0, 0.042, 0.042, 0.024]);
+    }
+    L.push([B, PAL.soot, 0, 1.87, 0.37, 0.12, 0, 0, 0.075, 0.07, 0.12], [B, PAL.terracotta, 0, 1.855, 0.44, 0.16, 0, 0, 0.055, 0.052, 0.19]);
+    // temporary staff: a pass on a lanyard
+    const V = (x, y, z) => new THREE.Vector3(x, y, z), loop = new THREE.CatmullRomCurve3([V(0, 1.62, -0.27), V(0.29, 1.56, -0.06), V(0.25, 1.38, 0.31), V(0, 1.12, 0.45), V(-0.25, 1.38, 0.31), V(-0.29, 1.56, -0.06)], true);
+    L.push([new THREE.TubeGeometry(loop, 28, 0.03, 5, true), band], [new THREE.BoxGeometry(0.06, 0.1, 0.04), PAL.steel, 0, 1.06, 0.475, -0.12], [new THREE.BoxGeometry(0.27, 0.35, 0.03), PAL.paper, 0, 0.84, 0.5, -0.04], [new THREE.BoxGeometry(0.27, 0.08, 0.034), band, 0, 0.975, 0.5, -0.04], [new THREE.BoxGeometry(0.1, 0.12, 0.034), PAL.ink, -0.05, 0.85, 0.5, -0.04], [new THREE.BoxGeometry(0.17, 0.018, 0.034), PAL.steel, 0, 0.735, 0.5, -0.04]);
+    return L;
+  });
+  g.add(new THREE.Mesh(geo, mat));
   g.userData.radius = 0.8; return g;
 }
 // What the control room can see on its screens. Three kinds of bad.
@@ -18864,7 +18888,7 @@ function buildRooms(batcher, people) {
   function portal(ax, at, a0, a1, top, mat, deep) {
     const d = (deep || 1.5) / 2, bl = (u0, u1, y0, y1) => ax === 'z' ? block(at - d, at + d, y0, y1, u0, u1, mat, true) : block(u0, u1, y0, y1, at - d, at + d, mat, true);
     for (const [u0, u1] of [[a0, a0 + 0.5], [a1 - 0.5, a1]]) { bl(u0, u1, 0, top + 0.5); if (ax === 'z') solid(at - d, at + d, u0, u1); else solid(u0, u1, at - d, at + d); }
-    bl(a0, a1, top, top + 0.55);
+    bl(a0, a1, top - 0.04, top + 0.55);     // just under the wall's own edge, or the two flicker
   }
   const loose = m => { scene.add(m); const k = CH.slice(3).split('#')[0]; (ROOMS.loose[k] = ROOMS.loose[k] || []).push(m); return m; };
   function slab(x0, x1, z0, z1, y, tex, per, surface, up) {   // up: a floor; otherwise a ceiling, `surface` being its tint
@@ -20126,7 +20150,7 @@ let dcCore = null;       // what moves in here, while the map is up
 function buildData(K) {
   const { people, put, block, solid, wall, portal, loose, slab, decal, lampAt, letters, seated, ob, pt, free, claim, set, plant, taken, E, T } = K, P = PLAN, lite = lowDetailWorld();
   let CH = ''; const go = k => K.go(CH = k), at = (k, x, z) => { const a = AREAS[k]; K.at('rm:' + k + '#q' + Math.floor((x - a[0]) / 40) + '_' + Math.floor((z - a[2]) / 40)); };
-  const steel = lam(PAL.graphite), dark = lam(PAL.soot), WARM = 0xffd9ae, HALL = [0.085, 0.08, 0.077], inside = (k, x, z, m) => (P[k].parts || [AREAS[k]]).some(a => x > a[0] + m && x < a[1] - m && z > a[2] + m && z < a[3] - m);
+  const steel = lam(PAL.graphite), dark = lam(PAL.soot), guard = lam(palStep('steel-34')), WARM = 0xffd9ae, HALL = [0.085, 0.08, 0.077], inside = (k, x, z, m) => (P[k].parts || [AREAS[k]]).some(a => x > a[0] + m && x < a[1] - m && z > a[2] + m && z < a[3] - m);
   const lay = (k, tex, per, tint, ceil, cper) => { go(k); taken.length = 0; for (const a of P[k].parts || [AREAS[k]]) { slab(a[0], a[1], a[2], a[3], 0.012, tex, per, 'rooms', true); slab(a[0], a[1], a[2], a[3], P[k].h, ceil || deckCeil(), cper || 14, tint); } };
   // One face of an area, with its openings: a way through, or a run of glass to look through.
   const face = (k, ax, b, inn, u0, u1, m, low) => {
@@ -20134,7 +20158,11 @@ function buildData(K) {
     wall(ax, b, u0, u1, h, inn > 0 ? null : m, inn > 0 ? m : null, holes.map(d => [d[4], d[5], d[6]]), { bare: !!low });
     const bk = (a, c, y0, y1, d0, d1, mat, soft) => { const p = Math.min(b + inn * d0, b + inn * d1), q = Math.max(b + inn * d0, b + inn * d1); return ax === 'x' ? block(a, c, y0, y1, p, q, mat, soft) : block(p, q, y0, y1, a, c, mat, soft); };
     for (const [, , , , u, v, top, glass] of holes) {
-      if (!glass) { portal(ax, b, u, v, top, steel, 2.2); continue; }
+      if (!glass) {
+        portal(ax, b, u, v, top, steel, 2.2);
+        if (inn > 0) for (const [p, q] of [[u, u + 0.5], [v - 0.5, v]]) { bk(p - 0.03, q + 0.03, 0.26, 2.9, -1.13, 1.13, guard); bk(p - 0.05, q + 0.05, 2.9, 2.98, -1.15, 1.15, dark); bk(p - 0.06, q + 0.06, 0, 0.26, -1.17, 1.17, dark); }   // steel guards where the trolleys catch it
+        continue;
+      }
       bk(u, v, 0, 0.9, 0, T, m); bk(u, v, 0.9, 1.05, -0.1, 0.5, steel, true); if (ax === 'x') solid(u, v, b - T, b + T); else solid(b - T, b + T, u, v);
       if (inn > 0) { const n = Math.round((v - u) / 5.5), w = (v - u) / n; for (let j = 0; j < n; j++) { const g = new THREE.Mesh(PlaneG(1, 1), roomGlass(0)); g.scale.set(w, top - 1, 1); const c = u + (j + 0.5) * w; ax === 'x' ? put(g, c, (top + 1) / 2, b) : put(g, b, (top + 1) / 2, c, E); } for (let j = 0; j <= n; j++) bk(u + j * w - 0.09, u + j * w + 0.09, 1, top, -0.16, 0.16, steel); }
     }
@@ -20166,7 +20194,12 @@ function buildData(K) {
   // A main with tape round it, and what has come out of it.
   const leak = (i, y) => {
     const p = waypoints[i], d = wpDir(i); at(wpArea(i), p.x, p.z); const br = makeCoolantBridge(19), tape = part.box(0.7, 0.52, 0.52, lam(PAL.stone)); _at(br, tape, 0.6, 6.3, -0.3); put(br, p.x, y - 6.3, p.z, Math.atan2(d.x, d.z) + E); K.go(CH);
-    slicks.push({ x: p.x, z: p.z, r: 3.3 }); decal(p.x, p.z, 6.9, 6.9, _sharedMat('coolantPool', () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: _roomTex('coolantPool', 256, 256, (g, n, _, R) => { g.filter = 'blur(3px)'; const l = g.createRadialGradient(128, 128, 10, 128, 128, 122); l.addColorStop(0, 'rgba(70,170,172,0.5)'); l.addColorStop(0.86, 'rgba(96,200,200,0.62)'); l.addColorStop(1, 'rgba(180,240,236,0.85)'); g.fillStyle = l; g.beginPath(); for (let a = 0; a < 6.28; a += 0.12) { const r = 108 + Math.sin(a * 3 + 1) * 9 + Math.sin(a * 5) * 6; g.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } g.fill(); g.fillStyle = 'rgba(255,250,240,0.4)'; g.beginPath(); g.ellipse(96, 88, 34, 9, -0.5, 0, 7); g.fill(); }) })), 0.055);
+    slicks.push({ x: p.x, z: p.z, r: 3.3 }); decal(p.x, p.z, 6.9, 6.9, _sharedMat('coolantPool', () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: _roomTex('coolantPool', 256, 256, (g, n, _, R) => { const edge = (q, x, y) => { g.beginPath(); for (let a = 0; a < 6.28; a += 0.08) { const r = q * (100 + Math.sin(a * 3 + 1) * 9 + Math.sin(a * 5) * 6 + Math.sin(a * 8 + 2) * 3); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); };
+      // thin in the middle, thick at the rim, a dark line where it meets the floor, the lamp in it
+      const l = g.createRadialGradient(128, 128, 10, 128, 128, 112); l.addColorStop(0, 'rgba(38,128,134,0.42)'); l.addColorStop(0.8, 'rgba(66,168,170,0.52)'); l.addColorStop(1, 'rgba(120,214,210,0.7)');
+      for (const [q, x, y] of [[1, 128, 128], [0.1, 238, 70], [0.06, 26, 214], [0.075, 214, 226], [0.05, 20, 60]]) { edge(q, x, y); g.fillStyle = l; if (q < 1) g.fillStyle = 'rgba(80,184,184,0.6)'; g.fill(); g.lineWidth = q < 1 ? 1.5 : 3; g.strokeStyle = 'rgba(14,58,64,0.6)'; g.stroke(); }
+      g.lineWidth = 3; g.lineCap = 'round'; g.strokeStyle = 'rgba(236,255,250,0.6)'; g.beginPath(); for (let a = 3.4; a < 4.9; a += 0.08) { const r = 92 + Math.sin(a * 3 + 1) * 8.4 + Math.sin(a * 5) * 5.6; g.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } g.stroke();
+      const s = g.createRadialGradient(0, 0, 2, 0, 0, 34); s.addColorStop(0, 'rgba(255,244,220,0.75)'); s.addColorStop(0.45, 'rgba(255,240,212,0.28)'); s.addColorStop(1, 'rgba(255,240,212,0)'); g.save(); g.translate(108, 112); g.rotate(-0.4); g.scale(1.5, 0.6); g.fillStyle = s; g.fillRect(-40, -40, 80, 80); g.restore(); }) })), 0.055);
     for (let q = 0; q < 3; q++) { const m = new THREE.Mesh(SphG(0.09, 6, 4), glowMat(0x8fd8d8, 1)); m.position.set(p.x + d.x * (q - 1) * 0.5, y, p.z + d.z * (q - 1) * 0.5); loose(m); dcDrips.push({ m, y0: y - 0.2, t: q * 0.37 }); }
   };
   // Hot air, steady, straight across the lane. Slots in the floor show where.
@@ -20251,14 +20284,17 @@ function buildData(K) {
     let j = 0; const shelf = (x, z, ry, s) => { at(k, x, z); const o = makeLibraryShelf(6.4); o.scale.y = s || 1.5; put(o, x, 0, z, ry, true); if (Math.abs(Math.sin(ry)) > 0.7) solid(x - 0.6, x + 0.6, z - 3.2, z + 3.2); else solid(x - 3.2, x + 3.2, z - 0.6, z + 0.6); claim(x, z, Math.abs(Math.sin(ry)) > 0.7 ? 0.7 : 3.3, Math.abs(Math.sin(ry)) > 0.7 ? 3.3 : 0.7); j++; };
     for (let x = A[0] + 4; x < A[1] - 3; x += 6.6) { if (free(x, A[2] + 1, 3.2, 0.6, 1.4)) shelf(x, A[2] + 1, 0); if (free(x, A[3] - 1, 3.2, 0.6, 1.4) && (x < 24)) shelf(x, A[3] - 1, Math.PI); }
     for (let z = A[2] + 6; z < A[3] - 5; z += 6.6) { if (free(A[0] + 1, z, 0.6, 3.2, 1.4)) shelf(A[0] + 1, z, E); if (Math.abs(z) > 14 && free(A[1] - 1, z, 0.6, 3.2, 1.4)) shelf(A[1] - 1, z, -E); }
-    for (const z of [19.4, 20.8]) for (const x of [18, 24.6, 39, 45.6]) if (free(x, z, 3.2, 0.05, 2.4)) shelf(x, z, z > 20 ? 0 : Math.PI, 1.15);
+    const stood = []; for (const z of [19.4, 20.8]) for (const x of [18, 24.6, 39, 45.6]) if (free(x, z, 3.2, 0.05, 2.4)) { shelf(x, z, z > 20 ? 0 : Math.PI, 1.15); stood.push(x + '|' + z); }
+    // back to back they are one bookcase: a board across each end and one over the gap
+    const pair = x => stood.includes(x + '|19.4') && stood.includes(x + '|20.8');
+    for (const x of [18, 24.6, 39, 45.6]) if (pair(x)) { at(k, x, 20.1); block(x - 3.28, x + 3.28, 5.02, 5.12, 19.7, 20.5, wood(PAL.oak), true); for (const s of [-1, 1]) if (!pair(+(x + s * 6.6).toFixed(1))) block(x + s * 3.34 - 0.07, x + s * 3.34 + 0.07, 0, 5.2, 18.86, 21.34, wood(PAL.oak), true); else block(x + s * 3.25 - 0.06, x + s * 3.25 + 0.06, 0, 5.1, 18.95, 21.25, wood(PAL.oak), true); } K.go(k);
     // the reader: it turns the pages itself
     { const b = makeTrainingBoard(4071); b.position.set(32.4, 0, 11.6); b.rotation.y = Math.PI; loose(b); solid(28.6, 36.2, 11.2, 12, true); claim(32, 11.6, 4, 1); }
     for (const [x, z] of [[31.8, 20.6], [-12, 12]]) if (free(x, z, 1.2, 1.2, 1.8)) { const a = makeRobotArm(); a.position.set(x, 0, z); a.scale.setScalar(1.3); a.traverse(o => { if (o.isMesh) o.castShadow = true; }); loose(a); ob(x, z, 1.1); claim(x, z, 1.5, 1.5); }
     for (const [x, z] of [[-13, 20], [-12, 4], [16, 50], [50, 42]]) if (free(x, z, 1.4, 1.4, 2)) low(makeLowTable(), x, z, x, 1.3);
     ink('TRAINING DATA', 17, 2.0, 'oat', 24, 7.8, A[2] + T + 0.05, 0);
     leak(197, 7.2); crowdBy(k, 206, -1, 'coffee'); crowdBy(k, 215, 1, 'selfie'); for (const [x, z] of [[-16.6, -16.4], [52.4, 52.6]]) plant(x, z);
-    for (const i of [190, 198, 206, 214, 222, 230, 238]) { const w = waypoints[i]; at(k, w.x, w.z); put(makeDomePendant(PAL.forest, 1.8, 1.4), w.x, h, w.z); decal(w.x, w.z, 17, 17, poolGlow(0xffc27e, 0.36), 0.07); lampAt(w.x, 6.4, w.z, 0.85, 30, 0xffc27e); } K.go(k);
+    for (const i of [190, 202, 208, 214, 222, 230, 238]) { const w = waypoints[i]; at(k, w.x, w.z); put(makeDomePendant(PAL.forest, 1.8, 1.4), w.x, h, w.z); decal(w.x, w.z, 17, 17, poolGlow(0xffc27e, 0.36), 0.07); lampAt(w.x, 6.4, w.z, 0.85, 30, 0xffc27e); } K.go(k);
   }
   // ===== the core =====
   {
