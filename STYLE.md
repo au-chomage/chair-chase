@@ -110,7 +110,7 @@ one, and build the parts that hold it up.
   and gives one merged, vertex-coloured mesh per level of detail. A detailed desk is one draw call,
   plus one each for its timber and its screens.
 - **`H` is a `KitHardware`**: `tube`, `lathe` and the rest from `ChairHardware`, plus `slab` (a board
-  with rounded corners and a soft edge), `pad` (a cushion with a crown and a pressed seam), `at` (put
+  with rounded corners and a soft edge), `pad` (a cushion with a smooth crown), `at` (put
   a group of parts somewhere) and `shade` (darken toward the floor). Ready parts: `kitCaster`,
   `kitStar`, `kitMonitor`, `kitKeys`, `kitMug`, `kitPapers`, `kitLamp`, `kitPedestal`, `kitLegs`,
   `kitFront` (a door or drawer front), `kitPull` (a handle), `kitBooks`, `kitParcel`, `kitPlate`, `kitCup`.
@@ -213,6 +213,9 @@ furnishes the office, `buildLoft` the Startup, `buildShed` the Warehouse, `build
 - What holds the building up must meet it. A column (`makeOfficeColumn`) has a kick plate at the
   floor and a moulding at the ceiling; beams run wall to wall and land on a plate (`beamsX`, `beamsZ`);
   a blind has its bottom rail and cord. Look up as well as down before calling a room done.
+  A roof truss sits on a bracket, and what hangs has a hook, a rod and something to run on.
+- Stripes for danger are slanted, yellow and black, and lie flat on a sleeve (`hazardWrap`), never loose blocks.
+- A cushion is one smooth swelling (`H.pad`). Don't press seams into it: at furniture size they read as tears.
 - Nothing printed is blank. Loose sheets take `pageTexture(0..2)`, parcels carry an address and a bar code.
 
 The Startup must never look like the office in other colours. It is a converted brick
