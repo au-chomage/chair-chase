@@ -1277,6 +1277,21 @@
     #menuInfo { gap:3px; }
   }
   @media (min-aspect-ratio: 11/10) and (max-height:380px) { #menuUI[data-step="0"] #statPanel { gap:2px; } }
+  /* a phone on its side with the browser's own bars showing: the card has to give up some height */
+  @media (min-aspect-ratio: 11/10) and (max-height:330px) {
+    #menuUI { --card:clamp(272px,36vw,330px); --foot:calc(56px + max(8px, var(--sab))); }
+    #menuInfo { padding:10px 14px 64px; }
+    .mBtn { bottom:max(8px, var(--sab)); }
+    #touchRail .lookSw { aspect-ratio:1.2; }
+    .mArrow { bottom:calc(var(--foot) + 10px); height:46px; }
+    #optDots { bottom:7px; }
+    #menuUI[data-step="0"] #statPanel { display:grid; grid-template-columns:1fr 1fr; gap:3px 14px; }
+    #menuUI[data-step="0"] .stat { grid-template-columns:66px 1fr; gap:7px; }
+    #lookName { display:none; }
+    #lookRail { --w:38px; --h:40px; }
+    #menuUI[data-step="1"] #menuInfo { gap:1px; }
+    #menuInfo #menuAbilityTip { line-height:1.25; }
+  }
   /* Held upright: the same block across the bottom, by the thumbs, the arrows either side
      of the text and clear of the pick. */
   @media (max-aspect-ratio: 11/10) {
@@ -10728,8 +10743,6 @@ class ChairCuts {
   // the nearest place to x, going inward, where the top is still level: somewhere to hook on to
   level(x) { if (!this.fit.sword) while (Math.abs(x) > 0.1 && Math.min(this.peak(x), this.peak(x + Math.sign(x) * 0.08)) < this.peak(0) - 0.09) x -= Math.sign(x) * 0.02; return x; }
   wide(y) { return this.slice(y).reduce((a, q) => Math.max(a, Math.abs(q[0]), Math.abs(q[2])), 0); }
-  // the nearest height below y where the sides are straight, so a band there has no rounded corner to hang off
-  straight(y, h) { return this.keep('s' + y.toFixed(3), () => { for (let d = 0; d < 0.4; d += 0.02) if (Math.abs(this.wide(y - d + h) - this.wide(y - d - h)) < 0.05) return y - d; return y; }); }
   // A strap pulled tight round it at a height: the outline, off away from it, in even steps.
   // More things to go round come as more: [x, z, radius].
   round(y, h, off, more) {
@@ -10749,7 +10762,9 @@ class ChairCuts {
 // The throne's back is a fan of blades with nothing to drape over: things hang from the big
 // sword down the back of it, whose guard is as good as any coat hook.
 const TOUCH_FIT = {
-  throne: B => ({ sword: true, y: 2.74, top: () => 2.74, front: () => -1.02, rear: y => y > 2.84 ? -1.2 : -1.27, wide: () => 0.5 })
+  throne: B => ({ sword: true, y: 2.74, top: () => 2.74, front: () => -1.02, rear: y => y > 2.84 ? -1.2 : -1.27, wide: () => 0.5 }),
+  // ChairGPT has its face on the back: a scarf goes over its brow and hangs beside its eyes
+  copilot: () => ({ scarf: { at: [2.58, 0.34], turn: 0.75 } })
 };
 
 // ---- things that hang ----
@@ -11008,38 +11023,89 @@ const TOUCH_BUILD = {
     } };
   },
 
-  // Tied round the top, both ends loose. Flies straight out behind when you are quick.
+  // Wide ribbed wool, once round the top and the long end thrown over, the way it goes round
+  // a neck. Both ends are loose, and fly straight out behind when you are quick.
   scarf(B, K) {
-    const T = new TouchMesh(), A = PAL.brick, C = PAL.ecru, y = B.sword ? 2.98 : K.straight(B.y - (B.y > 2.8 ? 0.2 : 0.3), 0.12), path = K.round(y, 0.12, 0.04), w = Math.max(...path.map(p => p[0])) - 0.05, kx = B.sword ? 0 : w * 0.42, zb = path.reduce((a, p) => Math.abs(p[0] - kx) < 0.08 ? Math.min(a, p[2]) : a, 0);
-    const kz = zb - 0.08;
-    T.add(null, H => {
-      // wound round, not strapped on: soft folds that lie over one another and sag a little between the corners
-      const n = path.length, sag = (i, k) => 0.022 * Math.sin(i / n * Math.PI * 4 + k * 1.7) + 0.012 * Math.sin(i / n * Math.PI * 10 + k * 2.9);
-      [[0.062, 0.12, 0.1, 0.0, A], [-0.03, 0.13, 0.12, 0.012, A], [-0.1, 0.085, 0.085, 0.0, A]].forEach(([q, w, th, out, c], k) => {
-        touchBand(H, path.map((p, i) => { const l = Math.hypot(p[0], p[2] + 0.7) || 1; return [p[0] * (1 + out / l), p[1] + q + sag(i, k), p[2] + (p[2] + 0.7) / l * out]; }), w, th, c, 0.06);
-      });
-      // the knot: one turn over the other
-      H.pad(0.3, 0.24, 0.17, 0.1, hAt(kx, y, kz + 0.01, H_X, 0, 0), A, 0.06, { crown: 0.03 });
-      H.tube([[kx - 0.03, y + 0.15, kz + 0.06], [kx, y + 0.12, kz - 0.08], [kx + 0.02, y - 0.12, kz - 0.08], [kx + 0.04, y - 0.16, kz + 0.04]], 0.11, A, 0.06, { fil: 0.1, flat: [1, 0.5], across: [1, 0.1, 0], sides: 14 });
-    });
-    const tail = (x, len, tw, o) => {
-      const l = new TouchLine([kx + x, y - 0.07, kz - 0.02], len, 10, Object.assign({ g: 17, cruise: 1.25, gust: 2.2, pull: 0.45, damp: 1.5 }, o)), hw = 0.155, th = 0.032;
-      T.add(l, H => {
-        // stripes across it, gathered where it leaves the knot; a rounded edge all along
-        const n = 26, body = len - 0.13, K = 12, wAt = d => hw * (0.55 + 0.45 * _smoothstep(0, 0.3, d));
-        for (let i = 0; i < n; i++) {
-          const a = i / n * body, b = (i + 1) / n * body, u = i / n, cream = u > 0.52 && u < 0.56 || u > 0.62 && u < 0.72 || u > 0.77 && u < 0.81, pos = [], nrm = [], idx = [];
-          for (const d of [a, b]) for (let k = 0; k < K; k++) { const q = k / K * Math.PI * 2, c = Math.cos(q), s = Math.sin(q), sx = Math.sign(c) * Math.pow(Math.abs(c), 0.5), sz = Math.sign(s) * Math.pow(Math.abs(s), 0.6); pos.push(sx * wAt(d), -d, sz * th + 0.03 * Math.sin(sx * 2.4) * (1 - d / len)); nrm.push(c * 0.35, 0, s); }
-          for (let k = 0; k < K; k++) { const e = (k + 1) % K; idx.push(k, e, k + K, e, e + K, k + K); }
-          H.add(pos, nrm, idx, cream ? C : A, 0.05);
-        }
-        H.box(hw * 2 - 0.02, 0.03, th * 1.9, 0.012, hAt(0, -body, 0), A, 0.05);
-        for (let k = 0; k < 7; k++) H.tube([[(k / 3 - 1) * (hw - 0.025), -body, 0], [(k / 3 - 1) * (hw - 0.012), -body - 0.12 - 0.015 * (k % 2), 0.008 * (k % 3 - 1)]], 0.02, k % 2 ? C : A, 0.05, { cap: 0.6, sides: 6 });
-      }, { ease: 0.12, ripple: (q, d) => 0.05 * Math.min(1, d) }); return l;
+    const T = new TouchMesh(), A = PAL.brick, C = PAL.ecru, sw = B.sword, side = B.scarf, [y, h] = sw ? [2.98, 0.3] : side ? side.at : (() => {      // where the sides are straight enough for wool to lie flat
+      for (const h of [0.4, 0.36, 0.32, 0.28]) for (let y = B.y - h / 2 - 0.06; y > B.y - 0.45; y -= 0.04) if (Math.abs(K.wide(y + h * 0.42) - K.wide(y - h * 0.42)) < 0.1) return [y, h];
+      return [B.y - 0.3, 0.28];
+    })(), RIB = 0.0045, PI2 = Math.PI * 2;
+    // the chair's outline at a height, asked for by direction so that every height lines up
+    const deep = !sw && K.wide(y - h / 2 - 0.07) - K.wide(y - h / 2) < 0.03 ? 0.13 : 0.06, outs = [], edge = (i, t) => {
+      const o = outs[i + 3] || (outs[i + 3] = (() => {
+        const p = K.round(y + i / 3 * h / 2, i < 0 ? deep : 0.05, 0.03), X = p.map(q => q[0]), Z = p.map(q => q[2]), x0 = Math.min(...X), x1 = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z);
+        return { p, x: (x0 + x1) / 2, z: (z0 + z1) / 2, a: (x1 - x0) / 2, b: (z1 - z0) / 2 };
+      })()), dx = Math.cos(t) * o.a, dz = Math.sin(t) * o.b;
+      for (let k = 0, n = o.p.length; k < n; k++) {
+        const [ax, , az] = o.p[k], [bx, , bz] = o.p[(k + 1) % n], ex = bx - ax, ez = bz - az, D = dx * ez - dz * ex, f = ((ax - o.x) * ez - (az - o.z) * ex) / D, g = ((ax - o.x) * dz - (az - o.z) * dx) / D;
+        if (D && f > 0 && g >= -1e-6 && g <= 1 + 1e-6) return [o.x + dx * f, o.z + dz * f, o];
+      }
+      return [o.x + dx, o.z + dz, o];
     };
-    const ls = [tail(-0.05, 1.55, 0, {}), tail(0.07, 1.2, 0, { g: 19, cruise: 1.05 })];
-    const wall = p => { if (p.y > y + 0.35) return; const z = Math.min(B.rear(p.y), -0.5) - 0.07; if (p.z > z) p.z = z; };
-    return { meshes: [T.build()], lines: ls.map(l => [l, wall]), bend: (t, f) => T.bend(t, f) };
+    const out = (v, t) => { const q = Math.max(-3, Math.min(3, v * 3)), i = Math.min(2, Math.floor(q)), a = edge(i, t), b = edge(i + 1, t), f = q - i; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, f < 0.5 ? a[2] : b[2]]; };
+    // Cloth from a grid of points: rows along it, each a closed loop round its thickness.
+    // hue(i) is the colour between two rows.
+    const wool = (H, rows, hue, round) => {
+      const n = rows.length, m = rows[0].length, N = rows.map((r, i) => {
+        const P = rows[i ? i - 1 : round ? n - 2 : 0], Q = rows[i < n - 1 ? i + 1 : round ? 1 : n - 1], cx = r.reduce((a, p) => a + p[0], 0) / m, cy = r.reduce((a, p) => a + p[1], 0) / m, cz = r.reduce((a, p) => a + p[2], 0) / m;
+        const L = r.map((p, k) => { const e = r[(k + 1) % m], w = r[(k + m - 1) % m]; _tcQ.set(e[0] - w[0], e[1] - w[1], e[2] - w[2]).cross(_tcP.set(Q[k][0] - P[k][0], Q[k][1] - P[k][1], Q[k][2] - P[k][2])).normalize(); return _tcQ.toArray(); });
+        return L.reduce((a, q, k) => a + q[0] * (r[k][0] - cx) + q[1] * (r[k][1] - cy) + q[2] * (r[k][2] - cz), 0) < 0 ? L.map(q => q.map(e => -e)) : L;
+      });
+      const r = rows[1], a = rows[0]; let turn = 0;
+      for (let k = 0; k < m; k++) { const e = (k + 1) % m; _tcQ.set(a[e][0] - a[k][0], a[e][1] - a[k][1], a[e][2] - a[k][2]).cross(_tcP.set(r[k][0] - a[k][0], r[k][1] - a[k][1], r[k][2] - a[k][2])); turn += _tcQ.x * N[0][k][0] + _tcQ.y * N[0][k][1] + _tcQ.z * N[0][k][2]; }
+      for (let i = 0; i < n - 1;) {
+        let j = i + 1; while (j < n - 1 && hue(j) === hue(i)) j++;
+        const pos = [], nrm = [], idx = [];
+        for (let q = i; q <= j; q++) for (let k = 0; k < m; k++) { pos.push(...rows[q][k]); nrm.push(...N[q][k]); }
+        for (let q = 0; q < j - i; q++) for (let k = 0; k < m; k++) { const e = (k + 1) % m, u = q * m; if (turn > 0) idx.push(u + k, u + e, u + k + m, u + e, u + e + m, u + k + m); else idx.push(u + k, u + k + m, u + e, u + e, u + k + m, u + e + m); }
+        H.add(pos, nrm, idx, hue(i), 0.03); i = j;
+      }
+    };
+    // a loop round a flat piece of cloth: [across -1..1, face -1..1], the edges rounded.
+    // The ribs are on the side that shows, the other is plain.
+    const M = 44, M2 = 14, loop = Array.from({ length: M + M2 }, (_, k) => { const f = k < M ? 1 : -1, u = f > 0 ? k / (M - 1) * 2 - 1 : (k - M) / (M2 - 1) * 2 - 1, v = f > 0 ? u : -u; return [v, f * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(v), 14)), 0.5)]; });
+    const rib = v => RIB * Math.cos(v * Math.PI * 11);
+    const kt = -Math.PI / 2 + (sw ? 0 : side ? side.turn : 0.42), k0 = out(0, kt), kx = k0[0], bulge = sw ? 0.03 : 0.045;
+    // how far off the chair the wool stands, v up it and t round it: soft folds that drift, never even
+    const near = t => Math.exp(-Math.pow(Math.atan2(Math.sin(t - kt), Math.cos(t - kt)) / 0.42, 2)), back = t => _smoothstep(-0.35, 0.6, -Math.sin(t));
+    const fold = (v, t) => (0.8 + 0.2 * back(t)) * (bulge * (0.55 + 0.45 * Math.sin(v * 3.4 + 1.5 * Math.sin(t * 2 + 0.6) + 0.5)) + 0.016 * Math.sin(v * 6.3 - 2.4 * Math.sin(t + 1.1)));
+    const loose = (v, t) => 0.024 * _smoothstep(0.3, 1, -v) * back(t);      // the lower edge hangs off the chair a little
+    const zAt = (v, t) => { const o = out(v, t); return o[1] - fold(v, t) - loose(v, t) - 0.04; };
+    T.add(null, H => {
+      const n = 56, rows = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n * PI2, g = near(t), hh = h / 2 * (1 - 0.2 * g) * (1 + 0.07 * Math.sin(t * 3 + 1)), sag = -0.05 * back(t) * (1 - g) - 0.03 * (1 - back(t)) * Math.pow(Math.max(0, Math.sin(t)), 2) - 0.014 * Math.sin(t * 5 + 0.4);
+        rows.push(loop.map(([v, f]) => {
+          const e0 = 1 - Math.pow(Math.abs(v), 5) * 0.75, [x, z, o] = out(v * hh / (h / 2), t), l = Math.hypot((x - o.x) / o.a, (z - o.z) / o.b) || 1, nx = (x - o.x) / o.a / l, nz = (z - o.z) / o.b / l, ln = Math.hypot(nx / o.a, nz / o.b), e = Math.max(0, f) * ((0.024 + fold(v, t)) * e0 + loose(v, t) + rib(v) * 0.7) + 0.012 * (f + 1) - 0.012;
+          return [x + nx / o.a / ln * e, y + v * hh + sag * (0.7 - 0.5 * v), z + nz / o.b / ln * e];
+        }));
+      }
+      wool(H, rows, () => A, true);
+    });
+    const tail = (x, len, over, o) => {
+      const top = h * 0.4, low = over ? -h * 0.36 : -h * 0.46 - (sw ? 0 : 0.035), tight = sw ? 0.42 : 0.62, lie = v => Math.min(...[-0.2, -0.1, 0, 0.1, 0.2].map(e => zAt(Math.min(0.95, v), kt + e))) - 0.05, za = over ? lie(low / (h / 2)) : out(-1, kt - (sw ? 0 : 0.2))[1] - 0.018, a = [kx + x, y + low, za], l = new TouchLine(a, len, 10, Object.assign({ g: 17, cruise: 1.25, gust: 2.2, pull: 0.45, damp: 1.5 }, o));
+      const body = len - 0.14, hw = 0.235, up = over ? top - low + 0.05 : 0.04, S = [0.6, 0.64, 0.7, 0.8, 0.86, 0.9];
+      T.add(l, H => {
+        const D = [], n = 18; for (let i = over ? -7 : -2; i < 0; i++) D.push(i / (over ? 7 : 2) * up);
+        for (let i = 0; i <= n; i++) D.push(i / n * body); for (const q of S) D.push(q * body); D.sort((p, q) => p - q);
+        const ds = D.filter((d, i) => !i || d - D[i - 1] > 0.004);
+        const open = d => _smoothstep(-0.05, 0.75, d), wAt = d => hw * (tight + (1 - tight) * open(d));
+        const rows = ds.map(d => {
+          const g = (1 - open(d) * 0.72) * (over ? 1 : _smoothstep(-0.02, 0.3, d)), w = wAt(d);      // gathered at the top, opening out below
+          let z0 = 0; if (d < 0) { const q = -d / up; z0 = over ? lie((low - d) / (h / 2)) - za : 0.02 * q; }
+          const tuck = over && d < 0 ? Math.max(0, -d / up - 0.72) / 0.28 : 0;
+          return loop.map(([v, f]) => [v * w - (over && d < 0 ? d * -0.12 : 0), -d - tuck * tuck * 0.03, z0 + tuck * tuck * 0.06 - f * 0.017 - Math.max(0, f) * rib(v) + g * (0.034 * Math.sin(v * 4.2 + x * 20 + d * 0.8) + 0.012 * Math.sin(v * 8.3 + 1 - d)) + 0.03 * v * v * g * _smoothstep(-0.1, 0.2, d)]);
+        });
+        const at = i => { const u = (ds[i] + ds[i + 1]) / 2 / body; return u > S[0] && u < S[1] || u > S[2] && u < S[3] || u > S[4] && u < S[5] ? C : A; };
+        wool(H, rows, at);
+        // fringe: yarn in tied bunches
+        const w = wAt(body), zf = v => 0.28 * (0.034 * Math.sin(v * 4.2 + x * 20 + body * 0.8) + 0.012 * Math.sin(v * 8.3 + 1 - body)) + 0.0084 * v * v;
+        for (let k = 0; k < 9; k++) { const v = (k / 4 - 1) * 0.92, q = 0.012 * Math.sin(k * 2.3 + x * 30); H.tube([[v * w, -body + 0.012, zf(v)], [v * w + q * 0.4, -body - 0.035, zf(v)], [v * w * 1.02 + q, -body - 0.13 - q * 0.6, zf(v) + q]], 0.021, k % 2 ? C : A, 0.03, { cap: 0.5, sides: 6, fil: 0 }); }
+      }, { ease: 0.3, ripple: (q, d) => 0.05 * Math.min(1, d) }); return l;
+    };
+    const ls = [tail(sw ? -0.07 : side ? 0.05 : -0.27, 1.2, false, { g: 19, cruise: 1.05 }), tail(0.03, 1.55, true, {})];
+    const wall = (p, i, off) => { if (p.y > y + 0.35) return; const z = Math.min(B.rear(p.y), -0.5) - off; if (p.z > z) p.z = z; };
+    return { meshes: [T.build()], lines: ls.map((l, i) => [l, p => wall(p, 0, i ? 0.15 : 0.08)]), bend: (t, f) => T.bend(t, f) };
   },
 
   // On a string, high enough to stay off the road ahead. It is always a moment late.
