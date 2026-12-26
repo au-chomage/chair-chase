@@ -76,6 +76,9 @@ actions, honey for highlights, the cream label-tape titles.
 - **Teal is for AI things** in the UI too (ChairGPT's card and icon). Your own
   ability card has a honey edge, a rival's a red one. Only a token named `ai*` may
   be teal. Character ability colours are effect glows and keep their own tints.
+- **Race messages are one card** (`AbilNotes.push`): abilities, traps, drifts and the throne taking the lead all
+  use it. Never float loose text over the road. Something that happens every corner, like a drift, is `minor`:
+  short, rewritten in place, and never pushes out an ability or a trap.
 - **The race HUD stays quiet**, because it is read at speed out of the corner of the
   eye. Every piece is a flat, see-through charcoal panel (`--slab`), without the toy edge
   menu buttons have. Nothing loops, pulses or glows. A meter is dim while it fills and
