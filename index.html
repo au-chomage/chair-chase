@@ -5793,7 +5793,7 @@ function garments(cfg, S, seated) {
       const below = coat && !seated ? Math.max(0, Math.min(1, (2.1 - y) / 1.54)) : 0;
       let t = t1;
       if (o.open) {
-        let gap = _openW(o.open, y); if (coat) gap = Math.max(gap, 0.06 + 0.11 * _smoothstep(0.1, 1, below));
+        let gap = _openW(o.open, y); gap += 0.005 * _smoothstep(0.24, 0, o.top(0) - y); if (coat) gap = Math.max(gap, 0.06 + 0.11 * _smoothstep(0.1, 1, below));
         const t0 = Math.atan(gap / reach(f, 0, 1, Math.max(y, 1.97), 0.004 + H.off * _smoothstep(0, 0.24, o.top(0) - y) + H.flare * _smoothstep(o.top(0) - 0.1, hemAt(1), y)) * ez / ex); t = t0 + (TAUt - 2 * t0) * u;
       }
       let dx = Math.sin(t) * ex, dz = Math.cos(t) * ez; const L = Math.hypot(dx, dz); dx /= L; dz /= L;
@@ -5881,6 +5881,17 @@ function garments(cfg, S, seated) {
     for (const q of [a, b, c]) { N[q] += nx; N[q + 1] += ny; N[q + 2] += nz; }
   }
   for (let i = 0; i < N.length; i += 3) { const L = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= L; N[i + 1] /= L; N[i + 2] /= L; }
+  // where a top or jacket leaves the body it is lit exactly as the body is, so nothing shows the join
+  const flush = new Float32Array(P.length / 3).fill(1);
+  for (let i = 0, v = 0; i < P.length; i += 3, v++) {
+    if (misc[v * 4 + 2] !== 4 || pw[v * 4] || pw[v * 4 + 1]) continue;
+    const x = P[i], y = P[i + 1], z = P[i + 2], g = misc[v * 4], top = g ? GILET_TOP : sheetTop(cfg, Math.abs(x)), w = _smoothstep(0.22, 0.03, top - y);
+    flush[v] = w;
+    if (w <= 0) continue;
+    const f = g ? S.gilet : S.torso, e = 0.01, gx = f(x + e, y, z) - f(x - e, y, z), gy = f(x, y + e, z) - f(x, y - e, z), gz = f(x, y, z + e) - f(x, y, z - e), L = Math.hypot(gx, gy, gz) || 1;
+    for (let q = 0; q < 3; q++) N[i + q] += ([gx, gy, gz][q] / L - N[i + q]) * w;
+    const M = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= M; N[i + 1] /= M; N[i + 2] /= M;
+  }
   // the shade a hem throws on what is under it, over the body's own points
   const shade = (x, y, z) => {
     let o = 1; const d = Math.max(0, z > 0 ? 1 : 0);
@@ -5891,7 +5902,8 @@ function garments(cfg, S, seated) {
   for (let i = 0, v = 0; i < P.length; i += 3, v++) {
     const f0 = Math.max(0, S.f(P[i], P[i + 1], P[i + 2])); let occ = 0;
     for (let k = 1; k <= 4; k++) { const e = 0.045 * k; occ += Math.max(0, e + f0 - S.f(P[i] + N[i] * e, P[i + 1] + N[i + 1] * e, P[i + 2] + N[i + 2] * e)) / e / (1 << k); }
-    misc[v * 4 + 1] = Math.max(0.62, Math.min(1, 1 - occ * 1.1));
+    // not on a loose front, where the crease of an arm held out would lie as a smudge
+    misc[v * 4 + 1] = Math.max(0.62, Math.min(1, 1 - occ * 1.1 * (0.15 + 0.85 * flush[v])));
   }
   return { pos: P, nrm: N, idx, si: new Uint16Array(si), sw: new Float32Array(sw), pw: new Float32Array(pw), misc: new Float32Array(misc), shade };
 }
@@ -6223,7 +6235,7 @@ float clothFolds(vec3 P, float arm, float leg, float along, float hem, float ski
   l *= 1.0 - skirt;
   // the body of a top: pulled from the armpit, bunched at the waist when it sits down
   float side = smoothstep(0.1, 0.36, ax), low = smoothstep(2.2, 1.9, P.y);
-  float t = 0.005 * side * smoothstep(2.55, 2.4, P.y) * smoothstep(1.95, 2.2, P.y) * ridge(P.y * 30.0 + ax * 26.0 + w * 0.8);
+  float t = 0.0022 * step(coat, 0.5) * side * smoothstep(2.55, 2.4, P.y) * smoothstep(1.95, 2.2, P.y) * ridge(P.y * 30.0 + ax * 26.0 + w * 0.8);
   t += low * (0.004 + 0.009 * vBend.z) * step(coat, 0.5) * ridge(P.y * 42.0 + w * 1.7 + ax * 5.0) * (0.45 + 0.55 * side);
   return mix(mix(t, l, leg), a, arm);
 }
@@ -6269,7 +6281,7 @@ vec3 bodyPaint() {
     float w = uOpen.x + (uOpen.y - uOpen.x) * smoothstep(uOpen.z, uOpen.w, P.y);
     float inOpen = front ? edge(w - ax) : 0.0;
     float cov = (1.0 - inOpen) * edge(P.y - hemY);
-    cov = mix(cov, 1.0, sheet) * (1.0 - under * edge(mix(${SHEET_TOP[0].toFixed(3)}, ${SHEET_TOP[1].toFixed(3)}, smoothstep(${SHEET_TOP[2].toFixed(3)}, ${SHEET_TOP[3].toFixed(3)}, ax)) - 0.1 - P.y));   // under the jacket is the shirt
+    cov = mix(cov, 1.0, sheet) * (1.0 - under * edge(mix(${SHEET_TOP[0].toFixed(3)}, ${SHEET_TOP[1].toFixed(3)}, smoothstep(${SHEET_TOP[2].toFixed(3)}, ${SHEET_TOP[3].toFixed(3)}, ax)) - mix(0.03, 0.1, smoothstep(0.12, 0.3, ax)) - P.y));   // under the jacket is the shirt
     vec3 lay = outer;
     float ls = 1.0;
     if (rib) {
