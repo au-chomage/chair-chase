@@ -4716,24 +4716,12 @@ vec3 livingFace() {
     m = mix(m, LIP, fLine(gr, 0.5) * uClench);
     c = mix(c, m, hole);
     c = mix(c, LIP, max(fLine(dT, mix(1.0, 1.15, fem)), fLine(dB, 0.8) * smoothstep(0.3, 1.5, o)) * mix(1.0, 0.75, smoothstep(1.0, 6.0, o))); }
-  // glasses, or shades that hide the eyes and leave the brows to do the talking
-  if (uKit.y > 0.5) {
-    vec3 F = vec3(0.110, 0.110, 0.133);
-    float d = min(abs(length(vec2(ax - 11.0, p.y - 60.0)) - 9.0), min(fSeg(vec2(ax, p.y), vec2(20.0, 59.0), vec2(34.0, 58.0)), fSeg(p, vec2(-2.0, 59.0), vec2(2.0, 59.0))));
-    c = mix(c, F, fLine(d, 1.2));
-  }
-  if (uKit.z > 0.5) {
-    vec3 F = vec3(0.078, 0.078, 0.094);
-    c = mix(c, F, fIn(fEll(vec2(ax - 11.5, p.y - 61.0), vec2(10.5, 7.5))));
-    c = mix(c, F, fLine(min(fSeg(vec2(ax, p.y), vec2(21.0, 59.0), vec2(34.0, 58.0)), fSeg(p, vec2(-2.0, 59.0), vec2(2.0, 59.0))), 1.1));
-    c = mix(c, vec3(1.0), 0.55 * fLine(fSeg(p, vec2(s * 11.5 - 6.0, 59.0), vec2(s * 11.5 - 2.0, 56.0)), 0.8));
-  }
   return c;
 }`;
 function liveFaceMat(cfg) {
   const v4 = () => ({ value: new THREE.Vector4() });
   const U = { uE: v4(), uB: v4(), uM: v4(), uN: v4(), uG: v4(), uClench: { value: 0 }, uSkin: { value: new THREE.Color(cfg.skin || DEFAULT_SKIN) },
-    uKit: { value: new THREE.Vector3(cfg.fem ? 1 : 0, cfg.glasses && !cfg.shades ? 1 : 0, cfg.shades ? 1 : 0) } };
+    uKit: { value: new THREE.Vector3(cfg.fem ? 1 : 0, 0, cfg.shades ? 1 : 0) } };
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
   m.extensions = { derivatives: true };
   m.onBeforeCompile = sh => {
@@ -4863,10 +4851,10 @@ function applyTints(im, cols) {
 const HAIR_R = 0.31;     // the head sphere these shells are built round
 const HAIR_CUTS = {
   // keys: [angle round from the face (0) to the back (PI), lowest elevation of the hair]
-  short:  { keys: [[0, 0.44], [0.6, 0.4], [1.05, 0.26], [1.17, 0.02], [1.33, 0.02], [1.45, 0.24], [1.8, 0.24], [2.25, -0.12], [Math.PI, -0.44]],
+  short:  { keys: [[0, 0.44], [0.6, 0.4], [0.95, 0.27], [1.08, 0.02], [1.36, 0.0], [1.46, 0.2], [1.8, 0.24], [2.25, -0.12], [Math.PI, -0.44]],
             thick: 0.07, crown: 0.06, swoop: -0.2, taper: true },
   // what shows below a cap: sideburns and the nape, no fringe
-  capped: { keys: [[0, 0.95], [0.9, 0.8], [1.1, 0.12], [1.2, -0.02], [1.3, -0.02], [1.45, 0.2], [1.8, 0.2], [2.25, -0.16], [Math.PI, -0.44]],
+  capped: { keys: [[0, 0.95], [0.9, 0.8], [0.98, 0.3], [1.1, -0.02], [1.36, -0.02], [1.46, 0.2], [1.8, 0.2], [2.25, -0.16], [Math.PI, -0.44]],
             thick: 0.06, crown: 0.02, swoop: 0, taper: true },
   pulled: { keys: [[0, 0.52], [0.7, 0.42], [1.2, 0.26], [1.85, 0.24], [2.3, -0.12], [Math.PI, -0.4]],
             thick: 0.05, crown: 0.04, swoop: 0, taper: true },
@@ -4978,10 +4966,18 @@ function headGeo(ears) {
     let d = Math.sqrt(x * x + y * y + z * z) - R;
     // a little fuller round the jaw and chin
     d = SDF.smin(d, _ell(x, y, z, 0, -0.12, 0.08, 0.2, 0.17, 0.2), 0.08);
-    if (ears) for (const s of [-1, 1]) d = SDF.smin(d, _ell(x, y, z, s * 0.302, -0.01, -0.005, 0.045, 0.075, 0.058), 0.035);
     return d;
   };
   const m = meshSDF(f, [-0.42, -0.42, -0.42], [0.42, 0.42, 0.42], 0.04);
+  // An ear: a rim leaning back, a lobe, and the hollow inside it. Finer than the head, so meshed apart.
+  if (ears) for (const s of [-1, 1]) {
+    const e = meshSDF((x, y, z) => {
+      const q = z + 0.012 + 0.2 * (y + 0.01), ear = SDF.smin(_ell(x, y, q, s * 0.315, 0.008, 0, 0.036, 0.066, 0.052), _ell(x, y, q, s * 0.308, -0.058, 0.012, 0.026, 0.03, 0.028), 0.03);
+      return SDF.smin(_smax(ear, -_ell(x, y, q, s * 0.352, 0.008, 0.012, 0.026, 0.042, 0.03), 0.012), _smax(f(x, y, z), 0.29 - s * x, 0.01), 0.022);
+    }, [s > 0 ? 0.27 : -0.38, -0.13, -0.11], [s > 0 ? 0.38 : -0.27, 0.11, 0.09], 0.016);
+    const o = m.pos.length / 3;
+    m.pos = Array.from(m.pos).concat(Array.from(e.pos)); m.nrm = Array.from(m.nrm).concat(Array.from(e.nrm)); m.idx = Array.from(m.idx).concat(Array.from(e.idx, i => i + o));
+  }
   // UVs as SphereGeometry lays them, so the face texture fits: u round from
   // the left side through the face (u 0.25) and v from the crown down.
   const n = m.pos.length / 3, uv = new Float32Array(n * 2);
@@ -5014,6 +5010,38 @@ function headGeo(ears) {
 // The hair as a solid shape: everything within the cut's thickness of the
 // head, above its hairline, edges rounded. Hanging cuts fall straight below
 // the widest point. A bun is melted into the crown.
+// Hair up close is combed: fine strands run from the crown (or the parting, or into the bun)
+// down to the ends, cut as relief so they catch the light. Worked out per pixel from where
+// it is on the head, so it costs no triangles; it fades out before it could shimmer.
+const HAIR_FLOW = { short: [-0.42, 0.88, 0.1], pulled: [0, 0.3, -0.92], capped: [0, 0.8, -0.5], bob: [0.12, 0.97, 0.08], long: [0.12, 0.97, 0.08], curlyM: [0, 0.8, -0.4], curlyF: [0, 0.9, -0.1] };
+function hairMat(hex, cut) {
+  return _sharedMat('hair' + cut + hex, () => {
+    const w = new THREE.Vector3(...(HAIR_FLOW[cut] || HAIR_FLOW.short)).normalize(), curl = cut.startsWith('curly') ? 1 : 0;
+    const m = new THREE.MeshPhongMaterial({ color: hex, specular: new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.25).multiplyScalar(0.3), shininess: 16 });
+    m.extensions = { derivatives: true };
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uWhorl = { value: w }; sh.uniforms.uCurl = { value: curl };
+      sh.vertexShader = 'varying vec3 vHair;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHair = position;');
+      sh.fragmentShader = `uniform vec3 uWhorl; uniform float uCurl; varying vec3 vHair;
+float gStrand;
+float strands(vec3 p) {
+  vec3 q = normalize(p), a = normalize(cross(uWhorl, vec3(0.31, 0.12, 0.94))), b = cross(uWhorl, a);
+  float x = dot(q, a), y = dot(q, b), s = sqrt(x * x + y * y), az = atan(y, x), d = acos(clamp(dot(q, uWhorl), -1.0, 1.0));
+  az += 0.05 * sin(d * 7.0 + 3.0 * sin(az * 2.0)) + 0.012 * sin(d * 19.0 + az * 6.0) + uCurl * 0.07 * sin(d * 15.0 + 1.5 * sin(az * 4.0));
+  float px = length(fwidth(p)) / (0.36 * max(s, 0.05));
+  float f1 = clamp(1.6 - px * 13.0, 0.0, 1.0), f2 = clamp(1.6 - px * 31.0, 0.0, 1.0), f3 = clamp(1.6 - px * 71.0, 0.0, 1.0);
+  return smoothstep(0.02, 0.3, s) * (0.5 * f1 * sin(az * 13.0 + 1.3 * sin(az * 4.0)) + (1.0 - 0.6 * uCurl) * (0.32 * f2 * sin(az * 31.0 + 2.0 * sin(az * 5.0)) + 0.2 * f3 * sin(az * 71.0)));
+}
+` + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n gStrand = strands(vHair); diffuseColor.rgb *= 1.0 + 0.16 * gStrand;')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+ { vec3 vp = -vViewPosition, sx = dFdx(vp), sy = dFdy(vp), r1 = cross(sy, normal), r2 = cross(normal, sx); float hh = gStrand * 0.0055, det = dot(sx, r1);
+   vec3 o = abs(det) * normal - sign(det) * (dFdx(hh) * r1 + dFdy(hh) * r2); float L = length(o); normal = L > 1e-9 ? o / L : normal; }`);
+    };
+    m.customProgramCacheKey = () => 'combed';
+    m.userData.rlao = true;
+    return m;
+  });
+}
 function smoothHairGeo(cut, lod, bun) {
   lod = lod || 0;
   const key = 'sm' + cut + lod + (bun ? 'b' : '');
@@ -5029,13 +5057,18 @@ function smoothHairGeo(cut, lod, bun) {
   };
   // far away the hair is thickened a little so a coarse grid still holds it
   const minTh = [0.036, 0.05, 0.065][lod];
+  const fw = new THREE.Vector3(...(HAIR_FLOW[cut] || HAIR_FLOW.short)).normalize(), fa = new THREE.Vector3(0.31, 0.12, 0.94).cross(fw).normalize(), fb = fa.clone().cross(fw);
   const f = (x, y, z) => {
     const r = Math.sqrt(x * x + y * y + z * z) || 1e-6, phi = Math.atan2(x, z), e = Math.asin(Math.max(-1, Math.min(1, y / r)));
-    const e0 = hairline(phi);
-    let th = P.thick + P.crown * Math.max(0, Math.sin(e)) ** 2;
+    // it falls in locks: thicker down the middle of each, and each ends in a point of its own
+    const az = Math.atan2(x * fa.x + y * fa.y + z * fa.z, x * fb.x + y * fb.y + z * fb.z), side = lod || P.flare !== undefined ? 0 : _smoothstep(0.75, 0.95, Math.abs(phi)) * _smoothstep(1.95, 1.7, Math.abs(phi)), lock = lod || P.curl ? 0 : Math.abs(Math.sin(az * 4.5 + 0.7 * Math.sin(az * 3 + 1)));
+    const e0 = hairline(phi) - (lod || P.curl ? 0 : 0.1 * (lock - 0.62) * (P.flare === undefined || Math.abs(phi) < 0.8 ? 1 : 0.35) * (1 - side));
+    let th = P.thick + P.crown * Math.max(0, Math.sin(e)) ** 2 + (lod || P.curl ? 0 : 0.045 * (lock - 0.6) * _smoothstep(1.35, 0.7, e));
     if (P.curl) th += P.curl * (0.6 * Math.sin(6 * phi + 1.3) * Math.sin(7 * e + 0.4) + 0.4 * Math.sin(10 * phi) * Math.cos(9 * e));
     if (P.taper) th *= 0.75 + 0.25 * sm(Math.min(1, Math.max(0, (e - e0) / 0.3)));
-    const T = Math.max(R * th, minTh);
+    // clipped close where it comes down in front of the ear
+    if (side) th *= 1 - 0.5 * side * _smoothstep(0.42, 0.12, e);
+    const T = Math.max(R * th, lod ? minTh : 0.022);
     let dOut, dLine;
     if (P.flare !== undefined && y < 0) {
       const rh = Math.hypot(x, z);
@@ -5049,7 +5082,7 @@ function smoothHairGeo(cut, lod, bun) {
     if (bun) d = SDF.smin(d, _ell(x, y, z, 0, 0.21, -0.25, 0.155, 0.15, 0.155), 0.035);
     return d;
   };
-  const m = meshSDF(f, [-0.5, -0.5, -0.5], [0.5, 0.56, 0.5], [0.026, 0.07, 0.1][lod]);
+  const m = meshSDF(f, [-0.5, -0.5, -0.5], [0.5, 0.56, 0.5], [0.025, 0.07, 0.1][lod]);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(m.nrm, 3));
@@ -5171,6 +5204,36 @@ function beanieGeo(lod) {
   return (_capGeo[key] = g);
 }
 const hatMat = c => _sharedMat('hat' + c, () => addGrit(new THREE.MeshLambertMaterial({ color: c, vertexColors: true })));
+// Glasses you could pick up: two rims, a bridge, and arms that run back over the ears. Laid on
+// the head's own curve at the spots the painted ones had (a map of 128 across half the head).
+function specsGeo(shades) {
+  const key = 'specs' + (shades ? 1 : 0);
+  if (_partGeo[key]) return _partGeo[key];
+  const at = (px, py, off) => { const u = px / 256 * Math.PI * 2, v = py / 128 * Math.PI, r = HAIR_R + off; return new THREE.Vector3(Math.sin(u) * Math.sin(v) * r, Math.cos(v) * r, Math.cos(u) * Math.sin(v) * r); };
+  const parts = [], tube = (pts, r, closed) => parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, !!closed), closed ? 28 : 16, r, 6, !!closed));
+  const cx = shades ? 11.6 : 11, cy = shades ? 61 : 60, rx = shades ? 10 : 9, ry = shades ? 7.6 : 9;
+  for (const s of [-1, 1]) {
+    // a flat lens standing just clear of the face, turned to follow it
+    const c = at(s * cx, cy, 0.035), n = at(s * cx * 0.62, cy, 0).normalize(), X = new THREE.Vector3(0, 1, 0).cross(n).normalize(), Y = n.clone().cross(X), k = HAIR_R * Math.PI / 128;
+    const rim = a => { const q = shades && Math.sin(a) > 0 ? 0.86 : 1; return c.clone().addScaledVector(X, Math.cos(a) * rx * k).addScaledVector(Y, Math.sin(a) * ry * k * q); };
+    tube(Array.from({ length: 14 }, (_, i) => rim(i / 14 * Math.PI * 2)), shades ? 0.0085 : 0.0095, true);
+    if (shades) {
+      const g = new THREE.BufferGeometry(), P = [c.x + n.x * 0.012, c.y + n.y * 0.012, c.z + n.z * 0.012], I = [], T = 24;
+      for (const q of [0.6, 1]) for (let i = 0; i < T; i++) { const p = rim(i / T * Math.PI * 2).lerp(c, 1 - q).addScaledVector(n, 0.012 * (1 - q * q)); P.push(p.x, p.y, p.z); }
+      for (let i = 0; i < T; i++) { const j = (i + 1) % T; I.push(0, 1 + i, 1 + j, 1 + i, 1 + T + i, 1 + j, 1 + j, 1 + T + i, 1 + T + j); }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); parts.push(g);
+    }
+    const h = rim(s > 0 ? 0.25 : Math.PI - 0.25);      // the hinge, then back over the ear and down behind it
+    tube([h, new THREE.Vector3(s * 0.31, 0.048, 0.13), new THREE.Vector3(s * 0.342, 0.056, 0.03), new THREE.Vector3(s * 0.338, 0.05, -0.05), new THREE.Vector3(s * 0.322, 0.0, -0.085)], 0.0085);
+    if (s > 0) { const l = c.clone().addScaledVector(X, -rx * k).addScaledVector(Y, 0.012), m = l.clone(); m.x = 0; m.y += 0.012; m.z += 0.012; const o = l.clone(); o.x *= -1; tube([o, m, l], 0.0085); }
+  }
+  let nv = 0, ni = 0; for (const g of parts) { nv += g.attributes.position.count; ni += g.index.count; }
+  const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), idx = new Uint16Array(ni); let v = 0, i = 0;
+  for (const g of parts) { pos.set(g.attributes.position.array, v * 3); nrm.set(g.attributes.normal.array, v * 3); for (let q = 0; q < g.index.count; q++) idx[i++] = g.index.getX(q) + v; v += g.attributes.position.count; }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
+  return (_partGeo[key] = g);
+}
 function addHeadgear(g, cfg, headY, headZ, headR, opts) {
   const hr = headR || HAIR_R, sc = hr / HAIR_R, lod = (opts && opts.lod) || 0;
   const style = cfg.hairStyle || 'short';
@@ -5187,6 +5250,7 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
     }
     // up close the smooth solid hair; a crowd keeps the light shells, which read the same at that distance
     const hair = hairMesh(lod ? hairGeo(cut, lod) : smoothHairGeo(cut, 0, style === 'bun' && !cfg.cap), cfg);
+    if (!lod && !EasyDraw.on) hair.material = hairMat(cfg.hair || 0x3a2a1a, cut);
     hair.position.set(0, headY, headZ); hair.scale.setScalar(sc * full);
     // Under a beanie the hair is pressed in to the cuff, so it shows below it
     // without bulging out past it at the sides.
@@ -5242,6 +5306,10 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
       ear.position.set(s * 0.32, headY, headZ); g.add(ear);
     }
   }
+  if (!lod && (cfg.glasses || cfg.shades)) {
+    const m = new THREE.Mesh(specsGeo(cfg.shades), _sharedMat('specs' + (cfg.shades ? 1 : 0), () => { const q = new THREE.MeshPhongMaterial({ color: cfg.shades ? 0x17171c : 0x222228, specular: 0x9a9aa0, shininess: 70 }); q.userData.rlao = true; return q; }));
+    m.position.set(0, headY, headZ); m.scale.setScalar(sc); g.add(m);
+  }
   if (cfg.airpods) {
     // Deliberately not the over-ear pair: a small stud and stem reads as AirPods
     // at a glance and stays distinct from headphones.
@@ -5250,13 +5318,12 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
     // stuck out of the hair over the ear as a white block.)
     const bud = lam(0xf6f5f1);
     for (const sd of [-1, 1]) {
-      const b = new THREE.Mesh(SphG(0.042, 8, 6), bud);
-      b.position.set(sd * 0.335, headY - 0.01, headZ + 0.025); g.add(b);
-      const stem = new THREE.Mesh(CylG(0.018, 0.018, 0.12, 6), bud);
-      stem.position.set(sd * 0.33, headY - 0.075, headZ + 0.045); stem.rotation.z = sd * 0.12; g.add(stem);
+      const b = new THREE.Mesh(SphG(0.03, 10, 8), bud), stem = new THREE.Mesh(CylG(0.0125, 0.0105, 0.085, 10), bud);
+      b.scale.set(0.8, 1, 1); b.position.set(sd * 0.337, headY - 0.004, headZ + 0.022); g.add(b);
+      stem.position.set(sd * 0.346, headY - 0.047, headZ + 0.036); stem.rotation.set(-0.2, 0, sd * 0.06); g.add(stem);
     }
   }
-  // Glasses are painted on the face texture (see faceMat).
+  // Far away, glasses are painted on the face texture (see faceMat).
 }
 
 // ---------- one body for everybody ----------
@@ -5428,6 +5495,64 @@ function ribbonG(sh, way, w, t, extra) {
 const _v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 // What is worn on the torso, on one group in the torso's frame. The body is its own
 // torso and paints its clothes on (see buildSmoothBody): these are the trims and straps.
+// Collars, up close: cloth folded over itself, as sheets with two sides, lying on the chest and
+// shoulders. In the standing body's own heights, on the torso.
+//   shirt    a band round the neck that folds over into two points
+//   lapel    a suit's or a coat's: round the nape, over the shoulders, down to meet the lapels
+//   point    a work jacket's or an overshirt's: shorter, ending in two points
+const _collarGeo = {};
+function collarGeo(cfg, kind) {
+  const key = kind + (cfg.fem ? 1 : 0) + (cfg.vest ? 2 : cfg.cardigan ? 1 : 0) + (cfg.coat ? 'c' : '');
+  if (_collarGeo[key]) return _collarGeo[key];
+  const S = bodyShape(cfg, false), torso = kind === 'shirt' ? S.torso : (x, y, z) => Math.min(S.torso(x, y, z), S.f(x, y, z)), N = 28, rows = [];
+  const lay = (p, off, down) => {      // out to the cloth's surface, and off it; down on to it too, for an edge
+    for (let q = 0; q < 6; q++) { const e = 0.01, [x, y, z] = p, d = off - torso(x, y, z); if (q === 0 && d <= 0 && !down) return p;
+      const gx = torso(x + e, y, z) - torso(x - e, y, z), gy = torso(x, y + e, z) - torso(x, y - e, z), gz = torso(x, y, z + e) - torso(x, y, z - e), L = Math.hypot(gx, gy, gz) || 1;
+      p = [x + gx / L * d, y + gy / L * d, z + gz / L * d]; }
+    return p;
+  };
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), curve = (P, t) => { const n = P.length - 1, i = Math.min(n - 1, Math.floor(t * n)), u = t * n - i, s = q => P[Math.max(0, Math.min(n, q))];
+    return [0, 1, 2].map(k => { const a = s(i - 1)[k], b = s(i)[k], c = s(i + 1)[k], d = s(i + 2)[k]; return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u); }); };
+  for (let i = 0; i <= N; i++) {
+    const w = i / N * 2 - 1, s = w < 0 ? -1 : 1, t = 1 - Math.abs(w);      // t: 0 at the front, 1 at the nape
+    let L;
+    if (kind === 'shirt') {
+      const f = 0.1 + (Math.PI - 0.1) * t, tip = Math.pow(1 - t, 5), top = 2.725 - 0.035 * Math.cos(f), fall = 0.075 + 0.055 * tip, at = (r, y, k) => [Math.sin(f + 0.34 * tip * k) * r * s, y, Math.cos(f + 0.34 * tip * k) * r - 0.01];
+      L = [at(0.142, top - 0.09, 0), at(0.146, top - 0.012, 0), at(0.151, top, 0), at(0.161, top - 0.002, 0), at(0.17, top - 0.016, 0.1), at(0.182, top - 0.5 * fall - 0.01, 0.55), at(0.196, top - fall - 0.012, 1)];
+      L = L.map((p, j) => j > 3 ? lay(p, 0.014 + 0.01 * (j - 3) / 3) : p);
+    } else {
+      const lap = kind === 'lapel', inner = lap ? [[0.152, 2.5, 0.24], [0.158, 2.6, 0.175], [0.17, 2.69, 0.06], [0.15, 2.705, -0.12], [0, 2.715, -0.185]] : [[0.118, 2.6, 0.2], [0.145, 2.65, 0.14], [0.172, 2.695, 0.03], [0.14, 2.71, -0.12], [0, 2.715, -0.175]];
+      const outer = lap ? [[0.29, 2.545, 0.22], [0.275, 2.6, 0.14], [0.275, 2.66, 0.03], [0.2, 2.65, -0.2], [0, 2.63, -0.25]] : [[0.215, 2.47, 0.24], [0.262, 2.58, 0.16], [0.268, 2.66, 0.03], [0.2, 2.65, -0.2], [0, 2.635, -0.25]];
+      const a = curve(inner, t), b = curve(outer, t), up = (lap ? 0.012 : 0.02) + 0.045 * _smoothstep(0.1, 0.7, t), m = q => { const p = mix(a, b, q); return [p[0] * s, p[1], p[2]]; };
+      const A = lay(m(0), 0.006), hi = (p, h) => [p[0], p[1] + h, p[2] + (t < 0.4 ? 0.008 * (1 - t / 0.4) : 0)];
+      L = [A, hi(lay(m(0), 0.012), up * 0.8), hi(lay(m(0.08), 0.014), up), hi(lay(m(0.2), 0.02), up * 0.95), hi(lay(m(0.4), 0.024), up * 0.55), lay(m(0.7), 0.03, true), lay(m(1), 0.007, true)];
+    }
+    rows.push(L);
+  }
+  // finer across the fold, then the cloth's other side and its edge
+  const M = 9, pos = [], uv = [], idx = [], TH = 0.011, G = rows.map(L => Array.from({ length: M + 1 }, (_, j) => curve(L, j / M)));
+  const nrm = G.map((L, i) => L.map((p, j) => {
+    const a = G[Math.max(0, i - 1)][j], b = G[Math.min(N, i + 1)][j], c = L[Math.max(0, j - 1)], d = L[Math.min(M, j + 1)], u = b.map((v, k) => v - a[k]), v = d.map((q, k) => q - c[k]);
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; return n.map(q => q / l);
+  }));
+  const sg = nrm[N / 2][M][2] > 0 ? -1 : 1;      // out at the nape is backwards
+  // round the four edges: out, edge, in
+  let run = 0; const along = G.map((L, i) => { if (i) run += Math.hypot(...L[M - 2].map((v, k) => v - G[i - 1][M - 2][k])); return run; });
+  const W = M + 1, put = (p, i, j) => { pos.push(...p); uv.push((along[i] - run / 2) * 1.15, j / M * 0.3); };
+  for (const o of [0.5, -0.5]) G.forEach((L, i) => L.forEach((p, j) => { const e = i === 0 || i === N || j === M ? 0.35 : 1; put(p.map((v, k) => v + nrm[i][j][k] * sg * TH * o * e), i, j); }));
+  const Q = (a, b, c, d) => sg > 0 ? idx.push(a, b, c, b, d, c) : idx.push(a, c, b, b, c, d), O = W * (N + 1);
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * W + j; Q(a, a + W, a + 1, a + W + 1); Q(O + a + 1, O + a + W + 1, O + a, O + a + W); }
+  for (let i = 0; i < N; i++) { const a = i * W + M; Q(O + a, O + a + W, a, a + W); }
+  for (let j = 0; j < M; j++) { Q(O + j, O + j + 1, j, j + 1); const a = N * W + j; Q(a, a + 1, O + a, O + a + 1); }
+  // the fold is stitched shut at both ends
+  for (const i of [0, N]) { const L = G[i], c = pos.length / 3, m = [0, 1, 2].map(k => L.reduce((s, p) => s + p[k], 0) / W); for (const p of [m, ...L]) { pos.push(...p); uv.push(0, 0); } for (let j = 0; j < M; j++) idx.push(c, c + 1 + j, c + 2 + j, c, c + 2 + j, c + 1 + j); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+  g.userData.lowPoly = BoxG(0.01, 0.01, 0.01).clone().translate(0, 2.4, 0);   // lost in the body's own shadow
+  return (_collarGeo[key] = g);
+}
+const COLLAR_OVER = { tailored: 'lapel', work: 'point', chore: 'point' };      // which jackets fold over
 function dressTorso(parent, cfg, lod) {
   const T = new THREE.Group(), sh = torsoShell(cfg);
   if (!lod) for (const k of ['hx', 'hz', 'r']) sh[k] += cfg.tote ? 0.05 : cfg.vest || cfg.cardigan ? 0.03 : 0.012;   // over the garment, which stands off the body
@@ -5439,12 +5564,19 @@ function dressTorso(parent, cfg, lod) {
     // the zip runs down the flat of the front, not past the rounded hem and collar
     put(BoxG(0.035, V.h - 2 * V.r + 0.1, 0.02), lam(0xb8bec4), 0, V.dy, V.d / 2 + 0.005, 'trim');
   }
+  if (!lod && !cfg.rough) {
+    const over = COLLAR_OVER[cfg.trim], neck = (kind, mat) => { const m = put(collarGeo(cfg, kind), mat, 0, -TORSO.y, 0, 'collar'); m.castShadow = true; };
+    if (cfg.collar === 'shirt') neck('shirt', clothP(cfg.shirt, cfg.shirtPat));
+    if (cfg.cardigan && over) neck(over, clothP(cfg.cardigan, cfg.outerPat));
+  }
   if (cfg.lanyard) {
     // A cord from behind the neck, over the collarbones, down to the badge. The
     // opening of a jacket is painted, so the cord lies on the layer itself.
-    const lm = lam(cfg.lanyard), by = -0.1, fz = sh.hz + 0.004;
+    const lm = lam(cfg.lanyard), by = -0.1, fz = sh.hz + 0.004, on = Object.assign({}, sh);
+    // on the shirt itself, and in under its collar
+    if (!lod && !cfg.rough && cfg.collar === 'shirt') { const S = bodyShape(cfg, false); on.lie = (x, y, z) => S.torso(x, y + TORSO.y, z) + 0.05 * _smoothstep(2.55, 2.61, y + TORSO.y); }
     for (const s of [-1, 1])
-      put(ribbonG(sh, [_v3(s * 0.15, sh.hy, -0.05), _v3(s * 0.12, sh.hy, fz), _v3(s * 0.045, by + 0.13, fz)], 0.035, 0.012), lm, 0, 0, 0, 'strap');
+      put(ribbonG(on, [_v3(s * 0.15, sh.hy, -0.05), _v3(s * 0.12, sh.hy, fz), _v3(s * 0.045, by + 0.13, fz)], 0.035, 0.012), lm, 0, 0, 0, 'strap');
     put(RBoxG(0.16, 0.21, 0.026, 0.012, 3), lam(0xf6f4ef), 0, by, fz + 0.014, 'trim');
     put(BoxG(0.12, 0.045, 0.03), lm, 0, by + 0.07, fz + 0.016, 'trim');
   }
@@ -5458,7 +5590,9 @@ function dressTorso(parent, cfg, lod) {
 // front of the hip to reach it (tail: free points in the torso frame).
 function crossStrap(T, mat, seated, tail, cfg) {
   const sh = Object.assign({}, T.userData.shell), lo = -sh.hy + 0.22;
-  if (cfg) { const S = bodyShape(cfg, seated), Y = TORSO.y; sh.lie = (x, y, z) => y + Y > 2.4 ? Math.min(S.torso(x, y + Y, z), S.f(x, y + Y, z)) : S.torso(x, y + Y, z); }
+  if (cfg) { const S = bodyShape(cfg, seated), Y = TORSO.y, over = cfg.cardigan && COLLAR_OVER[cfg.trim];
+    // over the cloth, and in under a collar that folds down
+    sh.lie = (x, y, z) => (y + Y > 2.4 ? Math.min(S.torso(x, y + Y, z), S.f(x, y + Y, z)) : S.torso(x, y + Y, z)) + (over ? 0.075 * _smoothstep(2.5, 2.6, y + Y) * _smoothstep(0.272, 0.24, Math.hypot(x * 0.8, z)) : 0); }
   const way = seated
     ? [_v3(sh.hx * 0.5, lo, -sh.hz), _v3(sh.hx, lo, 0), _v3(sh.hx - 0.1, lo, sh.hz), _v3(-0.05, 0.18, sh.hz), _v3(-sh.hx * 0.55, sh.hy, 0.02), _v3(-0.05, 0.18, -sh.hz), _v3(sh.hx * 0.5, lo, -sh.hz)]
     : [_v3(0.45, lo, -sh.hz), _v3(sh.hx, lo, 0), _v3(sh.hx - 0.1, lo, sh.hz), _v3(-0.05, 0.18, sh.hz), _v3(-sh.hx * 0.55, sh.hy, 0.02), _v3(-0.05, 0.18, -sh.hz), _v3(0.02, lo, -sh.hz)];
@@ -5576,7 +5710,7 @@ const BODY = {
   neckY: 2.65, neckTop: 2.88, headUp: 0.4,
   pelvis: { y: 1.74, hx: 0.345, hy: 0.17, hz: 0.2, r: 0.145 },
   hemY: 1.77,          // where a jacket ends at the hip
-  waistY: 1.83, cuff: 0.764, tieTop: 2.64, tieKnot: 2.55, tieEnd: 1.9,
+  waistY: 1.83, cuff: 0.764, tieTop: 2.7, tieKnot: 2.59, tieEnd: 1.9,
   // the lap, and how a pair of legs rests with nothing said about the chair (see SEAT_FIT)
   seat: { y: 1.45, z: 0.02, recline: -0.14, neck: 0.3 }
 };
@@ -5611,7 +5745,7 @@ const _openW = (o, y) => o[0] + (o[1] - o[0]) * _smoothstep(o[2], o[3], y);
 function _tieW(y, ax) {
   const B = BODY;
   if (y > B.tieTop || y < B.tieEnd) return -1;
-  if (y > B.tieKnot) return 0.05;
+  if (y > B.tieKnot) return 0.034 + 0.2 * (y - B.tieKnot);
   const w = 0.03 + 0.028 * _smoothstep(2.48, 2.02, y);
   return y < B.tieEnd + 0.6 * ax + 0.05 ? -1 : w;
 }
@@ -5696,7 +5830,7 @@ function bodyShape(cfg, seated) {
       const w = _tieW(y, ax);
       if (w > 0) dT -= 0.012 * _smoothstep(w + 0.01, w - 0.01, ax) * (y > B.tieKnot ? 1.6 : 1);
     }
-    if (cfg.collar) dT = SDF.smin(dT, _collar(cfg, x, y, z, open), cfg.collar === 'hood' ? 0.05 : 0.02);
+    if (cfg.collar && (!worn || cfg.rough || !(cfg.collar === 'shirt' || COLLAR_OVER[cfg.trim]))) dT = SDF.smin(dT, _collar(cfg, x, y, z, open), cfg.collar === 'hood' ? 0.05 : 0.02);
     let dV = 9;
     if (V) dV = gilet(x, y, z) + (worn ? 0.09 * _smoothstep(0, 0.16, GILET_TOP - 0.03 - y) : 0);
     const dP = SDF.rbox(x, y, z, 0, P.y, 0, P.hx * (cfg.fem ? 1.03 : 1), P.hy, P.hz, P.r);
@@ -6311,7 +6445,7 @@ vec3 cloth(float t, vec3 col) {
 float edge(float d) { return smoothstep(-gPix, gPix, d); }
 float edgeW(float d, float w) { w = max(w, 1e-4); return smoothstep(-w, w, d); }
 float seam(float d) { float w = gPix; return 1.0 - 0.22 * (1.0 - smoothstep(0.0, w * 1.5 + 0.006, abs(d))); }
-float tieW(float y) { return y > ${BODY.tieKnot.toFixed(3)} ? 0.05 : 0.03 + 0.028 * smoothstep(2.48, 2.02, y); }
+float tieW(float y) { return y > ${BODY.tieKnot.toFixed(3)} ? 0.034 + 0.2 * (y - ${BODY.tieKnot.toFixed(3)}) : 0.026 + 0.032 * smoothstep(2.5, 2.02, y); }
 // a label (see MARKS) w wide and half as tall, centred on c; s is -1 on the back, where left is right
 float mark(float id, vec2 c, float w, float s) {
   if (id < 0.5) return 0.0;
@@ -6478,7 +6612,7 @@ vec3 bodyPaint() {
   // what stands round the neck: the shirt's collar inside a jacket, or the jacket's own
   float rn = length(vec2(P.x, P.z + 0.01));
   if (turtle < 0.5 && P.y > 2.55) {
-    float in1 = rib || work || boucle || chore || trench ? 0.17 : 0.215;
+    float in1 = rib || work || boucle || chore || trench ? 0.17 : mix(0.17, 0.215, smoothstep(-0.02, 0.08, P.z));
     col = mix(col, shirt * 1.04, edge(in1 - rn) * edge(P.y - 2.6) * (tie > 0.5 && front ? 1.0 - edge(tieW(P.y) - ax) : 1.0));
   }
   if (rib) col = mix(col, knit, edge(P.y - 2.655 + 0.26 * P.z) * edge(rn - 0.15) * edge(0.23 - rn) * (front ? edge(ax - uOpen.y) : 1.0));
@@ -6486,9 +6620,11 @@ vec3 bodyPaint() {
   vec3 gil = outer;
   if (layer > 1.5) gil = mix(outer, uInk, front ? mark(mk.x, vec2(0.25, 2.34), 0.2, 1.0) : mark(mk.y, vec2(0.0, 2.3), 0.5, -1.0));
   if (layer > 1.5 && front && sheet + under > 0.5) {
-    float zip = edge(0.017 - ax) * edge(P.y - 1.83) * edge(2.47 - P.y), in3 = edgeW(vest - 0.5, gWVest);
+    float zip = edge(0.017 - ax) * edge(P.y - 1.885) * edge(2.47 - P.y), in3 = edgeW(vest - 0.5, gWVest);
     gil = mix(gil, vec3(0.72, 0.745, 0.768) * (0.85 + 0.15 * step(0.5, fract(P.y * 55.0))), zip);
-    gH += in3 * (0.006 * smoothstep(0.02, 0.012, ax) - 0.006 * smoothstep(0.03, 0.02, abs(ax - 0.03))) * step(1.83, P.y) * step(P.y, 2.47);
+    // the slider, with its pull hanging down
+    gil = mix(gil, vec3(0.5, 0.52, 0.55), max(edge(0.024 - ax) * edge(0.018 - abs(P.y - 2.452)), edge(0.008 - ax) * edge(0.03 - abs(P.y - 2.41))));
+    gH += in3 * (0.006 * smoothstep(0.02, 0.012, ax) - 0.006 * smoothstep(0.03, 0.02, abs(ax - 0.03))) * smoothstep(1.86, 1.9, P.y) * step(P.y, 2.47);
   }
   col = mix(col, gil, edgeW(vest - 0.5, gWVest));
   if (hoodie && front) {       // drawcords
@@ -6603,26 +6739,40 @@ function scarfGeo() {
 // In the forearm's frame (down the arm is -y), centred on the hand; in is the
 // side the body is on, where the thumb sits.
 function mittenGeo(inward, c) {
-  c = c || 0.032;
-  return _sdfGeo('mitt' + inward + c, (x, y, z) => {
-    const palm = SDF.rbox(x, y, z, 0, -0.01, 0.005, 0.072, 0.112, 0.098, 0.066);
+  c = c || 0.018;
+  const g = _sdfGeo('mitt' + inward + c, (x, y, z) => {
+    let palm = SDF.rbox(x, y, z, 0, -0.01, 0.005, 0.072, 0.112, 0.098, 0.066);
+    // up close: four fingers, side by side and a little curled
+    if (c < 0.03) {
+      palm = SDF.rbox(x, y, z, 0, 0.032, 0.002, 0.062, 0.075, 0.09, 0.058);
+      let fi = 9;
+      for (let i = 0; i < 4; i++) { const fz = 0.07 - 0.047 * i, len = [0.012, 0, 0.006, 0.026][i], k = inward * 0.022; fi = SDF.smin(fi, Math.min(SDF.cap(x, y, z, [-inward * 0.012, 0.0, fz * 0.95], [0, -0.072 + len * 0.6, fz], 0.031, 0.029), SDF.cap(x, y, z, [0, -0.072 + len * 0.6, fz], [k, -0.103 + len, fz * 0.94], 0.029, 0.026)), 0.018); }
+      palm = SDF.smin(palm, fi, 0.02);
+    }
     const thumb = SDF.cap(x, y, z, [inward * 0.035, 0.03, 0.07], [inward * 0.055, -0.05, 0.115], 0.036, 0.032);
     return SDF.smin(palm, thumb, 0.04);
   }, [-0.15, -0.17, -0.14], [0.15, 0.13, 0.2], c);
+  if (c < 0.03) g.userData.lowPoly = mittenGeo(inward, 0.075);
+  return g;
 }
 // In the shin's frame with the ankle at the origin and the floor 0.17 below. The sole is
 // the shoe's own outline, a little proud of it, so the two read as one shoe.
 //   low    trainers, loafers, derbies: cut below the ankle
 //   boot   up over the ankle
 function shoeGeo(kind) {
-  const c = 0.034; kind = kind === 'boot' ? 'boot' : 'low';
-  return _sdfGeo('shoe' + kind + c, _shoe(kind === 'boot'), [-0.18, -0.2, -0.2], [0.18, 0.24, 0.38], c);
+  const c = 0.026; kind = kind === 'boot' ? 'boot' : 'low';
+  const g = _sdfGeo('shoe' + kind + c, _shoe(kind === 'boot'), [-0.18, -0.2, -0.2], [0.18, 0.24, 0.38], c);
+  g.userData.lowPoly = farShoeGeo();
+  return g;
 }
 const _shoe = boot => (x, y, z) => {
   const t = Math.max(0, Math.min(1, (z + 0.045) / 0.25)), r = 0.09 + 0.022 * t, up = (y + 0.13) * (1.05 + 0.4 * t);
   const last = Math.hypot(x, z + 0.045 - 0.25 * t, up) - r;
   const cuff = SDF.cap(x, y, z, [0, -0.1, -0.03], [0, boot ? 0.1 : -0.03, -0.012], 0.09, boot ? 0.094 : 0.086);
-  return Math.max(SDF.smin(last, cuff, 0.09), -0.14 - y);
+  let d = SDF.smin(last, cuff, 0.09);
+  if (!boot) d = SDF.smin(_smax(d, y - 0.012, 0.01), Math.hypot(Math.hypot(x, z + 0.016) - 0.084, y - 0.01 + 0.12 * z) - 0.016, 0.012);      // the padded edge round the ankle
+  // drawn in where it meets the sole
+  return Math.max(_smax(d, Math.hypot(x, z + 0.045 - 0.25 * t) - r - 0.003, 0.02), -0.152 - y);
 };
 // Across the room: the same shoe in about eighty triangles, sole and all.
 function farShoeGeo() {
@@ -6640,30 +6790,77 @@ function farShoeGeo() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
   return (_partGeo.farShoe = g);
 }
-// The sole is that outline as a slab with soft edges, as [height, how far in]. A
-// trainer's laces are cut from the same rubber, so they cost no extra draw.
-function soleGeo(kind) {
-  const fat = kind === 'chunky', key = 'sole' + fat;
-  if (_partGeo[key]) return _partGeo[key];
-  const h = fat ? 0.07 : 0.045, out = fat ? 0.02 : 0.012, n = 22, pos = [], idx = [], rings = [[0, 0.014], [0.012, 0], [h - 0.012, 0], [h, 0.014], [h, 0.06]];
-  rings.forEach(([y, q], j) => {
-    for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2, toe = Math.sin(a) > 0, R = (toe ? 0.112 : 0.09) + out - q, z = (toe ? 0.205 : -0.045) + Math.sin(a) * R;
-      pos.push(Math.cos(a) * R, -0.17 + y, z);
-      if (j) { const e = (i + 1) % n, o = j * n; idx.push(o + i, o + e, o - n + i, o + e, o - n + e, o - n + i); }
-    }
+// Up close a shoe is stitched together from pieces, so the seams, the toe cap and a boot's
+// elastic sides are drawn into it from where they fall on the shoe.
+function shoeMat(hex, kind) {
+  const k = kind === 'boot' ? 2 : kind === 'chunky' ? 1 : 0;
+  return _sharedMat('shoe' + k + '_' + hex, () => {
+    const m = new THREE.MeshPhongMaterial({ color: hex, specular: k === 1 ? 0x0c0c0c : 0x1c1a19, shininess: k === 1 ? 8 : 22 });
+    m.extensions = { derivatives: true };
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uKind = { value: k };
+      sh.vertexShader = 'varying vec3 vShoe;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vShoe = position;');
+      sh.fragmentShader = `uniform float uKind; varying vec3 vShoe;
+float line(float d, float w, float px) { return 1.0 - smoothstep(w, w + px + 0.002, abs(d)); }
+` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+ { vec3 p = vShoe; float ax = abs(p.x), px = length(fwidth(p)), low = step(uKind, 1.5), fade = clamp(1.4 - px * 60.0, 0.0, 1.0);
+   float toe = p.z - 0.215 + 3.2 * ax * ax;                                 // the toe cap's edge
+   float facing = max(ax - 0.05 - 0.1 * max(0.0, 0.1 - p.z), p.z - 0.178);  // the piece the laces go through
+   float heel = p.z + 0.075 + 0.25 * (p.y + 0.14);
+   float s = low * max(line(toe, 0.0022, px), step(0.03, p.z) * step(-0.115, p.y) * line(facing, 0.002, px) * step(toe, 0.0));
+   s = max(s, low * step(p.y, 0.0) * line(heel, 0.002, px));
+   float el = (1.0 - low) * step(-0.075, p.y) * step(abs(p.z + 0.012), 0.05 * smoothstep(-0.1, 0.02, p.y) + 0.004);  // a boot's elastic
+   diffuseColor.rgb *= 1.0 - 0.38 * s * fade;
+   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.4, 0.4) * (1.0 + 0.3 * fade * sin(p.z * 700.0)), el); }`);
+    };
+    m.customProgramCacheKey = () => 'shoe';
+    m.userData.rlao = true;
+    return m;
   });
-  for (let i = 1; i < n - 1; i++) idx.push(0, i, i + 1);
-  if (fat) {
-    const f = _shoe(false), top = (x, z) => { let y = 0.1; while (y > -0.12 && f(x, y, z) > 0) y -= 0.003; return y; };
-    for (const z of [0.07, 0.11, 0.15]) {
-      const o = pos.length / 3, xs = [-0.052, -0.026, 0, 0.026, 0.052];
-      xs.forEach((x, k) => { const e = k === 0 || k === 4 ? -0.004 : 0.011; for (const [dz, dy] of [[-0.012, -0.006], [-0.007, e], [0.007, e], [0.012, -0.006]]) pos.push(x, top(x, z + dz) + dy, z + dz); });
-      for (let k = 0; k < 4; k++) for (let q = 0; q < 3; q++) { const a = o + k * 4 + q; idx.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); }
+}
+// The sole is that outline as a slab, as [height, how far in], with a groove under the welt. The
+// laces, a leather shoe's heel and a boot's pull tab are cut with it, so they cost no extra draw.
+function soleGeo(kind) {
+  const fat = kind === 'chunky', boot = kind === 'boot', key = 'sole' + kind;
+  if (_partGeo[key]) return _partGeo[key];
+  const h = fat ? 0.07 : 0.048, out = fat ? 0.02 : 0.016, n = 36, pos = [], idx = [], quad = (a, b, c, d) => idx.push(a, b, c, b, d, c);
+  const slab = (rings, back, cut) => {
+    const o0 = pos.length / 3;
+    rings.forEach(([y, q], j) => {
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2, toe = Math.sin(a) > 0, R = (toe && !cut ? 0.112 : 0.09) + out - q, z = cut && toe ? Math.min(cut, -0.045 + Math.sin(a) * 0.09) : (toe ? 0.205 : -0.045) + Math.sin(a) * R;
+        pos.push(Math.cos(a) * R, y, z);
+        if (j) { const e = (i + 1) % n, o = o0 + j * n; quad(o + i, o + e, o - n + i, o - n + e); }
+      }
+    });
+    for (let i = 1; i < n - 1; i++) idx.push(o0, o0 + i, o0 + i + 1);
+  };
+  if (fat) slab([[-0.17, 0.014], [-0.158, 0], [-0.17 + h * 0.52, 0.001], [-0.17 + h * 0.6, 0.006], [-0.17 + h * 0.68, 0.001], [-0.112, 0], [-0.1, 0.012], [-0.1, 0.06]]);
+  else { slab([[-0.156, 0.012], [-0.15, 0.003], [-0.138, 0.002], [-0.134, 0.008], [-0.131, 0], [-0.123, 0], [-0.119, 0.01], [-0.119, 0.06]]); slab([[-0.17, 0.006], [-0.166, 0.002], [-0.148, 0.004]], 0, 0.0); }
+  const f = _shoe(boot), top = (x, z) => { let y = 0.1; while (y > -0.12 && f(x, y, z) > 0) y -= 0.002; return y; };
+  // a round cord from point to point, lying on the shoe
+  const cord = (P, r) => {
+    P = new THREE.CatmullRomCurve3(P.map(p => _v3(...p))).getPoints(P.length + 2).map(v => v.toArray());
+    const o = pos.length / 3, K = 5;
+    P.forEach((p, i) => {
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], t = _v3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), u = _v3(0, 1, 0).cross(t).normalize(), w = t.clone().cross(u);
+      for (let k = 0; k < K; k++) { const q = k / K * Math.PI * 2, c = Math.cos(q) * r, s = Math.sin(q) * r; pos.push(p[0] + u.x * c + w.x * s, p[1] + u.y * c + w.y * s, p[2] + u.z * c + w.z * s); }
+      if (i) for (let k = 0; k < K; k++) { const e = (k + 1) % K, A = o + (i - 1) * K; quad(A + k, A + e, A + K + k, A + K + e); }
+    });
+  };
+  if (!boot) {
+    const r = fat ? 0.0085 : 0.0055, on = (x, z) => [x, top(x, z) + r * 0.6, z], zs = [0.092, 0.116, 0.14, 0.164];
+    zs.forEach((z, i) => { const w = 0.044; cord([-1, -0.5, 0, 0.5, 1].map(q => on(q * w, z + (i % 2 ? 0.008 : -0.008) * q)), r); });
+    // the bow
+    for (const s of [-1, 1]) {
+      const y = (x, z) => top(x, z) + r * 1.6;
+      cord([[0, 0.082], [0.02, 0.076], [0.042, 0.08], [0.05, 0.094], [0.036, 0.102], [0.016, 0.092], [0, 0.084]].map(([x, z], i) => [s * x, y(x, z) + (i > 0 && i < 6 ? 0.012 : 0.004), z]), r * 0.85);
+      cord([[0, 0.084], [0.012, 0.1], [0.022, 0.12], [0.026, 0.138]].map(([x, z]) => [s * x, y(x, z) + 0.008, z]), r * 0.8);
     }
-  }
+  } else cord([[-0.016, 0.075, -0.103], [-0.016, 0.12, -0.112], [0, 0.132, -0.112], [0.016, 0.12, -0.112], [0.016, 0.075, -0.103]], 0.008);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+  g.userData.lowPoly = farShoeGeo();
   return (_partGeo[key] = g);
 }
 const shoeKind = cfg => cfg.shoeKind || (cfg.shoes === W_.sneaker ? 'chunky' : 'low');
@@ -6743,7 +6940,7 @@ function buildSmoothBody(cfg, seated, lod, live) {
   for (const s of [-1, 1]) {
     const hip = grp(hips, s * B.hipX, B.hipY, 0), thigh = grp(hip);
     const knee = grp(thigh, 0, -B.kneeDrop, 0.012), shin = grp(knee);
-    const shoe = new THREE.Mesh(lod ? farShoeGeo() : shoeGeo(shoeKind(cfg)), M.shoe); shoe.userData.shoe = cfg.shoes || 0x2a2420; shoe.position.y = -B.shinLen; shin.add(shoe);
+    const shoe = new THREE.Mesh(lod ? farShoeGeo() : shoeGeo(shoeKind(cfg)), lod || EasyDraw.on ? M.shoe : shoeMat(cfg.shoes || 0x2a2420, shoeKind(cfg))); shoe.userData.shoe = cfg.shoes || 0x2a2420; shoe.position.y = -B.shinLen; shin.add(shoe);
     // far away the sole is too thin to see
     if (!lod) { const sole = new THREE.Mesh(soleGeo(shoeKind(cfg)), lam(cfg.sole || _soleHex(cfg.shoes))); sole.userData.sole = true; sole.position.set(0, -B.shinLen, 0); shin.add(sole); }
     legs.push({ hip, thigh, knee, shin });
@@ -6903,14 +7100,44 @@ function smoothRider(cfg, lod) {
   }
   if (cfg.tablet) {
     // on the lap, screen up
-    const tb = new THREE.Mesh(partG(0.62, 0.05, 0.46, 0.02, 0), lam(0x2b2d33));
+    const tb = lod ? new THREE.Mesh(partG(0.62, 0.05, 0.46, 0.02, 0), lam(0x2b2d33)) : new THREE.Mesh(tabletGeo(), tabletMat());
     tb.position.set(0, 1.65, 0.6); g.add(tb);
     const sc = new THREE.Mesh(BoxG(0.54, 0.012, 0.38), new THREE.MeshBasicMaterial({ color: 0x8fd3cf }));
-    sc.position.set(0, 1.676, 0.6); g.add(sc);
+    sc.position.set(0, 1.676, 0.6); if (lod) g.add(sc);
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
+// The consultant's tablet: a rounded slab with a glass front, the slide being presented on it,
+// and a camera on the back. Lies flat with its screen up; one mesh, painted by corner.
+function tabletGeo() {
+  if (_partGeo.tablet) return _partGeo.tablet;
+  const pos = [], nrm = [], col = [], idx = [], c = new THREE.Color(), W = 0.31, D = 0.23, T = 0.018;
+  const add = (g, hex, x, y, z) => { const o = pos.length / 3, P = g.attributes.position, N = g.attributes.normal; c.set(hex); for (let i = 0; i < P.count; i++) { pos.push(P.getX(i) + x, P.getY(i) + y, P.getZ(i) + z); nrm.push(N.getX(i), N.getY(i), N.getZ(i)); col.push(c.r, c.g, c.b); } for (let i = 0; i < (g.index ? g.index.count : P.count); i++) idx.push(o + (g.index ? g.index.getX(i) : i)); };
+  // a slab with rounded corners, w and d being half its size
+  const slab = (w, d, r, t, soft) => {
+    const s = new THREE.Shape(); s.moveTo(-w + r, -d); s.lineTo(w - r, -d); s.absarc(w - r, -d + r, r, -Math.PI / 2, 0); s.lineTo(w, d - r); s.absarc(w - r, d - r, r, 0, Math.PI / 2); s.lineTo(-w + r, d); s.absarc(-w + r, d - r, r, Math.PI / 2, Math.PI); s.lineTo(-w, -d + r); s.absarc(-w + r, -d + r, r, Math.PI, Math.PI * 1.5);
+    const g = soft ? new THREE.ExtrudeGeometry(s, { depth: t - soft * 2, bevelEnabled: true, bevelSize: soft, bevelOffset: -soft, bevelThickness: soft, bevelSegments: 2, curveSegments: 5 }).translate(0, 0, soft) : new THREE.ShapeGeometry(s, 4);
+    return g.rotateX(-Math.PI / 2);
+  };
+  add(slab(W, D, 0.035, T * 2, 0.008), 0x55585f, 0, -T, 0);
+  add(slab(W - 0.01, D - 0.01, 0.028), 0x17181c, 0, T + 0.0008, 0);
+  const S = T + 0.0016, U = T + 0.0024;
+  add(slab(W - 0.034, D - 0.034, 0.012), PAL.paper || 0xf4efe6, 0, S, 0);
+  // the slide: a title, three bars going up, a line of notes
+  add(slab(0.11, 0.012, 0.004), 0x3a3f4a, -0.13, U, -0.15);
+  [[-0.17, 0.05], [-0.07, 0.08], [0.03, 0.115]].forEach(([x, h], i) => add(slab(0.032, h, 0.005), i === 2 ? 0xc9603f : 0x7fa39b, x, U, 0.11 - h));
+  for (let i = 0; i < 4; i++) add(slab(i === 3 ? 0.03 : 0.05, 0.006, 0.003), 0xa9a59c, i === 3 ? 0.14 : 0.16, U, -0.06 + i * 0.04);
+  // the back: the camera, in a small raised plate
+  const flip = g => g.rotateX(Math.PI);
+  add(flip(slab(0.036, 0.036, 0.014, 0.008, 0.003)), 0x4a4d54, W - 0.065, -T, -D + 0.065);
+  add(flip(new THREE.CylinderGeometry(0.018, 0.02, 0.006, 16)), 0x121317, W - 0.065, -T - 0.01, -D + 0.065);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeBoundingSphere();
+  return (_partGeo.tablet = g);
+}
+const tabletMat = () => _sharedMat('tablet', () => { const m = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x4a4a4e, shininess: 60 }); m.userData.rlao = true; return m; });
 function smoothStanding(cfg, pose, lod, live) {
   const g = buildSmoothBody(cfg, false, lod, live), ud = g.userData, arms = ud.arms;
   if (cfg.tote) {
@@ -6924,7 +7151,7 @@ function smoothStanding(cfg, pose, lod, live) {
   arms[0].rotation.set(P[0], P[6] || 0, P[1]); arms[1].rotation.set(P[2], P[7] || 0, P[3]);
   arms.forEach((a, i) => { a.userData.elbow.rotation.x = P[4 + i] || 0; });
   if (cfg.tablet) {
-    const tb = new THREE.Mesh(partG(0.05, 0.62, 0.46, 0.02, 0), lam(0x2b2d33));
+    const tb = new THREE.Mesh(lod ? partG(0.05, 0.62, 0.46, 0.02, 0) : tabletGeo().clone().rotateZ(Math.PI / 2), lod ? lam(0x2b2d33) : tabletMat());
     holdInHand(arms[0], tb, 0.1, 0); tb.position.x = -0.15;
   }
   ud.pose = pose || 'stand';
@@ -24951,7 +25178,18 @@ function updateCamera(dt) {
     // back in slowly, which is what makes the kick read.
     const pullTo = boosting ? 1 : 0;
     camPull += (pullTo - camPull) * Math.min(dt * (pullTo > camPull ? 3.2 : 1.4), 1);
-    const dist = 5.8 + speedK * 1.4 + camPull * 1.5;
+    let dist = 5.8 + speedK * 1.4 + camPull * 1.5;
+    // On the grid it sits in front of whoever waits behind you, not on top of their head.
+    const still = 1 - _smoothstep(0.12, 0.4, speedK);
+    if (still > 0) {
+      let room = dist;
+      for (const o of racers) {
+        if (o === p || !o.mesh) continue;
+        const dx = p.pos.x - o.pos.x, dz = p.pos.z - o.pos.z, back = dx * fwd.x + dz * fwd.z;
+        if (back > 2.5 && back < dist + 2 && Math.abs(dx * fwd.z - dz * fwd.x) < 1.9) room = Math.min(room, Math.max(3.9, back - 0.6));
+      }
+      dist += (room - dist) * still;
+    }
     // A tall chair (the throne) lifts the camera a little so its back doesn't fill the view.
     const height = 3.9 - speedK * 0.35 - camPull * 0.25 + (p.stats.camLift || 0);
     target = p.pos.clone().addScaledVector(fwd, -dist).add(new THREE.Vector3(0, height, 0));
