@@ -493,6 +493,12 @@ All three menu steps happen in the same cubicle, one option at a time. `MenuStag
   Its photo is rendered from the character model (`eotmPhoto`), never drawn by hand, and the
   monitor's post always reaches the desk, however high the screen sits. No jokes
   pinned up about the pick: the room is funny through what people and chairs do.
+- **The room stands up to a close look.** Build its furniture inside `kitClose`, which turns the kit's round
+  parts with more sides than a race needs. Paper on the board is a `pinnedSheet` with something real drawn on it
+  (the calendar shows today), never a blank coloured card. A rug is a `braidRug`: rings of plait, a border, not a flat disc.
+  Walls end in a skirting board and the ceiling is tiles in a grid.
+- **Christmas things are the real things**: a fir has boughs with needles (`firTree`), its lights hang on a wire, a
+  bauble has a cap and a loop, ribbon ends in a tied bow, and tinsel is a fringe of foil strips (`tinselGeo`).
 - **Scrolling is never made to wait.** An entrance takes about a second, a new press cuts it
   short, and the name and stats change at once. Reduced motion skips entrances.
 - **People show their outfit themselves.** Once settled they turn right round on their feet,
