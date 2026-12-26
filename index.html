@@ -5135,6 +5135,42 @@ function capMark(name, ink) {
   })());
   return new THREE.Mesh(g, _sharedMat('mark' + name + ink, () => new THREE.MeshLambertMaterial({ color: ink, alphaMap: markTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })));
 }
+// A knitted beanie: ribs all the way up, gathered in at the top, a cuff turned up flat against
+// it, and a little slack that falls to the back. One surface from inside the cuff to the crown.
+function beanieGeo(lod) {
+  lod = lod || 0;
+  const key = 'beanie' + lod;
+  if (_capGeo[key]) return _capGeo[key];
+  const RIBS = 34, W = [RIBS * 4, 20, 12][lod], pos = [], col = [], idx = [];
+  // [how far up from the edge, how far out], then the crown
+  const cuff = [
+    [[0.05, -0.012, 0.6], [0.004, -0.008, 0.6], [-0.006, 0.006, 0.8], [0, 0.021, 1], [0.02, 0.027, 1], [0.07, 0.028, 1], [0.108, 0.026, 1], [0.12, 0.017, 1], [0.118, 0.004, 0.62]],
+    [[0, -0.008, 1], [0, 0.026, 1], [0.112, 0.028, 1], [0.116, 0.004, 1]],
+    [[0, 0.026, 1], [0.112, 0.028, 1], [0.116, 0.004, 1]]][lod], n = [13, 4, 3][lod], R = HAIR_R * 1.12;
+  const rows = cuff.length + n;
+  for (let j = 0; j < rows; j++) for (let i = 0; i <= W; i++) {
+    const f = i / W * Math.PI * 2, front = (1 + Math.cos(f)) / 2, e0 = -0.2 + 0.66 * Math.pow(front, 1.4), up = j < cuff.length ? cuff[j] : null, t = up ? 0 : (j - cuff.length + 1) / n;
+    const e1 = e0 + 0.12 / R, e = up ? e0 + up[0] / R : e1 + (Math.PI / 2 - e1) * t, wave = lod ? 0 : Math.cos(i / 4 * Math.PI * 2);
+    let r = R + (up ? up[1] : 0.012 + 0.016 * Math.sin(Math.PI * Math.min(1, t * 1.6)) + 0.085 * _smoothstep(0.1, 1, t));
+    // wool ribs, deeper where the top is drawn together
+    r += wave * (up ? 0.0045 : 0.005 * (1 - 0.8 * _smoothstep(0.75, 1, t)));
+    if (!lod && !up) r += 0.008 * Math.cos(f * 8) * _smoothstep(0.55, 0.85, t) * _smoothstep(1, 0.9, t) - 0.02 * _smoothstep(0.86, 1, t);
+    const s = up ? 0 : _smoothstep(0, 1, t), c = Math.cos(e) * r;
+    pos.push(Math.sin(f) * c, Math.sin(e) * r, Math.cos(f) * c * 1.03 - 0.045 * s * t - (up ? 0 : 0.03 * (1 - front) * Math.sin(Math.PI * t)));
+    const k = (up ? up[2] : t > 0.97 ? 0.7 : 1) * (0.88 + 0.12 * wave); col.push(k, k, k);
+  }
+  for (let j = 0; j + 1 < rows; j++) for (let i = 0; i < W; i++) { const a = j * (W + 1) + i, c = a + W + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  if (!lod) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  const N = g.attributes.normal;
+  for (let j = 0; j < rows; j++) { const a = j * (W + 1), b = a + W, v = new THREE.Vector3(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); }
+  g.computeBoundingSphere();
+  if (!lod) g.userData.lowPoly = beanieGeo(1);
+  return (_capGeo[key] = g);
+}
+const hatMat = c => _sharedMat('hat' + c, () => addGrit(new THREE.MeshLambertMaterial({ color: c, vertexColors: true })));
 function addHeadgear(g, cfg, headY, headZ, headR, opts) {
   const hr = headR || HAIR_R, sc = hr / HAIR_R, lod = (opts && opts.lod) || 0;
   const style = cfg.hairStyle || 'short';
@@ -5154,7 +5190,7 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
     hair.position.set(0, headY, headZ); hair.scale.setScalar(sc * full);
     // Under a beanie the hair is pressed in to the cuff, so it shows below it
     // without bulging out past it at the sides.
-    if (cfg.beanie) { hair.scale.x *= 0.9; hair.scale.z *= 0.93; }
+    if (cfg.beanie) { hair.scale.x *= 0.9; hair.scale.y *= 0.94; hair.scale.z *= 0.92; }
     g.add(hair);
   }
   if (style === 'long') {
@@ -5186,22 +5222,13 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
     g.add(bd);
   }
   if (cfg.cap) {
-    const cap = new THREE.Mesh(capGeo(lod), lod ? lam(cfg.cap) : _sharedMat('cap' + cfg.cap, () => addGrit(new THREE.MeshLambertMaterial({ color: cfg.cap, vertexColors: true }))));
+    const cap = new THREE.Mesh(capGeo(lod), lod ? lam(cfg.cap) : hatMat(cfg.cap));
     cap.position.set(0, headY, headZ); cap.scale.setScalar(sc); g.add(cap);
     if (!lod && cfg.chest) { const m = capMark(cfg.chest, cfg.ink || W_.ecru); m.position.copy(cap.position); m.scale.copy(cap.scale); g.add(m); }
   }
   if (cfg.beanie) {
-    // A slouchy knit: a dome that sits over the hair with a turned-up cuff, and
-    // the hair still showing underneath at the sides and back.
-    const bm = clothP(cfg.beanie, 'knit');
-    const dome = new THREE.Mesh(SphG(hr * 1.32, seg(8, 12, 18), seg(5, 7, 10), 0, Math.PI * 2, 0, Math.PI * 0.52), bm);
-    dome.scale.set(1, 1.1, 1.04); dome.rotation.x = -0.32;
-    dome.position.set(0, headY + 0.06 * sc, headZ - 0.03 * sc); g.add(dome);
-    // The cuff is a fold of the same knit, a finger's width proud of the dome,
-    // not a ring round it. (It was 5cm proud and read as a separate band.)
-    const cuff = new THREE.Mesh(TorusG(hr * 1.29, 0.042 * sc, 6, seg(12, 16, 24)), bm);
-    cuff.rotation.x = Math.PI / 2 - 0.32; cuff.scale.set(1, 1.04, 1);
-    cuff.position.set(0, headY + 0.03 * sc, headZ - 0.04 * sc); g.add(cuff);
+    const hat = new THREE.Mesh(beanieGeo(lod), lod ? lam(cfg.beanie) : hatMat(cfg.beanie));
+    hat.position.set(0, headY, headZ); hat.scale.setScalar(sc); g.add(hat);
   }
   if (cfg.headphones) {
     const hp = lam(0xf5b301);
@@ -5352,7 +5379,7 @@ function onShell(sh, p, off, n) {
 // given waypoints (torso frame). Cached by shape, so a crowd shares one.
 const _ribbonCache = {};
 function ribbonG(sh, way, w, t, extra) {
-  const key = [sh.hx, sh.hy, sh.hz, sh.cy, sh.k, w, t].concat(...way.map(v => [v.x, v.y, v.z])).concat(extra ? [...extra.map(v => [v.x, v.y, v.z])].flat() : []).map(v => Math.round(v * 1000)).join(',');
+  const key = [sh.hx, sh.hy, sh.hz, sh.cy, sh.k, w, t].concat(...way.map(v => [v.x, v.y, v.z])).concat(sh.lie ? 1 : 0).concat(extra ? [...extra.map(v => [v.x, v.y, v.z])].flat() : []).map(v => Math.round(v * 1000)).join(',');
   if (_ribbonCache[key]) return _ribbonCache[key];
   const pts = [], nrm = [];
   for (let i = 0; i < way.length - 1; i++) {
@@ -5363,6 +5390,15 @@ function ribbonG(sh, way, w, t, extra) {
     }
   }
   { const n = new THREE.Vector3(); pts.push(onShell(sh, way[way.length - 1], t / 2 + 0.004, n)); nrm.push(n); }
+  // up close it lies on the cloth itself, whose chest and shoulders are rounder than the box
+  if (sh.lie) for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], n = nrm[i], f = sh.lie, e = 0.008;
+    for (let q = 0; q < 4; q++) {
+      n.set(f(p.x + e, p.y, p.z) - f(p.x - e, p.y, p.z), f(p.x, p.y + e, p.z) - f(p.x, p.y - e, p.z), f(p.x, p.y, p.z + e) - f(p.x, p.y, p.z - e)).normalize();
+      p.addScaledVector(n, t / 2 + 0.012 + 0.034 * _smoothstep(0.42, 0.1, p.y) - f(p.x, p.y, p.z));
+    }
+  }
+  if (sh.lie) for (let q = 0; q < 3; q++) for (let i = 1, a = pts[0].clone(); i < pts.length - 1; i++) { const b = pts[i].clone(); pts[i].multiplyScalar(2).add(a).add(pts[i + 1]).multiplyScalar(0.25); a = b; }
   // free-hanging tail (to a bag): straight on from the last surface point
   if (extra) for (const p of extra) { pts.push(p.clone()); nrm.push(nrm[nrm.length - 1].clone()); }
   const pos = [], uv = [], idx = [], side = new THREE.Vector3(), tan = new THREE.Vector3();
@@ -5420,8 +5456,9 @@ function dressTorso(parent, cfg, lod) {
 // diagonally up the front, over the left shoulder and down the back to the
 // bag again. Seated, the bag lies on the right thigh and the strap leaves the
 // front of the hip to reach it (tail: free points in the torso frame).
-function crossStrap(T, mat, seated, tail) {
-  const sh = T.userData.shell, lo = -sh.hy + 0.22;
+function crossStrap(T, mat, seated, tail, cfg) {
+  const sh = Object.assign({}, T.userData.shell), lo = -sh.hy + 0.22;
+  if (cfg) { const S = bodyShape(cfg, seated), Y = TORSO.y; sh.lie = (x, y, z) => y + Y > 2.4 ? Math.min(S.torso(x, y + Y, z), S.f(x, y + Y, z)) : S.torso(x, y + Y, z); }
   const way = seated
     ? [_v3(sh.hx * 0.5, lo, -sh.hz), _v3(sh.hx, lo, 0), _v3(sh.hx - 0.1, lo, sh.hz), _v3(-0.05, 0.18, sh.hz), _v3(-sh.hx * 0.55, sh.hy, 0.02), _v3(-0.05, 0.18, -sh.hz), _v3(sh.hx * 0.5, lo, -sh.hz)]
     : [_v3(0.45, lo, -sh.hz), _v3(sh.hx, lo, 0), _v3(sh.hx - 0.1, lo, sh.hz), _v3(-0.05, 0.18, sh.hz), _v3(-sh.hx * 0.55, sh.hy, 0.02), _v3(-0.05, 0.18, -sh.hz), _v3(0.02, lo, -sh.hz)];
@@ -6859,7 +6896,7 @@ function smoothRider(cfg, lod) {
   if (cfg.tote) {
     // the bag lies on the right thigh, where the strap leaves the hip
     const tm = clothP(cfg.tote);
-    crossStrap(ud.torso, tm, true);
+    crossStrap(ud.torso, tm, true, null, lod ? null : cfg);
     const bag = new THREE.Mesh(partG(0.36, 0.12, 0.3, 0.05, 0), tm);
     bag.position.set(0.22, 1.67, 0.46); g.add(bag);
     if (cfg.toteMark) { const d = markDecal(cfg.toteMark, 0.3, cfg.toteInk || PAL.ink); d.rotation.set(-Math.PI / 2, 0, 0); d.position.y = 0.063; bag.add(d); }
@@ -6878,7 +6915,7 @@ function smoothStanding(cfg, pose, lod, live) {
   const g = buildSmoothBody(cfg, false, lod, live), ud = g.userData, arms = ud.arms;
   if (cfg.tote) {
     const tm = clothP(cfg.tote);
-    crossStrap(ud.torso, tm, false);
+    crossStrap(ud.torso, tm, false, null, lod ? null : cfg);
     const bag = new THREE.Mesh(partG(0.6, 0.6, 0.14, 0.05, 0), tm);
     bag.position.set(0.22, 1.7, -(TORSO.layer.d / 2 + 0.075)); bag.rotation.x = 0.08; g.add(bag);
     if (cfg.toteMark) { const d = markDecal(cfg.toteMark, 0.46, cfg.toteInk || PAL.ink); d.rotation.y = Math.PI; d.position.z = -0.073; bag.add(d); }
