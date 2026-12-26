@@ -210,6 +210,10 @@ furnishes the office, `buildLoft` the Startup, `buildShed` the Warehouse, `build
 - From about 35 units away a batch is drawn with simpler shapes (`chunkDetail`), and
   things under 0.35 units are left out. The rooms have no floor reflections, which
   would mean drawing the scene twice.
+- What holds the building up must meet it. A column (`makeOfficeColumn`) has a kick plate at the
+  floor and a moulding at the ceiling; beams run wall to wall and land on a plate (`beamsX`, `beamsZ`);
+  a blind has its bottom rail and cord. Look up as well as down before calling a room done.
+- Nothing printed is blank. Loose sheets take `pageTexture(0..2)`, parcels carry an address and a bar code.
 
 The Startup must never look like the office in other colours. It is a converted brick
 factory at night:
