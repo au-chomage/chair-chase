@@ -351,11 +351,11 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   wide), a trim (`BODY_TRIMS`: rib, tailored, work, hoodie) and shoes that go with it, then one accent
   colour. Keep what marks a character out: the intern's cap, IT's glasses, the CEO's coat and shades.
 - **Labels come from this world.** `MARKS` holds them: au chômage studios (always lower case), swivel,
-  CASTER, lumbar, and the shops on Level -3's street. Small on the chest, large on the back, never both loud. No real brands.
+  roulette, Atelier Flâner, and the shops on Level -3's street. Small on the chest, large on the back, never both loud. No real brands.
 - **Players dress from `LOOKS`.** Each is a complete outfit from one brand that any character can wear; `dressed`
   puts it on them and keeps the face, hair, glasses and hat (`LOOK_KEEPS`), so people still know who it is. A brand
   keeps its own cut and cloth: au chômage studios is sailor stripes, varsity and wide denim, swivel is white-on-white space
-  age and one bold colour, CASTER is French workwear and boots, lumbar is soft and tonal, Accoudoir is couture with no label.
+  age and one bold colour, roulette is French workwear and boots, Atelier Flâner is soft and tonal, Vitésse is couture with no label.
   Draw on what French fashion is known for (a trench, a work jacket, bouclé, a scarf), never on one label's own design or
   logo. `ATELIER` holds three colours only clothes may use. A new look goes at the end of
   `LOOK_SLOTS` (online sends its position). A back print needs a jacket or gilet; a top can only take a front `print`.
