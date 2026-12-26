@@ -330,10 +330,17 @@ always belongs to a person.
 - **Two pieces.** `TouchLine` is a hanging line that swings; `TouchMesh` is furniture kit parts bent
   along those lines, in one mesh. `wall` keeps a line out of the chair. A jacket's sleeves also
   follow the edge of its back, or they end up through it.
+- **What touches the chair follows its real outline.** `ChairCuts` cuts through the chair where
+  the touch sits: `round` is a strap pulled tight round it, `at` and `peak` are its surface and its
+  top edge, `level` a place to hook on. Straps go outside the chair, never through its sides.
+- **It is held on by something real**: a coat hook, a binder clip, a belt, a knot.
+- **The front counts as much as the back.** The menu shows the chair from the front with nobody
+  in it, so cloth has a finished edge, a lining and closed ends on every side.
 - **It stays behind the backrest and off the road.** The balloon floats above the view ahead and
   under the lowest ceiling (6.1 in the Open Office).
 - **`TOUCH_SLOTS` is the number sent online.** Add to the end; put `null` where one is retired.
-- Look at a new one on all seven chairs, close up, in both corners, on boost and braking. Standing
+- Look at a new one on all seven chairs, close up from the front, side and back, empty and with a
+  rider, in both corners, on boost and braking. Standing
   still hides everything that goes wrong.
 
 ## The people
