@@ -287,15 +287,6 @@
   /* Small tiles: the tag goes up top so it never sits across the face. */
   body.touchui .ctTag { top:4px; bottom:auto; left:4px; font-size:8px; padding:1px 5px 1px 4px; }
   body.touchui .ctToast { top:auto; bottom:5px; font-size:8px; }
-  #abilityFlash { position:fixed; left:50%; bottom:27%; transform:translateX(-50%); z-index:9; pointer-events:none;
-    font-style:italic; font-weight:bold; letter-spacing:2px; text-transform:uppercase; white-space:nowrap;
-    font-size:clamp(15px,2.6vw,28px); opacity:0; text-shadow:0 3px 0 rgba(0,0,0,.45); }
-  #abilityFlash.show { animation:abilFlash 1.35s ease forwards; }
-  @keyframes abilFlash {
-    0% { opacity:0; transform:translateX(-50%) scale(1.5); }
-    14% { opacity:1; transform:translateX(-50%) scale(1); }
-    68% { opacity:1; transform:translateX(-50%) scale(1); }
-    100% { opacity:0; transform:translateX(-50%) translateY(-32px) scale(1); } }
   /* Ability notifications: a slim card that slides down from the top, like a
      chat ping. Yours have a honey edge, a rival's that lands on you a red one. */
   #abilNotes { position:fixed; left:50%; top:calc(16px + var(--sat)); transform:translateX(-50%); z-index:9;
@@ -1560,7 +1551,6 @@ const Loader = (() => {
   </div>
 </div>
 <div id="finalLap">Final Lap!</div>
-<div id="abilityFlash"></div>
 <div id="abilNotes" aria-live="polite"></div>
 <div id="controlsHint">
   <div class="k"><div class="keys"><div class="key">◀</div><div class="key">▶</div></div>Steer</div>
@@ -21463,7 +21453,6 @@ function buildRaceNow() {
  
   hudPrevReady = false; hudLastLap = -1; hudLastRank = 0; fanfareCd = 0;
   document.getElementById('speedFx').classList.remove('on');
-  document.getElementById('abilityFlash').classList.remove('show');
   document.getElementById('hud').classList.remove('glitch');
   glitchCd = 0; hitFxT = 0; AbilNotes.clear();
   document.getElementById('hitFx').style.opacity = '0';
@@ -22305,9 +22294,9 @@ function distToTrack(p) {
 // the same speed ceiling and visual language as the Space boost rather than a
 // silent number bump nobody can feel.
 const DRIFT_TIERS = [
-  { at: 70, dur: 1.15, label: 'Perfect Drift!', css: UI.sticky },
-  { at: 40, dur: 0.75, label: 'Great Drift!',   css: UI['clay-hi'] },
-  { at: 14, dur: 0.45, label: 'Drift!',         css: UI['muted-hi'] }
+  { at: 70, dur: 1.15, label: 'Perfect drift', css: UI.sticky },
+  { at: 40, dur: 0.75, label: 'Great drift',   css: UI['clay-hi'] },
+  { at: 14, dur: 0.45, label: 'Drift',         css: UI['muted-hi'] }
 ];
 function cashDrift(r, maxS) {
   const m = r.driftMeter;
@@ -22323,7 +22312,7 @@ function cashDrift(r, maxS) {
   r.boost = Math.min(100, r.boost + m * 0.49);
   r.speed = Math.min(r.speed + 6 + m * 0.09, maxS * 1.3);
   if (r.isPlayer) {
-    flashAbility(null, tier.label, tier.css);
+    noteDrift(r, tier);
     Sound.go();
     camKick = Math.max(camKick, 0.03);
     Haptics.drift((3 - DRIFT_TIERS.indexOf(tier)) / 3);
@@ -24002,12 +23991,6 @@ function flashHit(css) {
   el.style.opacity = '1';
   hitFxT = 0.55;
 }
-function flashAbility(a, label, colour) {
-  const el = document.getElementById('abilityFlash');
-  el.textContent = label || a.name;
-  el.style.color = colour || a.css;
-  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
-}
 // System Reboot landing on the player: a brief HUD tear and a camera nudge.
 function hudGlitch() {
   if (glitchCd > 0) return;
@@ -24022,7 +24005,8 @@ function hudGlitch() {
 // the screen, with the face, name and ability of whoever used it, so the middle
 // of the screen stays on the road. Only what concerns you shows: your own
 // abilities and traps, and a rival's that lands on you. Rival on rival is left
-// to the world (their name plate and the beams).
+// to the world (their name plate and the beams). A drift paying out and the
+// throne taking the lead use the same card, so every message looks alike.
 const AbilNotes = (() => {
   const box = document.getElementById('abilNotes');
   const LIFE = 2.2, MAX = 2, SZ = 112;
@@ -24092,15 +24076,19 @@ const AbilNotes = (() => {
     const live = notes.filter(n => !n.out);
     // The same thing again while its card is still up just keeps it up.
     const same = o.key && live.find(n => n.key === o.key);
-    if (same) { same.life = LIFE; if (o.to) same.setTo(o.to); return same; }
+    if (same) { same.life = same.full; if (o.to) same.setTo(o.to); same.say(o); return same; }
+    // Drifts come every corner, so a minor card is the first to make room and
+    // never pushes out one about an ability or a trap.
+    if (o.minor && live.length >= MAX) return null;
     fit();
-    while (live.length >= MAX) { const old = live.shift(); old.life = 0; drop(old); }
+    while (live.length >= MAX) { const old = live.splice(Math.max(0, live.findIndex(n => n.minor)), 1)[0]; old.life = 0; drop(old); }
     const el = card(o);
     const toEl = el.querySelector('.to');
     const pf = el.querySelector('.pf');
     if (o.icon === 'copilot') { pf.innerHTML = COPILOT_ICON; pf.style.background = '#1d3a3d'; }
-    const n = { el, key: o.key, life: LIFE, out: 0, who: o.who, pf, to: '', tm: el.querySelector('.tm'),
-      setTo(t) { if (t && t !== n.to) { n.to = t; toEl.textContent = '\u2192 ' + t; toEl.classList.toggle('you', t === 'you'); } } };
+    const n = { el, key: o.key, minor: !!o.minor, life: o.life || LIFE, full: o.life || LIFE, out: 0, who: o.who, pf, to: '', tm: el.querySelector('.tm'),
+      setTo(t) { if (t && t !== n.to) { n.to = t; toEl.textContent = '\u2192 ' + t; toEl.classList.toggle('you', t === 'you'); } },
+      say(o) { say(el, o); } };
     n.setTo(o.to);
     if (n.who) {
       // A face already taken goes straight on. A new one is taken after this
@@ -24117,10 +24105,13 @@ const AbilNotes = (() => {
     const el = document.createElement('div');
     el.className = 'abNote' + (o.rival ? ' rival' : '');
     el.innerHTML = '<div class="pf"></div><div class="tx"><div class="nm"><span class="who"></span><span class="to"></span></div><div class="ab"><b></b></div></div><div class="ic"><i></i></div><div class="tm"></div>';
-    el.style.setProperty('--ac', o.css || UI.honey);
     el.querySelector('.who').textContent = o.name;
-    el.querySelector('b').textContent = o.label;
+    say(el, o);
     return el;
+  }
+  function say(el, o) {
+    el.style.setProperty('--ac', o.css || UI.honey);
+    el.querySelector('b').textContent = o.label;
   }
   // One size for every card. The width comes from the longest thing a card can
   // ever say, measured in the real font once per layout (desktop or touch):
@@ -24135,7 +24126,7 @@ const AbilNotes = (() => {
       const widest = (list, font) => { c.font = font + ' ' + f; let w = -1, best = ''; for (const t of list) { const m = c.measureText(t).width; if (m > w) { w = m; best = t; } } return best; };
       const names = []; for (const n of AI_NAMES) for (const d of AI_DEPTS) names.push(n + ' from ' + d);
       const name = widest(names, '800 14px');
-      const label = widest(Object.values(ABILITIES).map(a => a.name).concat(Object.values(TRAP_NOTE), Object.values(COPILOT_SAYS)), '700 13px');
+      const label = widest(Object.values(ABILITIES).map(a => a.name).concat(Object.values(TRAP_NOTE), Object.values(COPILOT_SAYS), DRIFT_TIERS.map(t => t.label), REIGN), '700 13px');
       const probes = [{ rival: true, name, label, to: 'you' }, { name: 'You', label: ABILITIES.ceo.name, to: name }].map(o => {
         const el = card(o); el.querySelector('.to').textContent = '\u2192 ' + o.to;
         el.style.cssText = 'position:absolute;visibility:hidden;width:max-content;max-width:none'; return el;
@@ -24187,7 +24178,7 @@ const AbilNotes = (() => {
 
   function tick(dt) {
     for (const n of notes) {
-      if (!n.out) { n.life -= dt; n.tm.style.transform = 'scaleX(' + Math.max(0, n.life / LIFE).toFixed(3) + ')'; if (n.life <= 0) drop(n); }
+      if (!n.out) { n.life -= dt; n.tm.style.transform = 'scaleX(' + Math.max(0, n.life / n.full).toFixed(3) + ')'; if (n.life <= 0) drop(n); }
       else if ((n.out -= dt) <= 0) { n.gone = true; glide(() => n.el.remove()); }
     }
     if (notes.some(n => n.gone)) notes = notes.filter(n => !n.gone);
@@ -24236,6 +24227,15 @@ function noteTrapHit(by, kind) {
 const COPILOT_SAYS = { takeover: "I'll take it from here!", sorry: "You're absolutely right!" };
 function noteCopilot(line) {
   AbilNotes.push({ icon: 'copilot', name: 'ChairGPT', label: line, css: '#5ce8f2', key: 'copilot' });
+}
+// A slide paying out. Shorter than the rest, and the next one rewrites it in place.
+function noteDrift(r, tier) {
+  AbilNotes.push({ who: r, name: 'You', label: tier.label, css: tier.css, key: 'drift', life: 1.4, minor: true });
+}
+// The Chair of Thrones taking the lead.
+const REIGN = 'Long may you reign';
+function noteReign(r) {
+  AbilNotes.push({ who: r, name: 'You', label: REIGN, css: UI.honey, key: 'reign' });
 }
 // The CEO's mark: the nearest racer ahead of her on the track and in range.
 // Out of Office and Series A Energy are out of reach.
@@ -25103,7 +25103,7 @@ function updateHUD() {
   // The throne gets a fanfare every time it takes the lead, after the start.
   if (!freeDrive && rank === 1 && hudLastRank > 1 && p.stats.glide && !p.finished && raceT > 2 && elapsed > fanfareCd) {
     fanfareCd = elapsed + 6; Sound.fanfare();
-    flashAbility(null, 'Long may you reign', '#d9a545');
+    noteReign(p);
   }
   if (!freeDrive && rank !== hudLastRank) { hudLastRank = rank; posWrapEl.classList.remove('pulse'); void posWrapEl.offsetWidth; posWrapEl.classList.add('pulse'); }
   const lapShown = Math.min(p.lap + 1, LAPS);
@@ -25115,12 +25115,12 @@ function updateHUD() {
   hudFill(driftFillEl, dPct, dCol);
   driftWrapEl.classList.toggle('idle', !p.driftActive && p.driftMeter < 1);
   driftWrapEl.classList.toggle('ready', perfect);
-  hudText(driftNameEl, dTier ? dTier.label.replace('!', '').replace(' Drift', ' drift') : 'Drift');
+  hudText(driftNameEl, dTier ? dTier.label : 'Drift');
   if (isTouch) {
     setRing('tBoost', p.boost, ready, UI.clay);
     setRing('tDrift', dPct, perfect, dCol);
     // The button names what the slide is worth: Drift, Great, Perfect.
-    hudText(driftLabEl, dTier ? dTier.label.replace('!', '').replace(' Drift', '') : 'Drift');
+    hudText(driftLabEl, dTier ? dTier.label.replace(' drift', '') : 'Drift');
   }
   if (!freeDrive && !finalLapShown && p.lap === LAPS - 1 && !p.finished) {
     finalLapShown = true;
@@ -28741,7 +28741,6 @@ function buildFreeDriveNow() {
   camInit = false;
   document.getElementById('pause').classList.add('hidden');
   document.getElementById('speedFx').classList.remove('on');
-  document.getElementById('abilityFlash').classList.remove('show');
   document.getElementById('hud').classList.remove('glitch');
   document.getElementById('hitFx').style.opacity = '0';
   Sound.setMode('race'); Sound.duck(false);
@@ -28874,7 +28873,6 @@ function buildNetRaceNow(race) {
   camInit = false;
   document.getElementById('pause').classList.add('hidden');
   document.getElementById('speedFx').classList.remove('on');
-  document.getElementById('abilityFlash').classList.remove('show');
   document.getElementById('hud').classList.remove('glitch');
   document.getElementById('hitFx').style.opacity = '0';
   Sound.setMode('race'); Sound.duck(false);
