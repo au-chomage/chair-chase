@@ -9204,23 +9204,29 @@ function kitCrown(H, B, o) {
     const c0 = H.C.length; H.add(pos, nrm, idx, hex, 5.01 + 0.97 * sw * 0.8, null, uv); for (let q = 0; q < lum.length; q++) for (let j = 0; j < 3; j++) H.C[c0 + q * 3 + j] *= lum[q];
     const n = Math.round(o.n * r * r / area), step = [1, 2.3, 5.5][lv], grow = [1, 1.28, 1.75][lv], ph = R() * 6;
     for (let q = 0; q < n; q++) { const a = R(), b = R(), c = R(); if (R() * step >= 1) continue; const ny = 1 - (q + 0.5) / n * 1.9, w = Math.sqrt(1 - ny * ny), t = q * GOLD + ph, nx = Math.cos(t) * w, nz = Math.sin(t) * w, X = x + nx * r * 1.0, Y = y + ny * r * 1.0 * flat, Z = z + nz * r * 1.0, m = deep(X, Y, Z, i); if (m < 0.05) continue;
-      const e = o.leaf * grow * (0.8 + 0.45 * a); list.push({ p: [X, Y, Z], n: [nx, ny + 0.15, nz], l: e, w: e * (o.wide || 0.3), a: b * 6.2832, up: 0.3 + 0.5 * c, c: c > 0.6 ? hex2 : hex, k: lit(Y, ny, m) * (0.95 + 0.3 * a), s: sw }); }
+      const e = o.leaf * grow * (0.8 + 0.45 * a); list.push({ p: [X, Y, Z], n: [nx, ny + 0.15, nz], l: e, w: e * (o.wide || 0.3), a: b * 6.2832, up: 0.3 + 0.5 * c + (o.up || 0), c: c > 0.6 ? hex2 : hex, k: lit(Y, ny, m) * (0.95 + 0.3 * a), s: sw }); }
   });
   kitLeaves(H, list);
 }
 // A trunk: a lobed column from its roots up, bending through the points given. T: [x, y, z, r].
 function kitTrunk(H, T, hex, lobes, key) {
-  const lv = H.lv, n = [18, 9, 5][lv], R = _srng('trunk' + key), ph = R() * 6;
-  kitLoft(H, (lv === 2 ? T.filter((t, i) => i !== 1 && (i !== 2 || T.length < 6)) : T).map(([x, y, z, r], i) => Array.from({ length: n }, (_, j) => { const a = j / n * 6.2832, flare = Math.max(0, 1 - Math.max(y, 0.12) / (r * 3)), k = r * (1 + (lv === 2 ? 0 : (0.05 + 0.2 * flare) * Math.sin(a * lobes + ph + y * 0.25))); return [x + Math.cos(a) * k, y, z + Math.sin(a) * k]; })), hex, 0.05);
+  const lv = H.lv, n = [24, 10, 5][lv], R = _srng('trunk' + key), ph = R() * 6;
+  kitLoft(H, (lv === 2 ? T.filter((t, i) => i !== 1 && (i !== 2 || T.length < 6)) : T).map(([x, y, z, r], i) => Array.from({ length: n }, (_, j) => { const a = j / n * 6.2832, flare = Math.max(0, 1 - Math.max(y, 0.12) / (r * 3)), k = r * (1 + (lv === 2 ? 0 : (0.04 + 0.12 * flare) * Math.sin(a * lobes + ph + y * 0.25))); return [x + Math.cos(a) * k, y, z + Math.sin(a) * k]; })), hex, 0.05);
 }
 const kitBough = (H, a, b, r, hex, bend) => H.tube([a, [(a[0] + b[0]) / 2 + (bend || 0) * (b[0] - a[0]), (a[1] + b[1]) / 2 - 0.06 * Math.abs(b[1] - a[1]), (a[2] + b[2]) / 2 + (bend || 0) * (b[2] - a[2])], b], (t, i) => r, hex, 0.05, { cap: false, sides: H.lv === 2 ? 14 : 12, fil: 0.5 });
+// An apple: round, narrower at the foot, a dip at the top with its stalk in it.
+function kitApple(H, r, M, hex, stalk) {
+  H.lathe([[0, -0.82], [0.3, -0.92], [0.66, -0.7], [0.92, -0.28], [1, 0.14], [0.88, 0.52], [0.58, 0.78], [0.24, 0.76], [0, 0.56]].filter((q, i) => !H.lv || i % 2 === 0).map(q => [q[0] * r, q[1] * r]), M, hex, 0.5, H.lv ? 18 : 16);
+  if (stalk && !H.lv) H.at(M, () => H.tube([[0, r * 0.5, 0], [r * 0.14, r * 1.15, 0]], r * 0.07, PAL.walnut, 0.05, { cap: false, sides: 5 }));
+}
 function parkTreeKit(H, kind) {
   const lv = H.lv, T = PARK_TREES[kind], P = PAL, bark = P[T.bark], r = T.r, h = T.h;
-  H.shade(0.1, 0.75, 0.5, () => H.shade(0, h * 0.5, 0.75, () => kitTrunk(H, [[0, 0.1, 0, r * 1.2], [0, 0.125, 0, r * 1.72], [0, r * 0.8, 0, r * 1.25], [0, h * 0.35, 0, r * 0.98], [r * 0.2, h * 0.75, 0, r * 0.86], [0, h * 1.12, 0, r * 0.7]], bark, kind === 'birch' ? 3 : 5, kind)));
+  H.shade(0.1, 0.75, 0.5, () => H.shade(0, h * 0.5, 0.75, () => kitTrunk(H, [[0, 0.1, 0, r * 1.75], [0, 0.1 + r * 0.32, 0, r * 1.42], [0, 0.1 + r * 0.9, 0, r * 1.18], [0, h * 0.35, 0, r * 0.98], [r * 0.2, h * 0.75, 0, r * 0.86], ...(kind === 'birch' ? [[0.05, h * 0.98, -0.05, r * 0.74], [0.1, h * 1.4, -0.1, r * 0.34]] : [[0, h * 1.12, 0, r * 0.7]])], bark, kind === 'birch' ? 3 : 5, kind)));
   if (kind !== 'birch') { T.balls.slice(1, lv === 2 ? 3 : 5).forEach((b, i) => kitBough(H, [0, h * (0.72 + 0.07 * i), 0], [b[0] * 0.8, b[1] - b[3] * 0.35, b[2] * 0.8], r * 0.42, bark, 0.16)); }
-  else if (lv < 2) for (let k = 0; k < (lv ? 6 : 13); k++) { const y = 0.7 + k * (lv ? 1 : 0.47), a = k * GOLD, q = r * (y < 1 ? 1.1 : 0.97); H.at(hAt(0, y, 0, 0, a), () => { const w = 0.26 + (k % 3) * 0.1, e = [-1, 0, 1].map(s => [Math.sin(s * w / q / 1.6) * q * 1.05, Math.cos(s * w / q / 1.6) * q * 1.05]), pos = [], nrm = []; for (const [x, z] of e) { pos.push(x, -0.045, z, x, 0.045, z); nrm.push(x, 0, z, x, 0, z); } H.add(pos, nrm, [0, 2, 3, 0, 3, 1, 2, 4, 5, 2, 5, 3], P.graphite, 0.05); }); }
-  kitCrown(H, T.balls.map(b => [b[0], b[1], b[2], b[3], P[b[4]], P[T.mix[b[4]]]]), { key: kind, n: T.n, leaf: T.leaf, wide: T.wide });
-  if (kind === 'apple') { const R = _srng('apples'); for (let k = 0; k < 14; k++) { const b = T.balls[k % 4], a = Math.atan2(b[2], b[0] || 0.01) + (R() - 0.5) * (k % 4 ? 2.6 : 6.2), e = -0.35 + R() * 0.75, q = b[3] * 1.05, M = hAt(b[0] + Math.cos(a) * Math.cos(e) * q, b[1] + Math.sin(e) * q * 0.88, b[2] + Math.sin(a) * Math.cos(e) * q); if (lv === 2) H.ball(0.23, M, P[k % 3 ? 'brick' : 'honey'], 0.3); else { H.lathe([[0, -0.16], [0.11, -0.18], [0.2, -0.05], [0.21, 0.07], [0.12, 0.17], [0, 0.12]], M, P[k % 3 ? 'brick' : 'honey'], 0.5, lv ? 18 : 14); if (!lv) H.tube([[M.elements[12], M.elements[13] + 0.1, M.elements[14]], [M.elements[12] + 0.03, M.elements[13] + 0.3, M.elements[14]]], 0.02, P.walnut, 0.05, { cap: false, sides: 5 }); } } }
+  if (kind === 'birch' && lv < 2) for (const [y, x, u, z] of [[0.74, 0.6, 1.08, -0.5], [0.8, -0.6, 1.16, 0.6], [0.86, 0.7, 1.34, -0.4]]) kitBough(H, [0.03, h * y, 0], [x, h * u, z], r * 0.3, bark, 0.1);
+  if (kind === 'birch' && lv < 2) for (let k = 0; k < (lv ? 6 : 13); k++) { const y = 0.7 + k * (lv ? 1 : 0.47), a = k * GOLD, q = r * (y < 1 ? 1.1 : 0.97); H.at(hAt(0, y, 0, 0, a), () => { const w = 0.26 + (k % 3) * 0.1, e = [-1, 0, 1].map(s => [Math.sin(s * w / q / 1.6) * q * 1.05, Math.cos(s * w / q / 1.6) * q * 1.05]), pos = [], nrm = []; for (const [x, z] of e) { pos.push(x, -0.045, z, x, 0.045, z); nrm.push(x, 0, z, x, 0, z); } H.add(pos, nrm, [0, 2, 3, 0, 3, 1, 2, 4, 5, 2, 5, 3], P.graphite, 0.05); }); }
+  kitCrown(H, T.balls.map(b => [b[0], b[1], b[2], b[3], P[b[4]], P[T.mix[b[4]]]]), { key: kind, n: lv ? T.n : T.n * 1.35, leaf: lv ? T.leaf : T.leaf * 0.84, wide: T.wide, flat: T.flat });
+  if (kind === 'apple') { const R = _srng('apples'); for (let k = 0; k < 14; k++) { const b = T.balls[k % 4], a = Math.atan2(b[2], b[0] || 0.01) + (R() - 0.5) * (k % 4 ? 2.6 : 6.2), e = -0.35 + R() * 0.75, q = b[3] * 1.05, M = hAt(b[0] + Math.cos(a) * Math.cos(e) * q, b[1] + Math.sin(e) * q * 0.88, b[2] + Math.sin(a) * Math.cos(e) * q); if (lv === 2) H.ball(0.23, M, P[k % 3 ? 'brick' : 'honey'], 0.3); else { kitApple(H, 0.21, M, P[k % 3 ? 'brick' : 'honey']); if (!lv) H.tube([[M.elements[12], M.elements[13] + 0.1, M.elements[14]], [M.elements[12] + 0.03, M.elements[13] + 0.3, M.elements[14]]], 0.02, P.walnut, 0.05, { cap: false, sides: 5 }); } } }
 }
 function planeTreeKit(H, v) {
   const lv = H.lv, bark = palStep('stone-10'), R = _srng('platane' + v);
@@ -9248,8 +9254,8 @@ function kitClipped(H, B, o) {
 function hedgeKit(H, len, h) { kitClipped(H, [[0, h / 2, 0, len, h, 1.5]], { key: 'hedge' + len, per: 15, leaf: 0.42, cols: ['leafDark', 'moss', 'leaf'], y0: 0, y1: h, far: 9 }); }
 // A flower: petals round an eye. K: 'daisy' open and flat, 'cup' standing up.
 function kitBloom(H, x, y, z, r, hex, eye, cup, turn) {
-  const lv = H.lv, n = lv === 2 ? 4 : cup ? 5 : lv ? 6 : 9, list = []; for (let k = 0; k < n; k++) { const a = k / n * 6.2832 + turn, c = Math.cos(a), s = Math.sin(a), q = cup ? 0.42 : 0.3; list.push({ p: [x + c * r * q, y, z + s * r * q], n: cup ? [c * 0.75, 0.75, s * 0.75] : [c * 0.2, 1, s * 0.2], l: r * 1.05, w: r * (n < 6 ? 0.62 : 0.36), a: 0, up: 0, c: hex, k: 1, s: 0.55, out: [c, cup ? 1 : 0.18, s] }); }
-  kitPetals(H, list); if (lv < 2) H.ball(r * (cup ? 0.2 : 0.3), hAt(x, y + 0.02, z), eye, 0.1);
+  const lv = H.lv, n = lv === 2 ? 4 : cup ? 5 : lv ? 7 : 13, list = []; for (let k = 0; k < n; k++) { const a = k / n * 6.2832 + turn, c = Math.cos(a), s = Math.sin(a), q = cup ? 0.42 : 0.3; list.push({ p: [x + c * r * q, y, z + s * r * q], n: cup ? [c * 0.75, 0.75, s * 0.75] : [c * 0.2, 1, s * 0.2], l: r * 1.05, w: r * (n < 6 ? 0.62 : n < 9 ? 0.4 : 0.235), a: 0, up: 0, c: hex, k: 1, s: 0.55, out: [c, cup ? 1 : 0.18, s] }); }
+  kitPetals(H, list); if (lv < 2) { const e = r * (cup ? 0.2 : 0.3); H.lathe([[e, 0], [e * 0.94, e * 0.35], [e * 0.6, e * 0.68], [0, e * 0.78]], hAt(x, y, z), eye, 0.1, lv ? 16 : 10); }
 }
 // Like a leaf, but it points where it is told.
 function kitPetals(H, list) {
@@ -9259,9 +9265,15 @@ function kitPetals(H, list) {
 }
 // A drift of flowers: low mounds of leaves, stalks up through them, one colour with a few pale ones.
 function driftKit(H, k) {
-  const lv = H.lv, R = _srng('drift' + k), col = PAL[['plum', 'honey', 'paper', 'coral', 'blush'][k]], cup = k === 3 || k === 0, B = []; for (let j = 0; j < 9; j++) { const x = (R() - 0.5) * 4.6, z = (R() - 0.5) * 2, s = 0.42 + R() * 0.3; B.push([x, s * 0.42, z, s, PAL[j % 2 ? 'moss' : 'leafDark'], PAL[j % 2 ? 'leaf' : 'moss']]); }
-  kitCrown(H, B, { key: 'drift' + k, n: 800, leaf: 0.34, wide: 0.3, flat: 0.8, sway: 0.25 });
-  for (let j = 0; j < 30; j++) { const m = B[j % 9], e = R() * 6.28, f = Math.sqrt(R()) * 0.9, x = m[0] + Math.cos(e) * m[3] * f, z = m[2] + Math.sin(e) * m[3] * f, h = m[1] + m[3] * 0.8 * Math.sqrt(1 - f * f) + 0.16 + R() * 0.24, r = 0.13 + R() * 0.07, t = R() * 6, b = (R() - 0.5) * 0.2; if (lv === 2 && j % 2) continue; if (lv < 2) H.tube([[x - b, h - 0.55, z], [x, h, z]], 0.018, PAL.leafDark, 5.3, { cap: false, sides: 5 }); kitBloom(H, x, h, z, r * (lv === 2 ? 1.5 : 1.15), j % 6 ? col : PAL.linen, PAL[k === 1 ? 'walnut' : 'mustard'], cup, t); }
+  const lv = H.lv, R = _srng('drift' + k), col = PAL[['plum', 'honey', 'paper', 'coral', 'blush'][k]], B = []; for (let j = 0; j < 9; j++) { const x = (R() - 0.5) * 4.6, z = (R() - 0.5) * 2, s = 0.42 + R() * 0.3; B.push([x, s * 0.36, z, s, PAL[j % 2 ? 'moss' : 'leafDark'], PAL[j % 2 ? 'leaf' : 'moss']]); }
+  kitCrown(H, B, { key: 'drift' + k, n: [2000, 800, 800][lv], leaf: [0.22, 0.31, 0.34][lv], wide: k === 0 ? 0.16 : 0.24, flat: 0.72, sway: 0.25, up: 0.35 });
+  for (let j = 0; j < 36; j++) {
+    const m = B[j % 9], e = R() * 6.28, f = Math.sqrt(R()) * 0.9, x = m[0] + Math.cos(e) * m[3] * f, z = m[2] + Math.sin(e) * m[3] * f, h = m[1] + m[3] * 0.72 * Math.sqrt(1 - f * f) + 0.14 + R() * 0.26, r = 0.13 + R() * 0.05, t = R() * 6, lx = (R() - 0.5) * 0.16 + Math.cos(e) * f * 0.12, lz = Math.sin(e) * f * 0.12, c = j % 6 ? col : PAL.linen; if (lv === 2 && j % 2) continue;
+    if (lv < 2) H.tube([[x - lx, h - 0.5, z - lz], [x, h, z]], 0.012, PAL.moss, 5.3, { cap: false, sides: 5 });
+    if (k === 0) { const L = 0.3 + r, P = [[0, 0]]; for (let i = 0; i < 4; i++) { const w = 0.062 * (1 - i * 0.17) * (lv === 2 ? 1.5 : 1); P.push([w, L * (i + 0.45) / 4]); if (lv < 2) P.push([w * 0.62, L * (i + 0.95) / 4]); } P.push([0, L * 1.04]); H.lathe(P, hAt(x, h - 0.02, z, lz, 0, -lx), c === col ? col : palStep('plum+16'), 5.35, lv ? 14 : 7); }   // lavender
+    else if (k === 3) { const list = []; for (let i = 0; i < (lv === 2 ? 3 : 6); i++) { const a = i * (lv === 2 ? 2.094 : 1.0472) + t, u = Math.cos(a), v = Math.sin(a), q = i % 2 ? 0.3 : 0.36; list.push({ p: [x + u * r * q, h + r * 0.5, z + v * r * q], l: r * 1.7, w: r * (lv === 2 ? 0.8 : 0.52), c: i % 2 ? c : palStep(c === col ? 'coral-8' : 'linen'), out: [u * 0.24, 1, v * 0.24] }); } kitPetals(H, list); }   // tulips
+    else kitBloom(H, x, h, z, r * (lv === 2 ? 1.5 : 1.15), c, PAL[k === 1 ? 'walnut' : 'mustard'], false, t);
+  }
 }
 // A stone: a lump with a flat foot.
 function kitStone(H, x, z, r, sy, turn, hex) { const lv = H.lv, m = lv === 2 ? 6 : lv ? 8 : 11, L = lv === 2 ? [[1, 0], [0.86, 0.62], [0.3, 0.95]] : [[0.94, -0.1], [1.02, 0.25], [0.9, 0.62], [0.6, 0.88], [0.2, 0.98]]; H.at(hAt(x, 0, z, 0, turn), () => kitLoft(H, L.map(([q, y]) => Array.from({ length: m }, (_, j) => { const a = j / m * 6.2832, k = 1 + 0.12 * Math.sin(a * 2 + x) + 0.08 * Math.sin(a * 3 + z); return [Math.cos(a) * r * 1.3 * q * k, y * r * sy, Math.sin(a) * r * q * k]; })), hex, 0.12, { b: true })); }
@@ -9272,7 +9284,7 @@ function pondKit(H, w, d) {
   const pads = []; for (let k = 0; k < 13; k++) { const a = 0.4 + k * 0.17, r = 0.78 + R() * 0.12, q = 0.6 + R() * 0.4; pads.push([Math.cos(a * 2.4) * w * r * 0.9, Math.sin(a * 2.4) * d * r * 0.8, q]); if (k % 2) pads.push([Math.cos(a * 2.4) * w * r * 0.9 + 1.3, Math.sin(a * 2.4) * d * r * 0.8 + 0.5, q * 0.6]); }
   pads.forEach(([x, z, r], i) => { const n = lv === 2 ? 8 : lv ? 12 : 20, pos = [x, 0.1, z], nrm = [0, 1, 0], idx = [], t = i * 2.1; for (let k = 0; k <= n; k++) { const a = t + 0.22 + k / n * (6.2832 - 0.44); pos.push(x + Math.cos(a) * r, 0.125, z + Math.sin(a) * r); nrm.push(0, 1, 0); if (k) idx.push(0, k + 1, k); } H.add(pos, nrm, idx, PAL[i % 3 ? 'leaf' : 'moss'], 0.3); if (i % 4 === 1) { kitBloom(H, x + 0.1, 0.24, z, 0.34, PAL.blush, PAL.mustard, true, i); if (!lv) kitBloom(H, x + 0.1, 0.2, z, 0.42, PAL.paper, PAL.mustard, false, i + 0.3); } });
   // reeds and bulrushes along one bank
-  for (let k = 0; k < 46; k++) { const a = 3.6 + R() * 1.5, [x, z] = at(a, 0.9 + R() * 0.1), h = 1.9 + R() * 1.5, t = R() * 6; for (let j = 0; j < (lv === 2 ? 1 : 3); j++) H.leaf(x + Math.cos(j * 2 + t) * 0.12, 0, z + Math.sin(j * 2 + t) * 0.12, t + j * 2.1, 1.42 - 0.1 * j, h * (1 - 0.1 * j), lv === 2 ? 0.13 : 0.075, PAL[(k + j) % 3 ? 'leafDark' : 'moss'], { kind: 'sword', droop: 0.35, one: lv > 0, plain: 1, sway: [0, 0.8] }); if (k % 3 === 0) { if (lv < 2) H.tube([[x, 0, z], [x, h, z]], 0.025, PAL.leafDark, 0.1, { cap: false, sides: 5 }); H.lathe([[0, h - 0.35], [0.1, h - 0.31], [0.11, h + 0.22], [0.03, h + 0.29], [0.02, h + 0.5], [0, h + 0.5]], hAt(x, 0, z), PAL.walnut, 0.05, lv ? 18 : 12); } }
+  for (let k = 0; k < 46; k++) { const a = 3.6 + R() * 1.5, [x, z] = at(a, 0.9 + R() * 0.1), h = 1.9 + R() * 1.5, t = R() * 6; for (let j = 0; j < (lv === 2 ? 1 : 3); j++) H.leaf(x + Math.cos(j * 2 + t) * 0.12, 0, z + Math.sin(j * 2 + t) * 0.12, t + j * 2.1, 1.42 - 0.1 * j, h * (1 - 0.1 * j), lv === 2 ? 0.13 : 0.075, PAL[(k + j) % 3 ? 'leafDark' : 'moss'], { kind: 'sword', droop: 0.35, one: lv > 0, plain: 1, sway: [0, 0.8] }); if (k % 3 === 0) { if (lv < 2) H.tube([[x, 0, z], [x, h, z]], 0.025, PAL.leafDark, 0.1, { cap: false, sides: 5 }); H.lathe([[0, h - 0.36], [0.05, h - 0.35], [0.085, h - 0.3], [0.095, h - 0.2], [0.095, h + 0.12], [0.08, h + 0.21], [0.04, h + 0.26], [0.018, h + 0.29], [0.012, h + 0.5], [0, h + 0.5]], hAt(x, 0, z), PAL.walnut, 0.05, lv ? 18 : 12); } }
 }
 // The company's first chair, grown in box: a clipped seat, back, arms and five feet.
 function topiaryKit(H) {
@@ -9291,13 +9303,16 @@ function parkBenchKit(H) {
 }
 // A split log with a flat top, on two sleepers.
 function logSeatWood(H) { const lv = H.lv, n = lv === 2 ? 4 : lv ? 6 : 10, ring = (x, k) => Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI + i / n * Math.PI; return [x, 0.3 + Math.sin(a) * 0.52 * k, Math.cos(a) * 0.56 * k]; }).concat([[x, 0.35, 0.54 * k], [x, 0.35, -0.54 * k]]); kitLoft(H, [ring(-3, 0.95), ring(-2.94, 1), ring(2.94, 1), ring(3, 0.95)], PAL.camel, 0.1, { a: true, b: true }); for (const s of [-1, 1]) H.slab(0.4, 1.2, 0.34, 0.03, hAt(s * 2.1, -0.38, 0), PAL.walnut, 0.05, { b: 0.03 }); }
+// Where the four boughs of a timber column land: under the pairs of beams that carry the canopy.
+const BOUGHS = [[3.4, 2.4], [-3.4, 2.4], [3.4, -2.4], [-3.4, -2.4]];
 function branchColumnWood(H, h) {
-  const lv = H.lv, n = 6; H.lathe([[0.62, 0.8], [0.58, h * 0.2], [0.5, h * 0.42], [0.46, h * 0.56], [0.38, h * 0.6], [0, h * 0.61]], null, PAL.oak, 0.2, H.round(lv === 2 ? 22 : 30));
-  for (let k = 0; k < n; k++) { const a = k * 1.0472, L = h * 0.5, t = 0.62, s = Math.sin(a), c = Math.cos(a), y = h * 0.52, e = Math.sin(t) * L, u = h * 0.58 + Math.cos(t) * L; H.tube([[s * 0.2, y - 1.4, c * 0.2], [s * 0.42, y + 0.2, c * 0.42], [s * e * 0.45, y + (u - y) * 0.42, c * e * 0.45], [s * e, u, c * e]], q => 0.34 - 0.15 * q, PAL.oak, 0.2, { fil: 0.8, sides: lv === 2 ? 16 : 14 }); }
+  const lv = H.lv; H.lathe([[0.62, 0.8], [0.58, h * 0.2], [0.5, h * 0.42], [0.46, h * 0.52], [0.36, h * 0.57], [0, h * 0.58]], null, PAL.oak, 0.2, H.round(lv === 2 ? 22 : 30));
+  for (const [x, z] of BOUGHS) { const y = h * 0.52, u = h - 0.32, l = Math.hypot(x, z), s = x / l, c = z / l; H.tube([[s * 0.16, y - 1.5, c * 0.16], [s * 0.42, y + 0.2, c * 0.42], [x * 0.5, y + (u - y) * 0.47, z * 0.5], [x, u, z]], q => 0.34 - 0.12 * q, PAL.oak, 0.2, { fil: 0.8, sides: lv === 2 ? 16 : 14 }); }
 }
 function branchColumnKit(H, h) {
   const lv = H.lv; H.lathe([[0, 0], [1.1, 0], [1.12, 0.05], [1.08, 0.72], [0.98, 0.84], [0.74, 0.88], [0, 0.88]], null, PAL.stone, 0.1, H.round(lv === 2 ? 26 : 34)); H.lathe([[0.62, 0.86], [0.7, 0.88], [0.7, 1.2], [0.6, 1.24]], null, ...HW.dark, H.round(24));
-  if (lv < 2) { for (let k = 0; k < 8; k++) { const a = k * 0.7854; H.disc(0.055, 0.04, 0.01, hAt(Math.sin(a) * 0.86, 0.87, Math.cos(a) * 0.86), ...HW.steel, 8); } H.lathe([[0.5, h * 0.5], [0.56, h * 0.505], [0.56, h * 0.53], [0.5, h * 0.535]], null, ...HW.dark, H.round(24)); }
+  for (const [x, z] of BOUGHS) { H.lathe([[0.2, h - 0.62], [0.27, h - 0.6], [0.27, h - 0.28], [0.2, h - 0.26]], hAt(x, 0, z), ...HW.dark, H.round(18)); H.slab(0.9, 0.7, 0.07, 0.04, hAt(x, h - 0.235, z), ...HW.dark, { b: 0.015 }); }   // steel shoes
+  if (lv < 2) { for (let k = 0; k < 8; k++) { const a = k * 0.7854; H.disc(0.055, 0.04, 0.01, hAt(Math.sin(a) * 0.86, 0.87, Math.cos(a) * 0.86), ...HW.steel, 8); } H.lathe([[0.48, h * 0.405], [0.56, h * 0.41], [0.56, h * 0.435], [0.48, h * 0.44]], null, ...HW.dark, H.round(24)); }
 }
 function roundPodWood(H) {
   const n = 26, lv = H.lv; for (let k = 0; k <= n; k++) { const a = Math.PI * (k / n) + Math.PI; H.at(hAt(Math.cos(a) * 4, 2.8, Math.sin(a) * 4, 0, Math.PI / 2 - a), () => H.slab(5.3, 0.24, 0.4, 0.05, hAt(0, 0, 0, 0, 0, H_X), PAL.oak, 0.3, { b: 0.04, u: k * 0.9 })); }
@@ -9334,7 +9349,7 @@ function pickersWood(H) {
   H.at(hAt(1.9, 0, 0.3, 0, 0.3), () => { for (const s of [-1, 1]) { for (let k = 0; k < 3; k++) { H.slab(1.7, 0.24, 0.07, 0.02, hAt(0, 0.17 + k * 0.29, s * 0.58, H_X), PAL.camel, 0.1, { b: 0.015, u: k + s }); H.slab(1.1, 0.24, 0.07, 0.02, hAt(s * 0.82, 0.17 + k * 0.29, 0, 0, H_X).multiply(hAt(0, 0, 0, H_X)), PAL.camel, 0.1, { b: 0.015, u: k - s }); } for (const e of [-1, 1]) H.slab(0.12, 0.12, 0.9, 0.01, hAt(s * 0.76, 0.45, e * 0.5), PAL.walnut, 0.1, { sharp: true }); } H.slab(1.6, 1.1, 0.06, 0, hAt(0, 0.08, 0), PAL.camel, 0.1, { sharp: true }); });
 }
 function pickersKit(H) {
-  const lv = H.lv, apple = (x, y, z, i) => H.lathe([[0, -0.19], [0.12, -0.2], [0.23, -0.05], [0.24, 0.07], [0.14, 0.19], [0, 0.13]], hAt(x, y, z, 0.3 * Math.sin(i * 5), i, 0.3 * Math.cos(i * 3)), PAL[i % 3 ? 'brick' : 'honey'], 0.5, lv ? 18 : 14);
+  const lv = H.lv, apple = (x, y, z, i) => kitApple(H, 0.24, hAt(x, y, z, 0.3 * Math.sin(i * 5), i, 0.3 * Math.cos(i * 3)), PAL[i % 3 ? 'brick' : 'honey'], true);
   H.at(hAt(1.9, 0, 0.3, 0, 0.3), () => { H.slab(1.5, 1.04, 0.1, 0, hAt(0, 0.62, 0), PAL.brown, 0.05, { sharp: true, open: true }); for (let k = 0; k < 12; k++) apple(-0.57 + (k % 4) * 0.38, 0.78 + ((k * 7) % 3) * 0.05, -0.34 + Math.floor(k / 4) * 0.34, k); if (lv < 2) for (const [x, z, i] of [[-0.35, -0.12, 13], [0.1, 0.14, 14], [0.42, -0.1, 16]]) apple(x, 1.12, z, i); });
   apple(0.7, 0.2, 1.1, 4); if (lv < 2) for (const s of [-1, 1]) H.lathe([[0.1, 0], [0.1, 0.12], [0.08, 0.14]], hAt(s * 0.62, 0, 0.05), ...HW.rubber, 12);
 }
@@ -9352,7 +9367,8 @@ function botKit(H) {
   H.tube([[-0.34, 1.05, -0.48], [-0.36, 2.0, -0.52]], 0.018, ...HW.dark, { cap: false, sides: 7 }); H.plate([[0, 0], [0.34, -0.11], [0, -0.22]], 0.015, hAt(-0.36, 2.0, -0.52), PAL.signal, 0.1); if (lv < 2) H.slab(0.22, 0.05, 0.025, 0.02, hAt(0, 1.135, 0.2), ...HW.dark, { b: 0.008 });
 }
 function sprinklerKit(H) {
-  H.lathe([[0.56, 0], [0.56, 0.025], [0.5, 0.035], [0, 0.035]], null, palStep('leafDark-10'), 0.2, H.round(24)); H.lathe([[0.24, 0.03], [0.22, 0.08], [0.17, 0.1], [0.15, 0.24], [0.17, 0.27], [0.13, 0.3], [0, 0.3]], null, ...HW.steel, H.round(20)); if (H.lv < 2) { for (let k = 0; k < 4; k++) H.disc(0.035, 0.01, 0.003, hAt(Math.sin(k * 1.57 + 0.78) * 0.42, 0.036, Math.cos(k * 1.57 + 0.78) * 0.42), ...HW.dark, 8); H.lathe([[0.158, 0.13], [0.168, 0.14], [0.168, 0.17], [0.158, 0.18]], null, PAL.signal, 0.3, H.round(20)); }
+  for (let k = 0; k < 3; k++) { const a = k * 2.0944 + 0.5, c = Math.cos(a), t = Math.sin(a); H.tube([[c * 0.1, 0.2, t * 0.1], [c * 0.36, 0.09, t * 0.36], [c * 0.5, 0.02, t * 0.5]], 0.026, ...HW.dark, { fil: 0.08, sides: 8 }); H.disc(0.06, 0.025, 0.006, hAt(c * 0.5, 0.012, t * 0.5), ...HW.rubber, 12); }
+  H.lathe([[0, 0.03], [0.2, 0.03], [0.2, 0.08], [0.17, 0.1], [0.15, 0.24], [0.17, 0.27], [0.13, 0.3], [0, 0.3]], null, ...HW.steel, H.round(20)); if (H.lv < 2) { H.lathe([[0.158, 0.13], [0.168, 0.14], [0.168, 0.17], [0.158, 0.18]], null, PAL.signal, 0.3, H.round(20)); }
 }
 function sprinklerHeadKit(H) { const lv = H.lv; H.lathe([[0.075, -0.05], [0.075, 0.03], [0.05, 0.05], [0, 0.05]], null, ...HW.brass, 14); H.tube([[-0.12, 0.0, 0], [0.18, 0.02, 0], [0.27, 0.07, 0]], 0.036, ...HW.brass, { fil: 0.05, sides: 10 }); H.tube([[-0.12, 0.0, 0], [-0.26, 0.03, 0.03]], 0.02, ...HW.dark, { sides: 7 }); H.slab(0.07, 0.1, 0.05, 0.015, hAt(-0.27, 0.03, 0.03), ...HW.dark, { b: 0.01 }); }
 // The model of the ring under glass: two floors of windows, a lawn, the wood in the middle.
@@ -17359,12 +17375,14 @@ function makeKitchenUnit(kind) {
   if (kind === 'jars') g.add(kitWood('kitBoard', H => H.slab(0.95, 0.66, 0.06, 0.08, hAt(0.65, T + 0.03, 0.32, 0, 0.2), PAL.oak, 0.3, { b: 0.018 })));
   g.userData.radius = 1.4; return g;
 }
-function makeKitchenShelf(len) {
+// up: hung from the ceiling that far above, where there is only glass behind it.
+function makeKitchenShelf(len, up) {
   const g = new THREE.Group();
   g.add(kitWood('kShelf' + len, H => { for (const y of [0, 1.15]) H.slab(len, 0.8, 0.1, 0.03, hAt(0, y, 0.4), PAL.oak, 0.3, { b: 0.02, u: y }); }));
-  g.add(kitMesh('kShelf' + len, H => {
+  g.add(kitMesh('kShelf' + len + (up || ''), H => {
     const R = _srng('kshelf' + len), cols = ['terracotta', 'paper', 'sage', 'honey', 'denim', 'paper', 'blush'], n = Math.max(2, Math.round(len / 2.2));
-    if (H.lv < 2) for (let k = 0; k <= n; k++) { const x = (k / n - 0.5) * (len - 0.5); H.tube([[x, -0.42, 0.03], [x, -0.09, 0.03], [x, -0.09, 0.66]], 0.022, ...HW.brass, { fil: 0.05, cap: false, sides: 8 }); H.tube([[x, 0.73, 0.03], [x, 1.06, 0.03], [x, 1.06, 0.66]], 0.022, ...HW.brass, { fil: 0.05, cap: false, sides: 8 }); }
+    if (up) for (let k = 0; k <= n; k += 2) { const x = (k / n - 0.5) * (len - 0.3); for (const z of [0.1, 0.7]) H.tube([[x, -0.1, z], [x, up, z]], 0.028, ...HW.brass, { cap: false, sides: 14 }); if (H.lv < 2) for (const y of [-0.09, 1.06]) H.slab(0.09, 0.78, 0.05, 0.01, hAt(x, y, 0.4), ...HW.brass, { b: 0.01 }); }
+    else if (H.lv < 2) for (let k = 0; k <= n; k++) { const x = (k / n - 0.5) * (len - 0.5); H.tube([[x, -0.42, 0.03], [x, -0.09, 0.03], [x, -0.09, 0.66]], 0.022, ...HW.brass, { fil: 0.05, cap: false, sides: 8 }); H.tube([[x, 0.73, 0.03], [x, 1.06, 0.03], [x, 1.06, 0.66]], 0.022, ...HW.brass, { fil: 0.05, cap: false, sides: 8 }); }
     for (const y of [0.05, 1.2]) { let x = -len / 2 + 0.3, k = y > 1 ? 3 : 0;
       while (x < len / 2 - 0.35) { const t = (k * 5 + (y > 1 ? 1 : 0)) % 6, c = PAL[cols[(k * 3 + 1) % 7]], j = R() * 0.06; k++;
         if (t === 0) { for (let i = 0; i < (H.lv ? 2 : 4); i++) H.lathe([[0.1, 0], [0.25, 0.05], [0.24, 0.06], [0, 0.03]], hAt(x + 0.1, y + i * (H.lv ? 0.08 : 0.045), 0.4), i % 2 ? PAL.paper : PAL.linen, 0.5, H.round(20)); x += 0.62; }   // plates
@@ -18165,7 +18183,7 @@ function arcFace(r, y0, y1, a0, a1, side, rc) {
 // Real trees, at the size trees are: 'oak' broad, 'birch' slim and pale, 'apple' short with fruit on.
 const PARK_TREES = {
   oak: { h: 5.2, r: 0.55, bark: 'walnut', n: 2100, leaf: 0.8, wide: 0.27, mix: { leaf: 'moss', leafDark: 'leaf', moss: 'leaf' }, balls: [[0, 9.6, 0, 3.7, 'leaf'], [2.7, 7.6, 0.8, 2.7, 'leafDark'], [-2.5, 7.9, 1.3, 2.8, 'moss'], [0.3, 7.4, -2.6, 2.7, 'leafDark'], [-0.6, 7.2, 2.6, 2.4, 'leaf'], [1.2, 11.6, -0.6, 2.2, 'moss']] },
-  birch: { h: 6.6, r: 0.32, bark: 'linen', n: 1400, leaf: 0.52, wide: 0.32, mix: { sage: 'leaf', leaf: 'sage' }, balls: [[0, 12.6, 0, 1.9, 'sage'], [0.7, 10.4, 0.5, 2.3, 'leaf'], [-0.8, 9.2, -0.4, 2.3, 'sage'], [0.4, 7.4, -0.7, 2.0, 'leaf']] },
+  birch: { h: 6.6, r: 0.32, bark: 'linen', n: 1400, leaf: 0.52, wide: 0.32, mix: { sage: 'leaf', leaf: 'sage' }, flat: 1.12, balls: [[0.05, 13.1, 0, 1.25, 'sage'], [0.45, 11.7, 0.3, 1.75, 'leaf'], [-0.55, 10.6, -0.35, 1.95, 'sage'], [0.75, 9.3, -0.5, 1.95, 'leaf'], [-0.6, 8.3, 0.6, 1.9, 'sage'], [0.2, 7.3, -0.45, 1.5, 'leaf']] },
   apple: { h: 2.6, r: 0.34, bark: 'cork', n: 1150, leaf: 0.56, wide: 0.26, mix: { leaf: 'moss', moss: 'leaf' }, balls: [[0, 5.2, 0, 2.3, 'leaf'], [1.5, 4.3, 0.5, 1.6, 'moss'], [-1.4, 4.4, 0.7, 1.7, 'leaf'], [0, 4.2, -1.5, 1.7, 'moss']] }
 };
 function makeParkTree(kind) {
@@ -18191,16 +18209,19 @@ function makeTopiaryChair() {
 }
 // Something under a dust sheet. What it is, is not for you to ask.
 function makeSheeted(kind) {
-  const B = { chair: [[0, 0.3, 0.85, 0.75, 2.1], [0, -0.6, 0.8, 0.22, 3.9]], desk: [[0, 0, 2.6, 0.95, 1.7], [0.8, -0.2, 0.8, 0.2, 3]], tall: [[0, 0, 0.75, 0.75, 4.8]], pair: [[-1.3, 0, 0.8, 0.8, 2.4], [1.2, 0.2, 0.9, 0.7, 3.4]] }[kind];
+  const B = { chair: [[0, 0.12, 0.8, 0.9, 3.9]], desk: [[0, 0, 2.6, 0.95, 1.7], [0.8, -0.2, 0.8, 0.2, 3]], tall: [[0, 0, 0.75, 0.75, 4.8]], pair: [[-1.3, 0, 0.8, 0.8, 2.4], [1.2, 0.2, 0.9, 0.7, 3.4], [0, 0.1, 0.8, 0.72, 1.9]] }[kind];
   const geo = _geo(function () {
-    const A = 56, S = 15, pos = [], idx = [];
-    const f = (x, z) => { const a = Math.atan2(z, x); let y = 0; for (const [cx, cz, w, d, h] of B) { const q = Math.hypot(Math.max(Math.abs(x - cx) - w, 0), Math.max(Math.abs(z - cz) - d, 0)), t = Math.min(1, q / (0.42 + h * 0.05 + 0.13 * Math.sin(a * 11 + h))); y = Math.max(y, h * Math.pow(1 - Math.pow(t, 1.7), 0.8), q < 1.3 && kind !== 'chair' ? h * 0.2 * (1 - q / 1.3) : 0); } return y; };
-    pos.push(0, f(0, 0), 0);
-    for (let i = 0; i < A; i++) { const a = i / A * 6.2832, c = Math.cos(a), s = Math.sin(a); let R = 5.5; while (R > 0.5 && f(c * R, s * R) < 0.03) R -= 0.04; for (let j = 1; j <= S; j++) { const r = R * j / S; pos.push(c * r, j === S ? 0.01 : f(c * r, s * r) + 0.02, s * r); } }
+    const A = 64, S = kind === 'chair' || kind === 'tall' ? 12 : 14, [ox, oz] = B.length > 1 ? B[1] : [0, 0], pos = [], idx = [];
+    const f = (x, z) => { const a = Math.atan2(z, x); let y = 0; for (const [cx, cz, w, d, h0] of B) {
+      // a chair's sheet runs from the top of its back, sagging, to the front of its seat
+      const h = kind === 'chair' ? 2.15 + (h0 - 2.15) * Math.pow(1 - _smoothstep(-0.42, 0.75, z), 1.25) : h0, q = Math.hypot(Math.max(Math.abs(x - cx) - w, 0), Math.max(Math.abs(z - cz) - d, 0)), t = Math.min(1, q / (0.4 + h * 0.05 + 0.13 * Math.sin(a * 11 + h0) + 0.07 * Math.sin(a * 6 + 1.3 * h0)));
+      y = Math.max(y, h * Math.pow(1 - Math.pow(t, 1.7), 0.8), q < 1 && kind !== 'chair' ? h * 0.05 * (1 - q) : 0); } return y; };
+    pos.push(ox, f(ox, oz), oz);   // sewn out from the top of the tallest thing under it
+    for (let i = 0; i < A; i++) { const a = i / A * 6.2832, c = Math.cos(a), s = Math.sin(a); let R = 5.5; while (R > 0.5 && f(ox + c * R, oz + s * R) < 0.03) R -= 0.04; for (let j = 1; j <= S; j++) { const r = R * j / S; pos.push(ox + c * r, j === S ? 0.01 : f(ox + c * r, oz + s * r) + 0.02, oz + s * r); } }
     for (let i = 0; i < A; i++) { const o = 1 + i * S, n = 1 + ((i + 1) % A) * S; idx.push(0, n, o); for (let j = 0; j < S - 1; j++) idx.push(o + j, n + j, o + j + 1, n + j, n + j + 1, o + j + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
   }, 'sheet' + kind, []);
-  const g = new THREE.Group(), cloth = _at(g, new THREE.Mesh(geo, lam(PAL.linen)), 0, kind === 'chair' ? 0.62 : 0, 0);
+  const g = new THREE.Group(), cloth = _at(g, new THREE.Mesh(geo, lam(palStep('linen-20'))), 0, kind === 'chair' ? 0.62 : 0, 0);
   // it is supposed to be a secret what is under there
   if (kind === 'chair') { cloth.scale.y = 0.86; g.add(kitMesh('sheetBase', H => { for (let k = 0; k < 5; k++) { const a = k * 1.2566 + 0.3, c = Math.cos(a), t = -Math.sin(a); H.tube([[c * 0.1, 0.62, t * 0.1], [c * 0.8, 0.52, t * 0.8], [c * 1.45, 0.42, t * 1.45]], 0.1, ...HW.dark, { fil: 0.3, cap: 0.5, sides: 14 }); kitCaster(H, c * 1.45, t * 1.45, 0.19, 0.44, k); } H.tube([[0, 0.4, 0], [0, 1.4, 0]], 0.15, ...HW.dark, { cap: false, sides: 14 }); })); } g.userData.radius = kind === 'desk' || kind === 'pair' ? 3 : 1.8; return g;
 }
@@ -19699,7 +19720,7 @@ function buildCampus(K) {
   {
     for (let a = 208.4, k = 0; a < 257; a += 0.86 * 1.0, k++) { const [x, z] = pol(167.2, a); go(cell(a)); if (k % 1 === 0) put(makeKitchenUnit(['shelf', 'coffee', 'sink', 'micro', 'coffee', 'fridge', 'shelf', 'sink'][k % 8]), x, 0, z, inw(a), true); }
     arc(165.4, 169, 208, 257.6, true);
-    for (const a of [212, 220, 228, 236, 244, 252]) { go(cell(a)); const [x, z] = pol(168.3, a), s = makeKitchenShelf(9); put(s, x, 6, z, inw(a)); }
+    for (const a of [212, 220, 228, 236, 244, 252]) { go(cell(a)); const [x, z] = pol(168.3, a), s = makeKitchenShelf(9, 5.3); put(s, x, 5.75, z, inw(a)); }
     for (const [key, a, txt] of [['menu', 220.5, 'KITCHEN'], ['menu2', 235.5, 'COFFEE BAR']]) { go(cell(a)); rib(tag(new THREE.Mesh(arcGeo([[167.8, 168.5, 7.5, 10.6, -0.054, 0.054]], rc), lam(PAL.forest)), 34), rc, 0, a); sign(key, txt, 15.4, 2.3, PAL.paper, 167.5, a, 9.05, inw(a)); }
     for (const a of [214, 226, 238, 250]) { const [x, z] = pol(159.5, a); if (clear(x, z, 4.6, 1.2)) { go(cell(a)); long(makeKitchenIsland(9), x, z, inw(a), 9, 1.8); const [p, q] = pol(163.4, a); people.push([p, q, inw(a), 'stand']); } }
     let j = 0; for (let a = 207.6; a < 258; a += 3.1) for (const r of [127, 133.2, 139.4, 145.6, 152, 158.4]) { const [x, z] = pol(r, a + (j % 2) * 0.6); if (!clear(x, z, 2.7, 0.9) || Math.hypot(...[0, 1].map(k => pol(122, 247.5)[k] - [x, z][k])) < 13) continue; j++; go(cell(a)); set(makeCanteenTable(), x, z, j, 2.7, 1.6);
@@ -19763,9 +19784,9 @@ function buildCampus(K) {
 
   // ===== the forecourt, under the canopy =====
   {
-    go('front'); const rf = 192, rr = arcGeo([[171, 214, 15, 15.8, -0.0022, 0.0022], [181.4, 182.6, 14.2, 15, -HM, HM], [210.8, 212, 14.2, 15, -HM, HM], [213.4, 214.4, 14.4, 16.4, -HM, HM]], rf), gg = arcGeo([[171, 213.6, 16, 16.12, -HM, HM]], rf), gm = _sharedMat('hqCanopy', () => new THREE.MeshBasicMaterial({ color: PAL.sky, transparent: true, opacity: 0.26, depthWrite: false }));
+    go('front'); const rf = 192, rr = arcGeo([[170.8, 214, 15, 15.8, -0.0022, 0.0022], [170.7, 171.7, 14.2, 15, -HM, HM], ...[179.6, 184.4, 209].map(r => [r - 0.4, r + 0.4, 14.2, 15, -HM, HM]), [213.4, 214.4, 14.2, 16.4, -HM, HM]], rf), gg = arcGeo([[171, 213.6, 16, 16.12, -HM, HM]], rf), gm = _sharedMat('hqCanopy', () => new THREE.MeshBasicMaterial({ color: PAL.sky, transparent: true, opacity: 0.26, depthWrite: false }));
     for (let a = 62.5; a < 112; a += M) { rib(tag(new THREE.Mesh(rr, a > 109 || a < 64 ? oak : oak), 36), rf, 0, a); const g = new THREE.Mesh(gg, gm); g.renderOrder = 3; const [x, z] = pol(rf, a); put(tag(g, 36), x, 0, z, -a * DEG); }
-    for (const a of [65, 75, 85, 95, 105]) for (const r of [182, 211.4]) { const [x, z] = pol(r, a); if (clear(x, z, 1.2, 1)) set(makeBranchColumn(14.4), x, z, a, 1.3, 1.2); }
+    for (const a of [65, 75, 85, 95, 105]) for (const r of [182, 211.4]) { const [x, z] = pol(r, a); if (clear(x, z, 1.2, 1)) set(makeBranchColumn(14.4), x, z, outw(a), 1.3, 1.2); }
     for (let a = 51; a < 131; a += 2.9) { const [x, z] = pol(226, a), h = makeHedge(11.8, 3); put(h, x, 0, z, inw(a), true); } arc(225, 227, 47, 133, true); for (const a of [47.4, 132.6]) { for (let r = 176; r < 228; r += 11) { const [x, z] = pol(r, a); put(makeHedge(11.4, 3), x, 0, z, -a * DEG, true); } arc(171, 227, a - 0.3, a + 0.3, true); }
     { const [x, z] = pol(222.6, 56), g = new THREE.Group(); _at(g, part.box(27, 6.4, 1.4, lam(PAL.forest)), 0, 3.2, 0); put(g, x, 0, z, inw(56), true); arc(221.6, 223.8, 52.4, 59.6, true); sign('gate', 'CHAIR CHASE HQ', 24, 3.4, PAL.paper, 221.7, 56, 3.5, inw(56)); claim(x, z, 13); }
     sign('door', 'WELCOME', 12, 1.8, PAL.graphite, 174.1, 112.5, 11.7, outw(112.5));
