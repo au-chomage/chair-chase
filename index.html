@@ -8883,12 +8883,12 @@ function kitCar(H, V, taxi) {
 }
 // A car under its cover: cloth falling from the roof, creased toward the hem, two straps over it.
 function carCoverKit(H) {
-  const lv = H.lv, T = [[-4.6, 1.58, 1.0], [-4.48, 1.76, 1.4], [-4.2, 1.87, 1.7], [-3.5, 1.93, 1.88], [-3.0, 1.94, 2.05], [-2.4, 1.94, 2.75], [-1.2, 1.94, 2.9], [0.2, 1.94, 2.8], [1.1, 1.94, 2.25], [1.8, 1.93, 1.94], [3.3, 1.9, 1.78], [4.2, 1.84, 1.56], [4.48, 1.74, 1.36], [4.6, 1.56, 1.0]];
+  const lv = H.lv, T = [[-4.86, 0.02, 0.5], [-4.85, 0.7, 0.58], [-4.8, 1.2, 0.72], [-4.74, 1.42, 0.86], [-4.6, 1.6, 1.04], [-4.48, 1.76, 1.4], [-4.2, 1.87, 1.7], [-3.5, 1.93, 1.88], [-3.0, 1.94, 2.05], [-2.4, 1.94, 2.75], [-1.2, 1.94, 2.9], [0.2, 1.94, 2.8], [1.1, 1.94, 2.25], [1.8, 1.93, 1.94], [3.3, 1.9, 1.78], [4.2, 1.84, 1.56], [4.48, 1.74, 1.36], [4.6, 1.58, 1.04], [4.74, 1.4, 0.86], [4.8, 1.18, 0.72], [4.85, 0.7, 0.58], [4.86, 0.02, 0.5]];
   const at = z => { let i = 0; while (i < T.length - 2 && T[i + 1][0] < z) i++; const a = T[i], b = T[i + 1], q = Math.max(0, Math.min(1, (z - a[0]) / (b[0] - a[0]))); return [z, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q]; };
-  const ring = ([z, w, t], out) => { const f = lv === 2 ? 0 : Math.sin(z * 5.3) * 0.045, y = Math.min(1.55, t - 0.2), cab = t > 2.05 ? 0.7 + 0.18 * (2.9 - t) : 0.88, h = [[w + 0.07 + f, 0.14], [w + 0.02 + f * 0.6, 0.55], [w - 0.02, 1.0], [w * 0.985, y], [w * (cab + 0.985) / 2, y + (t - y) * 0.5], [w * cab, t - 0.1], [w * cab * 0.6, t]]; return [...h, ...h.slice().reverse().map(p => [-p[0], p[1]])].map(p => [p[0] + Math.sign(p[0]) * (out || 0), p[1] + (out || 0), z]); };
-  const N = lv ? T.length : 30, S = lv ? T : Array.from({ length: N }, (_, i) => at(-4.6 + i / (N - 1) * 9.2)); kitLoft(H, S.map(s => ring(s)), KIT_TINT, 0.08, { open: true, a: true, b: true });
+  const ring = ([z, w, t], out) => { const f = lv === 2 ? 0 : (Math.sin(z * 5.3) * 0.05 + Math.sin(z * 9.1 + 1) * 0.022) * _smoothstep(4.8, 4.2, Math.abs(z)), y = Math.min(1.55, t - 0.2), cab = t > 2.05 ? 0.7 + 0.18 * (2.9 - t) : 0.88, h = [[w + 0.07 + f, 0.14], [w + 0.02 + f * 0.6, Math.max(0.18, Math.min(0.55, y * 0.45))], [w - 0.02, Math.max(0.22, Math.min(1.0, y * 0.78))], [w * 0.985, y], [w * (cab + 0.985) / 2, y + (t - y) * 0.5], [w * cab, t - 0.1], [w * cab * 0.6, t]]; return [...h, ...h.slice().reverse().map(p => [-p[0], p[1]])].map(p => [p[0] + Math.sign(p[0]) * (out || 0), p[1] + (out || 0), z]); };
+  const N = 34, S = lv ? T : [...T.slice(0, 5), ...Array.from({ length: N }, (_, i) => at(-4.48 + i / (N - 1) * 8.96)), ...T.slice(-5)]; kitLoft(H, S.map(s => ring(s)), KIT_TINT, 0.08, { open: true, a: true, b: true });
   for (const z of [-3.2, 2.7]) H.tube(ring(at(z), 0.03), 0.05, PAL.walnut, 0.15, { fil: 0, cap: false, flat: [2.4, 0.4], across: [0, 0, 1], sides: 10 });
-  for (const s of [-1, 1]) H.tube([[s * 1.98, 0.14, -4.3], [s * 2.02, 0.12, 0], [s * 1.95, 0.14, 4.2]], 0.05, PAL.brown, 0.1, { cap: false, sides: 8 });
+  const hem = S.map(q => { const r = ring(q)[0]; return [r[0], r[1], r[2]]; }); H.tube([...hem, ...hem.slice().reverse().map(q => [-q[0], q[1], q[2]])], 0.04, PAL.brown, 0.1, { closed: true, fil: 0, sides: 8 });   // the elastic, all the way round the bottom
   for (const z of [-2.95, 2.95]) for (const s of [-1, 1]) H.at(hAt(s * 1.6, 0.36, z, 0, H_X), () => H.lathe([[0, -0.22], [0.36, -0.22], [0.36, 0.22], [0, 0.22]], hAt(0, 0, 0, H_X), ...HW.rubber, H.round(lv === 2 ? 12 : 22)));
 }
 // A bicycle facing +x, wheels 0.37 in radius. `flat` lets the front tyre down.
@@ -8896,7 +8896,9 @@ function kitBike(H, hex, flat) {
   const lv = H.lv, r = 0.37, F = [hex, 0.6], o = { cap: false, sides: lv ? 14 : 10 }, S = HW.steel, A = [-0.64, r], B = [0.64, r], C = [-0.12, 0.34], T = [-0.26, 0.84], D = [0.42, 0.88], tb = (a, b, w, c) => H.tube([[a[0], a[1], 0], [b[0], b[1], 0]], w, ...(c || F), o);
   for (const w of [A, B]) H.at(new THREE.Matrix4().makeScale(1, flat && w === B ? 0.9 : 1, 1), () => { kitRing(H, r - 0.03, 0.032, hAt(w[0], w[1], 0, H_X), ...HW.rubber, 8, lv === 2 ? 11 : lv ? 14 : 26); if (lv < 2) { H.disc(0.045, 0.05, 0.01, hAt(w[0], w[1], 0, H_X), ...S, 12); for (let k = 0; k < (lv ? 5 : 9); k++) { const a = k / (lv ? 5 : 9) * Math.PI; H.tube([[w[0] - Math.cos(a) * r * 0.92, w[1] - Math.sin(a) * r * 0.92, 0], [w[0] + Math.cos(a) * r * 0.92, w[1] + Math.sin(a) * r * 0.92, 0]], 0.005, ...S, { cap: false, sides: 6 }); } } });
   tb(C, T, 0.028); tb(T, D, 0.028); tb(C, D, 0.032); tb(A, C, 0.02); tb(A, T, 0.018); tb(D, B, 0.026); tb(T, [-0.3, 0.98], 0.02, S); tb(D, [0.38, 1.02], 0.024, S);
-  H.pad(0.3, 0.17, 0.08, 0.07, hAt(-0.31, 1.02, 0), PAL.brown, 0.3, { crown: 0.015 }); H.tube([[0.3, 1.04, -0.27], [0.4, 1.06, -0.1], [0.4, 1.06, 0.1], [0.3, 1.04, 0.27]], 0.02, ...S, { fil: 0.1, sides: 10 });
+  { const m = lv === 2 ? 6 : lv ? 8 : 12, S = [[-0.475, 0.04, 1.022, 0.018], [-0.46, 0.078, 1.034, 0.036], [-0.4, 0.092, 1.034, 0.042], [-0.33, 0.066, 1.022, 0.036], [-0.25, 0.034, 1.02, 0.03], [-0.17, 0.024, 1.02, 0.026], [-0.145, 0.012, 1.012, 0.012]];   // wide at the back, narrow between the legs
+    kitLoft(H, (lv ? S.filter((q, i) => i !== 3) : S).map(([x, w, y, h]) => Array.from({ length: m }, (_, j) => { const a = j / m * 6.2832; return [x, y + Math.sin(a) * h * (Math.sin(a) < 0 ? 0.6 : 1), Math.cos(a) * w]; })), PAL.brown, 0.35, { a: true, b: true }); }
+  H.tube([[0.3, 1.04, -0.27], [0.4, 1.06, -0.1], [0.4, 1.06, 0.1], [0.3, 1.04, 0.27]], 0.02, ...S, { fil: 0.1, sides: 10 });
   if (lv < 2) { for (const s of [-1, 1]) H.tube([[0.33, 1.045, s * 0.2], [0.28, 1.035, s * 0.32]], 0.03, PAL.brown, 0.3, { sides: 10 }); H.lathe([[0, -0.015], [0.1, -0.015], [0.1, 0.015], [0, 0.015]], hAt(C[0], C[1], 0.05, H_X), ...S, 20); for (const s of [-1, 1]) { H.tube([[C[0], C[1], s * 0.08], [C[0] + s * 0.14, C[1] - s * 0.09, s * 0.09]], 0.015, ...S, { sides: 8 }); H.slab(0.1, 0.09, 0.025, 0.01, hAt(C[0] + s * 0.14, C[1] - s * 0.09, s * 0.14), ...HW.black, { sharp: true }); } }
 }
 function pennyKit(H) {
@@ -8977,9 +8979,20 @@ function dryerKit(H) {
 }
 // Suds: a heap of round bubbles sitting on the floor, small ones round the edge.
 function foamKit(H, seed) {
-  const R = _srng('foam' + seed), lv = H.lv, dome = (x, z, r, y) => { const p = lv === 2 ? [[r, 0], [r * 0.88, r * 0.42], [r * 0.5, r * 0.76], [0, r * 0.86]] : lv ? [[r * 0.95, 0], [r, r * 0.2], [r * 0.86, r * 0.52], [r * 0.48, r * 0.8], [0, r * 0.88]] : [[r * 0.93, 0], [r, r * 0.2], [r * 0.93, r * 0.45], [r * 0.72, r * 0.68], [r * 0.4, r * 0.83], [0, r * 0.88]]; H.lathe(p, hAt(x, y || 0, z), PAL.sneaker, 0.35, lv === 2 ? 22 : lv ? 26 : 20); }, at = [];
-  for (let k = 0; k < 9; k++) { const r = 0.35 + R() * 0.65, x = (R() - 0.5) * 3.6, z = (R() - 0.5) * 2.2; at.push([x, z, r]); dome(x, z, r); }
-  if (lv < 2) for (let k = 0; k < (lv ? 8 : 20); k++) { const [x, z, r] = at[k % 9], a = R() * 6.28, s = 0.1 + R() * 0.16; dome(x + Math.cos(a) * (r + s * 0.4), z + Math.sin(a) * (r + s * 0.4), s); }
+  // suds: low heaps run together, covered in bubbles of every size, with a few that got away
+  const R = _srng('foam' + seed), lv = H.lv, c = [0.105, 0.14, 0.2][lv], heaps = [];
+  for (let k = 0; k < 9; k++) { const r = 0.4 + R() * 0.6; heaps.push([(R() - 0.5) * 3.4, (R() - 0.5) * 2.0, r, r * (0.55 + R() * 0.25)]); }
+  // how far a point is from the middle of the nearest bubble, on a jittered grid of size q
+  const h1 = (a, b, k, n) => { const v = Math.sin(a * 127.1 + b * 311.7 + k * 74.7 + n * 19.3 + seed) * 43758.5453; return v - Math.floor(v); };
+  const near = (x, y, z, q) => { const X = Math.floor(x / q), Y = Math.floor(y / q), Z = Math.floor(z / q); let m = 9; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let k = -1; k < 2; k++) { const i = X + a, j = Y + b, l = Z + k, u = (i + 0.15 + 0.7 * h1(i, j, l, 0)) * q - x, v = (j + 0.15 + 0.7 * h1(i, j, l, 1)) * q - y, w = (l + 0.15 + 0.7 * h1(i, j, l, 2)) * q - z; m = Math.min(m, u * u + v * v + w * w); } return Math.sqrt(m) / q; };
+  const g = _sdfGeo('foam' + seed + c, (x, y, z) => {
+    let d = 9; for (const [a, b, r, h] of heaps) d = SDF.smin(d, _ell(x, y, z, a, 0, b, r, h, r), 0.22);
+    if (Math.abs(d) < 0.4) d -= 0.13 * (1 - Math.min(1.2, 1.35 * near(x, y, z, 0.44)));
+    return Math.max(d, -y - 0.03);
+  }, [-3.1, -0.2, -2.4], [3.1, 1.25, 2.4], c);
+  const at = H.P.length; H.geo(g, null, PAL.sneaker, 0.4);
+  for (let i = at; i < H.P.length; i += 3) { const f = 0.8 + 0.2 * _smoothstep(0, 0.5, H.P[i + 1]), n = 0.9 + 0.1 * H.N[i + 1]; H.C[i] *= f * n * 0.985; H.C[i + 1] *= f * n; H.C[i + 2] *= Math.min(1, f * n * 1.03); }
+  if (lv < 2) for (let k = 0; k < 9; k++) { const [x, z, r] = heaps[k], a = R() * 6.283, q = 0.05 + R() * 0.08; kitBall(H, q, hAt(x + Math.cos(a) * (r + 0.25 + R() * 0.3), q * 0.8, z + Math.sin(a) * (r + 0.25 + R() * 0.3)), PAL.sneaker, 0.8); }
 }
 // ---- the garage ----
 function cageKit(H, len) {
@@ -9074,11 +9087,27 @@ function umbrellaKit(H) {
   H.tube([[0, 2.0, 0], [0, 4.92, 0]], 0.035, ...S, { cap: 0.8, sides: 10 }); H.tube([[0, 2.35, 0], [0, 1.95, 0], [0.12, 1.78, 0], [0.24, 1.95, 0]], 0.055, PAL.walnut, 0.4, { fil: 0.11, sides: 12 }); H.lathe([[0, 0], [0.07, 0], [0.02, 0.12], [0, 0.12]], hAt(0, 4.76, 0), ...HW.dark, 10);
 }
 function duckKit(H) {
-  const lv = H.lv, n = lv === 2 ? 5 : lv ? 7 : 12, m = lv === 2 ? 6 : lv ? 8 : 14, prof = [[-0.62, 0.02, 0.42, 0.02], [-0.5, 0.17, 0.36, 0.1], [-0.3, 0.29, 0.3, 0.19], [0, 0.34, 0.27, 0.24], [0.28, 0.3, 0.29, 0.24], [0.46, 0.19, 0.36, 0.2], [0.54, 0.03, 0.4, 0.04]];
-  const at = t => { const f = t * (prof.length - 1), i = Math.min(prof.length - 2, Math.floor(f)), q = f - i; return prof[i].map((v, k) => v + (prof[i + 1][k] - v) * q); }; kitLoft(H, Array.from({ length: n + 1 }, (_, i) => { const [z, w, y, h] = at(i / n); return Array.from({ length: m }, (_, j) => { const a = j / m * 6.2832; return [Math.cos(a) * w, y + Math.sin(a) * h, z]; }); }), PAL.oat, 0.15);
-  H.tube([[0, 0.42, 0.34], [0, 0.62, 0.42], [0, 0.7, 0.42]], 0.115, PAL.forest, 0.5, { fil: 0.1, cap: false, sides: 16 }); H.lathe([[0.13, -0.03], [0.135, 0], [0.13, 0.03]], hAt(0, 0.53, 0.38, 0.3), PAL.paper, 0.2, H.round(20)); kitBall(H, 0.2, hAt(0, 0.78, 0.44), PAL.forest, 0.6);
-  H.slab(0.17, 0.26, 0.05, 0.07, hAt(0, 0.75, 0.68, 0.12), PAL.honey, 0.4, { b: 0.02 }); H.slab(0.15, 0.22, 0.03, 0.06, hAt(0, 0.71, 0.66, 0.2), PAL.mustard, 0.4, { b: 0.012 }); for (const s of [-1, 1]) { H.ball(0.032, hAt(s * 0.15, 0.84, 0.56), PAL.soot, 0.9); H.at(hAt(s * 0.31, 0.38, -0.06, 0.12, s * 0.12, s * 0.2), () => { kitLoft(H, [[-0.4, 0.05, 0.02], [-0.22, 0.02, 0.09], [0, 0, 0.14], [0.17, -0.01, 0.13], [0.27, -0.02, 0.05]].map(([z, y, h]) => Array.from({ length: 8 }, (_, j) => { const a = j / 8 * 6.2832; return [Math.cos(a) * 0.055, y + Math.sin(a) * h, z]; })), PAL.camel, 0.1, { a: true, b: true }); if (lv < 2) H.slab(0.02, 0.17, 0.06, 0.02, hAt(s * 0.052, 0.0, -0.1), PAL.navy, 0.5, { b: 0.006 }); }); }
-  H.slab(0.26, 0.3, 0.07, 0.1, hAt(0, 0.46, -0.6, 0.4), PAL.brown, 0.1, { b: 0.025 }); if (lv < 2) for (const s of [-1, 1]) { H.tube([[s * 0.12, 0.1, 0.05], [s * 0.13, 0.03, 0.1]], 0.02, PAL.signal, 0.2, { sides: 8 }); H.slab(0.13, 0.17, 0.02, 0.05, hAt(s * 0.13, 0.015, 0.15), PAL.signal, 0.2, { b: 0.008 }); }
+  // a drake: one smooth bird with folded wings, coloured in where he is coloured
+  const lv = H.lv, c = [0.04, 0.052, 0.068][lv], min = SDF.smin;
+  const g = _sdfGeo('duck' + c, (x, y, z) => {
+    const ax = Math.abs(x); let d = _ell(x, y, z, 0, 0.32, -0.04, 0.265, 0.225, 0.47); d = min(d, _ell(x, y, z, 0, 0.36, 0.26, 0.215, 0.215, 0.24), 0.12);
+    d = min(d, SDF.cap(x * 0.8, y, z, [0, 0.4, -0.38], [0, 0.55, -0.72], 0.12, 0.028), 0.1); d = min(d, SDF.cap(x, y, z, [0, 0.42, 0.32], [0, 0.72, 0.4], 0.13, 0.1), 0.1);
+    return min(d, min(_ell(x, y, z, 0, 0.8, 0.42, 0.135, 0.135, 0.16), _ell(ax, y, z, 0.05, 0.76, 0.48, 0.085, 0.08, 0.1), 0.05), 0.035);
+  }, [-0.4, 0.02, -0.82], [0.4, 1.02, 0.72], c);
+  const at = H.P.length; H.geo(g, null, PAL.oat, 0.15); const base = new THREE.Color(PAL.oat), col = {}; for (const k of ['forest', 'brown', 'paper', 'soot']) { const q = new THREE.Color(PAL[k]); col[k] = [q.r / base.r, q.g / base.g, q.b / base.b]; }
+  for (let i = at; i < H.P.length; i += 3) {
+    // each colour runs into the next over a feather's length, so no edge follows the triangles
+    const y = H.P[i + 1], z = H.P[i + 2], q = [1, 1, 1], f = 0.74 + 0.26 * _smoothstep(0.08, 0.4, y), on = (k, t) => { for (let j = 0; j < 3; j++) q[j] += (col[k][j] - q[j]) * t; };
+    on('brown', _smoothstep(0.15, 0.22, z - (y - 0.3) * 0.2)); on('soot', _smoothstep(-0.47, -0.53, z)); on('paper', _smoothstep(-0.6, -0.65, z)); if (z > 0.215 && y > 0.565 - 0.266 * (z - 0.362)) on('forest', 1);
+    for (let j = 0; j < 3; j++) H.C[i + j] *= q[j] * f;
+  }
+  // folded wings, each with its blue bar edged in white
+  for (const s of [-1, 1]) H.at(hAt(s * 0.178, 0.395, -0.15, 0.06, s * 0.2, s * -0.12), () => { const b = (x, y, z, a, h, l, k) => kitBall(H, 1, hAt(x, y, z).multiply(new THREE.Matrix4().makeScale(a, h, l)), k, 0.15); b(0, 0, 0, 0.085, 0.135, 0.4, PAL.camel); if (lv < 2) { b(s * 0.036, -0.03, -0.15, 0.05, 0.052, 0.125, PAL.paper); b(s * 0.043, -0.03, -0.15, 0.05, 0.037, 0.105, PAL.navy); } });
+  H.lathe([[0.1, -0.022], [0.142, -0.022], [0.146, 0], [0.139, 0.022], [0.1, 0.022]], hAt(0, 0.565, 0.362, 0.26), PAL.paper, 0.2, H.round(24));
+  kitLoft(H, [[0.53, 0.062, 0.775, 0.045], [0.6, 0.058, 0.76, 0.032], [0.68, 0.068, 0.742, 0.02], [0.75, 0.07, 0.738, 0.016], [0.785, 0.045, 0.736, 0.012]].map(([z, w, y, h]) => Array.from({ length: lv ? 8 : 12 }, (_, j) => { const a = j / (lv ? 8 : 12) * 6.2832; return [Math.cos(a) * w, y + Math.sin(a) * h, z]; })), PAL.honey, 0.45, { a: true, b: true });
+  for (const s of [-1, 1]) { kitBall(H, 0.024, hAt(s * 0.118, 0.835, 0.495), PAL.soot, 0.9); if (!lv) kitBall(H, 0.006, hAt(s * 0.13, 0.846, 0.514), PAL.paper, 0.6); }
+  if (lv < 2) { for (const s of [-1, 1]) { H.tube([[s * 0.11, 0.15, 0.03], [s * 0.12, 0.03, 0.06]], 0.02, PAL.signal, 0.2, { sides: 8 }); H.plate([[0, -0.03], [0.075, 0.13], [0.03, 0.12], [0, 0.15], [-0.03, 0.12], [-0.075, 0.13]], 0.018, hAt(s * 0.12, 0.014, 0.05, H_X), PAL.signal, 0.2); }
+    H.tube([[0, 0.55, -0.64], [0, 0.63, -0.66], [0, 0.64, -0.6]], 0.016, PAL.soot, 0.2, { fil: 0.03, sides: 8 }); }   // the curl over his tail
 }
 // ---- the street ----
 function parisLampKit(H) {
@@ -16982,22 +17011,22 @@ function deckPaint(recipe) {
       g.fillStyle = 'rgba(60,52,46,0.4)'; for (const p of [0, n / 2]) { g.fillRect(p, 0, 3, n); g.fillRect(0, p, n, 3); }
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.beginPath(); g.arc((i + 0.5) * n / 4, (j + 0.5) * n / 4, 5, 0, 7); g.fill(); }
     }) });
-    const band = new THREE.Color(palStep(recipe));
+    const bent = recipe === 'bend', band = new THREE.Color(bent ? 0xffffff : palStep(recipe)); if (bent) m.side = THREE.DoubleSide;   // on the curved ramp the colour changes as you climb, and comes with the wall
     m.onBeforeCompile = sh => {
       sh.uniforms.uBand = { value: band };
-      sh.vertexShader = 'varying float vDeckY;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+      sh.vertexShader = (bent ? 'attribute vec3 aBand; varying vec3 vBand;\n' : '') + 'varying float vDeckY;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
         { vec4 dW = vec4(transformed, 1.0); vec3 dN = objectNormal;
           #ifdef USE_INSTANCING
             dW = instanceMatrix * dW; dN = mat3(instanceMatrix) * dN;
           #endif
           dW = modelMatrix * dW; dN = abs(mat3(modelMatrix) * dN);
-          vUv = (dN.x > dN.z ? dW.zy : dW.xy) / vec2(12.0, 8.0); vDeckY = dW.y; }`);
-      sh.fragmentShader = 'varying float vDeckY; uniform vec3 uBand;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          ${bent ? 'vBand = aBand;' : 'vUv = (dN.x > dN.z ? dW.zy : dW.xy) / vec2(12.0, 8.0);'} vDeckY = dW.y; }`);
+      sh.fragmentShader = (bent ? 'varying vec3 vBand;\n#define uBand vBand\n' : 'uniform vec3 uBand;\n') + 'varying float vDeckY;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         { float lum = dot(diffuseColor.rgb, vec3(0.34)); float b = 1.0 - step(3.0, vDeckY), l = step(3.3, vDeckY) * (1.0 - step(3.62, vDeckY));
           diffuseColor.rgb = mix(diffuseColor.rgb, uBand * (0.55 + 0.75 * lum), max(b, l));
           diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(0.0, 1.6, vDeckY)) * mix(1.0, 0.72, smoothstep(5.0, 9.0, vDeckY)); }`);
     };
-    m.customProgramCacheKey = () => 'deckPaint'; return m;
+    m.customProgramCacheKey = () => 'deckPaint' + (bent ? 'Bend' : ''); return m;
   });
 }
 // The underside of the floor above: ribs, and what has come through it.
@@ -18232,12 +18261,14 @@ function spinMat(rate) {
 }
 // The brush itself: shaggy all round, in broad stripes, standing on its origin.
 const brushGeo = (r, h) => _geo(function () {
-  const A = 36, S = 9, pos = [], col = [], idx = [], c = new THREE.Color(), R = _srng('brush' + r);
-  for (let j = 0; j <= S; j++) for (let i = 0; i <= A; i++) {
-    const a = i / A * Math.PI * 2 + j * 0.16, end = j === 0 || j === S ? 0.8 : 1, q = r * end * (i % 2 ? 1 : 0.74) * (0.94 + 0.12 * R());
-    pos.push(Math.cos(a) * q, j / S * h, Math.sin(a) * q); c.setHex(Math.floor(i % A / 6) % 2 ? PAL.terracotta : PAL.paper); if (!(i % 2)) c.multiplyScalar(0.72); col.push(c.r, c.g, c.b);
-    if (i < A && j < S) { const p = j * (A + 1) + i; idx.push(p, p + A + 1, p + 1, p + 1, p + A + 1, p + A + 2); }
+  // long strips of felt round a core, each its own cloth, bent back by the spinning
+  const N = 22, S = 8, pos = [], col = [], idx = [], c = new THREE.Color(), R = _srng('brush' + r);
+  for (let k = 0; k < N; k++) {
+    const lo = R() * 0.03, hi = 1 - R() * 0.03, len = 0.93 + R() * 0.11, lag = 0.5 + R() * 0.14; c.setHex(k % 4 < 2 ? PAL.terracotta : PAL.paper);
+    for (const side of [0, 1]) for (let j = 0; j <= S; j++) { const t = j / S, end = Math.min(1, 0.8 + Math.min(t, 1 - t) * 2.2), y = (lo + (hi - lo) * t) * h; for (const [q, b, f] of [[0.5, 0, 0.45], [0.8, 0.35, 0.8], [1, 1, 1]]) { const a = k / N * 6.2832 + t * 1.4 + b * lag + (q > 0.9 ? 0.04 * Math.sin(t * 9 + k * 2) : 0), rr = r * (q > 0.6 ? q * len * end : q); pos.push(Math.cos(a) * rr, y, Math.sin(a) * rr); col.push(c.r * f, c.g * f, c.b * f); }
+      if (j) for (let e = 0; e < 2; e++) { const p = pos.length / 3 - 3 + e; if (side) idx.push(p - 3, p, p + 1, p - 3, p + 1, p - 2); else idx.push(p - 3, p + 1, p, p - 3, p - 2, p + 1); } }
   }
+  c.setHex(PAL.graphite); for (const y of [0.02 * h, 0.98 * h]) { const o = pos.length / 3; pos.push(0, y, 0); col.push(c.r, c.g, c.b); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832; pos.push(Math.cos(a) * r * 0.52, y, Math.sin(a) * r * 0.52); col.push(c.r, c.g, c.b); const p = o + 1 + i, q = o + 1 + (i + 1) % 16; if (y > h / 2) idx.push(o, q, p); else idx.push(o, p, q); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }, 'brush', [r, h]);
 // Upright, on its own motor.
@@ -19758,7 +19789,7 @@ function buildCampus(K) {
 function buildDeck(K) {
   const { people, put, block, solid, wall, portal, loose, lampAt, letters, seated, ob, pt, free, claim, set, plant, lineLane, taken, E, T } = K, P = PLAN, lite = lowDetailWorld();
   let CH = ''; const go = k => K.go(CH = k), at = (k, x, z) => { const a = AREAS[k]; K.at('rm:' + k + '#d' + Math.floor((x - a[0]) / 40) + '_' + Math.floor((z - a[2]) / 40)); };
-  const steel = lam(PAL.graphite), hz = lam(PAL.safety), white = lam(PAL.paper);
+  const steel = lam(PAL.graphite), hz = lam(PAL.safety), blk = lam(PAL.soot), white = lam(PAL.paper);
   const sloped = k => DECK_LEVELS.some(L => L[0] === k && L[3]);
   // A flat sheet with enough points in it to follow a ramp.
   const sheet = (x0, x1, z0, z1, y, mat, per, up, step) => {
@@ -19777,7 +19808,7 @@ function buildDeck(K) {
     const bk = (a, c, y0, y1, d0, d1, mat, soft) => { const p = Math.min(b + inn * d0, b + inn * d1), q = Math.max(b + inn * d0, b + inn * d1); return ax === 'x' ? block(a, c, y0, y1, p, q, mat, soft) : block(p, q, y0, y1, a, c, mat, soft); };
     const run = (a, c) => { if (c - a < 0.02) return; a += a === u0 ? 0.03 : 0; c -= c === u1 ? 0.03 : 0;   // a corner on the line would stand at the next floor's height
       const n = Math.ceil((c - a) / step), w = (c - a) / n; for (let j = 0; j < n; j++) bk(a + j * w, a + (j + 1) * w, 0, h, 0.02, T, m); if (ax === 'x') solid(a, c, b - T, b + T); else solid(b - T, b + T, a, c); };
-    let c = u0; for (const d of holes) { run(c, d[4]); bk(d[4], d[5], d[6], h, 0.02, T, m); for (const [a, q] of [[d[4], d[4] + 0.9], [d[5] - 0.9, d[5]]]) { bk(a, q, 0, d[6] + 0.9, 0.02, 1.1, steel, true); for (let j = 0; j < 4; j++) bk(a - 0.04, q + 0.04, 0.2 + j * 0.9, 0.65 + j * 0.9, 0.02, 1.15, hz); if (ax === 'x') solid(a, q, b - 1.1, b + 1.1); else solid(b - 1.1, b + 1.1, a, q); } bk(d[4], d[5], d[6], d[6] + 0.9, 0.02, 1.1, hz, true); c = d[5]; }
+    let c = u0; for (const d of holes) { run(c, d[4]); bk(d[4], d[5], d[6], h, 0.02, T, m); for (const [a, q] of [[d[4], d[4] + 0.9], [d[5] - 0.9, d[5]]]) { bk(a, q, 0, d[6] + 0.9, 0.02, 1.1, steel, true); bk(a - 0.05, q + 0.05, 0, 3.8, 0.02, 1.15, hazardWrap()); bk(a - 0.1, q + 0.1, 0, 0.3, 0.02, 1.2, blk); bk(a - 0.08, q + 0.08, 3.8, 3.9, 0.02, 1.18, steel); if (ax === 'x') solid(a, q, b - 1.1, b + 1.1); else solid(b - 1.1, b + 1.1, a, q); } bk(d[4], d[5], d[6], d[6] + 0.9, 0.02, 1.1, hz, true); c = d[5]; }
     run(c, u1);
   };
   const box = (k, m, h) => { const a = AREAS[k]; face(k, 'x', a[3], -1, a[0], a[1], m, h); face(k, 'x', a[2], 1, a[0], a[1], m, h); face(k, 'z', a[0], 1, a[2], a[3], m, h); face(k, 'z', a[1], -1, a[2], a[3], m, h); };
@@ -19946,8 +19977,8 @@ function buildDeck(K) {
     // the floor is cut either side of the core, where the bottom of the ramp meets the top of it
     for (const [x0, x1, z0, z1] of [[A[0], S.cx, S.cz + S.in, A[3]], [A[0], S.cx, A[2], S.cz - S.in], [S.cx, A[1], A[2], A[3]]]) { sheet(x0 + 0.02, x1, z0, z1 - 0.02, 0.012, fm, 11, true, 1.5); sheet(x0 + 0.02, x1, z0, z1 - 0.02, h, cm, 14, false, 1.5); }
     // curved walls: a colour for every few steps up
-    const bend = (r, side) => { const n = 60, pos = [], uv = [], nor = [], col = [], idx = [], c = new THREE.Color(); for (let i = 0; i <= n; i++) { const a = E - i / n * Math.PI; c.setHex(i / n < 0.5 ? _mixHex(PAL.rust, PAL.honey, i / n * 2) : _mixHex(PAL.honey, PAL.sage, i / n * 2 - 1)); for (const y of [0, 3.2, 3.2, h]) { pos.push(S.cx + Math.cos(a) * r, y, S.cz + Math.sin(a) * r); nor.push(Math.cos(a) * side, 0, Math.sin(a) * side); uv.push(i / n * Math.PI * r / 12, y / 8); } const w = 0.62; for (let q = 0; q < 2; q++) col.push(c.r, c.g, c.b); for (let q = 0; q < 2; q++) col.push(w, w * 0.97, w * 0.92); if (i < n) for (const o of [0, 2]) { const p = i * 4 + o; if (side < 0) idx.push(p, p + 1, p + 4, p + 1, p + 5, p + 4); else idx.push(p, p + 4, p + 1, p + 1, p + 4, p + 5); } }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); loose(new THREE.Mesh(g, _sharedMat('deckBend', () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: m.map })))); };
+    const bend = (r, side) => { const n = 60, pos = [], uv = [], nor = [], col = [], idx = [], c = new THREE.Color(); for (let i = 0; i <= n; i++) { const a = E - i / n * Math.PI; c.setHex(i / n < 0.5 ? _mixHex(PAL.rust, PAL.honey, i / n * 2) : _mixHex(PAL.honey, PAL.sage, i / n * 2 - 1)); for (const y of [0, h]) { pos.push(S.cx + Math.cos(a) * r, y, S.cz + Math.sin(a) * r); nor.push(Math.cos(a) * side, 0, Math.sin(a) * side); uv.push(i / n * Math.PI * r / 12, y / 8); } for (let q = 0; q < 2; q++) col.push(c.r, c.g, c.b); if (i < n) { const p = i * 2; if (side < 0) idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2); else idx.push(p, p + 2, p + 1, p + 1, p + 2, p + 3); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aBand', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); loose(new THREE.Mesh(g, deckPaint('bend'))); };
     bend(S.in, 1); bend(S.out, -1); ROOMS.walls.push(arcWall(0, S.in, -E, E, false, S.cx, S.cz), arcWall(S.out, S.out + 8, -E, E, false, S.cx, S.cz));
     face(k, 'z', A[0], 1, S.cz + S.in, S.cz + S.out, m); face(k, 'z', A[0], 1, S.cz - S.out, S.cz - S.in, m2);
     for (const [z, inn] of [[S.cz + S.in, 1], [S.cz - S.in, -1], [S.cz + S.out, -1], [S.cz - S.out, 1]]) { block(A[0], S.cx, 0, h, Math.min(z, z + inn * T), Math.max(z, z + inn * T), z > S.cz ? m : m2); }

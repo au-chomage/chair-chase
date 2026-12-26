@@ -284,6 +284,11 @@ the last office's furniture, the people who came with it, and the water at the b
   green (`PARIS_GREEN`). The corner house is `parisStudio`, the au chômage studios office:
   keep the lettering lower case and the glass free of clutter. No real transport,
   advertising or shop brands.
+- The painted bands run level from a straight wall into a curved one: use `deckPaint('bend')` on
+  a bend. A doorway's posts wear one striped sleeve (`hazardWrap`) with a steel cap.
+- Soft and living things are one skin (`_sdfGeo`): suds are heaps covered in small bubbles, never
+  a few big balls. Colours painted per vertex fade into each other; anything that needs a clean
+  edge, like a duck's wing or neck ring, is its own part.
 - Words are painted on the walls or on a parking bay's sign, and say where you are. What is
   parked in the CEO's five bays is the joke, so the signs only say CEO.
 
