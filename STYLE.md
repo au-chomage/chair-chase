@@ -315,6 +315,10 @@ machines in it, so the lighting has to be held back.
   come in and once more over the way out. New remarks go in `CORE_SAYS`: a test, the words, a mood.
 - An opening marked `'glass'` in `DATA_DOORS` is a window: you see through it and can't drive
   through it. The track itself is the original one, so lap times stay comparable.
+- Every doorway you drive through has steel guards up to trolley height and a dark foot. They don't glow.
+- Two bookcases back to back are one piece: a board across each end and one over the gap.
+- The penguins are one skin with the white front laid on as its own sheet, so its edge is clean. Paint
+  on a coarse mesh gives a ragged edge. There are fourteen of them and no far level: keep one under 3,800 triangles.
 
 ## The racers' chairs
 
