@@ -10666,7 +10666,9 @@ function startAgain() {
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => { clearTimeout(gone); startAgain(); });
 }
-renderer.setSize(innerWidth, innerHeight);
+// The picture fills #game, the same full-page box the HUD is pinned to. Always size it from there.
+const gameBox = document.getElementById('game');
+renderer.setSize(gameBox.clientWidth, gameBox.clientHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Shadows are soft and small, so each level of a kit piece (LodSet) casts the shadow of the one below it.
@@ -10678,8 +10680,8 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Tone mapping moves into the composite pass so exposure, ACES and grading all happen
 // in one place, on values that still include the bloom.
 renderer.toneMapping = THREE.NoToneMapping;
-document.getElementById('game').appendChild(renderer.domElement);
-camera = new THREE.PerspectiveCamera(66, innerWidth/innerHeight, 0.1, 500);
+gameBox.appendChild(renderer.domElement);
+camera = new THREE.PerspectiveCamera(66, gameBox.clientWidth/gameBox.clientHeight, 0.1, 500);
 
 // ---------- post-processing ----------
 // Hand-rolled instead of three's EffectComposer: the r128 post-processing examples are
@@ -12741,15 +12743,29 @@ function menuRoom(kind) {
 }
 
 addEventListener('resize', () => {
-  camera.aspect = innerWidth/innerHeight;
+  const w = gameBox.clientWidth, h = gameBox.clientHeight;
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  mCam.aspect = innerWidth/innerHeight;
+  mCam.aspect = w / h;
   mCam.updateProjectionMatrix();
   if (mode === 'menu') MenuStage.measure();
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(w, h);
   const s = renderer.getDrawingBufferSize(new THREE.Vector2());
   Post.resize(s.x, s.y);
 });
+
+// When a phone turns or its toolbar moves, Safari can send 'resize' before the page has its
+// new size, or not at all. The HUD follows the page by itself, so the picture was left short
+// under it. Watching the box catches every change. A new size wipes the canvas, so it waits
+// for the start of the next frame, which draws it again.
+let boxChanged = false;
+if (window.ResizeObserver) new ResizeObserver(() => { boxChanged = true; }).observe(gameBox);
+function followBox() {
+  if (!boxChanged) return;
+  boxChanged = false;
+  const s = renderer.getSize(new THREE.Vector2());
+  if (s.x !== gameBox.clientWidth || s.y !== gameBox.clientHeight) dispatchEvent(new Event('resize'));
+}
 
 // The title screen's hero. The menus themselves are MenuStage's.
 function setShowcase(obj, scale) {
@@ -23998,6 +24014,7 @@ const Webcam = (() => {
   const toastT = [0, 0];
   const _h = new THREE.Vector3(), _f = new THREE.Vector3(), _s = new THREE.Vector3();
   const _vp = new THREE.Vector4(), _sc = new THREE.Vector4();
+  addEventListener('resize', () => { rectT = 0; });   // the frames have moved
 
   function toast(i, txt, secs) {
     const t = toasts[i];
@@ -24191,7 +24208,7 @@ const Webcam = (() => {
       if (!t.rt || t.a <= 0.01 || !t.rect) continue;
       const s = t === rival ? 0.86 + 0.14 * t.a : 1;
       const w = t.rect.w * s, h = t.rect.h * s;
-      const x = t.rect.x + (t.rect.w - w) / 2, y = innerHeight - (t.rect.y + (t.rect.h + h) / 2);
+      const x = t.rect.x + (t.rect.w - w) / 2, y = _vp.w - (t.rect.y + (t.rect.h + h) / 2);   // up from the canvas's own bottom edge
       const u = t.mat.uniforms, dpr = renderer.getPixelRatio();
       u.size.value.set(w * dpr, h * dpr); u.radius.value = 9 * dpr * s;
       u.alpha.value = t.a; u.time.value = elapsed;
@@ -24898,6 +24915,7 @@ function crowdTick(dt, active) {
 
 function animate() {
   requestAnimationFrame(animate);
+  followBox();
   gameFrame(false);
 }
 
