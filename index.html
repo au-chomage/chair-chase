@@ -980,9 +980,7 @@
   .boardBody { display:flex; gap:22px; align-items:stretch; min-height:0; flex:0 1 auto; max-width:100%; }
   .boardMain { display:flex; flex-direction:column; align-items:center; min-height:0; width:min(560px,92vw); }
   .boardCtl { display:flex; flex-direction:column; align-items:center; gap:10px; margin-bottom:12px; flex-shrink:0; }
-  .trackIco { display:block; width:100%; height:100%; }
-  .trackIco polygon { fill:none; stroke:currentColor; stroke-width:7; stroke-linejoin:round; }
-  .trackIco circle { fill:var(--sticky); }
+  .trackIco { display:block; width:100%; height:100%; --icon-stroke:2.1; }   /* drawn larger than other icons, so a finer line */
 
   .boardRail { display:none; flex-direction:column; gap:6px; width:210px; flex-shrink:0; overflow-y:auto; }
   .railItem { font:inherit; font-size:13px; letter-spacing:0; color:var(--text-2); text-align:left; cursor:pointer;
@@ -992,7 +990,6 @@
   .railItem:hover { border-color:rgba(var(--clay-rgb),.6); }
   .railItem.on { background:var(--clay); color:var(--ink); }
   .railItem.on .ri { color:var(--ink); }
-  .railItem.on .trackIco circle { fill:var(--text); }
 
   .trackStep { display:flex; align-items:stretch; gap:8px; width:min(400px,100%); }
   .tsArrow { font:inherit; font-size:26px; line-height:1; width:48px; flex-shrink:0; cursor:pointer; color:var(--text-2);
@@ -1001,7 +998,6 @@
   .tsCur { font:inherit; flex:1; min-width:0; display:flex; align-items:center; gap:12px; cursor:pointer; color:var(--ink);
     background:var(--clay); border:2px solid var(--clay); border-radius:var(--r-m); padding:6px 12px 6px 10px; text-align:left; }
   .tsIco { width:38px; height:38px; flex-shrink:0; }
-  .tsIco .trackIco circle { fill:var(--text); }
   .tsTxt { display:flex; flex-direction:column; min-width:0; flex:1; }
   .tsName { font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .tsCount { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:11px; opacity:.75; }
@@ -1021,7 +1017,6 @@
   .tsCard:hover { border-color:rgba(var(--clay-rgb),.7); }
   .tsCard.on { background:var(--clay); border-color:var(--clay); color:var(--ink); }
   .tsCard.on .ri { color:var(--ink); }
-  .tsCard.on .trackIco circle { fill:var(--text); }
 
   /* Room for a rail: it shows every track at once, and the stepper goes. */
   @media (min-width:900px) and (min-height:600px) {
@@ -25610,19 +25605,20 @@ const Names = (() => {
 })();
 
 let boardMap = null, boardBy = 'lap';
-// A small top-down outline of each track, drawn from its own path, so a track
-// can be recognised by shape and not only by name. Cached: the paths never change.
-const trackIcoCache = {};
+// One thing you would remember from each map, as a 24-unit UI icon (STYLE.md,
+// "The interface"). A new map needs one here. The circuit's own shape is only on
+// the in-race minimap.
+const TRACK_ICONS = {
+  office: '<path d="M3.5 21h9M8 21 4 13.5l6.5-7M9 9 13.5 3l7.5 5.5L11.5 13z"/>',                      // desk lamp
+  warehouse: '<path d="M7.5 3.5h9V12h-9zM3 12h9v8.5H3zM12 12h9v8.5h-9z"/>',                          // stacked boxes
+  startup: '<path d="M3 20.5v-10l6-5v5l6-5v5l6-5v15z"/>',                                              // factory roof
+  carpark: '<path d="M5 11.5 7 5h10l2 6.5M3 18v-5a1.5 1.5 0 0 1 1.5-1.5h15A1.5 1.5 0 0 1 21 13v5zM5.5 18v2.5M18.5 18v2.5M7.5 14.8h.01M16.5 14.8h.01"/>',   // car, head on
+  hq: '<circle cx="12" cy="12" r="9.3"/><circle cx="12" cy="12" r="4.6"/>',                           // the ring
+  rooftop: '<path d="M2.5 11.5a9.5 8.5 0 0 1 19 0zM12 11.5V21M8.5 21h7"/>',                       // parasol
+  servers: '<rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/>',   // chip
+};
 function trackIcon(k) {
-  if (trackIcoCache[k]) return trackIcoCache[k];
-  const pts = MAPS[k].path;
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  pts.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
-  const sc = 84 / Math.max(x1 - x0, z1 - z0), ox = 50 - (x0 + x1) / 2 * sc, oz = 50 - (z0 + z1) / 2 * sc;
-  const P = ([x, z]) => (x * sc + ox).toFixed(1) + ',' + (z * sc + oz).toFixed(1);
-  const [sx, sz] = P(pts[0]).split(',');
-  return trackIcoCache[k] = '<svg class="trackIco" viewBox="0 0 100 100" aria-hidden="true"><polygon points="' +
-    pts.map(P).join(' ') + '"/><circle cx="' + sx + '" cy="' + sz + '" r="8"/></svg>';
+  return '<svg class="trackIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + (TRACK_ICONS[k] || '') + '</svg>';
 }
 function boardStep(d) {
   const keys = MAP_KEYS, n = keys.length;

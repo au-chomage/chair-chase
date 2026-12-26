@@ -54,6 +54,9 @@ actions, honey for highlights, the cream label-tape titles.
   corners instead. The stylesheet applies all of this, so a new icon only needs
   `viewBox="0 0 24 24"` and `currentColor`. Never square or mitred ends. The share
   sheet's app logos are other companies' marks and are left as drawn.
+- **Each map has one symbol** (`TRACK_ICONS`): a single thing you remember from it, such as the
+  desk lamp or the parasol, never its circuit, which at that size is a squiggle. One colour, a few strokes,
+  readable at 26px, with a finer line (2.1) because they are shown larger than other icons. The circuit's shape belongs on the in-race minimap.
 - **Teal is for AI things** in the UI too (ChairGPT's card and icon). Your own
   ability card has a honey edge, a rival's a red one. Only a token named `ai*` may
   be teal. Character ability colours are effect glows and keep their own tints.
