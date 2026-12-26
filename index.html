@@ -4851,7 +4851,8 @@ function applyTints(im, cols) {
 // the longer cuts hang straight down past the jaw like real hair instead of
 // following the skull inwards.
 //
-//   short   men's cut with a side-swept fringe. Also what a rider keeps under a cap.
+//   short   men's cut with a side-swept fringe.
+//   capped  what a rider keeps under a cap.
 //   pulled  scraped back off the face: under a bun or a ponytail.
 //   curlyM  short and full, with a lumpy curl surface.
 //   curlyF  curls down to the jaw, framing the face.
@@ -4864,6 +4865,9 @@ const HAIR_CUTS = {
   // keys: [angle round from the face (0) to the back (PI), lowest elevation of the hair]
   short:  { keys: [[0, 0.44], [0.6, 0.4], [1.05, 0.26], [1.17, 0.02], [1.33, 0.02], [1.45, 0.24], [1.8, 0.24], [2.25, -0.12], [Math.PI, -0.44]],
             thick: 0.07, crown: 0.06, swoop: -0.2, taper: true },
+  // what shows below a cap: sideburns and the nape, no fringe
+  capped: { keys: [[0, 0.95], [0.9, 0.8], [1.1, 0.12], [1.2, -0.02], [1.3, -0.02], [1.45, 0.2], [1.8, 0.2], [2.25, -0.16], [Math.PI, -0.44]],
+            thick: 0.06, crown: 0.02, swoop: 0, taper: true },
   pulled: { keys: [[0, 0.52], [0.7, 0.42], [1.2, 0.26], [1.85, 0.24], [2.3, -0.12], [Math.PI, -0.4]],
             thick: 0.05, crown: 0.04, swoop: 0, taper: true },
   curlyM: { keys: [[0, 0.46], [0.7, 0.4], [1.15, 0.24], [1.8, 0.22], [2.3, -0.1], [Math.PI, -0.36]],
@@ -5053,6 +5057,84 @@ function smoothHairGeo(cut, lod, bun) {
   g.userData.lowPoly = hairGeo(cut, 1);
   return (_hairGeo[key] = g);
 }
+// A real baseball cap. Six panels rise steeply off the forehead and round over to a button,
+// each seam a groove with a row of stitches either side. It sits high on the brow and low at
+// the nape. The brim grows out of the front edge, bows down at the sides like one that has been
+// worn in, and is stitched in rows. Built round a head of HAIR_R; `mark` stitches a label on it.
+const _capGeo = {};
+function capGeo(lod) {
+  lod = lod || 0;
+  if (_capGeo[lod]) return _capGeo[lod];
+  const pos = [], col = [], idx = [], add = (p, c) => { pos.push(p[0], p[1], p[2]); col.push(c, c, c); return pos.length / 3 - 1; };
+  const grid = (rows, flip) => { for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < rows[j].length; i++) { const a = rows[j][i], b = rows[j][i + 1], c = rows[j + 1][i], d = rows[j + 1][i + 1]; if (flip) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); } };
+  // the crown, from the rim (t = 0) to the button (1), in columns that crowd round each seam
+  const cuts = [[0, 0.03, 0.075, 0.13, 0.2, 0.27, 0.33, 0.37, 0.4, 0.5, 0.6, 0.63, 0.67, 0.73, 0.8, 0.87, 0.925, 0.97], [0, 0.33, 0.67], [0, 0.5]][lod], phis = [];
+  for (let k = 0; k < 6; k++) for (const c of cuts) phis.push([(k + c) * Math.PI / 3, Math.min(c, 1 - c)]);
+  phis.push([Math.PI * 2, 0]);
+  const n = [11, 5, 4][lod], rows = [];
+  if (!lod) for (const [inn, up] of [[0.022, 0.05], [0.02, 0.004]]) rows.push(phis.map(([f]) => { const p = capAt(f, 0), L = Math.hypot(p[0], p[2]); return add([p[0] * (1 - inn / L), p[1] + up, p[2] * (1 - inn / L)], 0.55); }));   // the band inside
+  for (let j = 0; j <= n; j++) rows.push(phis.map(([f, c]) => {
+    const t = j / n, w = 1 - 0.55 * t, groove = lod ? 0 : Math.max(0, 1 - c / 0.03), p = capAt(f, t, (lod ? 0 : 0.0035 * Math.sin(Math.PI * Math.min(1, c * 2)) * w) - 0.005 * groove, lod);
+    return add(p, lod ? 1 : groove ? 0.7 : c === 0.075 || Math.abs(c - 0.075) < 0.001 ? 0.9 : j === 1 ? 0.88 : 1);
+  }));
+  grid(rows);
+  if (!lod) {      // the strap across the gap at the back, and its buckle
+    const band = (a0, a1, lo, hi, o, m) => {
+      const E = (e, q) => Array.from({ length: m + 1 }, (_, i) => { const f = Math.PI + a0 + (a1 - a0) * i / m, R = HAIR_R * 1.165 + q; return [Math.sin(f) * Math.cos(e) * R, Math.sin(e) * R, Math.cos(f) * Math.cos(e) * R * 1.03]; });
+      grid([[lo, o - 0.02], [lo, o], [hi, o], [hi, o - 0.02]].map(([e, q], j) => E(e, q).map(p => add(p, j % 3 ? 1 : 0.7))));
+    };
+    band(-0.5, 0.5, -0.1, 0.05, 0.004, 14); band(0.1, 0.26, -0.115, 0.065, 0.012, 3);
+  }
+  if (!lod) {      // the button, and an eyelet in every panel
+    const top = capAt(0, 1), b = [];
+    for (let j = 0; j <= 4; j++) { const a = j / 4 * Math.PI / 2; b.push(Array.from({ length: 13 }, (_, i) => add([Math.sin(i / 12 * Math.PI * 2) * 0.034 * Math.cos(a), top[1] - 0.004 + 0.02 * Math.sin(a), Math.cos(i / 12 * Math.PI * 2) * 0.034 * Math.cos(a)], j ? 1 : 0.7))); }
+    grid(b);
+    for (let k = 0; k < 6; k++) {
+      const E = (r, h) => Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI * 2; return capAt((k + 0.5) * Math.PI / 3 + r * Math.cos(a) / 0.2, 0.68 + r * Math.sin(a) / 0.4, 0.005 + h); });
+      grid([E(0.013, -0.003).map(p => add(p, 0.85)), E(0.01, 0.0015).map(p => add(p, 0.85)), E(0.0055, 0).map(p => add(p, 0.45)), E(0.0005, -0.001).map(p => add(p, 0.3))]);
+    }
+  }
+  // the brim: a crescent off the front of the rim, a top and an underside with a rounded edge
+  const W = [32, 10, 6][lod], rowsV = [[0, 0.12, 0.24, 0.27, 0.3, 0.42, 0.45, 0.48, 0.6, 0.63, 0.66, 0.78, 0.81, 0.84, 0.93, 0.975, 1], [0, 0.55, 1], [0, 1]][lod], line = [0.27, 0.45, 0.63, 0.81];
+  const at = (i, v, s) => {
+    const u = i / W * 2 - 1, f = u * 1.12, p = capAt(f, 0.03), a = Math.abs(u), out = 0.235 * Math.pow(1 - Math.pow(a, 2.4), 0.85), d = f * 0.42;
+    const x = p[0] + Math.sin(d) * out * v - Math.sin(f) * 0.012, z = p[2] + Math.cos(d) * out * v - Math.cos(f) * 0.012;
+    const th = 0.013 * (lod ? 1 : Math.sqrt(1 - 0.96 * Math.pow(a, 8))) * (v > 0.9 && !lod ? Math.sqrt(Math.max(0, 1 - Math.pow((v - 0.9) / 0.1, 2))) : 1);
+    return [x, p[1] - 0.3 * out * v - 0.42 * x * x * v + s * th - (s > 0 && !lod && line.includes(v) ? 0.003 : 0), z];
+  };
+  const side = s => rowsV.map(v => Array.from({ length: W + 1 }, (_, i) => add(at(i, v, s), s < 0 ? 0.8 : !lod && line.includes(v) ? 0.8 : 1)));
+  const T = side(1), B = side(-1); grid(T, true); grid(B);
+  if (lod) grid([T[T.length - 1], B[B.length - 1]], true);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  if (!lod) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  // the crown closes on itself: one normal on both sides of the join
+  const N = g.attributes.normal;
+  for (const r of rows) { const a = r[0], b = r[r.length - 1], v = new THREE.Vector3(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); }
+  g.computeBoundingSphere();
+  if (!lod) g.userData.lowPoly = capGeo(1);
+  return (_capGeo[lod] = g);
+}
+// A spot on the crown: f round from the face, t up from the rim, out how far off the cloth.
+// far: a crowd's caps have no gap at the back, as there is no hair in it.
+function capAt(f, t, out, far) {
+  const front = (1 + Math.cos(f)) / 2, gap = (((f % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI) / 0.42;
+  const e0 = -0.1 + 0.55 * front * front + (far ? 0 : 0.42 * Math.sqrt(Math.max(0, 1 - gap * gap))), e = e0 + (Math.PI / 2 - e0) * t;
+  // the two front panels stand up before they turn over
+  const r = HAIR_R * (1.165 + 0.1 * Math.pow(front, 3) * Math.sin(Math.PI * Math.min(1, t * 1.15)) + 0.02 * Math.sin(Math.PI * t)) + (out || 0), c = Math.cos(e) * r;
+  return [Math.sin(f) * c, Math.sin(e) * r, Math.cos(f) * c * 1.03];
+}
+// The label on the front, laid on the curve of the crown.
+function capMark(name, ink) {
+  const i = markId(name), key = 'mark' + i;
+  const g = _capGeo[key] || (_capGeo[key] = (() => {
+    const p = new THREE.PlaneGeometry(1, 1, 14, 6), uv = p.attributes.uv, P = p.attributes.position;
+    for (let k = 0; k < P.count; k++) { const q = capAt(uv.getX(k) * 0.72 - 0.36, 0.1 + 0.3 * uv.getY(k), 0.0085); uv.setXY(k, ((i % 4) + uv.getX(k)) / 4, ((i >> 2) + 1 - uv.getY(k)) / 8); P.setXYZ(k, q[0], q[1], q[2]); }
+    p.computeVertexNormals(); return p;
+  })());
+  return new THREE.Mesh(g, _sharedMat('mark' + name + ink, () => new THREE.MeshLambertMaterial({ color: ink, alphaMap: markTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })));
+}
 function addHeadgear(g, cfg, headY, headZ, headR, opts) {
   const hr = headR || HAIR_R, sc = hr / HAIR_R, lod = (opts && opts.lod) || 0;
   const style = cfg.hairStyle || 'short';
@@ -5062,7 +5144,7 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
   if (style !== 'bald' && (!cfg.cap || !lod)) {
     // Crowds get two cuts, short and hanging, so a stand of mixed haircuts is
     // two instanced batches. Curls there are the same shape scaled up fuller.
-    let cut = cfg.cap ? 'short' : hairCut(cfg), full = 1;
+    let cut = cfg.cap ? 'capped' : hairCut(cfg), full = 1;
     if (lod && cut !== 'short' && cut !== 'bob') {
       if (cut.startsWith('curly')) full = 1.12;
       cut = cut === 'curlyM' || cut === 'pulled' ? 'short' : 'bob';
@@ -5104,14 +5186,9 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
     g.add(bd);
   }
   if (cfg.cap) {
-    // A real dome now. The old cylinder was shorter than the head, so the scalp
-    // poked through the crown as a flesh-coloured disc.
-    const capM = lam(cfg.cap);
-    const dome = new THREE.Mesh(SphG(hr * 1.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), capM);
-    dome.scale.y = 0.85;
-    dome.position.set(0, headY + 0.05 * sc, headZ); g.add(dome);
-    const brim = new THREE.Mesh(lod === 2 ? BoxG(0.5 * sc, 0.05, 0.34 * sc) : RBoxG(0.5 * sc, 0.05, 0.34 * sc, 0.024, lod ? 3 : 4), capM);
-    brim.position.set(0, headY + 0.11 * sc, headZ + 0.3 * sc); g.add(brim);
+    const cap = new THREE.Mesh(capGeo(lod), lod ? lam(cfg.cap) : _sharedMat('cap' + cfg.cap, () => addGrit(new THREE.MeshLambertMaterial({ color: cfg.cap, vertexColors: true }))));
+    cap.position.set(0, headY, headZ); cap.scale.setScalar(sc); g.add(cap);
+    if (!lod && cfg.chest) { const m = capMark(cfg.chest, cfg.ink || W_.ecru); m.position.copy(cap.position); m.scale.copy(cap.scale); g.add(m); }
   }
   if (cfg.beanie) {
     // A slouchy knit: a dome that sits over the hair with a turned-up cuff, and
