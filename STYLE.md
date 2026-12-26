@@ -372,6 +372,16 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
 - **Clothes have to survive the poses.** Arms are bound held out (`BODY.bindOut`), and anything that hangs (a coat's
   tails) is melted into the body before the arms are, or a raised arm pulls it out like a wing. A coat is cut in at the
   waist on women (`fem`) and falls straight on men. Check a new look on all seven characters, standing, in their `SHOW` poses and seated.
+- **Clothes are made of cloth.** Up close (lod 0) every jacket, top, coat, skirt, sleeve and trouser leg is its own sheet
+  (`garments`): an outside, a lining and a turned edge, with the body drawn in underneath. Never paint a hem or an opening
+  on the body instead. `HANG` says how far each garment stands off and flares. It all stays one mesh, so it costs no draw call.
+- **A hat is made the way the real one is.** The cap (`capGeo`) has six stitched panels, a button, a bowed brim with rows of
+  stitching and a strap across the gap at the back. The beanie (`beanieGeo`) is ribbed, gathered at
+  the top, with a flat turned-up cuff. It sits high on the brow so both eyes show. Look at headwear from the
+  front, side and back before calling it done.
+- **Cloth moves late and settles.** `Cloth` hangs the hems, tails, cuffs and trouser legs on small springs that follow the body:
+  they lag, swing past and come to rest. Keep the swing small enough that a leg never shows through, and check it
+  walking, turning, stopping and on boost. Folds deepen where a joint bends (`vBend`), so never paint a fixed crease.
 - Clothes are painted in `BODY_PAINT_GLSL`. Take every derivative at the top of `bodyPaint` and use
   `textureGrad` below it, or the cloth turns black on some graphics cards.
 - Crowd (lod 1) and desk workers (lod 2) wear the same clothes on a coarser body with `farShoeGeo`; limbs
