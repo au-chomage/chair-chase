@@ -214,6 +214,11 @@ furnishes the office, `buildLoft` the Startup, `buildShed` the Warehouse, `build
   floor and a moulding at the ceiling; beams run wall to wall and land on a plate (`beamsX`, `beamsZ`);
   a blind has its bottom rail and cord. Look up as well as down before calling a room done.
   A roof truss sits on a bracket, and what hangs has a hook, a rod and something to run on.
+  It stops at the walls of the part of the room it is in, a skylight never opens over a column,
+  and a string of bulbs is tied up to the roof at both ends.
+- **An animal is one skin.** The dog is a melted shape (`_sdfGeo`) with real joints in its legs, not
+  blocks. One that runs has poses to switch between, and faces the way it goes (+z).
+- **A barrel is staves, a coat hangs from its loop, a ramp has a frame.** Show how a thing is made.
 - Stripes for danger are slanted, yellow and black, and lie flat on a sleeve (`hazardWrap`), never loose blocks.
 - A cushion is one smooth swelling (`H.pad`). Don't press seams into it: at furniture size they read as tears.
 - Nothing printed is blank. Loose sheets take `pageTexture(0..2)`, parcels carry an address and a bar code.
