@@ -23,6 +23,22 @@ Standing decisions: the logo stays blue (a soft denim blue since Dec 2026, not
 teal, so the logo is not mistaken for an AI thing); no new on-screen text pop-ups (prefer
 in-world or audio cues); no god rays unless asked.
 
+## The standard
+
+Every object in the game gets the same care, however small. Before calling one done, ask: **have you
+ever seen a real one like that?** If not, rebuild it.
+
+- Look up how the real thing is made, what holds it up and what it is fixed to, then build that.
+- Look at it close up from the front, the side and the back, and from where the player passes it.
+- Look at it in every combination it can appear in: every chair, every character, empty and ridden,
+  standing still and moving, near and far.
+- Look at it in its place on the map too. Most faults are where two things meet: a lamp inside a
+  pipe, a gap between two shelves, a post that stops short of its beam.
+- Shapes that swell or live are one smooth skin. Anything with a clean edge is its own part, because
+  colour painted on a coarse mesh gives a ragged edge.
+- It must cost no more than what it replaces. Measure at many points round the lap (about 60), because
+  a few points can mislead.
+
 ## The interface
 
 Menus, HUD and cards are part of the same world: charcoal panels, terracotta for
