@@ -333,6 +333,8 @@ always belongs to a person.
 - **What touches the chair follows its real outline.** `ChairCuts` cuts through the chair where
   the touch sits: `round` is a strap pulled tight round it, `at` and `peak` are its surface and its
   top edge, `level` a place to hook on. Straps go outside the chair, never through its sides.
+- **A jacket is an empty jacket.** Square shoulders as wide as the chair, flat sleeves that stay by
+  its sides. Narrow round shoulders or sleeves flung straight out read as a person slumped on it.
 - **It is held on by something real**: a coat hook, a binder clip, a belt, a knot.
 - **The front counts as much as the back.** The menu shows the chair from the front with nobody
   in it, so cloth has a finished edge, a lining and closed ends on every side.
