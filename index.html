@@ -9835,6 +9835,73 @@ function chairBack(key, top) {
   const B = { rear: y => at(R, y), front: y => at(F, y), wide: y => at(W, y), top: tx, y: Math.max(T[0], T[1], T[2]) };
   return (_backs[key] = Object.assign(B, TOUCH_FIT[key] && TOUCH_FIT[key](B)));
 }
+// Exact cuts through a chair's back, for what has to touch it. Kept per chair like the rest.
+const _cuts = {};
+class ChairCuts {
+  constructor(key, top, fit) { this.top = top; this.fit = fit; this.kept = _cuts[key] || (_cuts[key] = {}); }
+  // every line the plane at height y leaves on the back, as [x, z, x, z]
+  slice(y) {
+    if (this.fit.sword) return [[-0.1, -1.08, -0.1, -1.22], [0.1, -1.08, 0.1, -1.22]];
+    const S = this.slices || (this.slices = {}), k = Math.round(y / 0.02); return S[k] || (S[k] = this.plane(1, k * 0.02 + 0.0007));
+  }
+  // where the plane at v across axis k (0 x, 1 y) meets the back
+  plane(k, v0) {
+    if (!this.tris) {
+      const inv = new THREE.Matrix4().copy(this.top.matrixWorld).invert(), m = new THREE.Matrix4(), v = new THREE.Vector3(), out = this.tris = [];
+      const walk = o => {
+        if (o.userData.upper || o.userData.touch) return;
+        if (o.isMesh && o.visible) {
+          m.multiplyMatrices(inv, o.matrixWorld); const p = o.geometry.attributes.position, ix = o.geometry.index, P = new Float32Array(p.count * 3);
+          for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; }
+          for (let i = 0, n = ix ? ix.count : p.count; i < n; i += 3) {
+            const a = (ix ? ix.getX(i) : i) * 3, b = (ix ? ix.getX(i + 1) : i + 1) * 3, c = (ix ? ix.getX(i + 2) : i + 2) * 3;
+            if (Math.max(P[a + 1], P[b + 1], P[c + 1]) > 1.4 && Math.min(P[a + 2], P[b + 2], P[c + 2]) < -0.42) out.push(P[a], P[a + 1], P[a + 2], P[b], P[b + 1], P[b + 2], P[c], P[c + 1], P[c + 2]);
+          }
+        }
+        for (const c of o.children) walk(c);
+      };
+      this.top.updateMatrixWorld(true); walk(this.top); this.tris = Float32Array.from(out);
+    }
+    const segs = [], u = 1 - k, t = this.tris;
+    for (let o = 0; o < t.length; o += 9) {
+      const s0 = t[o + k] < v0, s1 = t[o + 3 + k] < v0, s2 = t[o + 6 + k] < v0;
+      if (s0 === s1 && s1 === s2) continue;
+      const q = [];
+      for (let i = 0; i < 3; i++) { const a = o + i * 3, b = o + (i + 1) % 3 * 3, da = t[a + k] - v0, db = t[b + k] - v0; if (da < 0 !== db < 0) { const f = da / (da - db); q.push(t[a + u] + (t[b + u] - t[a + u]) * f, t[a + 2] + (t[b + 2] - t[a + 2]) * f); } }
+      if (q[1] < -0.42 && q[3] < -0.42) segs.push(q);
+    }
+    return segs;
+  }
+  keep(k, f) { return k in this.kept ? this.kept[k] : (this.kept[k] = f()); }
+  // how far back and forward it is at x: [rear, front], or null where there is nothing
+  at(x, y) {
+    return this.keep('a' + x.toFixed(3) + ',' + y.toFixed(3), () => {
+      if (this.fit.sword) return [-1.22, -1.08];
+      let a = 9, b = -9;
+      for (const [x0, z0, x1, z1] of this.slice(y)) if (x0 < x !== x1 < x) { const z = z0 + (z1 - z0) * (x - x0) / (x1 - x0); a = Math.min(a, z); b = Math.max(b, z); }
+      return b < a ? null : [a, b];
+    });
+  }
+  // the very top of it at x
+  peak(x) { return this.keep('p' + x.toFixed(3), () => this.fit.sword ? this.fit.y : this.plane(0, x + 0.0007).reduce((a, q) => Math.max(a, q[0], q[2]), 0)); }
+  // the nearest place to x, going inward, where the top is still level: somewhere to hook on to
+  level(x) { if (!this.fit.sword) while (Math.abs(x) > 0.1 && Math.min(this.peak(x), this.peak(x + Math.sign(x) * 0.08)) < this.peak(0) - 0.09) x -= Math.sign(x) * 0.02; return x; }
+  // A strap pulled tight round it at a height: the outline, off away from it, in even steps.
+  // More things to go round come as more: [x, z, radius].
+  round(y, h, off, more) {
+    const pts = [], hull = q => {
+      q.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const half = a => { const o = []; for (const p of a) { while (o.length > 1 && (o[o.length - 1][0] - o[o.length - 2][0]) * (p[1] - o[o.length - 2][1]) - (o[o.length - 1][1] - o[o.length - 2][1]) * (p[0] - o[o.length - 2][0]) <= 0) o.pop(); o.push(p); } o.pop(); return o; };
+      return half(q).concat(half(q.slice().reverse()));
+    };
+    for (const d of h ? [-h / 2, 0, h / 2] : [0]) for (const q of this.slice(y + d)) pts.push([q[0], q[1]], [q[2], q[3]]);
+    const soft = [], ring = (x, z, r) => { for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; soft.push([x + Math.cos(a) * r, z + Math.sin(a) * r]); } };
+    for (const p of hull(pts)) ring(p[0], p[1], off);
+    for (const p of more || []) ring(p[0], p[1], p[2]);
+    const o = hull(soft), n = o.length, L = o.map((p, i) => Math.hypot(o[(i + 1) % n][0] - p[0], o[(i + 1) % n][1] - p[1])), all = L.reduce((a, b) => a + b, 0), N = Math.ceil(all / 0.05), path = [];
+    for (let i = 0, k = 0, d = 0; i < N; i++) { const t = all * i / N; while (d + L[k] < t) d += L[k++]; const f = (t - d) / L[k], a = o[k], b = o[(k + 1) % n]; path.push([a[0] + (b[0] - a[0]) * f, y, a[1] + (b[1] - a[1]) * f]); }
+    return path;
+  }
+}
 // The throne's back is a fan of blades with nothing to drape over: things hang from the big
 // sword down the back of it, whose guard is as good as any coat hook.
 const TOUCH_FIT = {
@@ -9914,7 +9981,7 @@ class TouchMesh {
         let w = 0, dw = 0;
         if (ripple && y < 0) { const A = ripple(x, -y) * flap, q = T * 15 + y * 5 + x * 2.2; w = Math.sin(q) * A; dw = Math.cos(q) * 5 * A; }
         _tcP.copy(_tcC).addScaledVector(_tcS, x).addScaledVector(_tcN, z + w);
-        const e = ease && s >= 0 ? Math.min(1, -y / ease) : 1, e2 = e * e * (3 - 2 * e);
+        const e = ease ? Math.max(0, Math.min(1, -y / ease)) : 1, e2 = e * e * (3 - 2 * e);
         P[i] = _tcP.x * e2 + (a.x + x) * (1 - e2); P[i + 1] = _tcP.y * e2 + (a.y - up * y) * (1 - e2); P[i + 2] = _tcP.z * e2 + (a.z + z * -up) * (1 - e2);
         // the third axis is along the line
         const nx = N0[i], ny = N0[i + 1] - N0[i + 2] * dw, nz = N0[i + 2]; _tcQ.crossVectors(_tcN, _tcS);
@@ -9925,21 +9992,19 @@ class TouchMesh {
     g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
   }
 }
-// A strap or band going right round the back at a height: flat, close to it all the way.
-function touchBand(H, x, y, zf, zb, w, th, hex, gloss) {
-  const pts = [], zm = (zf + zb) / 2, hz = (zf - zb) / 2 + th * 0.5, hx = x + th * 0.5;
-  for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), e = v => Math.sign(v) * Math.pow(Math.abs(v), 0.42); pts.push([e(c) * hx, y, zm + e(s) * hz]); }
-  H.tube(pts, w / 2, hex, gloss, { closed: true, fil: 0, flat: [th / w, 1], across: null, up: [0, 1, 0], sides: 12 });
-}
+// A strap or band along a path that goes right round something: flat against it all the way.
+function touchBand(H, path, w, th, hex, gloss) { H.tube(path, w / 2, hex, gloss, { closed: true, fil: 0, flat: [th / w, 1], up: [0, 1, 0], sides: 12 }); }
 
 const TOUCH_BUILD = {
   // Draped over the top the way everyone leaves one: shoulders over the corners, the back
   // of it hanging behind, sleeves at the sides. The boost gets under the hem.
-  jacket(B) {
-    const T = new TouchMesh(), body = PAL.forest, trim = PAL.ecru, lining = PAL.oat, W = Math.max(0.6, Math.min(0.8, B.wide(B.y - 0.35) + 0.05)), L = 1.3, G = 0.05;
+  jacket(B, C) {
+    const T = new TouchMesh(), body = PAL.forest, trim = PAL.ecru, lining = PAL.oat, W = B.sword ? 0.6 : Math.max(0.6, Math.min(1.05, 0.055 + [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].reduce((w, d) => C.slice(B.y - d).reduce((a, q) => Math.max(a, Math.abs(q[0]), Math.abs(q[2])), w), 0))), L = 1.3, G = 0.05;
     const lift = 0.09, y0 = B.y - 0.02, zb = Math.min(B.rear(y0 - 0.1), B.rear(y0 - 0.3)) - G - 0.03, zf = B.front(y0 - 0.12) + G;
-    // the shoulder line: the chair's top, never dropping faster than cloth would
-    const line = x => { const ax = Math.abs(x); let h = 0; for (let q = -2; q <= 2; q++) h += Math.min(y0, B.top(Math.min(ax + q * 0.06, W - 0.1))); return Math.max(h / 5, y0 - 0.95 * ax * ax - 0.08) - 0.16 * Math.pow(ax / W, 3); };
+    // the shoulder line: over the chair's own outline, never dropping faster than cloth would
+    const N = 14, tops = Array.from({ length: N + 1 }, (_, i) => { const x = W * i / N, p = B.sword ? 0 : i === N ? C.peak(x) : Math.min(B.y + 0.02, 0.03 + Math.max(C.peak(x), C.peak(Math.max(0, x - W / N)), x < W - 0.02 ? C.peak(x + W / N) : 0)); return Math.max(p, y0 - (B.sword ? 0.95 : 0.36) * x * x - 0.12 * Math.pow(x / W, 3) - 0.03); });
+    let soft = tops; for (let k = 0; k < 4; k++) soft = soft.map((t, i) => Math.max(tops[i] - 0.02, (soft[Math.max(0, i - 1)] + t * 2 + soft[Math.min(N, i + 1)]) / 4));
+    const line = x => { const q = Math.min(N - 0.001, Math.abs(x) / W * N), i = Math.floor(q), f = q - i, e = f * f * (3 - 2 * f); return soft[i] + (soft[i + 1] - soft[i]) * e; };
     const back = new TouchLine([0, y0 - 0.1, zb], L, 8, { g: 21, cruise: 0.34, gust: 2.2, pull: 0.17, damp: 2.4 });
     const fold = (x, d) => (0.03 * Math.cos(x * 10.5 + 0.7) + 0.014 * Math.cos(x * 19)) * _smoothstep(0.1, 0.8, d), wrap = x => 0.16 * Math.pow(Math.abs(x) / W, 4);
     const drop = (x, d) => (line(x) - y0) * (1 - _smoothstep(0, 1.0, d) * 0.75), flare = d => 1 - 0.06 * Math.sin(Math.min(1, d / L) * Math.PI);
@@ -9964,34 +10029,59 @@ const TOUCH_BUILD = {
       sheet(H, X, steps(0, L, 9), (x, d) => panel(x, d, 0), lining, -1);
       const edge = (P, n, hex) => { const pos = [], nrm = [], idx = []; P.forEach(([a, b], i) => { pos.push(...a, ...b); nrm.push(...n, ...n); if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k, k + 1, k - 1); } }); H.add(pos, nrm, idx, hex, 0.12); };
       edge(X.map(x => [panel(x, L, 0), panel(x, L, TH - 0.01)]), [0, -1, 0], trim);
-      for (const s of [-1, 1]) edge(steps(0, L, 9).map(d => [panel(s * W, d, 0), panel(s * W, d, TH)]), [s, 0, 0], body);
+      for (const s of [-1, 1]) for (const [a, b, c] of [[0, L - 0.17, body], [L - 0.17, L - 0.115, trim], [L - 0.115, L - 0.075, body], [L - 0.075, L, trim]]) edge(steps(a, b, a ? 1 : 9).map(d => [panel(s * W, d, 0), panel(s * W, d, TH)]), [s, 0, 0], c);
     }, { ease: 0.25, ripple: rip, shear: 1.6 });
-    // over the top and a little way down the front, open where the neck was
-    const zm = (zb + zf) / 2, hz = (zf - zb) / 2, len = x => 0.05 + 0.5 * _smoothstep(0.24, 0.5, Math.abs(x)) * Math.min(1, B.sword ? 0.2 : 1);
-    const over = off => (x, t) => {     // t 0 at the back, 1 over the top to the front, past 1 down it
-      const y = line(x) - 0.1, z0 = wrap(x);
+    // Over the shoulders, cut out round the neck, then the two fronts: they fall open and away to
+    // the sides, so the chair shows between them. Each front goes on round the chair's side, under the sleeve. nape is how far over the top the neck is cut.
+    const zm = (zb + zf) / 2, hz = (zf - zb) / 2, NECK = 0.27, nape = x => 0.5 + 0.5 * _smoothstep(0.02, NECK, Math.abs(x)), side = x => Math.min(hz, 0.13) * Math.pow(Math.min(1, Math.abs(x) / W), 7);
+    const over = off => (x, q) => {     // q 0 at the back, 1 at the neck or, past it, over the top at the front
+      const t = q * nape(x), y = line(x) - 0.1, z0 = wrap(x), z1 = lies(Math.abs(x), 0);
       if (t <= 0) return [x, y - t * 0.01, zb + z0 - off];
-      if (t < 1) { const a = t * Math.PI; return [x, y + Math.sin(a) * (0.1 + lift + off), zb + z0 + (zf - zb - z0) * (1 - Math.cos(a)) / 2 - Math.cos(a) * off]; }
-      const q = (t - 1) * len(x); return [x * (1 - 0.1 * (t - 1)), y - q, zf + off];
+      const a = t * Math.PI; return [x, y + Math.sin(a) * (0.1 + lift + off), zb + z0 + (z1 - zb - z0) * (1 - Math.cos(a)) / 2 - Math.cos(a) * off];
     };
+    const FALL = B.sword ? 0.1 : Math.min(0.95, y0 - 1.75), CX = 12, CD = 12;
+    // how far forward the chair comes under each bit of the fronts: they rest on it, and only reach back round its side where it ends
+    const raw = [], rest = []; for (let i = 0; i <= CX; i++) for (let j = 0; j <= CD; j++) { const x = W * i / CX, e = B.sword ? null : C.at(Math.min(x, W - 0.02), line(x) - 0.1 - j / CD * FALL); raw.push(e ? e[1] : null); }
+    for (let i = 0; i <= CX; i++) for (let j = 0; j <= CD; j++) { let z = -9; for (let a = Math.max(0, i - 1); a <= Math.min(CX, i + 1); a++) for (let b = Math.max(0, j - 1); b <= Math.min(CD, j + 1); b++) { const q = raw[a * (CD + 1) + b]; if (q !== null) z = Math.max(z, q); } rest.push(z > -9 ? z + G + 0.02 : zf - side(W * i / CX)); }
+    for (let i = 0; i <= CX; i++) for (let j = 1; j <= CD; j++) { const k = i * (CD + 1) + j; rest[k] = Math.max(rest[k], rest[k - 1] - 0.025); }      // it hangs, so it only comes back in slowly
+    const lies = (x, d) => { const q = Math.max(0, Math.min(CX - 0.001, x / W * CX)), w = Math.max(0, Math.min(CD - 0.001, d / FALL * CD)), i = Math.floor(q), j = Math.floor(w), f = q - i, g = w - j, at = (a, b) => rest[a * (CD + 1) + b]; return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g; };
+    const open = d => NECK + (W - 0.03 - NECK) * Math.pow(Math.max(0, d) / FALL, 1.9);      // the opening's edge at a depth
+    const hem = steps(0, FALL, 6).map(d => { let w = W; if (!B.sword) for (const q of C.slice(line(W) - 0.1 - d)) w = Math.max(w, Math.abs(q[0]) + 0.05, Math.abs(q[2]) + 0.05); return Math.min(w, W + 0.12); });
+    const edgeX = d => { const q = Math.max(0, Math.min(5.999, d / FALL * 6)), i = Math.floor(q); return hem[i] + (hem[i + 1] - hem[i]) * (q - i); };
+    const front = (s, off) => (u, d) => {
+      if (u > 1) { const k = Math.min(1, (u - 1) / 0.5), z = lies(W, d), q = Math.max(0, d) / FALL; return [s * (edgeX(d) + (off - 0.02) * Math.min(1, k * 5)), line(W) - 0.1 - d, z + off * (1 - k) + (Math.min(z, zb + 0.08 + (z - zb) * q * q * 0.9) - z) * k]; }
+      const x = open(d) + (edgeX(d) - open(d)) * u; return [s * x, line(Math.min(x, W)) - 0.1 - d, lies(x, d) + off + 0.02 * Math.sin(u * 5) * Math.min(1, d * 4) * (1 - d / FALL)]; };
     T.add(null, H => {
-      sheet(H, X, [...steps(0, 1, 8), ...steps(1, 2, 4).slice(1)], over(TH), body, -1);
-      sheet(H, X, [...steps(0, 1, 8), ...steps(1, 2, 4).slice(1)], over(0.004), lining, 1);
-      // a knitted collar standing up round the neck
-      const c = [], cy = line(0); for (let i = 0; i <= 12; i++) { const a = (i / 12 - 0.5) * 2.5, x = Math.sin(a) * 0.27; c.push([x, line(x) + 0.1 + lift * 0.2, zm - hz * 0.1 - Math.cos(a) * Math.min(0.2, hz + 0.04) + 0.06]); }
-      H.tube(c, 0.075, trim, 0.1, { fil: 0, flat: [0.42, 1], up: [0, 1, 0], sides: 12, cap: 0.5 });
+      sheet(H, X, steps(0, 1, 12), over(TH), body, -1); sheet(H, X, steps(0, 1, 12), over(0.004), lining, 1);
+      const U = [...steps(0, 1, 8), 1.05, 1.1, 1.2, 1.35, 1.5], D = steps(0, FALL, 12);
+      for (const s of [-1, 1]) {
+        sheet(H, steps(0, 1, 12), [0, 0.5, 1], (q, k) => { const p = over(TH)(s * W, q); return [p[0], p[1] + (line(W) - 0.12 - p[1]) * k, p[2]]; }, body, s);     // the shoulder's end
+        sheet(H, U, D, front(s, TH), body, -s, (x, d) => 0.94 + 0.08 * Math.cos(x * 14)); sheet(H, U, D, front(s, 0.004), lining, s);
+        // the button band down the edge, with its snaps
+        const band = steps(0, FALL * 0.985, 30).map(d => front(s, TH * 0.6)(0, d));
+        H.tube(band, 0.042, trim, 0.1, { fil: 0, flat: [1, 0.85], up: [0, 0, 1], sides: 12, cap: 0.5 });
+        if (!B.sword) for (const q of [0.16, 0.4, 0.62]) { const p = front(s, TH * 0.6)(0, FALL * q); H.lathe([[0, 0.018], [0.024, 0.016], [0.032, 0]], hAt(p[0], p[1], p[2] + 0.034, H_X), PAL.brass, 0.8, 14); }
+      }
+      // the knitted collar stands up round the cut
+      const rim = over(TH * 0.5), c = steps(-NECK, NECK, 24).map(x => { const p = rim(x, 1); return [p[0], p[1] + 0.035, p[2]]; });
+      H.tube(c, 0.08, trim, 0.1, { fil: 0, flat: [0.42, 1], up: [0, 1, 0], sides: 12, cap: 0.5 });
     });
     // the chair on the back, laid on the same surface so it flaps with it
     const id = markId('chair'), D = steps(0.24, 0.8, 8), MX = steps(-0.56, 0.56, 10), decal = new TouchMesh();
     decal.add(back, H => sheet(H, MX, D, (x, d) => panel(x, d, TH + 0.012), 0xffffff, 1), { ease: 0.25, ripple: rip, shear: 1.6 });
-    // sleeves: from the shoulder's end, a cuff in the trim
-    const sleeves = [-1, 1].map(s => {
-      const a = [s * (W - 0.03), line(W) - 0.06, zb + (B.sword ? 0.02 : Math.min(0.14, hz))];
-      const l = new TouchLine(a, 1.05, 6, { g: 20, cruise: 0.45, gust: 1.8, pull: 0.45, damp: 1.6 }); l.side = s;
+    // sleeves: as deep as the shoulder where they are sewn on, narrow at the cuff, closed over the top
+    const SL = 1.05, round = steps(0, Math.PI * 2, 18), sleeves = [-1, 1].map(s => {
+      const deep = Math.min(0.36, hz + 0.07), a = [s * (W - 0.06), line(W) - 0.08, B.sword ? zb + 0.02 : zm];
+      const l = new TouchLine(a, SL, 6, { g: 20, cruise: 0.45, gust: 1.8, pull: 0.45, damp: 1.6 }); l.side = s;
+      const tube = grow => (q, d) => {
+        const u = Math.max(0, Math.min(1, d / SL)), k = d < 0 ? Math.sqrt(Math.max(0.0001, 1 - Math.pow(d / 0.22, 2))) : 1, crease = 0.005 * Math.sin(d * 17 + d * d * 9 + Math.cos(q) * 2) * Math.sin(u * Math.PI);
+        const rx = (0.165 - 0.05 * u + crease + grow) * k, rz = (0.09 + (deep - 0.09) * Math.pow(1 - u, 2) + crease + grow) * k;
+        return [Math.cos(q) * rx + s * 0.045 * Math.sin(u * Math.PI), -d, Math.sin(q) * rz];
+      };
       T.add(l, H => {
-        H.tube([[0, 0.1, 0.02], [s * 0.05, 0, 0], [s * 0.05, -0.25, 0], [s * 0.03, -0.6, 0], [0, -0.92, 0]], t => 0.17 - 0.055 * t, trim, 0.1, { fil: 0.1, flat: [1, 0.72], across: [1, 0, 0], sides: 16, cap: 0.6 });
-        H.tube([[0, -0.9, 0], [0, -0.98, 0]], 0.124, body, 0.1, { fil: 0, flat: [1, 0.74], across: [1, 0, 0], sides: 14, cap: 0.1 });
-        H.tube([[0, -0.985, 0], [0, -1.05, 0]], 0.115, trim, 0.1, { fil: 0, flat: [1, 0.74], across: [1, 0, 0], sides: 14, cap: 0.2 });
+        sheet(H, round, [-0.219, -0.21, -0.19, -0.16, -0.12, -0.06, ...steps(0, 0.88, 16)], tube(0), trim, 1);
+        for (const [a, b, c, w] of [[0.88, 0.9, body, 0.004], [0.9, 0.975, body, 0.007], [0.975, SL, trim, 0.004]]) sheet(H, round, [a, (a + b) / 2, b], tube(w), c, 1);
+        sheet(H, round, [0, 0.96], (q, k) => { const p = tube(0.004)(q, SL); return [p[0] * (1 - k), -SL + 0.03 * k, p[2] * (1 - k)]; }, lining, 1);
       }, { ease: 0.3 }); return l;
     });
     const mesh = T.build(), badge = decal.build(), uv = badge.geometry.attributes.uv; let k = 0;
@@ -10009,18 +10099,17 @@ const TOUCH_BUILD = {
   },
 
   // A canvas bag by one handle over the corner. A pendulum: out in the corners, forward under braking.
-  tote(B) {
+  tote(B, C) {
     const T = new TouchMesh(), canvas = PAL.linen, band = PAL.rust, sw = B.sword;
-    const x0 = sw ? 0.24 : Math.min(0.5, B.wide(B.y - 0.4) - 0.2), yc = (sw ? B.y : B.top(x0)) - 0.02, drop = B.y > 2.8 ? 0.62 : 0.42, zr = Math.min(B.rear(yc - 0.1), B.rear(yc - 0.35)) - 0.05;
-    const l = new TouchLine([x0, yc - 0.06, zr - 0.02], drop + 0.86, 1, { g: 20, cruise: 0.12, gust: 0.35, pull: 0.42, damp: 1.1 });
-    T.add(null, H => {     // both handles over the top edge and a little way down the front
-      const zf = sw ? -1.08 : B.front(yc - 0.1) + 0.035;
-      for (const s of [-1, 1]) H.tube([[x0 + s * 0.05, yc - 0.1, zr], [x0 + s * 0.05, yc + 0.05, zr], [x0 + s * 0.05, yc + 0.06, zf], [x0 + s * 0.05, yc - 0.3, zf]], 0.036, band, 0.12, { fil: 0.05, flat: [1, 0.4], across: [1, 0, 0], sides: 10 });
-      if (!sw) H.tube([[x0 - 0.05, yc - 0.28, zf], [x0, yc - 0.34, zf], [x0 + 0.05, yc - 0.28, zf]], 0.036, band, 0.12, { fil: 0.04, flat: [1, 0.4], up: [0, 0, 1], sides: 10 });
+    const x0 = sw ? 0.24 : C.level(Math.min(0.5, B.wide(B.y - 0.4) - 0.2)), yc = C.peak(x0), drop = B.y > 2.8 ? 0.62 : 0.42, zr = Math.min(B.rear(yc - 0.1), B.rear(yc - 0.35)) - 0.05;
+    const l = new TouchLine([x0, yc - 0.13, zr - 0.05], drop + 0.86, 1, { g: 20, cruise: 0.12, gust: 0.35, pull: 0.42, damp: 1.1 });
+    T.add(null, H => {     // a coat hook over the top edge
+      const e = C.at(x0, yc - 0.12) || [zr, B.front(yc - 0.1)], zf = e[1] + 0.03, y = yc + 0.028;
+      H.tube([[x0, yc - 0.2, zf], [x0, y, zf], [x0, y, zr], [x0, yc - 0.12, zr], [x0, yc - 0.17, zr - 0.05], [x0, yc - 0.08, zr - 0.11]], 0.034, ...HW.steel, { fil: 0.045, flat: [1, 0.5], across: [1, 0, 0], sides: 12, cap: 0.6 });
     });
     T.add(l, H => {
       const m = -drop, hw = 0.4, h = 0.8, dp = 0.11;
-      for (const [s, z] of [[-1, 0.0], [1, 0.0]]) for (const f of [-1, 1]) H.tube([[s * 0.05, 0.02, z], [s * 0.21, m + 0.02, f * dp * 0.75], [s * 0.21, m - 0.16, f * (dp + 0.012)]], 0.036, band, 0.12, { fil: 0.06, flat: [1, 0.4], across: [1, 0, 0], sides: 10 });
+      for (const f of [-1, 1]) H.tube([[-0.21, m - 0.16, f * (dp + 0.012)], [-0.21, m + 0.02, f * dp * 0.75], [-0.035, 0.015, f * 0.02], [0.035, 0.015, f * 0.02], [0.21, m + 0.02, f * dp * 0.75], [0.21, m - 0.16, f * (dp + 0.012)]], 0.036, band, 0.12, { fil: 0.05, flat: [1, 0.4], up: [0, 0, 1], sides: 10 });
       // the bag: closed rings from the mouth down, wider at the bottom where things sit
       const R = [[0, hw * 0.94, dp * 0.8], [-0.02, hw * 0.96, dp * 0.86], [-0.2, hw * 0.96, dp * 1.05], [-0.45, hw, dp * 1.35], [-0.68, hw * 1.0, dp * 1.45], [-0.77, hw * 0.96, dp * 1.25], [-h, hw * 0.86, dp * 0.9]];
       const ring = ([y, a, b]) => { const o = []; for (let i = 0; i < 36; i++) { const t = i / 36 * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), e = (v, p) => Math.sign(v) * Math.pow(Math.abs(v), p); o.push([e(c, 0.45) * a, m + y + 0.012 * Math.sin(t * 2 + 1) * (y > -0.1 ? 1 : 0), e(s, 0.62) * b]); } return o; };
@@ -10045,16 +10134,13 @@ const TOUCH_BUILD = {
   },
 
   // A pot belted to the back like luggage. The pot sits still; the leaves have opinions.
-  plant(B) {
+  plant(B, C) {
     const r = 0.32, h = 0.46, y = B.sword ? 1.42 : Math.max(1.42, B.y - 1.42), belt = y + 0.27, z = Math.min(B.rear(y), B.rear(y + 0.25), B.rear(y + h)) - r - 0.02;
     const g = kitGeoAt(H => {
       kitPot(H, 0, y, z, r, h, PAL.terracotta);
       H.lathe([[0, -0.03], [r * 0.82, -0.03], [r * 0.82, 0.03], [0, 0.03]], hAt(0, y, z), ...HW.black, 24);
       // the belt goes round the pot and the chair, a buckle at the back
-      const w = B.sword ? 0.2 : B.wide(Math.max(1.8, belt)) - 0.03, zf = B.sword ? -1.02 : B.front(Math.max(1.85, belt)) + 0.025, pts = [];
-      const zs = B.rear(belt) + 0.02, a0 = 0.35; for (let i = 0; i <= 14; i++) { const a = a0 - (Math.PI + 2 * a0) * i / 14; pts.push([Math.cos(a) * (r * 0.93 + 0.02), belt, z + Math.sin(a) * (r * 0.93 + 0.02)]); }
-      pts.push([-w * 0.74, belt, zs], [-w, belt, zs + 0.13], [-w, belt, zf - 0.07], [-w * 0.86, belt, zf], [w * 0.86, belt, zf], [w, belt, zf - 0.07], [w, belt, zs + 0.13], [w * 0.74, belt, zs]);
-      H.tube(pts, 0.055, PAL.brown, 0.4, { closed: true, fil: 0.05, flat: [0.3, 1], up: [0, 1, 0], sides: 10 });
+      touchBand(H, C.round(belt, 0.1, 0.022, [[0, z, r * 0.93 + 0.022]]), 0.11, 0.034, PAL.brown, 0.4);
       H.box(0.15, 0.15, 0.035, 0.012, hAt(0, belt, z - r * 0.93 - 0.04), ...HW.brass); H.box(0.09, 0.09, 0.045, 0.004, hAt(0, belt, z - r * 0.93 - 0.04), PAL.brown, 0.4);
     }), y1 = y + h * 0.9;
     const leaves = kitGeoAt(H => kitPlant(H, 'broad', 0, y1, z, 0.78, 'touch'));
@@ -10077,12 +10163,12 @@ const TOUCH_BUILD = {
   },
 
   // Tied round the top, both ends loose. Flies straight out behind when you are quick.
-  scarf(B) {
-    const T = new TouchMesh(), A = PAL.brick, C = PAL.ecru, y = B.sword ? 2.98 : B.y - (B.y > 2.8 ? 0.2 : 0.3), w = B.sword ? 0.1 : Math.min(B.wide(y - 0.08), B.wide(y), B.wide(y + 0.12)) - 0.05, zf = B.sword ? -1.05 : B.front(y) + 0.03, zb = B.sword ? -1.23 : Math.min(B.rear(y), B.rear(y + 0.1)) - 0.02;
-    const kx = B.sword ? 0 : w * 0.42, kz = zb - 0.1;
+  scarf(B, K) {
+    const T = new TouchMesh(), A = PAL.brick, C = PAL.ecru, y = B.sword ? 2.98 : B.y - (B.y > 2.8 ? 0.2 : 0.3), path = K.round(y, 0.12, 0.04), w = Math.max(...path.map(p => p[0])) - 0.05, kx = B.sword ? 0 : w * 0.42, zb = path.reduce((a, p) => Math.abs(p[0] - kx) < 0.08 ? Math.min(a, p[2]) : a, 0);
+    const kz = zb - 0.08;
     T.add(null, H => {
-      touchBand(H, w, y, zf, zb, 0.27, 0.07, A, 0.06);
-      for (const q of [-0.055, 0.055]) touchBand(H, w + 0.004, y + q, zf + 0.004, zb - 0.004, 0.035, 0.074, C, 0.06);
+      touchBand(H, path, 0.27, 0.06, A, 0.06);
+      for (const q of [-0.055, 0.055]) touchBand(H, path.map(p => [p[0], p[1] + q, p[2]]), 0.035, 0.07, C, 0.06);
       // the knot: one turn over the other
       H.pad(0.3, 0.24, 0.17, 0.1, hAt(kx, y, kz + 0.01, H_X, 0, 0), A, 0.06, { crown: 0.03 });
       H.tube([[kx - 0.03, y + 0.15, kz + 0.06], [kx, y + 0.12, kz - 0.08], [kx + 0.02, y - 0.12, kz - 0.08], [kx + 0.04, y - 0.16, kz + 0.04]], 0.11, A, 0.06, { fil: 0.1, flat: [1, 0.5], across: [1, 0.1, 0], sides: 14 });
@@ -10108,13 +10194,17 @@ const TOUCH_BUILD = {
   },
 
   // On a string, high enough to stay off the road ahead. It is always a moment late.
-  balloon(B) {
-    const T = new TouchMesh(), sw = B.sword, x = sw ? -0.3 : -Math.min(0.5, B.wide(B.y - 0.3) - 0.12), ty = sw ? B.y : B.top(x), z = sw ? -1.15 : (B.front(ty - 0.1) + B.rear(ty - 0.1)) / 2, R = 0.4;
-    const L = Math.max(1.35, 4.75 - ty), l = new TouchLine([x, ty + 0.03, z], L, 7, { up: 1, g: 11, cruise: 0.3, gust: 0.3, pull: 0.26, damp: 2.0 });
-    T.add(null, H => {   // tied off round the top edge
-      const zf = sw ? -1.08 : B.front(ty - 0.12) + 0.012, zb = sw ? -1.24 : B.rear(ty - 0.05) - 0.012;
-      for (const q of [0, 0.045]) H.tube([[x + q, ty - 0.13, zf], [x + q, ty + 0.025, zf], [x + q, ty + 0.025, zb], [x + q, ty - 0.13, zb]], 0.016, PAL.ecru, 0.2, { closed: true, fil: 0.04, sides: 8 });
-      H.pad(0.1, 0.08, 0.07, 0.03, hAt(x + 0.02, ty + 0.055, z), PAL.ecru, 0.2, { crown: 0.01 });
+  balloon(B, C) {
+    const T = new TouchMesh(), sw = B.sword, x = sw ? -0.3 : C.level(-Math.min(0.5, B.wide(B.y - 0.3) - 0.12)), ty = C.peak(x), e = C.at(x, ty - 0.12) || [B.rear(ty - 0.1), B.front(ty - 0.1)], z = (e[0] + e[1]) / 2, R = 0.4;
+    const L = Math.max(1.2, 4.6 - ty), l = new TouchLine([x, ty + 0.19, z], L, 7, { up: 1, g: 11, cruise: 0.3, gust: 0.3, pull: 0.26, damp: 2.0 });
+    T.add(null, H => {   // tied to a binder clip on the top edge
+      const zf = e[1] + 0.018, zb = e[0] - 0.018, y = ty + 0.02;
+      for (const q of [zf, zb]) { H.box(0.24, 0.21, 0.028, 0.01, hAt(x, ty - 0.075, q), ...HW.black); H.tube([[x - 0.12, ty - 0.18, q], [x + 0.12, ty - 0.18, q]], 0.021, ...HW.black, { sides: 10 }); }
+      H.box(0.24, 0.05, zf - zb + 0.028, 0.02, hAt(x, y, z), ...HW.black);
+      // one wire arm folded down the front, the other up for the string
+      H.tube([[x - 0.065, y, zf + 0.016], [x - 0.045, ty - 0.13, zf + 0.03], [x - 0.045, ty - 0.24, zf + 0.03], [x + 0.045, ty - 0.24, zf + 0.03], [x + 0.045, ty - 0.13, zf + 0.03], [x + 0.065, y, zf + 0.016]], 0.012, ...HW.steel, { fil: 0.035, sides: 8 });
+      H.tube([[x - 0.065, y, z], [x - 0.045, ty + 0.1, z], [x - 0.045, ty + 0.2, z], [x + 0.045, ty + 0.2, z], [x + 0.045, ty + 0.1, z], [x + 0.065, y, z]], 0.012, ...HW.steel, { fil: 0.035, sides: 8 });
+      H.pad(0.07, 0.07, 0.06, 0.025, hAt(x, ty + 0.2, z), PAL.ecru, 0.2, { crown: 0.01 });
     });
     T.add(l, H => {
       const P = []; for (let i = 0; i <= 14; i++) P.push([0, -L * i / 14, 0]); H.tube(P, 0.014, PAL.ecru, 0.2, { fil: 0, sides: 7 });
@@ -10141,7 +10231,7 @@ function wearTouch(fig, key, touch) {
   if ((was ? was.key : '') === touch) return;
   if (was) { ud.top.remove(was.grp); was.grp.traverse(o => { if (o.isMesh && !o.userData.shared) o.geometry.dispose(); }); ud.touch = null; }
   if (!touch) return;
-  const t = TOUCH_BUILD[touch](chairBack(key, ud.top)), grp = new THREE.Group();
+  const back = chairBack(key, ud.top), t = TOUCH_BUILD[touch](back, new ChairCuts(key, ud.top, back)), grp = new THREE.Group();
   grp.userData.touch = true; for (const m of t.meshes) grp.add(m);
   ud.top.add(grp);
   ud.touch = Object.assign(t, { key: touch, grp, T: 0, at: new THREE.Vector3(), vel: new THREE.Vector3(), acc: new THREE.Vector3(), fresh: true, puff: 0 });
