@@ -335,6 +335,8 @@ always belongs to a person.
   top edge, `level` a place to hook on. Straps go outside the chair, never through its sides.
 - **A jacket is an empty jacket.** Square shoulders as wide as the chair, flat sleeves that stay by
   its sides. Narrow round shoulders or sleeves flung straight out read as a person slumped on it.
+- **Cloth is soft.** A scarf is wound round in folds that sag, never a flat band. A bag has a mouth, a hem, sides that bulge
+  and something in it (`toteBagGeo` for the one people carry). Trim on a moulded shell lies on its real shape (`gamingForm`).
 - **It is held on by something real**: a coat hook, a binder clip, a belt, a knot.
 - **The front counts as much as the back.** The menu shows the chair from the front with nobody
   in it, so cloth has a finished edge, a lining and closed ends on every side.
