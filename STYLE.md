@@ -379,6 +379,11 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   stitching and a strap across the gap at the back. The beanie (`beanieGeo`) is ribbed, gathered at
   the top, with a flat turned-up cuff. It sits high on the brow so both eyes show. Look at headwear from the
   front, side and back before calling it done.
+- **Every small thing is the thing itself.** Up close, ask whether anyone has ever seen one like it, from the front, side and
+  back. Hair is combed (`hairMat`): strands run from the crown, the parting or into the bun, and it falls in locks. Shirts and jackets have
+  folded collars (`collarGeo`, `COLLAR_OVER` says which jackets fold over); straps and lanyards go in under them. Glasses are frames with
+  arms over the ears (`specsGeo`), shoes have a welt, seams, laces and a heel, boots an elastic side (`soleGeo`, `shoeMat`).
+  Never paint one of these on a near figure. All of it is lod 0 only; give new geometry a `userData.lowPoly` so shadows stay cheap.
 - **Cloth moves late and settles.** `Cloth` hangs the hems, tails, cuffs and trouser legs on small springs that follow the body:
   they lag, swing past and come to rest. Keep the swing small enough that a leg never shows through, and check it
   walking, turning, stopping and on boost. Folds deepen where a joint bends (`vBend`), so never paint a fixed crease.
