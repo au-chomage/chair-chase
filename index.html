@@ -9886,6 +9886,9 @@ class ChairCuts {
   peak(x) { return this.keep('p' + x.toFixed(3), () => this.fit.sword ? this.fit.y : this.plane(0, x + 0.0007).reduce((a, q) => Math.max(a, q[0], q[2]), 0)); }
   // the nearest place to x, going inward, where the top is still level: somewhere to hook on to
   level(x) { if (!this.fit.sword) while (Math.abs(x) > 0.1 && Math.min(this.peak(x), this.peak(x + Math.sign(x) * 0.08)) < this.peak(0) - 0.09) x -= Math.sign(x) * 0.02; return x; }
+  wide(y) { return this.slice(y).reduce((a, q) => Math.max(a, Math.abs(q[0]), Math.abs(q[2])), 0); }
+  // the nearest height below y where the sides are straight, so a band there has no rounded corner to hang off
+  straight(y, h) { return this.keep('s' + y.toFixed(3), () => { for (let d = 0; d < 0.4; d += 0.02) if (Math.abs(this.wide(y - d + h) - this.wide(y - d - h)) < 0.05) return y - d; return y; }); }
   // A strap pulled tight round it at a height: the outline, off away from it, in even steps.
   // More things to go round come as more: [x, z, radius].
   round(y, h, off, more) {
@@ -10164,7 +10167,7 @@ const TOUCH_BUILD = {
 
   // Tied round the top, both ends loose. Flies straight out behind when you are quick.
   scarf(B, K) {
-    const T = new TouchMesh(), A = PAL.brick, C = PAL.ecru, y = B.sword ? 2.98 : B.y - (B.y > 2.8 ? 0.2 : 0.3), path = K.round(y, 0.12, 0.04), w = Math.max(...path.map(p => p[0])) - 0.05, kx = B.sword ? 0 : w * 0.42, zb = path.reduce((a, p) => Math.abs(p[0] - kx) < 0.08 ? Math.min(a, p[2]) : a, 0);
+    const T = new TouchMesh(), A = PAL.brick, C = PAL.ecru, y = B.sword ? 2.98 : K.straight(B.y - (B.y > 2.8 ? 0.2 : 0.3), 0.12), path = K.round(y, 0.12, 0.04), w = Math.max(...path.map(p => p[0])) - 0.05, kx = B.sword ? 0 : w * 0.42, zb = path.reduce((a, p) => Math.abs(p[0] - kx) < 0.08 ? Math.min(a, p[2]) : a, 0);
     const kz = zb - 0.08;
     T.add(null, H => {
       touchBand(H, path, 0.27, 0.06, A, 0.06);
