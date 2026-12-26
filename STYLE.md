@@ -479,6 +479,10 @@ the view at the tip, the awards and the helipad.
 - Nothing goes within `TRACK_HALF + 2.6` of the middle of the lane, posts included.
 - South of the crossing the lap turns the other way, so side 1 is the inside there. Tie things to a
   bend with `at(x, z)`, not to a waypoint number.
+- Anything blown up or stuffed is round to the eye: balloons are smooth balls with a knot, the flamingo is
+  one skin with fat lobes for feathers, a bean bag swells between its seams (no painted seam lines).
+- What is fixed to a lid moves with the lid and sits on its outside (`GRILL_LID`).
+- Climbers lie along the slats on real stems and hang through in places; they are never round bushes on top.
 - The sun does the lighting. It sits low at the end of the main straight (`LIGHTING.rooftop.sunAt`,
   `sunsetSky`, `addSunDisc`), and the fog colour must match the bottom of the sky.
   Only the bulbs, the dance tiles, the DJ's screen and stage lamps, the bar's back wall, the grill's coals, the hot tub
