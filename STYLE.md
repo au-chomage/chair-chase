@@ -260,6 +260,12 @@ The Warehouse is the opposite: one enormous shed full of chairs, not rooms.
   low, and it is there to make the next hall feel bigger. Don't add small rooms.
 - Height needs something to measure it by: racks to the roof, trusses, the giant chair,
   the ring of chairs overhead. A tall empty hall reads as a low one.
+- A loading ramp climbs through the assembly hall to a raised level nine units up, which
+  carries on through the door and round returns before a long ramp back down. It is only in
+  the picture (`shedGround`), like the hills at Headquarters. Every drop is in `SHED_EDGES`,
+  which builds the clad wall under it, the `makeDeckRail` along it and the solid that keeps
+  chairs from driving through it. Nothing may stand across a drop: place goods with `free`
+  and check a line with `groundRuns`. What hangs from the roof is above `SHED_LEVEL` and stays put.
 - It is daytime. Neutral daylight comes from rooflights and a strip high on the walls,
   with warm high-bay lamps over the lane. Floors stay mid-grey concrete.
 - Walls are `cladPaint` in world units: ribbed steel, one colour per hall. Words are
