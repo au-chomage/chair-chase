@@ -334,6 +334,10 @@ machines in it, so the lighting has to be held back.
   halls, the video wall in the control room, daylight through the fans in the cooling hall,
   green shades in the library, the eye in the core, slots under the racks in the hot aisle.
   To add a light to a room, take one away.
+- The core is sunk six units, with the plug's room behind it. A slope runs down the south side of
+  the library, under bookcases that stay up on a ledge, and the hot aisle climbs back out. It is only
+  in the picture (`dataGround`). The two sunken rooms go down whole, roof and all; in the library and
+  the hot aisle the walls and ceiling stay, and `under` closes the wall below the old floor level.
 - Teal belongs to the AI: its eye, the plinth and the traces on the core's floor, and its face
   on the control room wall. No coolant, screen or status light may use it. Everything
   else that shines is a warm white. No coloured strips, no purple.
