@@ -2707,7 +2707,7 @@ const Sound = (() => {
       const sw = Math.sin(Math.PI * Math.min(1, ambSwell));   // rises then falls
       const drift = 1 + Math.sin(Tone.now() * 0.21) * ambMap.drift * 0.5 + Math.sin(Tone.now() * 0.077 + 1) * ambMap.drift * 0.5;
       try {
-        const wet = ROOMS && ROOMS.building.lift ? deckDay : 0;   // the rain at street level: the same air, opened up
+        const wet = ROOMS && ROOMS.building.lift === LIFT_DECK ? deckDay : 0;   // the rain at street level: the same air, opened up
         amb.bedGain.gain.value = ambMap.lvl * ambScale * ambLvl * drift * (1 + sw * 1.8 + wet * 0.9);
         amb.bedFilt.frequency.value = ambMap.cut * (1 + sw * 1.2 + wet * 13);
         const nk = on && near ? NEAR[near.kind] : null;
@@ -3368,7 +3368,8 @@ function contactMaterial(opacity) {
 }
 function buildContactShadows(target) {
   if (!contactSpots.length) return;
-  const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), contactMaterial(0.7), contactSpots.length);
+  const bend = ROOMS && ROOMS.building.lift === LIFT_CAMPUS ? 5 : 1;   // to lie on the hills
+  const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1, bend, bend), contactMaterial(0.7), contactSpots.length);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
   const s = new THREE.Vector3(), pos = new THREE.Vector3();
@@ -13987,6 +13988,14 @@ function bakeAll(root) {
   root.traverse(o => { o.userData.anim = !!(o.isMesh && o.material.vertexColors); });
   bakeStatic(root); return root;
 }
+// The park in the middle of the campus model, hills and all.
+function modelPark(X, Y, Z, mesh) {
+  const pos = [0, 0, 0], idx = [], R = 26, A = 64; pos.splice(0, 3, X(0), Y(0, 0) + 0.001, Z(0));
+  for (let j = 1; j <= R; j++) for (let i = 0; i < A; i++) { const a = i / A * 6.2832, r = 116 * j / R, x = Math.cos(a) * r, z = Math.sin(a) * r; pos.push(X(x), Y(x, z) + 0.001, Z(z)); }
+  const at = (j, i) => j ? 1 + (j - 1) * A + i % A : 0;
+  for (let j = 0; j < R; j++) for (let i = 0; i < A; i++) { idx.push(at(j, i), at(j + 1, i + 1), at(j + 1, i)); if (j) idx.push(at(j, i), at(j, i + 1), at(j + 1, i + 1)); }
+  return mesh(pos, idx, lam(PAL.moss));
+}
 function mapModel(key) {
   const K = MODEL_LOOK[key], wp = buildWaypoints(MAPS[key].path), N = wp.length, B = BUILDINGS[key], g = new THREE.Group(), pop = [], movers = [];
   const plan = B && key !== 'hq' ? B.plan : null, rects = [];
@@ -13995,8 +14004,9 @@ function mapModel(key) {
   const grow = (x, z, m) => { ext[0] = Math.min(ext[0], x - m); ext[1] = Math.max(ext[1], x + m); ext[2] = Math.min(ext[2], z - m); ext[3] = Math.max(ext[3], z + m); };
   if (rects.length) for (const { q } of rects) { grow(q[0], q[2], 0); grow(q[1], q[3], 0); } else if (key !== 'hq') for (const w of wp) grow(w.x, w.z, 26);
   const S = Math.min(3.16 / (ext[1] - ext[0]), (key === 'hq' ? 2.3 : 2.0) / (ext[3] - ext[2])), cx = (ext[0] + ext[1]) / 2, cz = (ext[2] + ext[3]) / 2;
-  // Level -3 really does go down: everything stands on the height of its floor.
-  let lowest = 0; const ground = key === 'carpark' ? (x, z) => groundAt(x, z) : () => 0;
+  // Level -3 really does go down: everything stands on the height of its floor. The campus
+  // has its hills too, but not its hollows, which would be under the board.
+  let lowest = 0; const ground = key === 'carpark' ? (x, z) => groundOf(LIFT_DECK, x, z) : key === 'hq' ? (x, z) => Math.max(0, groundOf(LIFT_CAMPUS, x, z)) : () => 0;
   if (key === 'carpark') for (const w of wp) lowest = Math.min(lowest, ground(w.x, w.z));
   const BASE = 0.05, Y = (x, z) => BASE + (ground(x, z) - lowest) * S * 1.15, X = x => (x - cx) * S, Z = z => (z - cz) * S;
   const toTrack = (x, z) => { let b = 1e9; for (let i = 0; i < N; i += 2) { const d = (wp[i].x - x) ** 2 + (wp[i].z - z) ** 2; if (d < b) b = d; } return Math.sqrt(b); };
@@ -14016,7 +14026,7 @@ function mapModel(key) {
     floors.add(mesh(pos, idx, lam(PAL[col])));
   };
   if (rects.length) for (const r of rects) slab(r.q, key === 'carpark' && r.id === 'street' ? 'sage' : K.tiles[r.i % K.tiles.length]);
-  else if (key === 'hq') { _at(floors, new THREE.Mesh(CylG(180 * S, 183 * S, BASE, 48), lam(PAL.moss)), X(0), BASE / 2, Z(0)); _at(floors, part.box(150 * S, BASE, 60 * S, lam(PAL.putty)), X(0), BASE / 2 - 0.001, Z(185)); }
+  else if (key === 'hq') { _at(floors, new THREE.Mesh(CylG(180 * S, 183 * S, BASE, 48), lam(PAL.moss)), X(0), BASE / 2, Z(0)); floors.add(modelPark(X, Y, Z, mesh)); _at(floors, part.box(150 * S, BASE, 60 * S, lam(PAL.putty)), X(0), BASE / 2 - 0.001, Z(185)); }
   else slab(ext, K.tiles[0]);
   g.add(floors);
 
@@ -14063,8 +14073,8 @@ function mapModel(key) {
   // the lane: the terracotta edge under, the surface over
   const lane = (half, lift, mat) => {
     const pos = [], idx = [];
-    for (let i = 0; i < N; i++) { const a = wp[(i + N - 1) % N], b = wp[(i + 1) % N], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, c = wp[i], y = Y(c.x, c.z) + lift;
-      pos.push(X(c.x + nx * half), y, Z(c.z + nz * half), X(c.x - nx * half), y, Z(c.z - nz * half)); const p = i * 2, q = ((i + 1) % N) * 2; idx.push(p, p + 1, q, q, p + 1, q + 1); }
+    for (let i = 0; i < N; i++) { const a = wp[(i + N - 1) % N], b = wp[(i + 1) % N], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, c = wp[i], y = s => (key === 'hq' ? Y(c.x + nx * half * s, c.z + nz * half * s) : Y(c.x, c.z)) + lift;
+      pos.push(X(c.x + nx * half), y(1), Z(c.z + nz * half), X(c.x - nx * half), y(-1), Z(c.z - nz * half)); const p = i * 2, q = ((i + 1) % N) * 2; idx.push(p, p + 1, q, q, p + 1, q + 1); }
     const m = mesh(pos, idx, mat); m.userData.lane = true; g.add(m); return m;
   };
   lane(TRACK_HALF * 1.55, 0.008, new THREE.MeshBasicMaterial({ color: PAL.terracotta, side: THREE.DoubleSide }));
@@ -14375,25 +14385,27 @@ function ribbonMesh(offset, halfWidth, y, mat, skip) {
   // texture keeps its proportions however far apart the waypoints are.
   const pos = [], idx = [], uv = [], M = WP_COUNT * LANE_SUB;
   const mid = offset ? laneLine(offset) : null, L = mid ? null : laneLine(halfWidth), R = mid ? null : laneLine(-halfWidth);
+  const hills = ROOMS && ROOMS.building.lift === LIFT_CAMPUS, X = hills && !mid ? 8 : 1;   // pieces across, to lie on the hills
   let run = 0;
   for (let i = 0; i < M; i++) {
     const w = Math.floor(i / LANE_SUB); if (i) run += waypoints[(w + (i % LANE_SUB ? 0 : -1) + 1) % WP_COUNT].distanceTo(waypoints[(w + (i % LANE_SUB ? 0 : -1)) % WP_COUNT]) / LANE_SUB;
     if (mid) {
       const a = mid[(i + M - 1) % M], b = mid[(i + 1) % M], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * halfWidth, nz = dx / l * halfWidth, p = mid[i];
       pos.push(p[0] + nx, y, p[1] + nz, p[0] - nx, y, p[1] - nz);
-    } else pos.push(L[i][0], y, L[i][1], R[i][0], y, R[i][1]);
-    uv.push(0, run / LANE_LEN, 1, run / LANE_LEN);
+    } else for (let k = 0; k <= X; k++) pos.push(L[i][0] + (R[i][0] - L[i][0]) * k / X, y, L[i][1] + (R[i][1] - L[i][1]) * k / X);
+    for (let k = 0; k <= X; k++) uv.push(k / X, run / LANE_LEN);
   }
+  // The stage has its own boards, so the lane's surface stops at the edge of them.
+  const st = hills && !mid ? campusStage() : null, boards = v => { const x = pos[v * 3] - st.c.x, z = pos[v * 3 + 2] - st.c.z; return Math.abs(x * st.d.x + z * st.d.z) < 25.9 && Math.abs(x * st.n.x + z * st.n.z + 4) < 16.4; };
   for (let i = 0; i < M; i++) {
     if (skip && skip(Math.floor(i / LANE_SUB), i)) continue;
-    const A = i*2, B = i*2+1, C = ((i+1)%M)*2, D = ((i+1)%M)*2+1;
-    idx.push(A, C, B, B, C, D);
+    for (let k = 0; k < X; k++) { const A = i*(X+1)+k, B = A+1, C = ((i+1)%M)*(X+1)+k, D = C+1; if (!st || ![A, B, C, D].every(boards)) idx.push(A, C, B, B, C, D); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  g.computeVertexNormals();
+  g.computeVertexNormals(); if (hills) groundNormals(g);
   return new THREE.Mesh(g, mat);
 }
 function buildRoad(M, mapKey) {
@@ -15684,9 +15696,9 @@ function triggerEvent(type) {
     // a temporary slippery puddle appears on the racing line, then dries up
     const i = (p.nextWp + 20) % WP_COUNT, pos = waypoints[i];
     const s = { x: pos.x, z: pos.z, r: 4.0 }; slicks.push(s);
-    const puddle = new THREE.Mesh(CircleG(4.0, 22), new THREE.MeshBasicMaterial({ color: 0x4a7f9f, transparent: true, opacity: 0.5 }));
+    const puddle = new THREE.Mesh(floorDisc(4.0, 22), new THREE.MeshBasicMaterial({ color: 0x4a7f9f, transparent: true, opacity: 0.5 }));
     puddle.rotation.x = -Math.PI / 2; puddle.position.set(pos.x, 0.05, pos.z); scene.add(puddle);
-    const sheen = new THREE.Mesh(CircleG(4.0, 22), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12 }));
+    const sheen = new THREE.Mesh(floorDisc(4.0, 22), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12 }));
     sheen.rotation.x = -Math.PI / 2; sheen.position.set(pos.x, 0.06, pos.z); scene.add(sheen); slickSheens.push(sheen);
     let life = 13;
     eventActors.push({ update: (dt) => { life -= dt; puddle.material.opacity = 0.5 * Math.min(1, life / 2.5); return life > 0; }, done: () => { scene.remove(puddle); scene.remove(sheen); const si = slicks.indexOf(s); if (si >= 0) slicks.splice(si, 1); const hi = slickSheens.indexOf(sheen); if (hi >= 0) slickSheens.splice(hi, 1); } });
@@ -15911,7 +15923,7 @@ function trapRoller(obj, life, step) {
 }
 function trapSlick(x, z, r, life, dots) {
   const s = { x, z, r }; slicks.push(s);
-  const puddle = new THREE.Mesh(CircleG(r, 24), new THREE.MeshBasicMaterial({ color: 0x4a7f9f, transparent: true, opacity: 0.5, depthWrite: false }));
+  const puddle = new THREE.Mesh(floorDisc(r, 24), new THREE.MeshBasicMaterial({ color: 0x4a7f9f, transparent: true, opacity: 0.5, depthWrite: false }));
   puddle.rotation.x = -Math.PI / 2; puddle.position.set(x, 0.05, z); scene.add(puddle);
   let balls = null;
   if (dots) {
@@ -15944,7 +15956,7 @@ function trapZone(x, z, r, life, by, effect, tick, hex) {
   const kind = trapOwnerKind;
   // The patch is drawn, so you can see where not to drive.
   if (hex) {
-    disc = new THREE.Mesh(CircleG(r, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(1.4), transparent: true, opacity: 0, depthWrite: false }));
+    disc = new THREE.Mesh(floorDisc(r, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(1.4), transparent: true, opacity: 0, depthWrite: false }));
     disc.rotation.x = -Math.PI / 2; disc.position.set(x, 0.07, z); scene.add(disc);
   }
   eventActors.push({
@@ -16801,13 +16813,15 @@ const DATA_DOORS = [
   ['hot', 'goods', 'x', -62, 136.6, 158, 7.2], ['goods', 'rowa', 'z', 104, -110.5, -89.5, 7.2]
 ];
 const SPIRAL = { cx: 116, cz: 61, r: 31, in: 22.5, out: 41 };
+// Which hills a building has, if any (see "real slopes").
+const LIFT_DECK = 1, LIFT_CAMPUS = 2;
 // `open` are the big desk floors, `plain` the areas whose bends carry no arrows, and
 // `city` where the windows are on each side and which way they look.
 const BUILDINGS = {
   office: { plan: OFFICE_PLAN, doors: OFFICE_DOORS, open: { desk: 1, sales: 1 }, plain: ['rec', 'cor', 'kit'], city: [['S', -20, -131, 0], ['W', -262, -40, Math.PI / 2], ['N', -20, 124, Math.PI], ['E', 236, -30, -Math.PI / 2]] },
   warehouse: { plan: SHED_PLAN, doors: SHED_DOORS, open: { dock: 1, bay: 1, belt: 1, ret: 1 }, plain: [], city: [], clearDoors: true, nearFirst: true, furnish: buildShed },
-  hq: { plan: CAMPUS_PLAN, doors: [], open: { park: 1, front: 1, desks: 1 }, plain: [], city: [], nearFirst: true, furnish: buildCampus, where: campusArea, cell: campusCell, seen: campusSeen },
-  carpark: { plan: DECK_PLAN, doors: DECK_DOORS, open: { boss: 1, bikes: 1, store: 1, lost: 1, street: 1 }, plain: [], city: [], clearDoors: true, nearFirst: true, furnish: buildDeck, lift: true, mood: deckMood },
+  hq: { plan: CAMPUS_PLAN, doors: [], open: { park: 1, front: 1, desks: 1 }, plain: [], city: [], nearFirst: true, furnish: buildCampus, where: campusArea, cell: campusCell, seen: campusSeen, lift: LIFT_CAMPUS },
+  carpark: { plan: DECK_PLAN, doors: DECK_DOORS, open: { boss: 1, bikes: 1, store: 1, lost: 1, street: 1 }, plain: [], city: [], clearDoors: true, nearFirst: true, furnish: buildDeck, lift: LIFT_DECK, mood: deckMood },
   servers: { plan: DATA_PLAN, doors: DATA_DOORS, open: { rowa: 1, rowb: 1, cool: 1, core: 1, bend: 1, hot: 1, goods: 1 }, plain: ['noc', 'lib', 'core'], city: [], clearDoors: true, nearFirst: true, furnish: buildData, mood: coreTick },
   startup: { plan: LOFT_PLAN, doors: LOFT_DOORS, open: { eng: 1, loop: 1 }, plain: [], night: true, furnish: buildLoft, city: [['S', 5, -126, 0], ['W', -170, 0, Math.PI / 2], ['E', 180, -30, -Math.PI / 2]] }
 };
@@ -16838,7 +16852,7 @@ const DECK_LEVELS = [
   ['pump', -24], ['spiral', -24, -8, 'r'], ['up', -8, 0, 'x', 104, 54], ['down0', 0, -8, 'z', -47, -92]
 ];
 const RAMP_EASE = 0.24;      // the share of a ramp, at each end, that bends into it
-const LIFT = { x: 0, y: 0 }; // x: the ground under the player. y: 1 while the race is being drawn.
+const LIFT = { x: 0, y: 0 }; // x: the ground under the player. y: the building's `lift` while the race is being drawn, else 0.
 function rampAt(t) {
   const e = RAMP_EASE; t = Math.max(0, Math.min(1, t));
   return t < e ? t * t / (2 * e * (1 - e)) : t > 1 - e ? 1 - (1 - t) * (1 - t) / (2 * e * (1 - e)) : (t - e / 2) / (1 - e);
@@ -16849,27 +16863,86 @@ function levelOf(L, x, z) {
   return L[1] + (L[2] - L[1]) * rampAt(t);
 }
 const _levelBox = L => (DECK_PLAN[L[0]].parts || [[DECK_PLAN[L[0]].x0, DECK_PLAN[L[0]].x1, DECK_PLAN[L[0]].z0, DECK_PLAN[L[0]].z1]]);
-const levelRow = (x, z) => ROOMS && ROOMS.building.lift ? DECK_LEVELS.find(L => _levelBox(L).some(b => x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3])) : null;
-const groundAt = (x, z) => levelOf(levelRow(x, z), x, z);
+const levelRow = (x, z) => DECK_LEVELS.find(L => _levelBox(L).some(b => x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3]));
+// Headquarters: the ring stands on level ground, the park inside it rolls, and the forecourt
+// lies a little lower than the front door. Each hill (or hollow) is an ellipse, level in the
+// middle and easing down to nothing at its rim: [x, z, half length, half width, turn, height,
+// share of it that is level, 1 for one with squarer corners].
+const CAMPUS_HILLS = [
+  [50.07, -23.74, 56.21, 50.02, -0.46, 3.97, 0.57, 1],     // the keynote: level under the whole stage
+  [70.97, 15.67, 50.6, 26.03, -0.65, 3.4, 0, 0],           // the bank its audience sits on
+  [0.67, 13.78, 31.09, 40.44, 1.19, 3, 0.2, 0],            // the climb up to it
+  [-44.37, -14.94, 70.49, 55.13, -1.02, -0.5, 0.72, 0],    // the pond lies low
+  [-24.54, -76.61, 33.47, 50.35, -1.91, 2.91, 0.27, 0],    // up from the canteen doors
+  [-58.06, 32.74, 39.99, 40.18, 0.65, 4.5, 0.11, 0],       // over the birches
+  [-15.71, 75.73, 43.2, 32.79, -0.26, -4.78, 0.05, 0],     // down into the hairpin
+  [-13, 66, 35.54, 35.54, 0, 1.69, 0.21, 0]                // and the topiary on its mound
+];
+const CAMPUS_DIP = [0, 216, 112, 45, 0, -2.6, 0.45, 1];    // the forecourt
+const CAMPUS_LEVEL = [7, 14];   // what stands taller than this in the forecourt (the canopy) is level with the building, not the ground
+function hillAt(H, x, z) {
+  const c = Math.cos(H[4]), s = Math.sin(H[4]), p = x - H[0], q = z - H[1], u = ((p * c + q * s) / H[2]) ** 2, v = ((q * c - p * s) / H[3]) ** 2;
+  const t = Math.max(0, Math.min(1, (1 - Math.sqrt(H[7] ? Math.sqrt(u * u + v * v) : u + v)) / (1 - H[6]))); return H[5] * t * t * (3 - 2 * t);
+}
+function campusGround(x, z) {
+  if (z > CAMPUS.ro) return hillAt(CAMPUS_DIP, x, z);
+  if (x * x + z * z > 114 * 114) return 0;
+  let y = 0; for (const H of CAMPUS_HILLS) y += hillAt(H, x, z); return y;
+}
+const groundOf = (lift, x, z) => lift === LIFT_DECK ? levelOf(levelRow(x, z), x, z) : lift === LIFT_CAMPUS ? campusGround(x, z) : 0;
+const groundAt = (x, z) => ROOMS ? groundOf(ROOMS.building.lift, x, z) : 0;
 // How steeply the ground climbs in the direction (dx, dz). Measured on the area you are
 // in, so the floor on the far side of a wall never counts.
 function slopeAt(x, z, dx, dz) {
+  if (ROOMS.building.lift === LIFT_CAMPUS) return (campusGround(x + dx * 1.2, z + dz * 1.2) - campusGround(x - dx * 1.2, z - dz * 1.2)) / 2.4;
   const L = levelRow(x, z); if (!L || !L[3]) return 0;
   return (levelOf(L, x + dx * 1.2, z + dz * 1.2) - levelOf(L, x - dx * 1.2, z - dz * 1.2)) / 2.4;
 }
-function liftOn(p) { LIFT.y = ROOMS && ROOMS.building.lift ? 1 : 0; LIFT.x = LIFT.y ? groundAt(p.x, p.z) : 0; }
+function liftOn(p) { LIFT.y = ROOMS && ROOMS.building.lift || 0; LIFT.x = LIFT.y ? groundAt(p.x, p.z) : 0; }
 function liftOff() { LIFT.y = 0; }
-// The same table again, for the graphics card.
+// Ground that is drawn as a surface is lit by the way it faces, or a grassy hill looks flat.
+function groundNormals(g) {   // for a geometry laid out in world x and z
+  const p = g.attributes.position, n = g.attributes.normal, e = 0.6;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), a = (groundAt(x - e, z) - groundAt(x + e, z)) / (2 * e), b = (groundAt(x, z - e) - groundAt(x, z + e)) / (2 * e), l = Math.hypot(a, 1, b); n.setXYZ(i, a / l, 1 / l, b / l); }
+  return g;
+}
+// The grass of the campus: fine enough to bend where there are hills, one piece everywhere else.
+function campusLawn() {
+  const line = (from, to, step) => { const n = Math.ceil((to - from) / step); return [...Array(n + 1).keys()].map(k => from + (to - from) * k / n); };
+  const X = [-300, -200, ...line(-114, 114, 2.2), 200, 300], Z = [-300, -200, ...line(-114, 114, 2.2), 140, ...line(170, 262, 2.6), 300], pos = [], uv = [], nor = [], idx = [], n = X.length;
+  for (const z of Z) for (const x of X) { pos.push(x, 0, z); nor.push(0, 1, 0); uv.push(x / 600 + 0.5, 0.5 - z / 600); }
+  for (let j = 0; j + 1 < Z.length; j++) for (let i = 0; i + 1 < n; i++) { const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  return groundNormals(g);
+}
+// The keynote stage: its waypoint and that spot, the way the lane crosses it, and the way it faces.
+function campusStage() {
+  let i = 0, b = 1e9; waypoints.forEach((w, k) => { const q = Math.hypot(w.x - 57, w.z + 21); if (q < b) { b = q; i = k; } });
+  const d = waypoints[i + 9].clone().sub(waypoints[i - 9]).normalize(); return { i, c: waypoints[i], d, n: new THREE.Vector3(-d.z, 0, d.x) };
+}
+// Something round lying on the floor, with rings enough to follow a hill.
+const floorDisc = (r, n) => ROOMS && ROOMS.building.lift === LIFT_CAMPUS ? _geo(THREE.RingGeometry, 'disc', [0, r, n, 5]) : CircleG(r, n);
+// The same tables again, for the graphics card.
 const LIFT_GLSL = (() => {
   const f = v => v.toFixed(2), P = 'p.x >= %0 && p.x <= %1 && p.y >= %2 && p.y <= %3', row = L => {
     const ramp = !L[3] ? f(L[1]) : `${f(L[1])} + ${f(L[2] - L[1])} * rampAt(${L[3] === 'r' ? `0.5 - atan(p.y - ${f(SPIRAL.cz)}, max(p.x - ${f(SPIRAL.cx)}, 0.001)) / 3.14159265` : `(p.${L[3] === 'x' ? 'x' : 'y'} - ${f(L[4])}) / ${f(L[5] - L[4])}`})`;
     return _levelBox(L).map(b => `if (${P.replace(/%(\d)/g, (_, i) => f(b[i]))}) return ${ramp};`).join('\n');
   }, e = RAMP_EASE, k = f(1 / (2 * e * (1 - e)));
+  const hill = H => `hillAt(p, vec4(${H.slice(0, 4).map(f).join(', ')}), vec2(${Math.cos(H[4]).toFixed(5)}, ${Math.sin(H[4]).toFixed(5)}), ${f(H[5])}, ${f(H[6])}, ${f(H[7])})`;
   return `uniform vec2 uLift;
+float hillAt(vec2 p, vec4 o, vec2 c, float h, float flat_, float square) {
+p -= o.xy; vec2 q = vec2(p.x * c.x + p.y * c.y, p.y * c.x - p.x * c.y) / o.zw; q *= q;
+float t = clamp((1.0 - sqrt(square > 0.5 ? length(q) : q.x + q.y)) / (1.0 - flat_), 0.0, 1.0); return h * t * t * (3.0 - 2.0 * t); }
+float campusAt(vec2 p) {
+if (p.y > ${f(CAMPUS.ro)}) return ${hill(CAMPUS_DIP)};
+if (dot(p, p) > 12996.0) return 0.0;
+return ${CAMPUS_HILLS.map(hill).join('\n+ ')}; }
 float rampAt(float t) { t = clamp(t, 0.0, 1.0); return t < ${f(e)} ? t * t * ${(1 / (2 * e * (1 - e))).toFixed(5)} : t > ${f(1 - e)} ? 1.0 - (1.0 - t) * (1.0 - t) * ${(1 / (2 * e * (1 - e))).toFixed(5)} : (t - ${f(e / 2)}) * ${(1 / (1 - e)).toFixed(5)}; }
 float groundAt(vec2 p) {
+if (uLift.y > 1.5) return campusAt(p);
 ${DECK_LEVELS.map(row).join('\n')}
 return 0.0; }
+float liftAt(vec3 p) { float y = groundAt(p.xz); return uLift.y > 1.5 && p.z > ${f(CAMPUS.ro)} ? y * (1.0 - smoothstep(${f(CAMPUS_LEVEL[0])}, ${f(CAMPUS_LEVEL[1])}, p.y)) : y; }
 `;
 })();
 {
@@ -16877,7 +16950,7 @@ return 0.0; }
   for (const k in S) if (S[k].uniforms) S[k].uniforms.uLift = { value: LIFT };   // one plain object, so every material reads the same numbers
   C.clipping_planes_pars_vertex = LIFT_GLSL + C.clipping_planes_pars_vertex;
   C.project_vertex = C.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', `float liftY = 0.0;
-if (uLift.y > 0.5) liftY = groundAt((modelMatrix * mvPosition).xz) - uLift.x;
+if (uLift.y > 0.5) liftY = liftAt((modelMatrix * mvPosition).xyz) - uLift.x;
 mvPosition = modelViewMatrix * mvPosition; mvPosition.xyz += viewMatrix[1].xyz * liftY;`);
   C.shadowmap_vertex = '#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS + NUM_SPOT_LIGHT_SHADOWS + NUM_POINT_LIGHT_SHADOWS > 0\nworldPosition.y += liftY;\n#endif\n' + C.shadowmap_vertex;
   S.sprite.vertexShader = S.sprite.vertexShader.replace('vec4 mvPosition = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );', `$&
@@ -19736,10 +19809,10 @@ function buildCampus(K) {
   const stone = lam(PAL.paper), oak = wood(PAL.oak), warm = lam(PAL.linen);
   const isGap = (side, a) => C.gaps[side].some(g => (a >= g[0] && a < g[1]) || (a + 360 >= g[0] && a + 360 < g[1]));
   // A flat piece of ring on the floor or the ceiling, with the texture laid in metres round it.
-  const sheet = (key, r0, r1, a0, a1, y, mat, up, per) => {
-    const n = Math.ceil((a1 - a0) / 1.5), pos = [], uv = [], nor = [], idx = [], rm = (r0 + r1) / 2;
-    for (let k = 0; k <= n; k++) { const a = (a0 + (a1 - a0) * k / n) * DEG; for (const r of [r0, r1]) { pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); nor.push(0, up ? 1 : -1, 0); uv.push(a * rm / per, r / per); } if (k < n) { const i = k * 2; if (up) idx.push(i, i + 2, i + 1, i + 1, i + 2, i + 3); else idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const sheet = (key, r0, r1, a0, a1, y, mat, up, per, bend) => {   // bend: in pieces small enough to lie on a slope
+    const n = Math.ceil((a1 - a0) / (bend ? 0.45 : 1.5)), J = bend ? Math.ceil((r1 - r0) / 1.5) : 1, pos = [], uv = [], nor = [], idx = [], rm = (r0 + r1) / 2;
+    for (let k = 0; k <= n; k++) { const a = (a0 + (a1 - a0) * k / n) * DEG; for (let j = 0; j <= J; j++) { const r = r0 + (r1 - r0) * j / J; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); nor.push(0, up ? 1 : -1, 0); uv.push(a * rm / per, r / per); } if (k < n) for (let j = 0; j < J; j++) { const i = k * (J + 1) + j, q = i + J + 1; if (up) idx.push(i, q, i + 1, i + 1, q, q + 1); else idx.push(i, i + 1, q, i + 1, q + 1, q); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); if (bend) groundNormals(g);
     const m = new THREE.Mesh(g, mat); m.position.y = y; m.receiveShadow = !!up; go(key); return loose(m);
   };
   const lit = tex => { tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); return new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }); };
@@ -19797,8 +19870,8 @@ function buildCampus(K) {
   };
 
   // ===== the ground =====
-  const pavers = surfaceTexture('pavers', palStep('stone+18')), flat = (key, r0, r1, a0, a1, y, m) => sheet(key, r0, r1, a0, a1, y, m, true, 7);
-  flat('park', 113.5, 122, 0, 360, 0.014, lit(pavers)); flat('front', 170, 227, 47, 133, 0.014, lit(pavers)); flat('park', 170, 178, 133, 407, 0.014, lit(surfaceTexture('concrete', palStep('stone'))));
+  const pavers = surfaceTexture('pavers', palStep('stone+18')), flat = (key, r0, r1, a0, a1, y, m, bend) => sheet(key, r0, r1, a0, a1, y, m, true, 7, bend);
+  flat('park', 113.5, 122, 0, 360, 0.014, lit(pavers)); flat('front', 170, 227, 47, 133, -0.008, lit(pavers), true); flat('park', 170, 178, 133, 407, 0.014, lit(surfaceTexture('concrete', palStep('stone'))));
   go('park');
 
   // ===== the lobby =====
@@ -19864,9 +19937,9 @@ function buildCampus(K) {
   // the topiary, inside the hairpin
   { go('yard#topiary'); put(tag(makeTopiaryChair(), 18), -13, 0, 66, 2.5, true); ob(-13, 66, 7); claim(-13, 66, 8); shade(-13, 66, 9); people.push([-3.4, 70, -1.9, 'selfie'], [-20, 74, 2.4, 'stand']); }
   // the keynote: the lane is the stage
-  const kn = (() => { let b = 0, d = 1e9; for (let i = 0; i < WP_COUNT; i++) { const q = Math.hypot(waypoints[i].x - 57, waypoints[i].z + 21); if (q < d) { d = q; b = i; } } return b; })();
+  const stage = campusStage(), kn = stage.i;
   {
-    const c = waypoints[kn], d = waypoints[kn + 9].clone().sub(waypoints[kn - 9]).normalize(), n = new THREE.Vector3(-d.z, 0, d.x), f = turn(n), spot = (u, v) => [c.x + d.x * u + n.x * v, c.z + d.z * u + n.z * v]; go('yard#stage');
+    const { c, d, n } = stage, f = turn(n), spot = (u, v) => [c.x + d.x * u + n.x * v, c.z + d.z * u + n.z * v]; go('yard#stage');
     const [sx, sz] = spot(0, -21); put(tag(makeKeynoteScreen(), 28), sx, 0, sz, f, true); for (let u = -22; u <= 22; u += 3.6) { const [x, z] = spot(u, -21.6); ob(x, z, 2.6); } for (const u of [-16, 0, 16]) { const [x, z] = spot(u, -20); claim(x, z, 9); }
     const deck = part.flat(52, 0.03, 33, wood(PAL.walnut)); deck.receiveShadow = true; const [dx, dz] = spot(0, -4); put(tag(deck, 34), dx, 0.016, dz, f); for (const [u, w] of [[-24, 1], [24, 1]]) { const [x, z] = spot(u, 0); put(part.flat(w * 0.5, 0.05, 25, glowMat(0xffd9a0, 1.5)), x, 0.03, z, f); }
     const lift = (u, v, col, s) => { const [x, z] = spot(u, v), g = new THREE.Group(); _at(g, part.cyl(3, 3.2, 1.2, lam(PAL.paper)), 0, 0.6, 0); _at(g, new THREE.Mesh(CylG(3.24, 3.24, 0.16, 16), glowMat(0xffd9a0, 1.6)), 0, 0.12, 0); const h = makeStockChair(PAL[col]); h.scale.setScalar(s); _at(g, h, 0, 1.2, 0, 0.5); set(g, x, z, f, 3.2); }; lift(0, -13.6, 'terracotta', 1.7); const [px, pz] = spot(6.4, -13); people.push([px, pz, f - 0.2, 'cheer']); { const [x, z] = spot(-7, -13); people.push([x, z, f + 0.2, 'stand']); }
@@ -20827,7 +20900,8 @@ function buildScene(mapKey) {
   const tileRep = 600 / surf.tile;
   carpetTex.repeat.set(tileRep, tileRep);
   const floor = new THREE.Mesh(PlaneG(600, 600), addFloorMacro(new THREE.MeshLambertMaterial({ map: carpetTex }), surf.floor === 'raised' ? 0.12 : 0.22));
-  floor.rotation.x = -Math.PI/2; floor.receiveShadow = true;
+  if (ROOMS && ROOMS.building.lift === LIFT_CAMPUS) floor.geometry = campusLawn(); else floor.rotation.x = -Math.PI/2;
+  floor.receiveShadow = true;
   floor.userData.surface = surf.floor;   // RayLook reads it to decide how glossy
   scene.add(floor);
   if (ROOMS && !outdoor) floor.visible = false;   // each room lays its own
@@ -23326,7 +23400,8 @@ function updateRacer(r, dt, controlsOn) {
   const abil = abilityOf(r);
   const accelM = (abil && abil.accel) || 1;
   // Ramps: downhill you gather speed and top out higher, uphill you lose some of both.
-  const hill = ROOMS && ROOMS.building.lift ? slopeAt(r.pos.x, r.pos.z, Math.sin(r.dir), Math.cos(r.dir)) : 0;
+  // The campus's hills are only there to be looked at.
+  const hill = ROOMS && ROOMS.building.lift === LIFT_DECK ? slopeAt(r.pos.x, r.pos.z, Math.sin(r.dir), Math.cos(r.dir)) : 0;
   if (hill && controlsOn) r.speed -= hill * 15 * dt;
   const maxS = S.maxSpeed * (boosting ? 1.45 : 1) * speedMod(r) * (1 - hill * 0.6);
   const steerM = (abil && abil.steer) || 1, gripAb = !!(abil && abil.grip);

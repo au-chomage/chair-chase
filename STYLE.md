@@ -281,6 +281,11 @@ company's campus: no real company's building, logo or product.
 - The offices are spotless: pale wood, white desks, one plant. The one dark room is the
   design studio, where everything is under a sheet.
 - The one joke is the keynote: a new chair to launch, and it is the same chair.
+- The ring stands on level ground, the park rolls and the forecourt dips. `CAMPUS_HILLS` holds the
+  hills, drawn the way Level -3's ramps are (below), and unlike those they never change anyone's speed.
+  They have to be flat under the stage and gone by the ring's pavers (114 from the middle). A surface
+  that covers a hill needs points every 2 units or so (`campusLawn`, `sheet` with `bend`,
+  `floorDisc`) and `groundNormals`, or it sinks into the grass and looks flat.
 - What holds things up is visible and lands on something: the canopy's timber columns end under
   its beams in steel shoes (`BOUGHS` and the beam radii go together), and the kitchen shelves hang
   from the ceiling because there is only glass behind them.
