@@ -129,10 +129,17 @@ rules, `Cut` plays the scenes in `SCENES`.
   every face, clear of Skip), word by word while the mouth moves. The shot leaves room over the heads for it.
 - **Every scene has music** from `SCORES` in `Sound`, never the race's: a shot names its cue (`music`) and the cue
   starts there. The Intern has a tune (G C D E): hopeful, warm with a friend, alone and minor when something is wrong.
-- **A button says where it goes**: `Next: The Manager`, `All chapters`, not `Story` or `Continue`. Chapters still to
-  come are listed in `STORY_SOON`, dashed and unpressable.
+- **A button says where it goes**: `Next: The Manager`, `All chapters`, not `Story` or `Continue`.
+- **Never give away what is ahead.** A chapter has a title from the story, never the name of its floor or a hint of
+  where it is. A locked chapter is a lock and a number, a locked race is `Race 2`. The face of a chapter's rival
+  appears once they are beaten.
 - **Two people talking face the camera a little.** Eyes and a part turn of the head say who they look at. Check
   every shot up close: hats hide brows, so use `guilt`, not `worry` or `lose`, for somebody under a beanie.
+- **The Intern does not speak** until the last scene (`monday`), and then asks the question nobody asked them. The
+  name on the badge is the one typed on the title screen; without one, the ending waits and asks (`ask`, `named`).
+- **Wide shots need `far`** (18 to 25) or an upright phone cuts people off at the sides. A `live` shot keeps the room
+  itself going (the eye in the data centre) and lifts the light on faces a little.
+- **An empty chair is a rival too**: `'ai'` in `rivals` is ChairGPT with nobody on it.
 - **The race display gets one short goal** over the order list and, for a stage with its own rule, one meter.
 - The story has its own chair, person and personal touch. It never changes the quick race's picks or the leaderboard.
 

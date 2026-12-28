@@ -472,27 +472,20 @@
      underneath. Only the stage you have picked says what it asks. */
   #story .card { width:min(440px,100%); }
   .stScroll { min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
-  .stChaps { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-  .stChap { position:relative; display:flex; flex-direction:column; align-items:center; gap:7px; padding:10px 4px 9px; min-width:0; font:inherit; font-size:13px; line-height:1.2; color:var(--text-2);
+  .stChaps { display:grid; grid-template-columns:repeat(7,1fr); gap:7px; padding:5px 5px 0 0; }
+  .stChap { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; padding:4px 3px 3px; min-width:0; font:inherit; font-size:13px; line-height:1.2; color:var(--text-2);
     background:var(--ink-2); border:2px solid var(--line); border-radius:var(--r-m); cursor:pointer; }
-  .stChap .face { width:58px; height:58px; display:flex; align-items:center; justify-content:center; font-size:22px; color:var(--muted); }
-  .stChap b { display:block; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; color:var(--muted-hi); }
-  .stChap em { position:absolute; top:5px; right:5px; display:flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:var(--go); color:var(--soot); font-size:13px; }
+  .stChap .face { width:100%; max-width:46px; aspect-ratio:1; display:flex; align-items:center; justify-content:center; font-size:17px; color:var(--muted); }
+  .stChap em { position:absolute; top:-6px; right:-5px; display:flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%; background:var(--go); color:var(--soot); font-size:12px; }
+  .stChap b { font-weight:inherit; }
   .stChap.on { background:var(--paper); border-color:var(--paper); color:var(--paper-ink); }
-  .stChap.on b { color:inherit; opacity:.75; }
   .stChap:disabled { cursor:default; color:var(--muted); }
-  /* the chapters still being made: what comes next, not something to press */
-  .stSoon { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:8px; }
-  .stSoon div { display:flex; flex-direction:column; align-items:center; gap:4px; padding:7px 2px 6px; min-width:0; border:2px dashed var(--line); border-radius:var(--r-m); font-size:11px; line-height:1.2; text-align:center; color:var(--muted); }
-  .stSoon i { width:24px; height:24px; }
-  .stSoon p { grid-column:1 / -1; margin:4px 0 -2px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; line-height:1.3; text-align:center; color:var(--muted-hi); }
-  @media (max-width:600px) { .stChap { padding:8px 4px 7px; gap:5px; } .stChap .face { width:46px; height:46px; } #stLine { margin:8px 0; } .stStage { padding:7px 12px; } }
-  @media (max-width:600px), (max-height:780px) {   /* one line of symbols, so the stages stay in view */
-    .stSoon { display:flex; align-items:center; justify-content:center; gap:14px; padding:4px 10px; border:2px dashed var(--line); border-radius:var(--r-m); }
-    .stSoon p { margin:0 2px 0 0; } .stSoon div { padding:0; border:0; } .stSoon span { display:none; } .stSoon i { width:19px; height:19px; }
-  }
+  /* the title of the chapter you are on: never where it is, and nothing about the ones ahead */
+  #stTitle { margin:15px 0 0; font-size:20px; line-height:1.2; font-weight:inherit; text-align:center; color:var(--text); text-wrap:balance; }
+  #stTitle small { display:block; margin-bottom:2px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; color:var(--honey); }
+  @media (max-width:600px) { .stChaps { gap:5px; } #stTitle { margin-top:12px; font-size:18px; } #stLine { margin:4px 0 9px; } .stStage { padding:7px 12px; } }
   .stChap:not(.on):not(:disabled):hover, .stStage:not(.on):not(:disabled):hover, .stKit:hover { border-color:rgba(var(--clay-rgb),.7); }
-  #stLine { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; line-height:1.45; color:var(--text-2); text-align:center; margin:12px 0 10px; }
+  #stLine { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; line-height:1.45; color:var(--text-2); text-align:center; margin:4px 0 12px; }
   .stStage { display:flex; align-items:flex-start; gap:11px; width:100%; padding:9px 12px; margin-bottom:6px; font:inherit; font-size:16px; text-align:left; color:var(--text);
     background:var(--ink-2); border:2px solid transparent; border-radius:var(--r-m); cursor:pointer; }
   .stStage .mk { flex:none; display:flex; align-items:center; justify-content:center; width:22px; height:22px; font-size:15px; color:var(--muted-hi); }
@@ -550,6 +543,13 @@
   #cutTail { position:absolute; left:0; top:0; width:26px; height:30px; margin:0 0 0 -13px; transform-origin:50% 0; background:var(--paper); clip-path:polygon(0 0, 100% 0, 50% 100%); }
   #cutRead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   #cutSkip { position:absolute; top:calc(7vh + 12px + var(--sat)); right:calc(14px + var(--sar)); width:auto; margin:0; padding:9px 20px; min-height:0; font-size:15px; pointer-events:auto; }
+  /* the one question a scene asks you, if you never typed a name */
+  #cutName { position:absolute; left:50%; bottom:calc(7vh + 22px + var(--sab)); transform:translateX(-50%); display:flex; gap:10px; pointer-events:auto; }
+  #cutName.hidden { display:none; }
+  #cutName .nameInput { width:min(260px,46vw); box-sizing:border-box; font-size:18px; background:var(--soot); }
+  #cutName .go { width:auto; margin:0; padding:10px 20px; min-height:0; font-size:16px; white-space:nowrap; }
+  @media (pointer:coarse) { #cutName { bottom:auto; top:calc(7vh + 64px + var(--sat)); } }     /* clear of the keyboard */
+  @media (pointer:coarse) and (orientation:landscape) { #cutName { left:calc(14px + var(--sal)); top:calc(7vh + 12px + var(--sat)); transform:none; } #cutName .nameInput { width:min(200px,30vw); padding:7px 12px; } #cutName .go { padding:7px 14px; } }
   .inCut :is(#hud, #touch, #abilNotes, #controlsHint, #startCount, #finalLap, #speedFx, #hitFx, #muteBtn) { visibility:hidden; }
   /* ---- pause ----
      The race stays in view, just darker, and the HUD steps aside for the panel. */
@@ -661,9 +661,9 @@
     .boardFoot { padding-top:6px; } .boardFoot .cardBack { padding:7px 18px; font-size:14px; min-height:0; }
   }
   @media (max-height:520px) {
-    .stChap { flex-direction:row; gap:7px; padding:5px 7px 5px 5px; font-size:12px; text-align:left; } .stChap .face { width:32px; height:32px; font-size:16px; } .stChap b { font-size:11px; }
-    .stChap em { top:-5px; right:-4px; width:17px; height:17px; font-size:11px; }
-    .stChaps { padding:5px 4px 0 0; } #stLine { display:none; } #stStages { margin-top:8px; }
+    .stChap { flex-direction:row; justify-content:center; gap:5px; padding:2px 4px 2px 2px; font-size:12px; } .stChap .face { width:30px; font-size:14px; }
+    .stChap em { top:-5px; right:-4px; width:16px; height:16px; font-size:10px; }
+    .stChaps { padding:5px 4px 0 0; } #stTitle { margin-top:7px; font-size:15px; } #stTitle small { display:inline; margin:0 8px 0 0; font-size:12px; } #stLine { display:none; } #stStages { margin-top:8px; }
     .stStage { padding:4px 9px; margin-bottom:4px; font-size:14px; gap:8px; } .stStage .tx span { font-size:12px; margin-top:0; }
     .stWatch { margin-bottom:4px; } .stWatch button { min-height:32px; padding:3px 8px; font-size:12px; }
     .stKit { margin:4px 0 8px; padding:4px 12px 4px 4px; } .stKit .face { width:32px; height:32px; } .stKit .tx b { display:inline; font-size:13px; margin-right:7px; } .stKit .tx { font-size:12px; }
@@ -1670,6 +1670,7 @@ const Loader = (() => {
   <div id="cutTail" class="hidden"></div>
   <div id="cutBubble" class="hidden" aria-hidden="true"><div id="cutWho"></div><div id="cutSay"></div></div>
   <div id="cutRead" aria-live="polite"></div>
+  <form id="cutName" class="hidden"><input id="cutNameIn" class="nameInput" type="text" maxlength="14" placeholder="Your name" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Your name"><button class="go" type="submit">Write it down</button></form>
   <button class="go alt" id="cutSkip">Skip</button>
 </div>
 <div id="finalLap">Final Lap!</div>
@@ -1817,7 +1818,7 @@ const Loader = (() => {
     <div class="brand small"><span class="l1">Story</span></div>
     <div class="stScroll" id="stScroll">
       <div class="stChaps" id="stChaps"></div>
-      <div class="stSoon" id="stSoon"></div>
+      <h2 id="stTitle"></h2>
       <p id="stLine"></p>
       <div id="stStages"></div>
     </div>
@@ -4197,7 +4198,7 @@ function styleProp(root) {
 // The props that styleProp runs on: every world prop. Wrapping the builders here
 // (function declarations are hoisted, so this runs before anything is built)
 // means callers need no change and a new prop only needs adding to this list.
-const STYLED_PROPS = ['makeSeatChair', 'makeFireDoors', 'makeReadingLamp', 'makeStaffBadge', 'makeSleepingDog', 'makeOfficeColumn', 'makeCoffeeTray', 'makeLaunchRamp', 'makeCopierClutter', 'makePlaneTree', 'makeMorrisColumn', 'makeWallaceFountain', 'makeMetroEntrance', 'makeNewsKiosk', 'makeBistroChair', 'makeBistroTable', 'makeParisLamp', 'makeParisBench', 'makeCityCar', 'makeFlowerStand', 'makeSeatScreen', 'makePartyArch', 'makeDJStage', 'makePartyBar', 'makeHighTable', 'makePicnicTable', 'makeGazebo', 'makePartyGrill', 'makeGiantJenga', 'makeCornhole', 'makeDeckChair', 'makeHotTub', 'makeRoofPool', 'makeFlamingo', 'makeAwardPodium', 'makeIceCreamCart', 'makeTelescope', 'makeHelipad', 'makeHelicopter', 'makePenthouseBay', 'makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeDeckRail', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeCarton', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
+const STYLED_PROPS = ['makeSeatChair', 'makeFireDoors', 'makeReadingLamp', 'makeStaffBadge', 'makeLoosePage', 'makeSleepingDog', 'makeOfficeColumn', 'makeCoffeeTray', 'makeLaunchRamp', 'makeCopierClutter', 'makePlaneTree', 'makeMorrisColumn', 'makeWallaceFountain', 'makeMetroEntrance', 'makeNewsKiosk', 'makeBistroChair', 'makeBistroTable', 'makeParisLamp', 'makeParisBench', 'makeCityCar', 'makeFlowerStand', 'makeSeatScreen', 'makePartyArch', 'makeDJStage', 'makePartyBar', 'makeHighTable', 'makePicnicTable', 'makeGazebo', 'makePartyGrill', 'makeGiantJenga', 'makeCornhole', 'makeDeckChair', 'makeHotTub', 'makeRoofPool', 'makeFlamingo', 'makeAwardPodium', 'makeIceCreamCart', 'makeTelescope', 'makeHelipad', 'makeHelicopter', 'makePenthouseBay', 'makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeDeckRail', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeCarton', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
 for (const n of STYLED_PROPS) {
   const f = window[n];
   window[n] = function () { return styleProp(f.apply(this, arguments)); };
@@ -7731,16 +7732,34 @@ function phoneMessage(phone, text) {
     g.fillStyle = hexCss(PAL.ink); _font(g, 52, 750); lines.forEach((l, i) => g.fillText(l, w / 2, top + 66 + i * 70));
   }, true)); m.position.z = 0.0215; phone.add(m); return phone;
 }
+// A page of the plan, off the floor on the draught of whoever went past.
+function makeLoosePage() {
+  const g = new THREE.Group(), tint = lam(PAL.paper);
+  for (const [x, y, z, a, b] of [[0, 1.55, 0, 0.12, 0], [0.16, 1.32, -0.1, -0.2, 0.5]]) {
+    const p = new THREE.Mesh(RBoxG(0.86, 1.14, 0.05, 0.02, 2), tint); p.position.set(x, y, z); p.rotation.set(a, b, 0.14 - a); g.add(p);
+    for (const sd of [1, -1]) { const f = new THREE.Mesh(PlaneG(0.76, 1.04), planPage()); f.position.z = sd * 0.027; if (sd < 0) f.rotation.y = Math.PI; p.add(f); }
+  }
+  return g;
+}
+// What is on it, big enough to read when somebody holds it up.
+const planPage = () => printMat('planPage', 608, 832, (x, w, h) => {
+  x.fillStyle = hexCss(PAL.paper); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.plum); x.fillRect(0, 0, w, 150);
+  x.fillStyle = hexCss(PAL.paper); _font(x, 74, 850); x.fillText('THE PLAN', w / 2, 98);
+  x.textAlign = 'left'; x.fillStyle = hexCss(PAL.graphite);
+  [['Chairs', '1,000'], ['Staff', '0']].forEach((q, i) => { x.font = '650 54px Archivo, Arial, sans-serif'; x.fillText(q[0], 50, 236 + i * 212); x.font = '850 118px Archivo, Arial, sans-serif'; x.fillText(q[1], 50, 334 + i * 212); });
+  x.fillRect(50, 740, w - 100, 8); x.font = '650 40px Archivo, Arial, sans-serif'; x.fillText('Signed', 50, 704);
+});
 // A staff badge: what you do in big letters, and a line where a name would go.
-function makeStaffBadge(role) {
+function makeStaffBadge(role, name) {
   const g = new THREE.Group();
   g.add(new THREE.Mesh(RBoxG(0.36, 0.46, 0.026, 0.012, 3), lam(PAL.paper)));
   const clip = new THREE.Mesh(RBoxG(0.1, 0.075, 0.05, 0.012, 3), metal(PAL.steel)); clip.position.y = 0.235; g.add(clip);
-  const face = new THREE.Mesh(PlaneG(0.33, 0.41), printMat('badge' + role, 660, 820, (x, w, h) => {
+  const face = new THREE.Mesh(PlaneG(0.33, 0.41), printMat('badge' + role + (name || ''), 660, 820, (x, w, h) => {
     x.fillStyle = hexCss(PAL.paper); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.denim); x.fillRect(0, 0, w, 330);
     x.fillStyle = hexCss(PAL.paper); _font(x, role.length > 8 ? 78 : 132, 850); x.fillText(role, w / 2, 190);
     x.textAlign = 'left'; x.fillStyle = hexCss(PAL.graphite); x.font = '650 62px Archivo, Arial, sans-serif'; x.fillText('Name', 54, 425);
     x.fillRect(54, 590, w - 108, 9);
+    if (name) { x.fillStyle = hexCss(PAL.denim); let n = 128; do { x.font = '750 ' + n + 'px Archivo, Arial, sans-serif'; n -= 6; } while (x.measureText(name).width > w - 120 && n > 40); x.fillText(name, 58, 530); }
   })); face.position.z = 0.0142; g.add(face); const back = face.clone(); back.position.z = -0.0142; back.rotation.y = Math.PI; g.add(back);
   return sized(g, 0.6);
 }
@@ -22744,7 +22763,7 @@ function makeRacer(chairKey, charCfg, isPlayer, gridSlot, charKey, touch) {
 // The loading screen, showing the track that is about to be built.
 function showLoadVeil(kick) {
   const m = MAPS[selMap] || {};
-  Loader.show({ kick, name: m.name, desc: Story.job ? Story.job.goal : m.desc });
+  Loader.show({ kick, name: Story.job ? Story.loading().name : m.name, desc: Story.job ? Story.job.goal : m.desc });
 }
 
 // Warm-up, run while the loading screen is still up. The browser prepares a
@@ -22814,7 +22833,7 @@ function startRace() {
   startPending = true;
   running = false;                   // freeze the old race during the gap, or
                                      // restarting would let it run on two frames
-  showLoadVeil(Story.job ? Story.kick() : 'Next stop');
+  showLoadVeil(Story.job ? Story.loading().kick : 'Next stop');
   requestAnimationFrame(() => requestAnimationFrame(() => {
     // Leaving for the title during the gap clears the flag, and the build is
     // abandoned rather than dropping you into a race you already backed out of.
@@ -23911,7 +23930,12 @@ function sensePose(r, F) {
 }
 
 function animateRider(r, dt) {
-  if (!r.legs) return;
+  if (!r.legs) {                       // nobody on it: only the chair moves
+    const ud = r.mesh.userData, a = r._aDir === undefined ? r.dir : r._aDir; r._aDir = r.dir;
+    r._turn = (r._turn || 0) + (Math.max(-1, Math.min(1, normAngle(r.dir - a) / Math.max(dt, 1e-3) * 0.45)) - (r._turn || 0)) * Math.min(dt * 6, 1);
+    if (ud.top) { ud.top.position.y = 0; ud.top.rotation.z = r._turn * 0.12; ud.top.rotation.x = Math.min(1, Math.abs(r.speed) / 45) * 0.08; if (ud.hover) copilotHover(r, ud, elapsed + (r.legPhase || 0), dt); }
+    return;
+  }
   const ud = r.mesh.userData, arms = ud.arms, head = ud.head, upper = r.upper;
   const spd = Math.abs(r.speed);
   const k = Math.min(dt * 9, 1);
@@ -27676,23 +27700,48 @@ function crowdTick(dt, active) {
 //   goal     on the card and the loading screen; `hud` is the few words over the order list
 const FULL_LAPS = 5;
 const STORY = [
-  { key: 'office', boss: 'manager', line: 'Your first day. Nobody knows your name yet.', prize: { chair: 'ergo' }, stages: [
+  { key: 'office', boss: 'manager', title: 'The only chair left', line: 'Your first day. Nobody knows your name yet.', prize: { chair: 'ergo' }, stages: [
     { kind: 'race', name: 'First race', goal: 'Finish in the top 3.', hud: 'Finish in the top 3', laps: 3, need: 3, rivals: [null, null, null, null], skill: [0.70, 0.79], pre: 'opening' },
     { kind: 'coffee', name: 'Coffee delivery', goal: 'Bring it round in time. Bumps and slides spill it.', hud: 'Don\'t spill the coffee', meter: 'Coffee', laps: 2, time: 100, rivals: [null, null, null], skill: [0.58, 0.66] },
     { kind: 'duel', name: 'The Manager', goal: 'Beat the Manager. He will block your way.', hud: 'Beat the Manager', laps: 3, need: 1, rivals: ['manager'], skill: [0.78, 0.80], pre: 'managerIn', post: 'managerOut' } ] },
-  { key: 'warehouse', boss: 'freelancer', line: 'Word has reached the warehouse.', prize: { touch: 'tote' }, stages: [
-    { kind: 'race', name: 'Warehouse race', goal: 'Finish in the top 2.', hud: 'Finish in the top 2', laps: 3, need: 2, rivals: ['manager', null, null, null], skill: [0.72, 0.80], pre: 'warehouseIn' },
+  { key: 'warehouse', boss: 'freelancer', title: 'No name on the badge', line: 'Word has got around.', prize: { touch: 'tote' }, stages: [
+    { kind: 'race', name: 'The rematch', goal: 'Finish in the top 2.', hud: 'Finish in the top 2', laps: 3, need: 2, rivals: ['manager', null, null, null], skill: [0.72, 0.80], pre: 'warehouseIn' },
     { kind: 'last', name: 'Last one out', goal: 'Every lap, whoever is last goes home. Still be there after 3 laps.', hud: 'Don\'t be last', laps: 3, rivals: ['manager', null, null, null], skill: [0.72, 0.81] },
     { kind: 'duel', name: 'The Freelancer', goal: 'Beat the Freelancer. She slips through everything.', hud: 'Beat the Freelancer', laps: 3, need: 1, rivals: ['freelancer'], skill: [0.82, 0.84], pre: 'freelancerIn', post: 'freelancerOut' } ] },
-  { key: 'startup', boss: 'founder', line: 'The Co-Founder has noticed you.', prize: { chair: 'gaming' }, stages: [
+  { key: 'startup', boss: 'founder', title: 'Everybody loves the intern', line: 'Somebody important has noticed you.', prize: { chair: 'gaming' }, stages: [
     { kind: 'race', name: 'Side by side', goal: 'Finish first. The Freelancer is with you: stay behind her to fill your boost.', hud: 'Finish first', laps: 3, need: 1, ally: 'freelancer', rivals: ['freelancer', 'manager', null, null], skill: [0.74, 0.80], pre: 'startupIn' },
     { kind: 'runway', name: 'Runway', goal: 'Keep your speed up for 2 laps. Slow down and the runway runs out.', hud: 'Keep your speed up', meter: 'Runway', laps: 2, rivals: [null, null, null], skill: [0.62, 0.70] },
-    { kind: 'duel', name: 'The Co-Founder', goal: 'Beat the Co-Founder. He burns through his boost early.', hud: 'Beat the Co-Founder', laps: 3, need: 1, rivals: ['founder'], skill: [0.84, 0.86], pre: 'founderIn', post: 'founderOut' } ] }
+    { kind: 'duel', name: 'The Co-Founder', goal: 'Beat the Co-Founder. He burns through his boost early.', hud: 'Beat the Co-Founder', laps: 3, need: 1, rivals: ['founder'], skill: [0.84, 0.86], pre: 'founderIn', post: 'founderOut' } ] },
+  { key: 'carpark', boss: 'consultant', title: 'Don\'t tell the intern', line: 'Your friend has gone quiet.', prize: { chair: 'boardroom' }, stages: [
+    { kind: 'race', name: 'Stay close', goal: 'Finish in the top 2. The Freelancer is with you.', hud: 'Finish in the top 2', laps: 2, need: 2, ally: 'freelancer', turns: 0.95, rivals: ['freelancer', null, null, null], skill: [0.76, 0.82], pre: 'deckIn', post: 'betrayal' },
+    { kind: 'files', name: 'Paper trail', goal: 'Somebody has thrown out the plan. Pick up 12 pages in 2 laps.', hud: 'Pick up 12 pages', meter: 'Pages', count: 12, laid: 16, laps: 2, rivals: [null, null, null], skill: [0.66, 0.74] },
+    { kind: 'duel', name: 'The Consultant', goal: 'Beat the Consultant. She never misses a corner.', hud: 'Beat the Consultant', laps: 2, need: 1, rivals: ['consultant'], skill: [0.85, 0.87], pre: 'consultantIn', post: 'consultantOut' } ] },
+  { key: 'servers', boss: 'itguy', title: 'After everybody has gone home', line: 'You are not supposed to be here.', prize: { chair: 'copilot' }, stages: [
+    { kind: 'race', name: 'Nobody on board', goal: 'Finish first. The chairs drive themselves.', hud: 'Finish first', laps: 3, need: 1, rivals: ['ai', 'ai', 'ai', 'ai'], skill: [0.76, 0.83], pre: 'serversIn' },
+    { kind: 'signal', name: 'Copying', goal: 'IT Support is copying the plan. Stay close to him or the signal drops.', hud: 'Stay close to IT Support', meter: 'Signal', laps: 3, guide: 'itguy', rivals: ['itguy', 'ai', 'ai'], skill: [0.74, 0.80], post: 'planOut' },
+    { kind: 'duel', name: 'ChairGPT', goal: 'Beat ChairGPT. It is perfect, until it makes something up.', hud: 'Beat ChairGPT', laps: 3, need: 1, rivals: ['ai'], skill: [0.92, 0.93], pre: 'copilotIn', post: 'copilotOut' } ] },
+  { key: 'hq', boss: 'freelancer', title: 'Whose side are you on', line: 'Everybody wants the same chair.', prize: { final: true }, stages: [
+    { kind: 'race', name: 'Guest list', goal: 'Finish in the top 2, against all of them.', hud: 'Finish in the top 2', laps: 2, need: 2, rivals: ['manager', 'founder', 'itguy', 'consultant'], skill: [0.78, 0.85], pre: 'campusIn' },
+    { kind: 'chase', name: 'Don\'t look back', goal: 'The chairs are after you. Two laps, and none of them may pass you.', hud: 'Stay in front', meter: 'Lead', laps: 2, rivals: ['ai', 'ai', 'ai'], skill: [0.82, 0.86], pre: 'chaseIn' },
+    { kind: 'duel', name: 'The last place', goal: 'Beat the Freelancer. This time she means it.', hud: 'Beat the Freelancer', laps: 2, need: 1, push: 1.12, rivals: ['freelancer'], skill: [0.88, 0.90], pre: 'badgeBack', post: 'allIn' } ] },
+  { key: 'rooftop', boss: 'ceo', title: 'The last quarter', line: 'Everybody is watching.', prize: { chair: 'throne' }, stages: [
+    { kind: 'race', name: 'The final', goal: 'Finish first. The Freelancer is with you, the chairs are with the Consultant.', hud: 'Finish first', laps: 3, need: 1, ally: 'freelancer', rivals: ['freelancer', 'ai', 'ai', 'consultant'], skill: [0.80, 0.87], pre: 'roofIn' },
+    { kind: 'coffee', name: 'One last coffee', goal: 'Bring it to the CEO while it is hot. There is a jump on the way.', hud: 'Don\'t spill the coffee', meter: 'Coffee', laps: 2, time: 100, rivals: [null, null, null], skill: [0.60, 0.68], pre: 'coffeeIn' },
+    { kind: 'duel', name: 'The CEO', goal: 'Beat the CEO. Get in front and she takes your speed.', hud: 'Beat the CEO', laps: 3, need: 1, rivals: ['ceo'], skill: [0.90, 0.92], pre: 'ceoIn', post: 'ending', coda: 'monday' } ] }
 ];
-// The chapters after these, shown as on their way. One moves up into STORY when it is made.
-const STORY_SOON = ['carpark', 'servers', 'hq', 'rooftop'];
+// A scene that happens on another floor than its chapter, and what its loading screen says.
+const STORY_ELSEWHERE = { monday: { key: 'office', kick: 'The end', name: 'Monday morning' } };
 // The chair each of them brings. The Manager gives his away at the end of chapter 1.
-const STORY_CHAIR = { manager: 'ergo', freelancer: 'folding', founder: 'gaming' };
+const STORY_CHAIR = { manager: 'ergo', freelancer: 'folding', founder: 'gaming', consultant: 'boardroom', itguy: 'ergo', ceo: 'throne' };
+// The pages of the plan, blowing about over the lane, now on one side and now on the other.
+function layPages(n) {
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const i = Math.round((k + 0.8) / (n + 0.4) * WP_COUNT) % WP_COUNT, w = waypoints[i], q = wpNormal(i), a = [2.6, -2.2, 0, -3, 1.4][k % 5], m = makeLoosePage();
+    m.position.set(w.x + q.x * a, 0, w.z + q.z * a); m.rotation.y = k * 1.3; scene.add(m); out.push({ m, i, on: true });
+  }
+  return out;
+}
 const Story = (() => {
   const KEY = 'chairchase.story', el = id => document.getElementById(id);
   const S = { done: {}, seen: {}, fails: {}, chair: 'folding', chr: 'intern', touch: '' };
@@ -27712,7 +27761,7 @@ const Story = (() => {
   const people = () => CHARACTER_MENU.filter(k => k === 'intern' || STORY.some((c, i) => c.boss === k && won(i)));
   const touches = () => STORY.some((c, i) => c.prize.touch && won(i));
   // Duels are the Intern's own, and nobody can be in the same race twice.
-  const asWho = J => J.kind === 'duel' || J.ally === S.chr ? 'intern' : S.chr;
+  const asWho = J => J.kind === 'duel' || J.ally === S.chr || J.guide === S.chr ? 'intern' : S.chr;
   function tidy() { if (!chairs().includes(S.chair)) S.chair = 'folding'; if (!people().includes(S.chr)) S.chr = 'intern'; if (!touches() || !TOUCHES[S.touch]) S.touch = ''; }
 
   function enter() {
@@ -27743,11 +27792,11 @@ const Story = (() => {
   }
   function draw() {
     const [c, s] = at, C = STORY[c], J = C.stages[s], all = !next();
-    el('stChaps').innerHTML = STORY.map((q, i) => '<button type="button" class="stChap' + (i === c ? ' on' : '') + '"' + (open(i, 0) ? '' : ' disabled') + ' aria-label="Chapter ' + (i + 1) + ', ' + MAPS[q.key].name + (open(i, 0) ? '' : ', locked') + '" aria-pressed="' + (i === c) + '">'
-      + (open(i, 0) ? '<i class="face" data-chr="' + q.boss + '"></i>' : '<i class="face lock">' + LOCK + '</i>') + '<span><b>Chapter ' + (i + 1) + '</b>' + MAPS[q.key].name + '</span>' + (won(i) ? '<em>' + TICK + '</em>' : '') + '</button>').join('');
-    el('stSoon').innerHTML = '<p>Coming soon</p>' + STORY_SOON.map((k, i) => '<div aria-label="Chapter ' + (STORY.length + 1 + i) + ', ' + MAPS[k].name + '"><i>' + trackIcon(k) + '</i><span>' + MAPS[k].name + '</span></div>').join('');
-    el('stLine').textContent = all && c === STORY.length - 1 ? 'To be continued on Level -3.' : C.line;
-    el('stStages').innerHTML = C.stages.map((q, i) => '<button type="button" class="stStage' + (i === s ? ' on' : '') + '"' + (open(c, i) ? '' : ' disabled') + ' aria-pressed="' + (i === s) + '"><span class="mk">' + (isDone(c, i) ? TICK : open(c, i) ? i + 1 : LOCK) + '</span><span class="tx"><b>' + q.name + '</b>' + (i === s ? '<span>' + q.goal + '</span>' : '') + '</span></button>' + (i === s ? again_(c, i, q) : '')).join('');
+    el('stChaps').innerHTML = STORY.map((q, i) => { const o = open(i, 0); return '<button type="button" class="stChap' + (i === c ? ' on' : '') + '"' + (o ? '' : ' disabled') + ' aria-label="Chapter ' + (i + 1) + (o ? ', ' + q.title : ', locked') + '" aria-pressed="' + (i === c) + '">'
+      + (o ? '<i class="face" data-chr="' + (won(i) ? q.boss : 'intern') + '"></i>' : '<i class="face lock">' + LOCK + '</i>') + '<b>' + (i + 1) + '</b>' + (won(i) ? '<em>' + TICK + '</em>' : '') + '</button>'; }).join('');
+    el('stTitle').innerHTML = '<small>Chapter ' + (c + 1) + '</small>' + C.title;
+    el('stLine').textContent = all && c === STORY.length - 1 ? 'The end. Thank you for playing.' : C.line;
+    el('stStages').innerHTML = C.stages.map((q, i) => '<button type="button" class="stStage' + (i === s ? ' on' : '') + '"' + (open(c, i) ? '' : ' disabled') + ' aria-pressed="' + (i === s) + '"><span class="mk">' + (isDone(c, i) ? TICK : open(c, i) ? i + 1 : LOCK) + '</span><span class="tx"><b>' + (open(c, i) ? q.name : 'Race ' + (i + 1)) + '</b>' + (i === s ? '<span>' + q.goal + '</span>' : '') + '</span></button>' + (i === s ? again_(c, i, q) : '')).join('');
     [...el('stChaps').children].forEach((b, i) => b.onclick = () => { Sound.click(); const f = STORY[i].stages.findIndex((_, k) => !isDone(i, k)); at = [i, f < 0 ? 0 : f]; draw(); reveal(); });
     el('stStages').querySelectorAll('.stWatch button').forEach(b => b.onclick = () => { Sound.select(); watch(b.dataset.scene); });
     [...el('stStages').querySelectorAll('.stStage')].forEach((b, i) => b.onclick = () => { Sound.click(); at = [c, i]; draw(); reveal(); });
@@ -27763,7 +27812,7 @@ const Story = (() => {
   // The scenes of a stage you have already seen, to watch again. Nothing says there are others.
   const EYE = '<svg viewBox="0 0 24 24" width="0.8em" height="0.8em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg>';
   function again_(c, s, J) {
-    const q = [[J.pre, 'Scene before'], [J.post, 'Scene after']].filter(k => S.seen[k[0]]); if (!q.length) return '';
+    const q = (J.coda ? [[J.pre, 'Before'], [J.post, 'After'], [J.coda, 'Monday']] : [[J.pre, 'Scene before'], [J.post, 'Scene after']]).filter(k => S.seen[k[0]]); if (!q.length) return '';
     return '<div class="stWatch">' + q.map(k => '<button type="button" data-scene="' + k[0] + '">' + EYE + (q.length > 1 ? k[1] : 'Watch scene') + '</button>').join('') + '</div>';
   }
   // Starting over takes two taps on the same words.
@@ -27789,15 +27838,19 @@ const Story = (() => {
   function watch(k) {
     const [c, s] = at; enter(); tidy(); fresh = true;
     job = { id: id(c, s), chapter: c, name: STORY[c].stages[s].name, goal: '', kind: 'race', laps: 1, need: 1, rivals: [null], skill: [0.7, 0.7], watch: k };
-    selMap = STORY[c].key; selChar = 'intern'; selChair = c ? 'ergo' : 'folding'; myTouch = c > 1 ? S.touch : '';
+    const e = STORY_ELSEWHERE[k], won = STORY.slice(0, c).map(q => q.prize.chair).filter(Boolean);
+    selMap = e ? e.key : STORY[c].key; selChar = 'intern'; selChair = won.pop() || 'folding'; myTouch = c > 1 ? S.touch : '';
     startRace();
   }
   const kick = () => 'Chapter ' + (job.chapter + 1) + ' \u00b7 ' + job.name;
+  // The loading screen: the chapter's title, not the name of the floor.
+  const loading = () => STORY_ELSEWHERE[job.watch] || { kick: kick(), name: STORY[job.chapter].title };
   // Who lines up against you, for buildRaceNow.
   function field() {
     const names = pickRivalNames(job.rivals.length), taken = new Set([selChar, 'ceo', ...job.rivals.filter(Boolean)]);
     const powers = Object.keys(CHARACTERS).filter(k => !taken.has(k)).sort(() => Math.random() - 0.5), rides = ['ergo', 'wheelchair', 'folding', 'ergo'].sort(() => Math.random() - 0.5);
     return job.rivals.map((k, i) => {
+      if (k === 'ai') return { chair: 'copilot', cfg: null, charKey: 'ai', name: job.kind === 'duel' ? 'ChairGPT' : 'Chair ' + (214 + i * 187) };     // nobody on it
       if (k && k !== selChar) return { chair: k === 'manager' && job.chapter > 0 ? 'folding' : STORY_CHAIR[k], cfg: CHARACTERS[k], charKey: k, name: CHARACTERS[k].name };
       let cfg; do cfg = pickSpectator(); while (cfg.janitor || !!cfg.fem !== names[i].fem);
       return { chair: rides[i % rides.length], cfg, charKey: powers[i % powers.length], name: names[i].name };
@@ -27806,10 +27859,15 @@ const Story = (() => {
   // Everybody is on the grid.
   function ready() {
     const p = racers[playerIdx], ease = 0.03 * Math.min(3, S.fails[job.id] || 0), [lo, hi] = job.skill, n = racers.length - 1;
-    R = { level: 100, cup: null, slosh: 0, dir: p.dir, speed: 0, out: 0, why: '', low: false, mild: 1 - 0.18 * Math.min(3, S.fails[job.id] || 0) };
-    racers.slice(1).forEach((r, i) => { r.ai.skill = lo + (hi - lo) * (n > 1 ? i / (n - 1) : Math.random()) - ease; r.plan = job.kind === 'duel' ? r.charKey : r.charKey === job.ally ? 'ally' : ''; });
+    R = { level: 100, cup: null, slosh: 0, dir: p.dir, speed: 0, out: 0, why: '', low: false, mild: 1 - 0.18 * Math.min(3, S.fails[job.id] || 0), mild2: 1 - 0.03 * Math.min(3, S.fails[job.id] || 0) };
+    racers.slice(1).forEach((r, i) => { r.ai.skill = lo + (hi - lo) * (n > 1 ? i / (n - 1) : Math.random()) - ease; r.plan = job.kind === 'duel' ? r.charKey : r.charKey === job.ally ? 'ally' : r.charKey === job.guide ? 'guide' : job.kind === 'chase' ? 'chase' : ''; if (r.charKey === 'ai') { r.abilityCd = 1e9; r.cpAt = -1; if (r.plan === 'ai') r.ai.mistakeT = 1e9; } });
     if (job.ally) racers.find(r => r.plan === 'ally').ai.skill = 0.84;
+    if (job.guide) racers.find(r => r.plan === 'guide').ai.skill = 0.80 - ease;
     if (job.kind === 'coffee') R.cup = Coffee.give(p);
+    if (job.kind === 'files') { R.level = 0; R.got = 0; R.files = layPages(job.laid); }
+    if (job.kind === 'chase') racers.slice(1).forEach((r, i) => {      // a good way behind, in the lane
+      const w = waypoints[(WP_COUNT - 9 - i * 3) % WP_COUNT], d = wpDir((WP_COUNT - 9 - i * 3) % WP_COUNT); r.pos.set(w.x, 0, w.z); r.dir = r.heading = Math.atan2(d.x, d.z); r.mesh.position.copy(r.pos); r.mesh.rotation.y = r.dir; r.ai.refX = w.x; r.ai.refZ = w.z; r.back = (9 + i * 3);
+    });
     const task = !!job.meter; document.body.classList.toggle('storyTask', task);
     if (task) el('storyname').textContent = job.meter;
     for (const k of [job.watch, fresh && due(job.pre, raced(...at)), due(job.post, isDone(...at))]) if (k) Cut.load(k);
@@ -27819,7 +27877,7 @@ const Story = (() => {
   function opening(go) {
     if (!job) return false;
     const first = fresh; fresh = false;
-    if (job.watch) { const back = () => show(at); if (!Cut.play(job.watch, back)) back(); return true; }
+    if (job.watch) { const back = () => { S.seen[job.watch] = 1; save(); show(at); }; if (!Cut.play(job.watch, back)) back(); return true; }
     return first && !!due(job.pre, raced(...at)) && scene(job.pre, go);
   }
   // A scene still has its place until you are past it, and until you have seen it.
@@ -27832,8 +27890,9 @@ const Story = (() => {
   function line(r, t, dt) {
     if (!job || (!r.plan && !r.out)) return t;
     const p = racers[playerIdx], i = (r.nextWp + r.ai.look) % WP_COUNT; let off = 0, hard = 3;
+    if (r.plan === 'ceo' || r.plan === 'consultant' || r.plan === 'ai' || r.plan === 'guide' || r.plan === 'chase') return t;     // the plain racing line
     if (r.out) off = (r.edge = r.edge || (lat(r, r.nextWp % WP_COUNT) < 0 ? -1 : 1)) * 5.1;
-    else if (r.plan === 'manager') {             // wherever you want to go past, there he is
+    else if (r.plan === 'manager' || r.plan === 'turned') {             // wherever you want to go past, there they are
       const gap = r.progress - p.progress;
       if (gap > 0.5 && gap < 13) off = Math.max(-4, Math.min(4, lat(p, p.nextWp % WP_COUNT) * 1.15));
     } else if (r.plan === 'ally') {              // she leans on whoever is in your way
@@ -27851,21 +27910,50 @@ const Story = (() => {
     const p = racers[playerIdx], gap = r.progress - p.progress;
     if (r.plan === 'ally') return gap > 10 ? 0.86 : gap > 0 && p.lap >= LAPS - 1 && r.nextWp > WP_COUNT * 0.6 ? 0.9 : 1;     // never leaves you behind, and never takes the win from you
     if (r.plan === 'founder') return r.lap >= LAPS - 1 ? 0.95 : 1.02;
-    return 1;
+    if (r.plan === 'guide') return gap * wpSpacing > 45 ? 0.2 : gap * wpSpacing > 30 ? 0.45 : gap * wpSpacing > 17 ? 0.7 : gap < 3 ? 1.2 : 0.94 + 0.1 * Math.sin(raceT * 0.55);          // now quick, now careful, and he looks round for you
+    if (r.plan === 'chase') return (0.955 + 0.03 * r.lap) * R.mild2;                                 // quicker on the second lap
+    if (r.plan === 'turned') return gap > 16 ? 0.9 : 1.03;
+    if (r.plan === 'ceo') return r.lap >= LAPS - 1 ? 1.03 : 1;                                       // she has kept something back
+    return job.push || 1;
   }
   const eager = r => job && r.plan === 'founder' && r.lap < LAPS - 1 ? 5 : 1;          // boosts at everything
-  const rest = r => job && r.plan === 'freelancer' ? 0.6 : 1;                           // Out of Office, again
+  const rest = r => job && (r.plan === 'freelancer' || r.plan === 'consultant' || r.plan === 'ceo') ? 0.6 : 1;     // Out of Office, again
 
   // ---- the rules ----
   function tick(dt) {
     if (!job || !R || dt <= 0) return;
     const p = racers[playerIdx], K = job.kind;
     if (R.cup) Coffee.tick(R.cup, p, R.level, dt);
-    if (p.finished) { if (!R.home) { R.home = true; if (!R.why && (job.meter || (K === 'last' && !p.out))) { p.place = 1; crowdHypeAmp = 1; } } return; }
+    if (p.finished) { if (!R.home) { R.home = true; if (K === 'files' && R.got < job.count) { R.why = 'You found ' + R.got + ' of ' + job.count + ' pages.'; p.place = Math.max(2, p.place); } if (!R.why && (job.meter || (K === 'last' && !p.out))) { p.place = 1; crowdHypeAmp = 1; } } return; }
     if (countdownT > 0.6) { R.dir = p.dir; R.speed = 0; meter(); return; }
     if (job.ally) {                              // tucked in behind her
       const a = racers.find(r => r.plan === 'ally'), g = a ? (a.progress - p.progress) * wpSpacing : 0;
       if (a && g > 1.5 && g < 20 && Math.abs(lat(a, a.nextWp % WP_COUNT) - lat(p, p.nextWp % WP_COUNT)) < 2.4) p.boost = Math.min(100, p.boost + dt * 26);
+    }
+    if (job.turns && !R.turned && p.progress > job.turns * WP_COUNT) {      // and then she is not on your side
+      const a = racers.find(r => r.plan === 'ally');
+      if (a && a.progress - p.progress < 40) { R.turned = true; a.plan = 'turned'; a.ai.skill = 0.86; a.act = null; Sound.ooh(); AbilNotes.push({ who: a, name: a.name, label: 'I\'m sorry.', css: UI.honey, key: 'turned' }); }
+    }
+    if (job.kind === 'duel') for (const r of racers) if (r.plan === 'ai') {   // once a lap it sees something that is not there
+      if (r.cpT > 0) r.cpGood = false; else if (r.cpAt < 0 && !(r.cpW > 0)) r.cpAt = (r.lap + (r.progress % WP_COUNT > WP_COUNT * 0.5 ? 1 : 0) + 0.42 + Math.random() * 0.3) * WP_COUNT;
+    }
+    if (K === 'files') {
+      for (const f of R.files) if (f.on) {
+        f.m.position.y = 0.12 * Math.sin(elapsed * 2.2 + f.i); f.m.rotation.y += dt * 1.1;
+        const dx = f.m.position.x - p.pos.x, dz = f.m.position.z - p.pos.z;
+        if (dx * dx + dz * dz < 6.8) { f.on = false; f.m.visible = false; R.got++; spawnPapers(f.m.position.x, 1.6, f.m.position.z, 3); Sound.beep(); if (row) row.firstChild.textContent = R.got >= job.count ? 'All of it. Get to the line' : job.meter + ' ' + R.got + ' of ' + job.count; }
+      }
+      R.level = Math.min(100, R.got / job.count * 100); meter();
+      R.dir = p.dir; R.speed = Math.abs(p.speed); return;
+    }
+    if (K === 'signal') {
+      const g = racers.find(r => r.plan === 'guide'), far = Math.hypot(g.pos.x - p.pos.x, g.pos.z - p.pos.z);
+      if (raceT > 4) R.level = Math.min(100, R.level + dt * (far < 15 ? 9 : far < 24 ? 0 : -Math.min(12, 4 + (far - 24) * 0.25) * R.mild));
+      if (g.finished && !p.finished && far < 30) R.level = Math.max(R.level, 20);
+    } else if (K === 'chase') {
+      let gap = 1e9; for (const r of racers) if (r !== p && !r.finished) gap = Math.min(gap, p.progress - (r.progress - (r.lap === 0 && r.nextWp > WP_COUNT * 0.8 ? WP_COUNT : 0)));
+      if (R.gap0 === undefined) R.gap0 = Math.max(6, gap); R.level += (Math.max(1, Math.min(100, gap / R.gap0 * 70)) - R.level) * Math.min(1, dt * 4);
+      if (raceT > 2 && gap < -0.8) { R.level = 0; meter(); return stop('They got past you.'); }
     }
     if (K === 'coffee') {
       const v = Math.abs(p.speed), hit = Math.max(0, Math.min(R.speed, p.stats.maxSpeed) - v - 60 * dt), turn = normAngle(p.dir - R.dir) / dt * v;
@@ -27883,7 +27971,7 @@ const Story = (() => {
     if (job.meter) {
       if (R.level < 30 && !R.low) { R.low = true; Sound.beep(); } else if (R.level > 40) R.low = false;
       meter();
-      if (R.level <= 0) { R.level = 0; return stop(K === 'coffee' ? 'The cup is empty.' : 'The runway ran out.'); }
+      if (R.level <= 0) { R.level = 0; return stop(K === 'coffee' ? 'The cup is empty.' : K === 'signal' ? 'The signal dropped.' : 'The runway ran out.'); }
       if (job.time && raceT >= job.time) return stop('The coffee went cold.');
     }
     if (K === 'last') {
@@ -27913,7 +28001,7 @@ const Story = (() => {
   function hudRow(box) { row = null; if (!job) return; row = document.createElement('div'); row.id = 'storyGoal'; row.innerHTML = '<span></span>' + (job.meter ? '<i><b></b></i>' : ''); row.firstChild.textContent = job.hud; box.prepend(row); }
   function meter() {
     if (!job.meter || !row) return;
-    const css = R.level < 30 ? UI['alert-hi'] : UI.honey;
+    const css = R.level < 30 && job.kind !== 'files' ? UI['alert-hi'] : UI.honey;
     hudFill(el('storyfill'), R.level, css); hudFill(row.querySelector('b'), R.level, css);
   }
   const clockLeft = () => job && job.time && countdownT <= 0.6 ? Math.max(0, job.time - raceT) : null;
@@ -27926,7 +28014,7 @@ const Story = (() => {
     if (!ok) S.fails[job.id] = (S.fails[job.id] || 0) + 1;
     else {
       delete S.fails[job.id];
-      if (first) { S.done[job.id] = 1; if (job.kind === 'duel') { R.prize = C; if (C.prize.chair) S.chair = C.prize.chair; if (C.prize.touch) S.touch = C.prize.touch; } }
+      if (first) { S.done[job.id] = 1; if (job.kind === 'duel') { R.prize = C; S.chair = C.prize.chair || S.chair; if (C.prize.touch) S.touch = C.prize.touch; } }
     }
     save();
     const go = () => showResults(order);
@@ -27938,29 +28026,30 @@ const Story = (() => {
   // Your part of the results card. Called with the card already filled in for a quick race.
   function card(p) {
     const on = !!job, pr = el('resultPrize'), again = el('againBtn'), nx = on && R.ok && next(), more = on && R.ok;
-    wayOut(el('resultMenuBtn')); el('resultMenuBtn').classList.toggle('hidden', !!more && !nx);
-    again.querySelector('.lbl').textContent = nx ? 'Next: ' + STORY[nx[0]].stages[nx[1]].name : more ? 'All chapters' : on ? 'Try again' : 'Race again';
+    wayOut(el('resultMenuBtn')); el('resultMenuBtn').classList.toggle('hidden', !!more && !nx && !job.coda);
+    again.querySelector('.lbl').textContent = more && job.coda ? STORY_ELSEWHERE[job.coda].name : nx ? 'Next: ' + (nx[1] ? STORY[nx[0]].stages[nx[1]].name : 'Chapter ' + (nx[0] + 1)) : more ? 'All chapters' : on ? 'Try again' : 'Race again';
     again.classList.toggle('next', !!more); pr.classList.add('hidden'); el('standings').classList.toggle('hidden', on && !!job.meter);
     if (!on) return;
     el('shareBtn').classList.add('hidden');
     const t = R.ok ? (job.kind === 'duel' || p.place === 1 && !job.meter && job.kind !== 'last' ? 'You win!' : 'Well done!') : 'Not this time';
     el('resultTitle').textContent = t; el('resultCard').classList.remove('long');
-    el('resultSub').textContent = R.ok ? !nx && job.chapter === STORY.length - 1 && job.kind === 'duel' ? 'To be continued.' : job.kind === 'duel' ? 'Chapter ' + (job.chapter + 1) + ' complete.' : job.kind === 'race' ? 'You came ' + p.place + ORDINAL(p.place) + '.' : job.kind === 'last' ? 'Still here at the end.' : 'There is runway left.' : R.why || job.goal;
+    el('resultSub').textContent = R.ok ? job.kind === 'duel' ? 'Chapter ' + (job.chapter + 1) + ' complete.' : job.kind === 'race' ? 'You came ' + p.place + ORDINAL(p.place) + '.' : job.kind === 'last' ? 'Still here at the end.' : job.kind === 'signal' ? 'He has all of it.' : job.kind === 'files' ? 'You have the whole plan.' : job.kind === 'chase' ? 'They never got near you.' : 'There is runway left.' : R.why || job.goal;
     if (job.kind === 'coffee' && R.ok) el('resultSub').textContent = Math.round(R.level) > 85 ? 'Hardly a drop spilled.' : 'Delivered. There was ' + Math.round(R.level) + '% left in the cup.';
     if (R.prize) {
-      const q = R.prize.prize, what = q.chair ? CHAIRS[q.chair].name : 'personal touch';
-      pr.innerHTML = '<i class="face" data-' + (q.chair ? 'chair="' + q.chair : 'chr="' + R.prize.boss) + '"></i><span><b>' + (q.chair ? 'The ' + what + ' is yours' : 'Your chair is yours') + '</b>' + (q.chair ? 'It is under you already. ' : 'You can now put something of your own on it. ') + 'You can race as ' + CHARACTERS[R.prize.boss].name.replace(/^The/, 'the') + ' too.</span>';
+      const q = R.prize.prize; if (q.final) { pr.innerHTML = '<i class="face" data-chr="' + R.prize.boss + '"></i><span><b>You are in the final</b>And nobody is racing against you any more. Almost nobody.</span>'; } else { const what = q.chair ? CHAIRS[q.chair].name : 'personal touch';
+      pr.innerHTML = '<i class="face" data-' + (q.chair ? 'chair="' + q.chair : 'chr="' + R.prize.boss) + '"></i><span><b>' + (q.chair ? 'The ' + what + ' is yours' : 'Your chair is yours') + '</b>' + (q.chair ? 'It is under you already. ' : 'You can now put something of your own on it. ') + 'You can race as ' + CHARACTERS[R.prize.boss].name.replace(/^The/, 'the') + ' too.</span>'; }
       pr.classList.remove('hidden'); Photos.fill(pr);
     }
   }
   function again() {
     if (!R.ok) return startRace();
+    if (job.coda) return watch(job.coda);
     const n = next(); if (n) play(n[0], n[1]); else show(at);
   }
   sub();
   return {
     get on() { return !!kept; }, get job() { return job; }, get ok() { return !!(R && R.ok); }, get state() { return R; }, S,
-    chairs, people, touches, enter, leave, show, kit, keep, setMyTouch, play, kick, field, ready, opening, line, pace, eager, rest, tick, hudRow, clockLeft, where, over, card, wayOut, again, back: () => show(at),
+    chairs, people, touches, enter, leave, show, kit, keep, setMyTouch, play, kick, field, ready, opening, line, pace, eager, rest, tick, hudRow, clockLeft, where, over, card, wayOut, loading, again, back: () => show(at),
     playNow: () => play(at[0], at[1]), watch, reset
   };
 })();
@@ -28001,7 +28090,9 @@ const Coffee = (() => {
 //   d     seconds            cast  who is in it, everybody else is out of the room
 //   say   [from, to, who, words]
 //   music the cue that starts with this shot (SCORES, in Sound); without one the last goes on
-//   fx    [when, name] small sounds (Sound.foley)
+//   fx    [when, name] small sounds (Sound.foley), or something to do then
+//   ask   when to wait for a name, from somebody who never typed one; named(C, name) then writes it
+//   live  the room itself goes on (the AI's eye)
 //   eyes  whose eyes we are looking through: their head stays out of it
 //   set   once, as the shot starts       on(t, dt)  every frame
 //   cam   { at, az, el, w, v, fov, push, to } or a function of t giving one
@@ -28044,7 +28135,8 @@ const Cut = (() => {
   // What they have in their right hand when a pose asks for it: { phone: a message, badge: a role }
   function hold(f, h) {
     if (!h) return; const arm = f.userData.arms[1], put = (k, o, tip) => { const p = f.userData.props[k] = holdInHand(arm, o, -0.13, 0.17); p.rotation.set(tip, 0, Math.PI); p.visible = false; };   // upright, tipped to their face
-    if (h.phone) put('phone', phoneMessage(makePhone(), h.phone), -0.95); if (h.badge) put('badge', makeStaffBadge(h.badge), -0.65);
+    if (h.phone) put('phone', phoneMessage(makePhone(), h.phone), -0.95); if (h.badge) put('badge', makeStaffBadge(...[].concat(h.badge)), -0.65);
+    if (h.page) { const g = new THREE.Group(), q = makeLoosePage().children[0]; q.position.set(0, 0, 0); q.rotation.set(0, 0, 0); q.scale.setScalar(0.62); g.add(q); put('page', g, -0.65); }
   }
 
   // `teller` is whoever is speaking: the others listen, with a small nod now and then.
@@ -28069,6 +28161,15 @@ const Cut = (() => {
     else { a.T += dt; ud.act = P; ud._lt = a.T - dt; animatePerson(a.fig, a.T, false); a.fig.position.y *= 1 - Math.min(1, dt * 12); }
     if (ud.head) ud.head.userData.eyes = a.look ? a.eyes : null;
   }
+
+  // What a badge says can change while somebody has it.
+  function rebadge(a, role, name) { const o = a.ud.props.badge, n = makeStaffBadge(role, name); n.position.copy(o.position); n.rotation.copy(o.rotation); n.visible = o.visible; o.parent.add(n); o.parent.remove(o); a.ud.props.badge = n; RayLook.markDirty(); }
+  const askEl = document.getElementById('cutName'), askIn = document.getElementById('cutNameIn');
+  askEl.onsubmit = e => {
+    e.preventDefault(); const n = cleanName(askIn.value); if (!n) return askIn.focus();
+    Leaderboard.setName(n); nameInput.value = n; askIn.blur(); askEl.classList.add('hidden');
+    if (cur) { cur.asking = false; const s = cur.S.shots[cur.i]; s.named(cur.S.cast, n); }
+  };
 
   // ---- putting it on ----
   function load(key) { const S = SCENES[key](K), grp = new THREE.Group(); for (const k in S.cast) grp.add(S.cast[k].g); grp.visible = false; scene.add(grp); RayLook.markDirty(); ready[key] = { S, grp, scene }; }
@@ -28104,14 +28205,19 @@ const Cut = (() => {
   function clear(f) { for (const p of crowd) { const a = f(p); if (!!p.away !== a) { p.away = a; writeCrowdMatrices(p); } } }
   function tick(dt) {
     let s = cur.S.shots[cur.i];
-    if (cur.wait > 0) { cur.wait -= dt; if (cur.wait <= 0) box.classList.remove('dark'); } else cur.t += dt;
+    if (cur.wait > 0) { cur.wait -= dt; if (cur.wait <= 0) box.classList.remove('dark'); }
+    else if (s.ask && !cur.asking && cur.t < s.ask && cur.t + dt >= s.ask && !myOwnName()) { cur.asking = true; cur.t = s.ask; askIn.value = ''; askEl.classList.remove('hidden'); if (!isTouch) askIn.focus(); }
+    else if (!cur.asking) cur.t += dt;
     if (cur.t >= s.d) { if (cur.i + 1 >= cur.S.shots.length) return end(); shot(cur.i + 1); s = cur.S.shots[cur.i]; }
     const t = cur.t, C = cur.S.cast;
     if (s.on) s.on(t, dt, C);
     let line = null; for (const l of s.say || []) if (t >= l[0] && t < l[1]) line = l;
     const teller = line && t < line[0] + 0.35 + line[3].length * 0.052 ? C[line[2]] : null;
     for (const k of s.cast) act(C[k], t, dt, teller);
-    if (s.fx) for (const q of s.fx) if (t >= q[0] && t - dt < q[0] && dt > 0) Sound.foley(q[1]);
+    if (s.fx) for (const q of s.fx) if (t >= q[0] && t - dt < q[0] && dt > 0) typeof q[1] === 'function' ? q[1](C) : Sound.foley(q[1]);
+    if (s.live && ROOMS && ROOMS.building.mood) {          // a room with something awake in it, and faces you can still read
+      ROOMS.building.mood(dt); const h = scene.children.find(o => o.isHemisphereLight); if (h) h.intensity *= 2.4;
+    }
     const nx = cur.S.shots[cur.i + 1]; box.classList.toggle('dip', t > s.d - 0.28 && (!nx || (nx.loc || 0) !== (s.loc || 0)));   // through dark to another room, and out at the end
     if (crowdHypeT > 0) crowdHypeT = Math.max(0, crowdHypeT - dt);
     crowdTick(dt, false); updateRoutines(dt); updateParticles(dt); updatePapers(dt);
@@ -28134,7 +28240,7 @@ const Cut = (() => {
     const C = cur.S.cast, W = innerWidth, H = innerHeight;
     if (line !== cur.line) {
       hush(); cur.line = line; if (!line) return;
-      whoEl.textContent = CHARACTERS[C[line[2]].key].name; sayEl.innerHTML = '<span></span><i></i>'; readEl.textContent = whoEl.textContent + ': ' + line[3];
+      whoEl.textContent = C[line[2]].name || CHARACTERS[C[line[2]].key].name; sayEl.innerHTML = '<span></span><i></i>'; readEl.textContent = whoEl.textContent + ': ' + line[3];
       cur.shown = null;
     }
     if (!line) return;
@@ -28186,15 +28292,15 @@ const Cut = (() => {
   }
   function end() {
     if (!cur) return;
-    const c = cur; cur = null; c.grp.visible = false; clear(() => false); c.p.pos.copy(c.home);
+    const c = cur; cur = null; askEl.classList.add('hidden'); askIn.blur(); c.grp.visible = false; clear(() => false); c.p.pos.copy(c.home);
     for (const [m, v] of c.hid) m.visible = v;
     camera.up.set(0, 1, 0); camera.clearViewOffset(); camInit = false;
     document.body.classList.remove('inCut'); box.classList.add('hidden'); box.classList.remove('dip'); hush(); readEl.textContent = ''; Sound.score(null);
     clock.getDelta(); c.done();
   }
-  function drop() { if (cur) { cur = null; document.body.classList.remove('inCut'); box.classList.add('hidden'); hush(); camera.up.set(0, 1, 0); camera.clearViewOffset(); } ready = {}; }
+  function drop() { if (cur) { cur = null; askEl.classList.add('hidden'); document.body.classList.remove('inCut'); box.classList.add('hidden'); hush(); camera.up.set(0, 1, 0); camera.clearViewOffset(); } ready = {}; }
   skipBtn.onclick = () => { Sound.click(); end(); };
-  return { get on() { return !!cur; }, get now() { return cur; }, load, play, tick, end, drop, shot, K };
+  return { get on() { return !!cur; }, get now() { return cur; }, rebadge, load, play, tick, end, drop, shot, K };
 })();
 
 // Where a scene stands: beside the start line, `along` it and `across` it, facing up the lane.
@@ -28209,6 +28315,10 @@ const folded = o => () => Object.assign(PODIUM_POSE.manager(), { lean: 0, hx: 0 
 const cupUp = (k, o) => Object.assign(pose(null, null, -0.05 - 0.3 * k, -0.1, -0.5, -1.1 - 1.1 * k, Object.assign(TW(0, -0.15 - 0.45 * k), { props: { cup: 1 } })), o || {});
 const slumped = o => t => pose(-0.25, 0.04, -0.25, -0.04, -0.35, -0.35, Object.assign({ hx: 0.38, lean: 0.3, face: 'lose' }, o || {}));
 
+const readUp = o => () => armR(Object.assign({ hx: 0.34, props: { phone: 1 } }, o), [-0.42, -0.45, -0.1, -1.75]);     // standing with a phone
+const readSit = o => () => pose(null, null, -0.1, -0.05, -0.5, -1.3, Object.assign(TW(0, -0.5), { hx: 0.36, props: { phone: 1 } }, o || {}));
+// What you typed on the title screen, or nothing.
+const myOwnName = () => { const n = cleanName(Leaderboard.getName()); return /^Employee \d+$/.test(n) ? '' : n; };
 // A thing in the right hand, held up to be read.
 const holding = (what, o, sit) => () => armR(Object.assign({ hx: sit ? -0.1 : 0.34, props: { [what]: 1 } }, o || {}), sit ? [-0.95, -0.3, 0, -0.75] : [-0.42, -0.45, -0.1, -1.75]);
 
@@ -28437,6 +28547,332 @@ const SCENES = {
         set: C => { C.freelancer.at(0.9, 0.3, 0.2); C.me.at(-1.9, -0.5, 0.7).do(still({ face: 'worry' }), C.freelancer); }, on: (t, dt, C) => {
           C.freelancer.do(t < 1.3 ? read() : still({ hx: t < 3 ? 0.02 : 0.16, face: t < 1.6 ? 'guilt' : t < 3 ? 'smile' : 'guilt' }), t < 1.3 ? [0.7, 1.8, 1.6] : t < 3 ? C.me : [2.4, 2.2, 7]); C.me.pose = still({ face: t < 2 ? 'worry' : 'smile' }); },
         cam: { at: [0.4, 2.35, 0.2], az: 0.35, el: 0.02, w: 3.9, v: 3.0, push: 0.28 } } ] };
+  },
+
+  // Chapter 4. Three floors down, and a message you are not meant to see.
+  deckIn: K => {
+    const cast = { me: K.me(true), freelancer: K.ride('folding', 'freelancer', null, null, { phone: 'Slow them down|and the job|is yours.' }), consultant: K.stand('consultant') };
+    return { cast, locs: [cutLane(4, 0), { x: 150, z: -125, h: 0 }], shots: [
+      { d: 5.2, music: 'doubt', cast: ['me', 'freelancer'], fx: [[0.5, 'squeak'], [1.7, 'squeak'], [2.9, 'squeak']], say: [[1.6, 4.9, 'freelancer', 'Three floors down. Nobody comes here.']],
+        set: C => { C.me.do(t => ({ hx: -0.1, hy: t < 3 ? Math.sin(t * 1.4) * 0.6 : 0.4, face: t < 3 ? 'wow' : 'calm' })); C.freelancer.do(t => ({ hy: t > 2.8 ? 0.5 : 0, hx: 0.06, face: 'guilt' })); }, on: (t, dt, C) => { C.me.go(t, 0, 4, [-1.4, -9, 0], [-1.4, 0.4, 0.15]); C.freelancer.go(t, 0, 3.8, [1.4, -8.4, 0], [1.4, 0.7, -0.1]); },
+        cam: { at: [0, 2.2, -3.6], az: 0.4, el: 0.03, w: 6.6, v: 5, to: { at: [0, 2.0, 0.6], az: 0.2, w: 5, v: 4.1 } } },
+      { d: 5.8, cast: ['me', 'freelancer'], fx: [[3.1, 'buzz']], say: [[0.5, 3.0, 'freelancer', 'There is something I should tell you.'], [4.2, 5.6, 'freelancer', 'After the race.']],
+        set: C => { C.freelancer.at(1.4, 0.7, -0.45).do(t => t < 3.3 ? { hx: 0.04, face: 'guilt' } : { hx: t < 4 ? 0.34 : 0, face: 'guilt' }); C.me.at(-1.4, 0.4, 0.5).do(t => ({ face: t < 1.6 ? 'smile' : 'worry' }), C.freelancer); }, on: (t, dt, C) => { C.freelancer.look = t < 3.2 || t > 4 ? C.me : [1.3, 1.2, 3]; },
+        cam: { at: [1.2, 2.5, 0.8], az: -0.4, el: 0.0, w: 2.8, v: 2.5, push: 0.14 } },
+      { d: 3.6, music: 'dread', cast: ['freelancer'], eyes: 'freelancer', set: C => C.freelancer.at(1.4, 0.7, 0.2).do(readSit({ face: 'guilt' }), [1.3, 1.8, 2]), cam: K.close('freelancer', 'phone', { w: 0.13, v: 0.135, fov: 26, push: 0.06 }) },
+      // who sent it
+      { d: 4.4, loc: 1, alone: true, cast: ['consultant'], set: C => C.consultant.at(0.3, 0, 0.3).do(t => t < 1.9 ? FIDGETS.consultant.f(1.4 + t, false) : { hx: -0.04, face: 'smug' }), on: (t, dt, C) => { C.consultant.look = t < 1.9 ? null : [-6, 2.6, 8]; },
+        cam: { at: [0.2, 2.5, 0], az: 0.3, el: 0.02, w: 5, v: 4, to: { at: [0.25, 2.85, 0.1], w: 2.8, v: 2.4 } } },
+      { d: 4.6, music: 'warm', cast: ['me', 'freelancer'], fx: [[0.9, 'squeak']], set: C => { C.me.at(-1.3, 0.4, 0.15).do(t => t < 2.4 ? armR({ face: 'win' }, 'thumb') : { lean: 0.3, face: 'grit' }); C.freelancer.at(1.3, 0.4, -0.1).do(t => t < 0.8 ? { hx: 0.24, face: 'guilt' } : t < 2.4 ? { hx: 0, face: 'smile' } : { lean: 0.26, face: 'guilt' }); }, on: (t, dt, C) => { C.me.look = t < 2.4 ? C.freelancer : [-1.3, 2.4, 14]; C.freelancer.look = t < 0.8 ? [1.2, 1.2, 3] : t < 2.4 ? C.me : [1.3, 2.4, 14]; },
+        cam: { at: [0, 2.05, 0.4], az: 0.18, el: 0.0, w: 4.8, v: 3.7, push: 0.1 } } ] };
+  },
+  // She did it. She tells you why, and she has a name on her badge now.
+  betrayal: K => {
+    const cast = { me: K.me(true), freelancer: K.ride('folding', 'freelancer', null, null, { badge: ['STAFF', 'Maya'] }), consultant: K.stand('consultant') };
+    return { cast, locs: [cutLane(8, 0)], shots: [
+      { d: 5.0, music: 'dread', cast: ['me', 'freelancer'], fx: [[0.3, 'squeak']], say: [[1.8, 4.7, 'freelancer', 'You were not meant to win that.']],
+        set: C => { C.freelancer.at(1.4, 0.3, 0.5).do(t => ({ hx: t < 1.5 ? 0.3 : 0.05, face: 'guilt' })); C.me.at(-1.4, 0.5, 0.75).do(still({ face: 'worry' }), C.freelancer); }, on: (t, dt, C) => { C.freelancer.look = t < 1.6 ? [3, 1.2, 4] : C.me; },
+        cam: { at: [0, 1.9, 0.4], az: 0.1, el: 0.04, w: 5.0, v: 4.1, push: 0.1 } },
+      { d: 5.4, cast: ['me', 'freelancer'], say: [[0.4, 2.7, 'freelancer', 'She gave me a contract.'], [2.9, 5.1, 'freelancer', 'It has my name on it.']],
+        set: C => { C.freelancer.at(1.4, 0.3, -0.35); C.me.at(-1.4, 0.5, 0.5).do(still({ face: 'worry' }), C.freelancer); }, on: (t, dt, C) => C.freelancer.do(t < 2.8 ? still({ hx: 0.02, face: 'guilt' }) : () => armR({ hx: 0.26, face: 'guilt', props: { badge: 1 } }, [-0.3, -0.45, -0.05, -1.35]), t < 2.8 ? C.me : null),
+        cam: { at: [1.3, 2.5, 0.5], az: -0.35, el: 0.0, w: 2.6, v: 2.4, push: 0.14 } },
+      { d: 3.4, cast: ['freelancer'], eyes: 'freelancer', set: C => C.freelancer.at(1.4, 0.3, 0.2).do(holding('badge', null, true)), cam: K.close('freelancer', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
+      { d: 4.8, music: 'sly', cast: ['me', 'freelancer', 'consultant'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step']], say: [[1.8, 4.5, 'consultant', 'Good work, Maya. Come with me.']],
+        set: C => { C.freelancer.at(1.2, 0.3, 0.2).do(still({ hx: 0.12, face: 'guilt' })); C.me.at(-1.8, 0.5, 0.75).do(still({ face: 'worry' })); }, on: (t, dt, C) => { C.consultant.go(t, 0, 1.7, [7, -2.6, -1.2], [3.0, -0.5, -0.85]).do(t < 1.7 ? null : t < 3 ? () => armR({ face: 'smug' }, 'talkA') : still({ face: 'smug' }), t < 1.3 ? null : C.freelancer); C.freelancer.look = t > 1.6 ? C.consultant : C.me; C.me.look = t > 1.4 ? C.consultant : C.freelancer; },
+        cam: { at: [0.8, 2.1, 0.1], az: 0.05, el: 0.03, w: 6.4, v: 4.3, far: 20, push: 0.08 } },
+      { d: 5.0, music: 'doubt', cast: ['me', 'freelancer', 'consultant'], fx: [[0.4, 'squeak'], [1.4, 'squeak'], [2.6, 'squeak']], set: C => C.me.at(-1.6, 0.8, -2.5).do(still({ face: 'worry' })), on: (t, dt, C) => { C.freelancer.go(t, 0, 5.4, [1.2, -1.2, Math.PI - 0.15], [2.4, -10, Math.PI - 0.1]).do(t > 1.5 && t < 3.2 ? still({ hy: -0.85, hx: 0.05, face: 'guilt' }) : still({ hx: 0.15, face: 'guilt' })); C.consultant.go(t, 0, 6, [3.6, -1.6, Math.PI - 0.1], [4.6, -9.6, Math.PI - 0.1]).do(null); C.me.look = C.freelancer; },
+        cam: { at: [0.9, 2.1, -2.5], az: 0.06, el: 0.06, w: 6.6, v: 4.7, far: 16, push: 0.06 } },
+      { d: 5.0, cast: ['me'], set: C => C.me.at(0, 0, 0.35).do(t => t < 2.8 ? slumped({ hx: 0.3 })(t) : { hx: 0, lean: 0.1, face: t < 3.6 ? 'calm' : 'focus' }), on: (t, dt, C) => { C.me.look = t < 2.8 ? null : [3, 2.7, 14]; },
+        cam: { at: [0, 2.2, 0], az: 0.3, el: 0.03, w: 7, v: 5, far: 16, to: { at: [0, 2.55, 0.2], w: 2.8, v: 2.5 } } } ] };
+  },
+  // The plan, on paper, and the person whose plan it is.
+  consultantIn: K => {
+    const cast = { me: K.me(true, undefined, { page: 1 }), consultant: K.stand('consultant'), rider: K.ride('boardroom', 'consultant') };
+    return { cast, locs: [{ x: 0, z: 96, h: Math.PI }, cutLane(4, 0)], shots: [
+      { d: 4.0, music: 'doubt', alone: true, cast: ['me'], set: C => C.me.at(0, 0, 0.25).do(t => armR({ hx: 0.26, face: t < 2.2 ? 'focus' : 'wow', props: { page: 1 } }, [-0.5, -0.3, 0, -1.0])),
+        cam: { at: [0, 2.0, 0.2], az: 0.35, el: 0.04, w: 5, v: 4, to: { at: [0, 2.45, 0.3], w: 2.8, v: 2.5 } } },
+      { d: 4.0, alone: true, cast: ['me'], eyes: 'me', set: C => C.me.at(0, 0, 0.25).do(holding('page', null, true)), cam: K.close('me', 'page', { w: 0.56, v: 0.74, push: 0.08 }) },
+      { d: 4.6, music: 'sly', alone: true, cast: ['me', 'consultant'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step']], say: [[1.7, 4.3, 'consultant', 'That belongs in the bin.']],
+        set: C => C.me.at(-1.3, 0, 0.2).do(t => t < 1.1 ? armR({ hx: 0.26, face: 'focus', props: { page: 1 } }, [-0.5, -0.3, 0, -1.0]) : { face: 'worry' }), on: (t, dt, C) => { C.consultant.go(t, 0, 1.6, [5, -2.4, -1.3], [1.3, 0.1, -0.7]).do(t < 1.6 ? null : folded({ face: 'smug' }), t < 1.1 ? null : C.me); C.me.look = t > 1.1 ? C.consultant : null; },
+        cam: { at: [0, 2.0, 0.2], az: 0.1, el: 0.04, w: 5.0, v: 4.2, push: 0.08 } },
+      { d: 6.0, alone: true, cast: ['me', 'consultant'], say: [[0.4, 2.9, 'consultant', 'Chairs cost money once.'], [3.1, 5.7, 'consultant', 'People cost money every month.']],
+        set: C => { C.consultant.at(1.3, 0.1, -0.75).do(t => t < 2.9 ? FIDGETS.consultant.f(1.4 + t * 0.6, false) : { hx: 0.02, face: 'calm' }, C.me); C.me.at(-1.3, 0, 0.6).do(still({ face: 'boo' }), C.consultant); },
+        cam: { at: [1.2, 2.9, 0.2], az: -0.45, el: 0.0, w: 2.7, v: 2.4, push: 0.14 } },
+      { d: 3.2, alone: true, cast: ['me', 'consultant'], fx: [[1.2, 'squeak']], set: C => { C.consultant.at(1.3, 0.1, -0.75).do(folded({ face: 'smug' }), C.me); }, on: (t, dt, C) => C.me.go(t, 1, 1.9, [-1.3, 0, 0.6], [-0.9, 0.35, 0.7]).do(still({ lean: t > 1 ? 0.22 : 0.02, face: t < 0.9 ? 'worry' : 'glare' }), C.consultant),
+        cam: { at: [-1.1, 2.5, 0.2], az: 0.6, el: 0.0, w: 2.6, v: 2.4, push: 0.14 } },
+      { d: 5.2, loc: 1, cast: ['me', 'rider'], fx: [[3.4, 'thud']], say: [[0.5, 3.0, 'rider', 'You like races. Win this one, then.']],
+        set: C => { C.rider.at(1.35, 0.4, -0.15).do(t => t < 3.1 ? { hy: -0.65, face: 'smug' } : { hy: 0, lean: 0.26, face: 'focus' }); C.me.at(-1.35, 0.4, 0.1).do(t => ({ lean: t < 3 ? 0.06 : 0.3, face: t < 3 ? 'glare' : 'grit' })); }, on: (t, dt, C) => { C.rider.look = t < 3.1 ? C.me : [1.3, 2.4, 14]; C.me.look = t < 3 ? C.rider : [-1.3, 2.4, 14]; },
+        cam: { at: [0, 1.95, 0.4], az: -0.2, el: 0.0, w: 4.8, v: 3.7, push: 0.1 } } ] };
+  },
+  // You win the race, and lose the only thing that let you in.
+  consultantOut: K => {
+    const cast = { me: K.me(true, undefined, { badge: 'INTERN' }), consultant: K.stand('consultant', null, { badge: 'INTERN' }), chair: K.chair('boardroom'), freelancer: K.ride('folding', 'freelancer'), itguy: K.stand('itguy') };
+    return { cast, locs: [cutLane(8, 0), { x: 120, z: -18, h: Math.PI * 1.5 }], shots: [
+      { d: 4.8, music: 'sly', cast: ['me', 'consultant', 'chair'], fx: [[0.2, 'cheer'], [1.2, 'thud']], say: [[1.5, 4.5, 'consultant', 'Fine. A deal is a deal. Keep the chair.']],
+        set: C => { C.me.at(-1.8, 0.6, 0.8).do(t => t < 1.3 ? { hx: -0.2, face: 'win', a1x: -0.3, a1z: 2.35, e1: -1.4 + 0.9 * Math.abs(Math.sin(t * 9)) } : { face: 'smile' }, C.consultant); C.chair.at(2.6, 0.4, -0.7); C.consultant.at(0.95, 0.7, -0.9).do(t => t < 1.2 ? folded({ face: 'boo' })() : t < 3 ? armL({ face: 'calm' }, [-0.5, -0.1, 0.5, -0.4]) : { face: 'calm' }, C.me); },
+        cam: { at: [0.3, 2.0, 0.6], az: 0.08, el: 0.04, w: 6.2, v: 4.3, far: 18, push: 0.08 } },
+      { d: 5.0, music: 'dread', cast: ['me', 'consultant'], say: [[0.5, 2.7, 'consultant', 'But not the badge.'], [3.0, 4.8, 'consultant', 'You are finished here.']],
+        set: C => { C.me.at(-1.5, 0.6, 0.85); C.consultant.at(0.85, 0.7, -0.95).do(t => t < 1.4 ? armR({ face: 'calm' }, [-0.95, -0.1, 0.05, -0.55]) : armR({ hx: 0.02, face: t < 2.9 ? 'calm' : 'smug', props: { badge: 1 } }, [-0.55, -0.35, -0.05, -1.2]), C.me); }, on: (t, dt, C) => C.me.do(t < 1.4 ? () => armR({ face: 'worry', props: { badge: 1 } }, [-0.75, -0.1, 0.05, -0.75]) : still({ face: 'wow' }), C.consultant),
+        cam: { at: [-0.1, 2.45, 0.7], az: 0.02, el: 0.02, w: 3.9, v: 3.1, push: 0.1 } },
+      { d: 3.6, cast: ['me', 'freelancer'], set: C => { C.freelancer.at(3.6, -2.4, -0.7).do(t => ({ hx: t > 1.7 ? 0.3 : 0, face: 'guilt' })); C.me.at(-1.5, 0.6, 1.1).do(still({ face: 'worry' }), C.freelancer); }, on: (t, dt, C) => { C.freelancer.look = t < 1.7 ? C.me : [4, 1.2, 1]; },
+        cam: { at: [3.5, 2.5, -2.4], az: -0.5, el: 0.0, w: 2.8, v: 2.5, push: 0.12 } },
+      // out in the rain
+      { d: 5.6, music: 'doubt', loc: 1, alone: true, cast: ['me'], fx: [[0.1, 'thud']], set: C => C.me.at(0, 0, 0.2).do(slumped({ hx: 0.34 })),
+        cam: { at: [0, 2.6, 0], az: 0.1, el: 0.07, w: 11, v: 7, far: 24, to: { at: [0, 2.2, 0], w: 5.4, v: 4.2 } } },
+      { d: 4.0, loc: 1, alone: true, cast: ['me'], set: C => C.me.at(0, 0, 0.2).do(t => armR({ hx: t < 2.2 ? 0.3 : 0.05, hy: t < 2.2 ? 0 : 0.5, face: 'lose' }, [-0.3, -0.45, -0.05, -1.2 - 0.05 * Math.sin(t * 2)])),
+        cam: { at: [0, 2.5, 0.2], az: -0.3, el: 0.02, w: 2.6, v: 2.4, push: 0.1 } },
+      { d: 5.4, music: 'hope', loc: 1, alone: true, cast: ['me', 'itguy'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step']], say: [[1.9, 5.1, 'itguy', 'Have you tried turning yourself off and on again?']],
+        set: C => C.me.at(-1.2, 0, 0.25), on: (t, dt, C) => { C.itguy.go(t, 0, 1.6, [5.2, -1.4, -1.3], [1.3, 0.2, -0.8]).do(t < 1.6 ? null : t < 3.4 ? () => FIDGETS.itguy.f(t - 1.2, false) : still({ face: 'smile' }), t < 1.2 ? null : C.me); C.me.do(t < 1.4 ? slumped({ hx: 0.3 }) : still({ face: t < 4 ? 'wow' : 'smile' }), t < 1.4 ? null : C.itguy); },
+        cam: { at: [0, 2.05, 0.1], az: 0.1, el: 0.03, w: 5.2, v: 4.2, push: 0.08 } },
+      { d: 5.4, loc: 1, alone: true, cast: ['me', 'itguy'], say: [[0.4, 2.6, 'itguy', 'I know what she is building.'], [2.8, 5.2, 'itguy', 'And I have the keys. Come tonight.']],
+        set: C => { C.itguy.at(1.3, 0.2, -0.8).do(t => t < 2.7 ? { lean: 0.06, face: 'calm' } : armR({ hx: 0.03, face: 'smug' }, 'talkB'), C.me); C.me.at(-1.2, 0, 0.6).do(t => ({ face: t < 3.4 ? 'worry' : 'focus' }), C.itguy); },
+        cam: { at: [1.2, 2.9, 0.2], az: -0.4, el: 0.0, w: 2.8, v: 2.4, push: 0.14 } } ] };
+  },
+
+  // Chapter 5. In by the back door, and somebody left the chairs on.
+  serversIn: K => {
+    const cast = { me: K.me(true), itguy: K.ride('ergo', 'itguy'), a: K.chair('copilot'), b: K.chair('copilot'), c: K.chair('copilot'), d: K.chair('copilot') };
+    return { cast, locs: [cutLane(4, 0), { x: 135, z: -95, h: Math.PI * 1.5 }], shots: [
+      { d: 5.2, music: 'sly', loc: 1, alone: true, cast: ['me', 'itguy'], say: [[1.6, 4.9, 'itguy', 'No badge needed at night. No people, either.']],
+        set: C => { C.me.do(t => ({ hx: -0.06, hy: Math.sin(t * 1.5) * 0.6, face: 'worry' })); C.itguy.do(t => t < 2.4 ? { hy: -0.4, face: 'calm' } : { hy: -0.5, face: 'smug' }); }, on: (t, dt, C) => { C.me.go(t, 0, 3, [-3.6, -3, 0.5], [-1.4, 0.4, 0.15]); C.itguy.go(t, 0, 2.6, [-1, -3, 0.5], [1.4, 0.7, -0.1]); },
+        cam: { at: [0, 2.0, 0.2], az: 0.12, el: 0.04, w: 6, v: 4.4, push: 0.14 } },
+      { d: 5.4, music: 'dread', cast: ['a', 'b', 'c', 'd'], fx: [[0.9, 'ding'], [1.9, 'ding'], [2.7, 'ding']], alone: true, on: (t, dt, C) => { C.a.go(t, 0.8, 3.6, [-2.8, -9, 0], [-2.8, -1.4, 0]); C.b.go(t, 1.3, 4.0, [-0.9, -10, 0], [-0.9, -0.6, 0]); C.c.go(t, 1.7, 4.2, [1.0, -11, 0], [1.0, -0.6, 0]); C.d.go(t, 2.1, 4.6, [2.9, -12, 0], [2.9, -1.4, 0]); },
+        cam: { at: [0, 2.0, -2], az: 0.2, el: 0.02, w: 8, v: 4.6, far: 18, push: 0.16 } },
+      { d: 4.6, cast: ['me', 'itguy'], say: [[0.7, 4.2, 'itguy', 'I switched those off. I am sure I did.']],
+        set: C => { C.itguy.at(1.4, 2.6, -2.6).do(t => t < 3.2 ? { hx: 0, face: 'wow' } : FIDGETS.itguy.f(t - 2.8, true)); C.me.at(-1.4, 2.6, 2.6); }, on: (t, dt, C) => { C.itguy.look = t < 2 ? [0, 2, -4] : C.me; C.me.do(still({ face: 'wow' }), t < 2.4 ? [0, 2, -4] : C.itguy); },
+        cam: { at: [0, 2.35, 2.6], az: Math.PI - 0.2, el: 0.03, w: 4.6, v: 3.2, push: 0.1 } },
+      { d: 5.2, music: 'sly', cast: ['me', 'itguy', 'a', 'b', 'c', 'd'], say: [[0.4, 3.0, 'itguy', 'They only do what they have seen.'], [3.2, 5.0, 'itguy', 'Show them something new.']],
+        set: C => { C.a.at(-4.4, -2.4, 0); C.b.at(-2.6, -3.0, 0); C.c.at(3.0, -3.0, 0); C.d.at(4.8, -2.4, 0); C.itguy.at(1.35, 0.8, -0.35).do(t => t < 3 ? { face: 'calm' } : { face: 'win' }, C.me); }, on: (t, dt, C) => C.me.at(-1.2, 0.8, 0.2).do(still({ lean: t < 3.6 ? 0 : 0.3, face: t < 2.6 ? 'worry' : t < 3.8 ? 'win' : 'grit' }), t < 3.6 ? C.itguy : [-1, 2.4, 14]),
+        cam: { at: [0, 2.15, 0.4], az: 0.0, el: 0.03, w: 6.4, v: 4, push: 0.14 } } ] };
+  },
+  // The whole plan, and what is watching you read it.
+  planOut: K => {
+    const cast = { me: K.me(true), itguy: K.stand('itguy', null, { phone: 'Everybody|goes.|Signed: ______' }) };
+    const eye = (lines, mood) => () => { if (dcCore) coreSay(dcCore, dcCore.eye, lines, mood, true); }, h = Math.atan2(95 - CORE_AT[0], 40 - CORE_AT[1]);
+    return { cast, locs: [{ x: 95, z: 40, h }], shots: [
+      { d: 5.6, music: 'dread', live: true, cast: ['me', 'itguy'], say: [[1.4, 4.9, 'itguy', 'That is all of it. Try not to look at the eye.']],
+        set: C => { C.itguy.at(1.5, 0.3, -0.5).do(t => t < 1.6 ? readUp({ face: 'focus' })() : { face: 'calm' }); }, on: (t, dt, C) => { C.me.go(t, 0, 1.6, [-4, 3, 2.7], [-1.4, 0.2, 0.7]).do(still({ hx: -0.1, face: 'wow' })); C.itguy.look = t < 1.6 ? [1.4, 2, 2] : C.me; },
+        cam: { at: [0, 4.0, 0], az: -0.05, el: -0.03, w: 12, v: 8.4, far: 30, push: 0.12 } },
+      { d: 4.8, live: true, alone: true, cast: ['me', 'itguy'], fx: [[0.4, eye(['HELLO.', 'YOU ARE', 'ON MY LIST.'], 'wide')]], set: C => { C.itguy.at(1.5, 0.3, Math.PI).do(still()); C.me.at(-1.4, 0.2, Math.PI).do(still()); },
+        cam: { at: [0, 8.4, -51], az: 0, el: -0.1, w: 20, v: 18, far: 44, free: true, push: 0.1 } },
+      { d: 5.8, live: true, cast: ['me', 'itguy'], say: [[0.4, 2.5, 'itguy', 'We are all on it.'], [2.8, 5.5, 'itguy', 'Even the one who wrote it.']],
+        set: C => { C.itguy.at(1.4, 0.3, -0.6).do(t => t < 0.6 || t > 4.4 ? { hx: 0.12, face: 'worry' } : { face: 'worry' }, C.me); C.me.at(-1.3, 0.2, 0.7).do(still({ face: 'wow' }), C.itguy); },
+        cam: { at: [1.2, 2.8, 0.3], az: -0.35, el: 0.0, w: 2.9, v: 2.5, push: 0.12 } },
+      { d: 3.6, live: true, cast: ['itguy'], eyes: 'itguy', set: C => C.itguy.at(1.4, 0.3, 0.2).do(readUp({ face: 'calm' }), [1.2, 2.0, 1.6]), cam: K.close('itguy', 'phone', { w: 0.13, v: 0.135, fov: 26, push: 0.06 }) },
+      { d: 5.4, music: 'doubt', live: true, cast: ['me', 'itguy'], say: [[0.4, 2.8, 'itguy', 'Whoever wins the race gets the job.'], [3.0, 5.2, 'itguy', 'And the job is to sign it.']],
+        set: C => { C.itguy.at(1.4, 0.3, -0.6).do(t => t < 2.8 ? armR({ face: 'calm' }, 'talkA') : { hx: 0.03, face: 'worry' }, C.me); C.me.at(-1.3, 0.2, 0.75).do(t => ({ face: t < 3.4 ? 'worry' : 'wow' }), C.itguy); },
+        cam: { at: [0, 2.35, 0.3], az: 0.1, el: 0.02, w: 4.6, v: 3.5, push: 0.12 } },
+      { d: 4.2, music: 'hope', live: true, cast: ['me'], fx: [[1.4, eye(['I KNOW', 'WHO WINS.'], 'squint')]], set: C => C.me.at(0, 0.2, 0.35).do(t => ({ hx: t < 1.6 ? 0.1 : -0.03, lean: t > 2.2 ? 0.16 : 0, face: t < 1.6 ? 'worry' : 'focus' })), on: (t, dt, C) => { C.me.look = t < 1.6 ? null : [2, 2.7, 14]; },
+        cam: { at: [0, 2.55, 0.3], az: 0.3, el: 0.0, w: 4, v: 2.4, push: 0.18 } } ] };
+  },
+  // Its turn to race.
+  copilotIn: K => {
+    const cast = { me: K.me(true), itguy: K.stand('itguy'), ai: K.chair('copilot') };
+    return { cast, locs: [cutLane(4, 0)], shots: [
+      { d: 5.4, music: 'dread', cast: ['me', 'itguy', 'ai'], fx: [[1.0, 'ding']], say: [[2.2, 5.1, 'itguy', 'It has watched every lap you ever drove.']],
+        set: C => { C.itguy.at(-3.6, 0.5, 0.75).do(t => ({ face: t < 2 ? 'wow' : 'worry' })); C.me.at(-1.4, 0.4, 0.55); }, on: (t, dt, C) => { C.ai.go(t, 0.4, 2.4, [6.5, -5, -0.5], [1.4, 0.4, 0]); C.itguy.look = t < 2.2 ? C.ai : C.me; C.me.do(still({ face: t < 2.6 ? 'wow' : 'worry' }), t < 3.4 ? C.ai : C.itguy); },
+        cam: { at: [-0.8, 2.1, 0.4], az: 0.12, el: 0.04, w: 7, v: 4.4, far: 20, push: 0.08 } },
+      { d: 3.2, cast: ['me', 'ai'], set: C => { C.ai.at(1.4, 0.4, -0.35); C.me.at(-1.4, 0.4, 0.75).do(t => ({ lean: 0.04 + t * 0.05, face: 'glare' }), C.ai); },
+        cam: { at: [1.3, 2.3, 0.4], az: -0.35, el: 0.03, w: 3.0, v: 2.9, push: 0.22 } },
+      { d: 5.4, music: 'sly', cast: ['me', 'itguy'], say: [[0.4, 2.7, 'itguy', 'One thing, though.'], [2.9, 5.1, 'itguy', 'When it is not sure, it makes things up.']],
+        set: C => { C.itguy.at(-3.4, 0.7, 0.75).do(t => t < 2 ? FIDGETS.itguy.f(0.5 + t * 0.6, false) : { lean: 0.05, face: 'smug' }, C.me); C.me.at(-1.4, 0.4, -0.75).do(t => ({ face: t < 4 ? 'worry' : 'win' }), C.itguy); },
+        cam: { at: [-2.5, 2.6, 0.6], az: 0.05, el: 0.02, w: 4.2, v: 3.2, push: 0.12 } },
+      { d: 3.4, cast: ['me', 'ai'], fx: [[1.4, 'thud']], set: C => { C.ai.at(1.35, 0.4, 0); C.me.at(-1.35, 0.4, 0.05).do(t => ({ lean: t > 1.2 ? 0.3 : 0, hy: t < 1.1 ? 0.7 : 0, face: t < 1.1 ? 'smug' : 'grit' })); },
+        cam: { at: [0, 1.95, 0.4], az: -0.2, el: 0.0, w: 4.8, v: 3.7, push: 0.12 } } ] };
+  },
+  // One chair changes sides, and somebody in the dark still has your badge.
+  copilotOut: K => {
+    const cast = { me: K.me(true, undefined, { badge: 'GUEST' }), itguy: K.stand('itguy', null, { badge: 'GUEST' }), ai: K.chair('copilot'), freelancer: K.stand('freelancer', null, { badge: 'INTERN' }) };
+    return { cast, locs: [cutLane(8, 0), { x: 150, z: 20, h: 0 }], shots: [
+      { d: 5.0, music: 'sly', cast: ['me', 'itguy', 'ai'], fx: [[0.3, 'cheer']], say: [[1.7, 4.7, 'itguy', 'Look at it. It is sure that it won.']],
+        set: C => { C.me.at(-1.3, 0.4, 0.8).do(t => t < 1.4 ? { hx: -0.2, face: 'win', a1x: -0.3, a1z: 2.35, e1: -1.4 + 0.9 * Math.abs(Math.sin(t * 9)) } : { face: 'win' }, C.ai); C.itguy.at(-3.5, 0.2, 0.9).do(t => t > 1.4 ? IDLES.laugh((t - 1.2) % 3) : { face: 'win' }, C.ai); }, on: (t, dt, C) => C.ai.at(1.9 + Math.sin(t * 1.3) * 0.5, 0.3 + Math.cos(t * 1.3) * 0.4, t * 2.6),
+        cam: { at: [-0.7, 2.0, 0.3], az: 0.06, el: 0.04, w: 6.8, v: 4.3, far: 20, push: 0.08 } },
+      { d: 5.2, music: 'warm', cast: ['me', 'itguy', 'ai'], fx: [[1.1, 'ding']], say: [[1.6, 4.9, 'itguy', 'There. I reset it. It works for you now.']],
+        set: C => { C.me.at(-1.5, 0.6, 1.0).do(t => ({ face: t < 2 ? 'calm' : 'wow' }), C.ai); C.itguy.at(2.7, 0.0, -1.2).do(t => t < 1.2 ? both({ hx: 0.25, face: 'focus' }, [-0.95, -0.35, -0.05, -0.6]) : { face: 'win' }); }, on: (t, dt, C) => { C.itguy.look = t < 1.5 ? C.ai : C.me; C.ai.at(0.8, 0.5, 0.3 - 0.9 * _sm(Math.max(0, Math.min(1, (t - 1.8) / 1.2)))); },
+        cam: { at: [0.5, 2.1, 0.4], az: 0.05, el: 0.03, w: 5.6, v: 4.2, far: 18, push: 0.1 } },
+      { d: 4.8, cast: ['me', 'itguy'], say: [[0.5, 4.4, 'itguy', 'And this gets you in at the front door. Do not lose it.']],
+        set: C => { C.itguy.at(1.2, 0.7, -1.1).do(t => t < 2.4 ? armR({ face: 'calm', props: { badge: 1 } }, [-0.75, -0.1, 0.05, -0.75]) : { face: 'smile' }, C.me); C.me.at(-1.3, 0.6, 0.95).do(t => t < 2.4 ? { face: 'wow' } : armR({ hx: 0.22, face: 'win', props: { badge: 1 } }, [-0.3, -0.45, -0.05, -1.3])); }, on: (t, dt, C) => { C.me.look = t < 2.6 ? C.itguy : null; },
+        cam: { at: [0, 2.35, 0.7], az: 0.02, el: 0.02, w: 4.2, v: 3.4, push: 0.1 } },
+      { d: 3.0, cast: ['me'], eyes: 'me', set: C => C.me.at(-1.3, 0.6, 0.3).do(holding('badge', null, true)), cam: K.close('me', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
+      // somebody saw
+      { d: 5.4, music: 'doubt', loc: 1, alone: true, cast: ['freelancer'], fx: [[0.4, 'step'], [1.0, 'step'], [1.6, 'step']], on: (t, dt, C) => C.freelancer.go(t, 0, 2.2, [0, -4, 0.1], [0, 0.4, 0.3]).do(t < 2.2 ? null : () => armR({ hx: t < 4 ? 0.3 : 0, face: 'guilt', props: { badge: 1 } }, [-0.35, -0.45, -0.05, -1.35]), t < 4 ? null : [3, 3, 14]),
+        cam: { at: [0, 2.3, -0.6], az: 0.25, el: 0.03, w: 5.4, v: 4.4, to: { at: [0, 2.7, 0.4], w: 3, v: 2.7 } } },
+      { d: 3.4, loc: 1, alone: true, cast: ['freelancer'], eyes: 'freelancer', set: C => C.freelancer.at(0, 0.4, 0.3).do(holding('badge', { face: 'guilt' })), cam: K.close('freelancer', 'badge', { w: 0.3, v: 0.336, push: 0.1 }) } ] };
+  },
+
+  // Chapter 6. A guest on the list, and the first person who ever stood in your way.
+  campusIn: K => {
+    const cast = { me: K.me(true, undefined, { badge: 'GUEST' }), consultant: K.stand('consultant'), manager: K.stand('manager'), founder: K.stand('founder'), ceo: K.stand('ceo') };
+    return { cast, locs: [cutLane(4, 0), { x: 4, z: 150, h: 0 }, { x: 40, z: -30, h: 0 }], shots: [
+      { d: 4.8, music: 'hope', cast: ['me'], set: C => C.me.do(t => ({ hx: -0.22, hy: t < 3.4 ? Math.sin(t * 1.3) * 0.7 : 0, face: t < 3.4 ? 'wow' : 'smile' })), on: (t, dt, C) => C.me.go(t, 0, 4, [0, -9, 0], [0, 0.6, 0.1]),
+        cam: { at: [0.4, 3.0, -4], az: 0.4, el: -0.02, w: 8, v: 6.4, far: 18, to: { at: [0, 2.2, 0.4], w: 4.6, v: 4 } } },
+      { d: 5.2, music: 'sly', loc: 1, alone: true, cast: ['me', 'consultant', 'founder'], fx: [[0.3, 'step'], [0.8, 'step']], say: [[1.5, 4.8, 'consultant', 'Guests watch. Only staff can race.']],
+        set: C => { C.me.at(-1.7, 0.4, 0.8).do(t => armR({ face: t < 2.4 ? 'smile' : 'worry', props: { badge: 1 } }, [-0.5, -0.3, 0, -1.0]), C.consultant); C.founder.at(3.4, -1.2, -0.5).do(t => ({ hx: t > 2.8 ? 0.2 : 0, face: 'worry' }), C.me); }, on: (t, dt, C) => C.consultant.go(t, 0, 1.3, [4.6, 1, -1.5], [1.0, 0.6, -0.95]).do(t < 1.3 ? null : folded({ face: 'smug' }), t < 0.9 ? null : C.me),
+        cam: { at: [0.5, 2.1, 0.2], az: 0.06, el: 0.03, w: 6.4, v: 4.3, far: 18, push: 0.08 } },
+      { d: 5.0, loc: 1, alone: true, cast: ['me', 'manager', 'consultant'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step']], say: [[1.8, 4.6, 'manager', 'The intern is staff. My staff.']],
+        set: C => { C.me.at(-1.7, 0.4, 0.5); C.consultant.at(1.9, 0.7, -0.9).do(t => t < 2 ? folded({ face: 'calm' })() : { face: 'boo' }); }, on: (t, dt, C) => { C.manager.go(t, 0, 1.7, [-5.6, -1.4, 1.3], [-0.1, 0.3, 0.95]).do(t < 1.7 ? null : folded({ face: 'calm' }), t < 1.4 ? null : C.consultant); C.me.do(still({ face: t < 1.8 ? 'worry' : 'wow' }), C.manager); C.consultant.look = t < 1.2 ? C.me : C.manager; },
+        cam: { at: [0, 2.15, 0.4], az: 0.05, el: 0.03, w: 5.8, v: 4.2, far: 18, push: 0.1 } },
+      { d: 5.2, music: 'warm', loc: 1, alone: true, cast: ['me', 'manager'], say: [[0.5, 3.0, 'manager', 'Eleven years I kept people out.'], [3.2, 5.0, 'manager', 'Go on. Get in.']],
+        set: C => { C.manager.at(0.3, 0.3, -0.7).do(t => t < 3 ? { hx: 0.05, face: 'calm' } : armL({ hy: -0.2, face: 'smile' }, [-0.6, -0.1, 0.9, -0.35]), C.me); C.me.at(-1.8, 0.4, 0.8).do(t => ({ face: t < 3 ? 'wow' : 'win' }), C.manager); },
+        cam: { at: [0.1, 2.85, 0.3], az: -0.45, el: 0.0, w: 3.0, v: 2.5, push: 0.1 } },
+      { d: 5.0, music: 'stage', loc: 2, alone: true, cast: ['ceo'], fx: [[4.2, 'cheer']], say: [[0.6, 4.6, 'ceo', 'Only one of you is coming upstairs with me.']], set: C => C.ceo.at(0, 0, 0.1).do(say({ face: 'smug' }), [0, 2.6, 20]),
+        cam: { at: [0, 2.5, 0], az: 0.2, el: 0.0, w: 4.4, v: 3.8, push: 0.18 } } ] };
+  },
+  // She has a thousand chairs. She only needs three.
+  chaseIn: K => {
+    const cast = { me: K.me(true), consultant: K.stand('consultant'), founder: K.stand('founder'), a: K.chair('copilot'), b: K.chair('copilot'), c: K.chair('copilot') };
+    return { cast, locs: [cutLane(4, 0)], shots: [
+      { d: 4.8, music: 'sly', cast: ['consultant', 'a', 'b', 'c'], fx: [[2.8, 'ding'], [3.3, 'ding']], say: [[0.6, 3.0, 'consultant', 'Find the intern.']],
+        set: C => { C.consultant.at(-1.8, -9, 0.3).do(t => FIDGETS.consultant.f(1.2 + t, false)); C.a.at(0.2, -10.4, 0); C.b.at(2.1, -10.9, 0); C.c.at(4.0, -10.4, 0); }, on: (t, dt, C) => { if (t > 3) { C.a.go(t, 3, 5.4, [0.2, -10.4, 0], [0.4, -4, 0]); C.b.go(t, 3.2, 5.6, [2.1, -10.9, 0], [2.2, -5, 0]); C.c.go(t, 3.4, 5.8, [4.0, -10.4, 0], [4.0, -5, 0]); } },
+        cam: { at: [0.6, 2.1, -9.4], az: 0.12, el: 0.03, w: 7, v: 4.3, far: 20, push: 0.06 } },
+      { d: 4.6, music: 'dread', cast: ['me', 'founder', 'a', 'b', 'c'], fx: [[0.3, 'step'], [0.7, 'step'], [1.1, 'step']], say: [[1.3, 4.3, 'founder', 'Those are not a demo. Go. Go!']],
+        set: C => { C.me.at(-0.9, 0.6, 0.3); C.a.at(-1.2, -13, 0); C.b.at(1, -14, 0); C.c.at(3, -13, 0); }, on: (t, dt, C) => { C.founder.go(t, 0, 1.2, [5, 2, -1.4], [1.7, 1.0, -1.1]).do(t < 1.2 ? null : t < 2.6 ? () => armL({ face: 'wow' }, [-0.3, -0.1, 1.1, -0.2]) : () => IDLES.bounce(t), C.me); C.me.do(still({ face: t < 2 ? 'smile' : 'wow' }), t < 1.9 ? C.founder : [-3, 2, -8]); C.a.go(t, 1.5, 5, [-1.2, -13, 0], [-1.6, -6, 0]); C.b.go(t, 1.7, 5, [1, -14, 0], [0.6, -7, 0]); C.c.go(t, 1.5, 5, [3, -13, 0], [3, -6, 0]); },
+        cam: { at: [0.4, 2.1, 0.4], az: 0.05, el: 0.04, w: 5.4, v: 4.2, push: 0.08 } },
+      { d: 3.0, cast: ['me', 'a', 'b', 'c'], set: C => { C.a.at(-2.2, -5.5, 0); C.b.at(0.4, -6.6, 0); C.c.at(2.6, -5.5, 0); }, on: (t, dt, C) => { C.me.at(-0.2, 0.6, 0).do(still({ lean: 0.3, hx: t < 1 ? 0 : -0.05, face: t < 0.8 ? 'wow' : 'grit' })); C.a.go(t, 0, 4, [-2.2, -7, 0], [-2.4, -3, 0]); C.b.go(t, 0, 4, [0.6, -8, 0], [1.4, -4, 0]); C.c.go(t, 0, 4, [2.8, -7, 0], [3.2, -3, 0]); },
+        cam: { at: [0, 2.2, 0.3], az: -0.14, el: 0.02, w: 4.2, v: 3.3, push: 0.16 } } ] };
+  },
+  // She brings it back. You do not need to say anything, and you do not.
+  badgeBack: K => {
+    const cast = { me: K.me(true, undefined, { badge: 'INTERN' }), her: K.stand('freelancer', null, { badge: 'INTERN' }), rider: K.ride('folding', 'freelancer') };
+    return { cast, locs: [{ x: 4, z: 150, h: Math.PI }, cutLane(4, 0)], shots: [
+      { d: 5.4, music: 'doubt', alone: true, cast: ['me', 'her'], fx: [[1.0, 'step'], [1.5, 'step'], [2.0, 'step'], [2.5, 'step']], say: [[3.2, 5.1, 'her', 'I think this is yours.']],
+        set: C => C.me.at(-1.3, 0, 0.3), on: (t, dt, C) => { C.her.go(t, 0.6, 2.8, [6.4, -2, -1.4], [1.4, 0.1, -0.95]).do(t < 2.8 ? null : () => armR({ hx: 0.08, face: 'guilt', props: { badge: 1 } }, [-0.75, -0.1, 0.05, -0.75]), t < 2 ? null : C.me); C.me.do(t < 2.2 ? () => cupUp(_win(t, 0.3, 1.8, 0.4), { face: 'calm' }) : still({ face: t < 3.4 ? 'boo' : 'worry' }), t < 2.2 ? null : C.her); },
+        cam: { at: [0.1, 2.05, 0.1], az: 0.08, el: 0.03, w: 5.4, v: 4.3, push: 0.08 } },
+      { d: 3.0, alone: true, cast: ['me'], eyes: 'me', set: C => C.me.at(-1.3, 0, 0.3).do(holding('badge', null, true)), cam: K.close('me', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
+      { d: 6.6, alone: true, cast: ['me', 'her'], say: [[0.4, 3.2, 'her', 'Four years, and somebody wrote my name down.'], [3.6, 6.2, 'her', 'I gave her you for it. I\'m sorry.']],
+        set: C => { C.her.at(1.4, 0.1, -0.6).do(t => ({ hx: t > 2.9 && t < 3.7 ? 0.26 : 0.03, face: 'guilt' })); C.me.at(-1.3, 0, 0.8).do(still({ face: 'worry' }), C.her); }, on: (t, dt, C) => { C.her.look = t < 2.9 || t > 3.7 ? C.me : [1.3, 1.3, 3]; },
+        cam: { at: [1.3, 2.9, 0.2], az: -0.4, el: 0.0, w: 2.7, v: 2.4, push: 0.16 } },
+      { d: 4.8, music: 'warm', alone: true, cast: ['me', 'her'], set: C => { C.her.at(1.0, 0.1, -0.95); }, on: (t, dt, C) => { C.me.at(-1.0, 0.1, 0.85).do(t < 1.1 ? still({ hx: 0.08, face: 'worry' }) : () => armR({ face: t < 1.8 ? 'calm' : 'smile', props: { cup: 1 } }, [-0.95, -0.1, 0.05, -0.55]), C.her); C.her.do(t < 2.2 ? still({ face: 'guilt' }) : still({ hx: t < 3 ? 0.12 : -0.02, face: 'win' }), t > 1.3 && t < 2.2 ? [0, 1.9, 0.6] : C.me); },
+        cam: { at: [0, 2.35, 0.2], az: 0.03, el: 0.02, w: 4.2, v: 3.5, push: 0.12 } },
+      { d: 6.0, loc: 1, cast: ['me', 'rider'], fx: [[4.6, 'squeak']], say: [[0.4, 2.4, 'rider', 'One place left.'], [2.6, 5.0, 'rider', 'I\'m not going to let you have it.']],
+        set: C => { C.rider.at(1.35, 0.4, -0.2).do(t => t < 4.6 ? { face: t < 2.6 ? 'smile' : 'win' } : { lean: 0.3, face: 'grit' }); C.me.at(-1.35, 0.4, 0.2).do(t => t < 4.6 ? { face: t < 3.4 ? 'smile' : 'win' } : { lean: 0.3, face: 'grit' }); }, on: (t, dt, C) => { C.rider.look = t < 4.6 ? C.me : [1.3, 2.4, 14]; C.me.look = t < 4.6 ? C.rider : [-1.3, 2.4, 14]; },
+        cam: { at: [0, 1.95, 0.4], az: -0.18, el: 0.0, w: 4.8, v: 3.7, far: 18, push: 0.12 } } ] };
+  },
+  // Everybody you ever beat.
+  allIn: K => {
+    const cast = { me: K.me(true), freelancer: K.stand('freelancer', null, { badge: ['STAFF', 'Maya'] }), manager: K.stand('manager'), founder: K.stand('founder'), itguy: K.stand('itguy'), consultant: K.stand('consultant'), ai: K.chair('copilot'), ai2: K.chair('copilot') };
+    return { cast, locs: [cutLane(8, 0), { x: 4, z: 150, h: Math.PI }], shots: [
+      { d: 5.4, music: 'warm', cast: ['me', 'freelancer'], fx: [[0.2, 'cheer']], say: [[1.2, 5.0, 'freelancer', 'That is the best I have ever lost.']],
+        set: C => { C.freelancer.at(1.3, 0.4, -0.95).do(t => t < 1.2 ? IDLES.laugh(0.4 + t) : { face: 'win' }, C.me); C.me.at(-1.3, 0.5, 0.85).do(t => ({ face: t < 1.4 ? 'win' : 'smile' }), C.freelancer); },
+        cam: { at: [0, 2.1, 0.4], az: 0.05, el: 0.04, w: 5.0, v: 4.2, push: 0.08 } },
+      { d: 5.6, cast: ['me', 'freelancer'], fx: [[3.2, 'thud']], say: [[0.4, 2.6, 'freelancer', 'I gave her this back, by the way.'], [3.3, 5.3, 'freelancer', 'Well. I am about to.']],
+        set: C => { C.freelancer.at(1.3, 0.4, -0.5).do(t => t < 3 ? armR({ hx: t < 1 ? 0.2 : 0, face: 'smile', props: { badge: 1 } }, [-0.35, -0.45, -0.05, -1.35]) : armR({ face: 'win' }, [-0.6, -0.1, 0.8, -0.3]), C.me); C.me.at(-1.3, 0.5, 0.75).do(t => ({ face: t < 3.4 ? 'wow' : 'win' }), C.freelancer); },
+        cam: { at: [1.25, 2.85, 0.5], az: -0.35, el: 0.0, w: 2.8, v: 2.5, push: 0.1 } },
+      { d: 6.2, music: 'hope', cast: ['me', 'freelancer', 'manager', 'founder', 'itguy'], fx: [[0.3, 'step'], [0.7, 'step'], [1.1, 'step'], [1.5, 'step']], say: [[1.8, 3.6, 'manager', 'We want to stay.'], [3.8, 5.9, 'founder', 'All of us. I made a slide.']],
+        set: C => { C.me.at(0, 1.0, 0.1); C.freelancer.at(1.7, 0.5, -0.5).do(still({ face: 'smile' })); }, on: (t, dt, C) => { C.manager.go(t, 0, 1.7, [-6.4, -2.6, 1.2], [-1.8, 0.4, 0.6]).do(t < 1.7 ? null : folded({ face: 'calm' }), t < 1.4 ? null : C.me); C.itguy.go(t, 0.2, 1.9, [-8, -3.4, 1.2], [-3.4, -0.3, 0.7]).do(t < 1.9 ? null : still({ face: 'smile' }), t < 1.6 ? null : C.me); C.founder.go(t, 0.1, 1.8, [7.4, -2.6, -1.2], [3.4, -0.2, -0.7]).do(t < 1.8 ? null : t > 3.8 ? () => IDLES.pitch(t) : still({ face: 'cheer' }), t < 1.5 ? null : C.me); C.freelancer.look = t < 3.8 ? C.manager : C.founder; C.me.do(still({ face: t < 1.4 ? 'wow' : 'win' }), t < 3.7 ? C.manager : C.founder); },
+        cam: { at: [0, 2.1, 0], az: 0.04, el: 0.04, w: 8.4, v: 4.5, far: 25, push: 0.1 } },
+      { d: 5.0, music: 'dread', loc: 1, alone: true, cast: ['consultant', 'ai', 'ai2'], fx: [[0.5, 'ding']], say: [[1.4, 4.6, 'consultant', 'Then I will have to win it myself.']],
+        set: C => { C.consultant.at(0, 0, 0.2).do(t => t < 1.3 ? FIDGETS.consultant.f(2 + t, false) : { hx: -0.02, face: 'smug' }); C.ai.at(-2, -1.4, 0.2); C.ai2.at(2.1, -1.4, -0.1); }, on: (t, dt, C) => { C.consultant.look = t < 1.3 ? null : [-3, 2.8, 10]; },
+        cam: { at: [0, 2.4, -0.2], az: 0.25, el: 0.0, w: 5.4, v: 4.0, push: 0.2 } },
+      { d: 4.8, music: 'hope', loc: 1, alone: true, cast: ['me', 'freelancer', 'manager'], set: C => { C.manager.at(-1.9, -0.6, 0.3).do(folded({ face: 'smug' }), [0, 5, 14]); C.freelancer.at(1.8, -0.5, -0.2).do(still({ face: 'smile' }), [0, 5, 14]); C.me.at(0, 0.6, 0.1).do(t => ({ hx: t < 2 ? 0 : -0.28, face: t < 2 ? 'calm' : 'focus' })); }, on: (t, dt, C) => { C.me.look = t < 2 ? null : [0, 7, 14]; },
+        cam: { at: [0, 2.35, 0.2], az: 0.0, el: -0.03, w: 5.4, v: 3.7, push: 0.24 } } ] };
+  },
+
+  // Chapter 7. Up where it is still light.
+  roofIn: K => {
+    const cast = { me: K.me(true), freelancer: K.ride('folding', 'freelancer'), manager: K.stand('manager'), founder: K.stand('founder'), itguy: K.stand('itguy'), consultant: K.ride('boardroom', 'consultant'), a: K.chair('copilot'), b: K.chair('copilot'), ceo: K.stand('ceo') };
+    return { cast, locs: [cutLane(4, 0), { x: 20, z: -100, h: 0 }, { x: -20, z: -125, h: 0 }], shots: [
+      { d: 5.4, music: 'hope', cast: ['me', 'freelancer'], fx: [[0.6, 'squeak'], [2.0, 'squeak']], set: C => { C.me.do(t => ({ hx: -0.16, hy: Math.sin(t * 1.3) * 0.6, face: 'wow' })); C.freelancer.do(t => ({ hx: -0.1, hy: t < 3 ? -0.4 : -0.6, face: 'win' })); }, on: (t, dt, C) => { C.me.go(t, 0, 4.4, [-1.4, -9.5, 0], [-1.4, 0.5, 0.15]); C.freelancer.go(t, 0, 4.2, [1.4, -8.8, 0], [1.4, 0.8, -0.15]); },
+        cam: { at: [0, 2.7, -4], az: 0.35, el: 0.0, w: 8, v: 5.8, far: 18, to: { at: [0, 2.1, 0.6], az: 0.2, w: 5, v: 4 } } },
+      { d: 5.0, music: 'warm', loc: 1, cast: ['manager', 'founder', 'itguy'], fx: [[0.4, 'cheer']], say: [[1.0, 4.6, 'founder', 'Win this and I will learn your name!']],
+        set: C => { C.manager.at(-2.3, 0, 0.2).do(t => t < 2.4 ? folded({ face: 'calm' })() : both({ hx: 0.03, face: 'smile' }, _mix(ARM_AT.clapO, ARM_AT.clapC, Math.pow(0.5 + 0.5 * Math.sin(t * 13), 2))), [0, 2.8, 14]); C.founder.at(0, 0.5, 0).do(t => PASSES.jump(t), [0, 2.8, 14]); C.itguy.at(2.3, 0, -0.2).do(t => armR({ face: 'win' }, 'thumb'), [0, 2.8, 14]); },
+        cam: { at: [0, 2.2, 0], az: 0.12, el: 0.03, w: 7, v: 4.6, push: 0.1 } },
+      { d: 5.2, music: 'sly', cast: ['me', 'freelancer', 'consultant', 'a', 'b'], fx: [[0.4, 'ding']], say: [[1.6, 4.9, 'consultant', 'You brought a friend. I brought the future.']],
+        set: C => { C.me.at(-2.6, 0.4, 0.7).do(still({ face: 'calm' })); C.freelancer.at(-4.6, -0.4, 0.7).do(still({ face: 'boo' })); }, on: (t, dt, C) => { C.consultant.go(t, 0, 1.4, [6, -4, -0.4], [0.9, 0.5, -0.4]).do(still({ face: 'smug' }), C.me); C.a.go(t, 0.2, 1.8, [8, -5, -0.4], [3.1, -0.2, -0.2]); C.b.go(t, 0.4, 2.0, [9, -6, -0.4], [5.0, -1.0, -0.2]); C.me.look = C.freelancer.look = C.consultant; },
+        cam: { at: [0, 2.1, 0], az: 0.05, el: 0.04, w: 9.6, v: 4.5, far: 20, push: 0.08 } },
+      { d: 4.8, music: 'stage', loc: 2, alone: true, cast: ['ceo'], say: [[0.6, 4.4, 'ceo', 'First over the line. Then we talk.']], set: C => C.ceo.at(0, 0, 0.2).do(t => t < 1 ? FIDGETS.ceo.f(3 + t, false) : { hx: -0.02, face: 'smug' }, [0, 2.8, 14]),
+        cam: { at: [0, 2.4, 0], az: 0.25, el: 0.0, w: 4.8, v: 4, push: 0.2 } },
+      { d: 3.4, cast: ['me', 'freelancer'], fx: [[1.4, 'squeak']], set: C => { C.me.at(-1.3, 0.4, 0.1).do(t => t < 1.4 ? { face: 'smile' } : { lean: 0.3, face: 'grit' }); C.freelancer.at(1.3, 0.4, -0.1).do(t => t < 1.4 ? { face: 'win' } : { lean: 0.3, face: 'grit' }); }, on: (t, dt, C) => { C.me.look = t < 1.4 ? C.freelancer : [-1.3, 2.4, 14]; C.freelancer.look = t < 1.4 ? C.me : [1.3, 2.4, 14]; },
+        cam: { at: [0, 2.0, 0.4], az: -0.2, el: 0.0, w: 4.8, v: 3.7, push: 0.12 } } ] };
+  },
+  // Some things do not change.
+  coffeeIn: K => {
+    const cast = { me: K.me(true), ceo: K.stand('ceo'), manager: K.stand('manager') };
+    return { cast, locs: [{ x: -20, z: -125, h: 0 }], shots: [
+      { d: 5.4, music: 'stage', alone: true, cast: ['me', 'ceo'], say: [[0.6, 2.6, 'ceo', 'So you won.'], [2.9, 5.1, 'ceo', 'Bring me a coffee, would you?']],
+        set: C => { C.ceo.at(1.2, 0.2, -0.9).do(t => t < 2.8 ? { hx: -0.02, face: 'calm' } : { hx: 0.04, face: 'smile' }, C.me); C.me.at(-1.4, 0.3, 0.8).do(t => ({ face: t < 2.6 ? 'win' : t < 3.6 ? 'wow' : 'worry' }), C.ceo); },
+        cam: { at: [0, 2.1, 0.2], az: 0.06, el: 0.03, w: 5.2, v: 4.2, push: 0.08 } },
+      { d: 4.0, music: 'sly', alone: true, cast: ['me', 'manager'], say: [[0.6, 3.6, 'manager', 'Even I never had to do it twice.']], set: C => { C.manager.at(1.2, 0.2, -0.9).do(t => IDLES.laugh(t % 3.4) || folded({ face: 'win' })(), C.me); C.me.at(-1.4, 0.3, 0.9).do(still({ face: 'worry' }), C.manager); },
+        cam: { at: [0.1, 2.35, 0.2], az: 0.04, el: 0.02, w: 4.4, v: 3.5, push: 0.08 } },
+      { d: 3.2, music: 'hope', alone: true, cast: ['me'], set: C => C.me.at(0, 0.3, 0.2).do(t => cupUp(0, { hx: t < 1.2 ? 0.2 : 0, face: t < 1.2 ? 'calm' : 'focus' })), cam: { at: [0, 2.4, 0.3], az: 0.3, el: 0.02, w: 3, v: 2.7, push: 0.16 } } ] };
+  },
+  // The chair, and whose it was.
+  ceoIn: K => {
+    const cast = { me: K.me(true), ceo: K.stand('ceo'), seat: K.chair('folding'), rider: K.ride('throne', 'ceo') };
+    return { cast, locs: [{ x: 12, z: 150, h: 0 }, cutLane(4, 0)], shots: [
+      { d: 5.8, music: 'warm', alone: true, cast: ['me', 'ceo'], say: [[1.8, 5.4, 'ceo', 'I came here on my first day, too. Twenty years ago.']],
+        set: C => C.ceo.at(1.3, 0, -0.5).do(t => t < 1.7 ? { hx: -0.03, face: 'calm' } : { hx: 0.02, face: 'smile' }), on: (t, dt, C) => { C.me.go(t, 0, 1.7, [-5, 2.4, 1.9], [-1.4, 0.2, 0.7]).do(still({ face: 'calm' }), C.ceo); C.ceo.look = t < 1.7 ? [6, 3.4, 14] : C.me; },
+        cam: { at: [0, 2.5, 0], az: 0.05, el: 0.0, w: 6.4, v: 5, push: 0.1 } },
+      { d: 5.2, alone: true, cast: ['me', 'ceo', 'seat'], fx: [[1.4, 'squeak']], say: [[2.0, 4.9, 'ceo', 'This was the only chair left.']],
+        set: C => { C.ceo.at(2.0, 0, -0.9); C.me.at(-1.8, 0.2, 0.9); }, on: (t, dt, C) => { C.seat.go(t, 0, 1.5, [1.5, 0.5, 0.1], [0.35, 0.7, 0.3]); C.ceo.do(t < 1.6 ? () => armR({ hx: 0.2, face: 'smile' }, [-0.9, -0.15, 0.05, -0.35]) : still({ hx: 0.18, face: 'smile' }), t < 3.4 ? [0.4, 1.6, 0.7] : C.me); C.me.do(still({ face: t < 1.8 ? 'calm' : 'wow' }), t < 3.2 ? C.seat : C.ceo); },
+        cam: { at: [0.1, 2.0, 0.3], az: 0.04, el: 0.05, w: 5.6, v: 4.3, far: 18, push: 0.1 } },
+      { d: 6.4, music: 'doubt', alone: true, cast: ['me', 'ceo'], say: [[0.4, 3.0, 'ceo', 'Nobody asked me my name, either.'], [3.3, 6.1, 'ceo', 'Then one day, I stopped asking.']],
+        set: C => { C.ceo.at(1.3, 0, -0.55).do(t => t < 3.2 ? { hx: 0.02, face: 'calm' } : { hx: 0.16, face: 'lose' }); C.me.at(-1.6, 0.2, 0.9).do(still({ face: 'worry' }), C.ceo); }, on: (t, dt, C) => { C.ceo.look = t < 3.2 ? C.me : [4, 1.6, 8]; },
+        cam: { at: [1.2, 2.95, 0.1], az: -0.35, el: 0.0, w: 2.8, v: 2.5, push: 0.16 } },
+      { d: 5.6, alone: true, cast: ['me', 'ceo'], say: [[0.4, 2.7, 'ceo', 'I am tired. She has a plan.'], [2.9, 5.4, 'ceo', 'Beat me, and it is your decision.']],
+        set: C => { C.ceo.at(1.3, 0, -0.9).do(t => t < 2.8 ? { shrug: _win(t, 0.8, 2.4, 0.4), face: 'calm' } : { hx: -0.04, face: 'smug' }, C.me); C.me.at(-1.4, 0.2, 0.8).do(t => ({ face: t < 3.4 ? 'worry' : 'focus' }), C.ceo); },
+        cam: { at: [0, 2.35, 0.1], az: 0.05, el: 0.02, w: 4.6, v: 3.6, push: 0.12 } },
+      { d: 4.6, music: 'stage', loc: 1, cast: ['me', 'rider'], fx: [[1.1, 'thud'], [2.9, 'thud']], on: (t, dt, C) => { C.rider.go(t, 0, 1.6, [6, -4, -0.6], [1.6, 0.4, 0]).do(t < 2.6 ? still({ hx: -0.04, face: 'smug' }) : still({ lean: 0.24, face: 'focus' }), t < 2.6 ? C.me : [1.6, 2.4, 14]); C.me.at(-1.4, 0.4, 0.15).do(still({ lean: t < 2.6 ? 0 : 0.3, face: t < 1.6 ? 'wow' : t < 2.6 ? 'focus' : 'grit' }), t < 2.6 ? C.rider : [-1.4, 2.4, 14]); },
+        cam: { at: [0.1, 2.1, 0.4], az: -0.16, el: 0.0, w: 5.4, v: 4.2, push: 0.12 } } ] };
+  },
+  // Your decision.
+  ending: K => {
+    const name = myOwnName(), cast = { me: K.me(true, undefined, { phone: 'Let everybody|go?|Sign here.', badge: ['INTERN', name] }), after: K.me(false, null, { phone: 'Plan|cancelled.', badge: ['INTERN', name] }), ceo: K.stand('ceo'), old: K.ride('folding', 'ceo'), queen: K.ride('throne', 'ceo'), throne: K.chair('throne'), seat: K.chair('folding'), consultant: K.stand('consultant', null, { phone: 'x' }), freelancer: K.stand('freelancer'), manager: K.stand('manager'), founder: K.stand('founder'), itguy: K.stand('itguy') };
+    const all = (C, f, look) => { C.manager.at(-3.3, -0.3, 0.35); C.freelancer.at(-1.2, 0.2, 0.1); C.founder.at(1.1, 0.1, -0.1); C.itguy.at(3.2, -0.4, -0.35); for (const k of ['manager', 'freelancer', 'founder', 'itguy']) C[k].do(f(k), look); };
+    return { cast, locs: [cutLane(8, 0), { x: 20, z: -100, h: 0 }, { x: 12, z: 150, h: 0 }], shots: [
+      { d: 5.2, music: 'stage', cast: ['me', 'queen'], fx: [[0.2, 'cheer']], say: [[1.8, 4.9, 'queen', 'Twenty years. That was fun.']],
+        set: C => { C.queen.at(1.6, 0.4, -0.45).do(t => t < 1.6 ? IDLES.laugh(0.4 + t) : { hx: 0, face: 'smile' }, C.me); C.me.at(-1.6, 0.6, 0.6).do(t => t < 1.6 ? { hx: -0.2, face: 'win', a1x: -0.3, a1z: 2.35, e1: -1.4 + 0.9 * Math.abs(Math.sin(t * 9)) } : { face: 'smile' }, C.queen); },
+        cam: { at: [0, 2.15, 0.4], az: 0.06, el: 0.03, w: 5.6, v: 4.4, far: 17, push: 0.1 } },
+      { d: 5.4, music: 'dread', cast: ['me', 'consultant'], fx: [[0.3, 'step'], [0.8, 'step']], say: [[1.4, 3.1, 'consultant', 'Congratulations.'], [3.3, 5.1, 'consultant', 'One signature, please.']],
+        set: C => C.me.at(-1.4, 0.6, 0.8), on: (t, dt, C) => { C.consultant.go(t, 0, 1.2, [4.8, 1.6, -1.6], [1.0, 0.7, -0.95]).do(t < 1.2 ? null : t < 3 ? still({ face: 'calm' }) : () => armR({ face: 'smug', props: { phone: 1 } }, [-0.85, -0.1, 0.05, -0.65]), t < 0.9 ? null : C.me); C.me.do(still({ face: t < 1.6 ? 'smile' : 'worry' }), C.consultant); },
+        cam: { at: [-0.1, 2.2, 0.6], az: 0.04, el: 0.03, w: 4.8, v: 4, push: 0.1 } },
+      { d: 3.6, cast: ['me'], eyes: 'me', set: C => C.me.at(-1.4, 0.6, 0.2).do(readSit({ face: 'calm' }), [-1.4, 1.8, 2]), cam: K.close('me', 'phone', { w: 0.13, v: 0.135, fov: 26, push: 0.06 }) },
+      // the people it is about
+      { d: 5.0, music: 'doubt', loc: 1, cast: ['manager', 'freelancer', 'founder', 'itguy'], set: C => all(C, k => k === 'manager' ? folded({ face: 'worry' }) : still({ face: k === 'freelancer' ? 'guilt' : 'worry' }), [0, 2.6, 14]),
+        cam: { at: [-2, 2.7, 0], az: 0.06, el: 0.0, w: 4.4, v: 3.4, to: { at: [2, 2.7, 0] } } },
+      { d: 4.8, cast: ['me', 'consultant'], fx: [[3.3, 'buzz']], set: C => { C.consultant.at(1.0, 0.7, -0.95).do(t => ({ face: t < 3.4 ? 'smug' : 'wow' }), C.me); C.me.at(-1.4, 0.6, 0.35); }, on: (t, dt, C) => C.me.do(t < 3 ? readSit({ hx: t < 1.8 ? 0.34 : 0.02, face: t < 1.8 ? 'lose' : 'focus' }) : still({ face: 'smile' }), t < 1.6 ? [-1.2, 1.8, 2] : t < 2.8 ? [3, 2.7, 12] : C.consultant),
+        cam: { at: [-1.3, 2.5, 0.7], az: 0.28, el: 0.0, w: 2.8, v: 2.5, push: 0.16 } },
+      { d: 3.4, music: 'hope', cast: ['after'], eyes: 'after', set: C => C.after.at(-1.4, 0.6, 0.2).do(readUp({ face: 'calm' }), [-1.6, 2.0, 2]), cam: K.close('after', 'phone', { w: 0.13, v: 0.135, fov: 26, push: 0.06 }) },
+      { d: 4.6, music: 'warm', loc: 1, cast: ['manager', 'freelancer', 'founder', 'itguy'], fx: [[0.3, 'cheer']], set: C => all(C, k => k === 'manager' ? t => PASSES.clap(t) : k === 'founder' ? t => PASSES.jump(t) : t => IDLES.fist(t + (k === 'itguy' ? 1 : 0)), [0, 2.8, 14]),
+        cam: { at: [0, 2.3, 0], az: 0.08, el: 0.03, w: 8.6, v: 4.8, far: 20, push: 0.14 } },
+      { d: 6.4, cast: ['consultant', 'freelancer', 'seat'], fx: [[4.2, 'squeak']], say: [[0.5, 2.7, 'consultant', 'And where do I sit now?'], [3.2, 5.9, 'freelancer', 'There is always one chair left.']],
+        set: C => { C.consultant.at(-1.3, 0.4, 0.8).do(t => ({ hx: t < 3 ? 0.08 : 0, face: t < 4.4 ? 'worry' : 'relief' })); C.freelancer.at(1.9, 0.4, -0.9); }, on: (t, dt, C) => { C.seat.go(t, 3, 4.6, [2.4, 1.0, -1.2], [0.3, 0.9, -1.0]); C.freelancer.do(t < 3 ? still({ face: 'smile' }) : t < 4.8 ? () => armR({ face: 'win' }, [-0.95, -0.1, 0.05, -0.35]) : still({ face: 'win' }), C.consultant); C.consultant.look = t < 4.3 ? C.freelancer : C.seat; },
+        cam: { at: [0.3, 2.1, 0.5], az: 0.05, el: 0.03, w: 5.6, v: 4.3, push: 0.08 } },
+      // what your name is
+      { d: 5.4, ask: 4.7, named: (C, n) => { Cut.rebadge(C.after, 'INTERN', n); }, music: 'doubt', loc: 2, alone: true, cast: ['after', 'ceo'], say: [[0.8, 2.6, 'ceo', 'One more thing.'], [2.9, 5.1, 'ceo', 'What is your name?']],
+        set: C => { C.ceo.at(1.2, 0, -0.95).do(t => t < 2.8 ? { face: 'calm' } : armR({ hx: 0.03, face: 'smile' }, [-0.75, -0.1, 0.05, -0.75]), C.after); C.after.at(-1.2, 0, 0.95).do(t => t < 3.6 ? { face: 'smile' } : { hx: 0.02, face: 'wow' }, C.ceo); },
+        cam: { at: [0, 2.5, 0], az: 0.05, el: 0.0, w: 4.6, v: 3.9, push: 0.14 } },
+      { d: 4.6, music: 'hope', loc: 2, alone: true, cast: ['after'], eyes: 'after', set: C => C.after.at(-1.2, 0, 0.2).do(holding('badge', { face: 'win' })), cam: K.close('after', 'badge', { w: 0.3, v: 0.336, push: 0.12 }) },
+      { d: 5.0, loc: 2, alone: true, cast: ['after', 'manager'], fx: [[0.3, 'step'], [0.8, 'step']], say: [[1.6, 4.7, 'manager', 'Names are for people who stay.']],
+        on: (t, dt, C) => { C.manager.go(t, 0, 1.4, [5, -1.6, -1.2], [1.2, 0.1, -0.95]).do(t < 1.4 ? null : still({ hx: 0.03, face: t < 3 ? 'calm' : 'smile' }), t < 1.1 ? null : C.after); C.after.at(-1.2, 0, 0.8).do(t < 1.2 ? () => armR({ hx: 0.28, face: 'win', props: { badge: 1 } }, [-0.35, -0.45, -0.05, -1.35]) : still({ face: 'win' }), t < 1.2 ? null : C.manager); },
+        cam: { at: [0, 2.5, 0], az: -0.05, el: 0.0, w: 4.6, v: 3.9, push: 0.12 } },
+      // she takes the one chair she wants
+      { d: 7.4, loc: 2, alone: true, cast: ['after', 'old', 'freelancer', 'manager'], fx: [[0.6, 'squeak'], [1.8, 'squeak'], [3.0, 'squeak'], [4.4, 'squeak'], [5.8, 'squeak']], say: [[0.4, 2.8, 'old', 'This one I am keeping.']],
+        set: C => { C.after.at(-2.4, 1.2, Math.PI - 0.5); C.freelancer.at(-4.2, 1.4, Math.PI - 0.7).do(t => t > 2.6 ? PASSES.wave(t) : { face: 'smile' }); C.manager.at(-6, 1.2, Math.PI - 0.8).do(still({ face: 'smile' })); }, on: (t, dt, C) => { if (t < 2.7) C.old.at(0.7, 0.4, -0.4).do(still({ hx: 0, face: 'win' }), C.after); else C.old.go(t, 2.7, 9, [0.7, 0.4, Math.PI - 0.5], [5.5, -9, Math.PI - 0.45]).do(t < 5 ? still({ face: 'win' }) : () => PASSES.wave(t)); C.after.do(t < 3 ? still({ face: 'smile' }) : () => armR({ face: 'win' }, [-2.33, -0.43, 0.49 + Math.sin(t * 9) * 0.2, -0.6]), C.old); C.freelancer.look = C.manager.look = C.old; },
+        cam: { at: [0, 2.4, 0.4], az: 0.12, el: 0.02, w: 6, v: 4.4, far: 22, to: { at: [1.4, 2.6, -3], w: 10, v: 6 } } },
+      { d: 5.2, music: 'hope', loc: 2, alone: true, cast: ['after', 'throne'], fx: [[3.6, 'thud']], set: C => { C.throne.at(1.5, -0.2, -0.35); }, on: (t, dt, C) => C.after.at(-1.3, 0.3, 0.8).do(t < 2.6 ? still({ hx: -0.02, face: 'wow' }) : () => ({ shrug: _win(t, 2.6, 4, 0.4), face: 'win' }), t < 2.6 ? C.throne : [0, 2.9, 14]),
+        cam: { at: [0.2, 2.6, 0], az: 0.05, el: 0.0, w: 5.6, v: 5, push: 0.12 } } ] };
+  },
+  // The same lift, the same badge, and somebody who asks. It is the only thing the Intern ever says.
+  monday: K => {
+    const kid = { skin: 0xc68d62, fem: true, shirt: W_.ecru, shirtPat: 'breton', cardigan: W_.mustard, trim: 'rib', collar: 'stand', trimCol: W_.white, pants: W_.denim, cut: 'wide', turnup: true, socks: W_.white, shoes: W_.sneaker, sole: W_.mustard, hairStyle: 'curly', hair: 0x2a2a2a };
+    const cast = { kid: K.stand('noa', kid, { badge: ['INTERN', 'Noa'] }), me: K.me(false, null, { badge: ['INTERN', 'Noa'] }), roll: K.me(true, null), manager: K.ride('ergo', 'manager'), freelancer: K.ride('gaming', 'freelancer'), consultant: K.ride('folding', 'consultant'), founder: K.ride('boardroom', 'founder'), e1: K.chair('ergo'), e2: K.chair('boardroom'), e3: K.chair('throne'), e4: K.chair('copilot') };
+    cast.kid.name = 'The new intern'; cast.me.name = cast.roll.name = myOwnName() || 'You';
+    return { cast, locs: [{ x: -20.8, z: 73.2, h: 0 }, { x: -206, z: -58, h: 0 }], shots: [
+      { d: 5.2, music: 'hope', alone: true, cast: ['kid'], fx: [[0.2, 'ding'], [1.1, 'step'], [1.5, 'step'], [1.9, 'step'], [2.3, 'step'], [2.8, 'step']], set: C => C.kid.do(t => ({ hy: t < 2.6 ? Math.sin(t * 1.7) * 0.5 : t < 3.9 ? 0.55 : 0, hx: -0.12, face: t < 3 ? 'wow' : 'worry' })), on: (t, dt, C) => C.kid.go(t, 0.6, 3.3, [0, 0.5, 0], [0.2, 4.4, 0]),
+        cam: { at: [0.1, 2.1, 1.4], az: 0.5, el: 0.03, w: 4.4, v: 4.6, to: { at: [0.2, 2.35, 4.2], az: 0.22, w: 3.4, v: 3.2 } } },
+      { d: 6.4, music: 'warm', alone: true, cast: ['kid', 'me'], say: [[0.6, 2.8, 'me', 'Hi! What\'s your name?'], [3.6, 5.6, 'kid', 'Noa.']],
+        set: C => { C.me.at(-1.25, 4.6, 1.35).do(t => t < 2.9 ? { face: 'win' } : t < 4.2 ? { face: 'smile' } : both({ hx: 0.3, face: 'smile', props: { badge: 1 } }, [-0.75, -0.45, -0.1, -1.1])); C.kid.at(1.35, 4.6, -1.25).do(t => ({ face: t < 1.4 ? 'worry' : t < 3.4 ? 'wow' : 'win' }), C.me); }, on: (t, dt, C) => { C.me.look = t < 4.2 ? C.kid : null; },
+        cam: { at: [0, 2.0, 4.6], az: 0.12, el: 0.03, w: 5.2, v: 4.1, push: 0.08 } },
+      { d: 4.0, alone: true, cast: ['kid'], eyes: 'kid', set: C => C.kid.at(1.35, 4.6, -0.6).do(holding('badge', { face: 'win' })), cam: K.close('kid', 'badge', { w: 0.3, v: 0.336, push: 0.1 }) },
+      // everybody stayed
+      { d: 5.6, music: 'hope', loc: 1, cast: ['manager', 'freelancer', 'consultant', 'founder'], fx: [[2.4, 'squeak'], [3.0, 'squeak']], set: C => { C.manager.at(-4.2, 0, 0.3).do(folded({ face: 'smile' }), [0, 2.6, 14]); C.freelancer.at(-1.5, 0.5, 0.15).do(t => FIDGETS.freelancer.f(t % 3, true)); C.founder.at(1.3, 0.4, -0.1).do(t => IDLES.pitch(t)); C.consultant.at(4.0, 0, -0.35).do(t => ({ hx: t > 2.3 && t < 3.4 ? 0.3 : 0, face: t < 2.3 ? 'calm' : t < 3.4 ? 'wince' : 'relief' })); },
+        cam: { at: [-2.6, 2.1, 0], az: 0.1, el: 0.03, w: 5.6, v: 4, to: { at: [2.6, 2.1, 0] } } },
+      { d: 5.6, loc: 1, cast: ['kid', 'me', 'e1', 'e2', 'e3', 'e4'], say: [[0.5, 2.6, 'kid', 'Which chair is mine?'], [2.9, 5.2, 'me', 'Any one you like.']],
+        set: C => { C.e1.at(-3.6, -1.6, 0.4); C.e4.at(-1.2, -2.4, 0.1); C.e2.at(1.3, -2.4, -0.1); C.e3.at(4.0, -1.8, -0.4); C.kid.at(-0.9, 0.9, 0.7).do(t => ({ face: t < 3.2 ? 'smile' : 'wow' })); C.me.at(1.3, 0.9, -0.8).do(t => t < 2.8 ? { face: 'smile' } : armL({ face: 'win' }, [-0.4, -0.1, 1.2, -0.25]), C.kid); }, on: (t, dt, C) => { C.kid.look = t < 3.4 ? C.me : [3.5, 2, -1]; },
+        cam: { at: [0, 2.1, -0.4], az: 0.06, el: 0.05, w: 8, v: 4.6, far: 20, push: 0.08 } },
+      { d: 6.0, loc: 1, cast: ['kid', 'roll'], fx: [[0.6, 'squeak'], [2.6, 'cheer']], on: (t, dt, C) => { C.kid.at(-1.3, 0.7, 0.9).do(t < 2.4 ? still({ face: 'win' }) : () => PASSES.wave(t), C.roll); C.roll.go(t, 1.6, 7, [1.2, 0.5, 0.2], [4.5, 11, 0.3]).do(t < 1.5 ? still({ face: 'win' }) : () => ({ lean: 0.24, face: 'cheer' }), t < 1.5 ? C.kid : null); },
+        cam: { at: [0, 2.2, 0.6], az: 0.2, el: 0.04, w: 5.2, v: 4.2, to: { w: 6.6, v: 5 } } } ] };
   }
 };
 
