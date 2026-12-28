@@ -88,6 +88,19 @@ actions, honey for highlights, the cream label-tape titles.
 - The logo is the denim-blue lettering on its dark outline; the favicons, the
   iPhone icon and the social preview use the same blue. Don't hue-shift it again.
 
+## Story mode
+
+Chapters, rules, rivals and prizes are the `STORY` table in `index.html`; `Story` keeps the progress and the
+rules, `Cut` plays the scenes in `SCENES`.
+
+- **Scenes are played by the real people on the real floor**: same bodies, faces, chairs and light as the race.
+  Say what a shot must show (`at`, `w`, `v`) and the camera finds its distance, on a wide screen and an upright phone.
+- **One or two short lines a scene**, no em dashes, never replayed on a retry, always one tap to skip.
+- **Two people talking face the camera a little.** Eyes and a part turn of the head say who they look at. Check
+  every shot up close: hats hide brows, so use `guilt`, not `worry` or `lose`, for somebody under a beanie.
+- **The race display gets one short goal** over the order list and, for a stage with its own rule, one meter.
+- The story has its own chair, person and personal touch. It never changes the quick race's picks or the leaderboard.
+
 ## How to build a prop
 
 Furniture, machines, plants, vehicles and anything else seen up close is made with **the furniture kit** (next

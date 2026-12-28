@@ -142,7 +142,7 @@
      shrunk to fit rather than chosen. Wider grid and tighter side padding so the
      longest label still fits a half-width cell at full size. */
   .titleBtns .go { margin-top:0; width:100%; padding:14px 14px; white-space:nowrap; }
-  .titleBtns #startBtn, .titleBtns #netBtn { grid-column:1 / -1; padding:14px 22px; }
+  .titleBtns #startBtn { grid-column:1 / -1; padding:14px 22px; }
   /* Multiplayer is a way to play, not a menu item, so it keeps its own dark
      cast without competing with Start for the eye. */
   /* Deliberately not .go.alt: that rule lives further down the sheet and, at equal
@@ -465,6 +465,69 @@
   .standings li.you .ch { color:inherit; opacity:.8; }
   .resultTimes { display:flex; justify-content:center; flex-wrap:wrap; gap:4px 20px; margin:9px 0 15px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; color:var(--text-2); }
   .resultTimes b { color:var(--sticky); }
+  /* ---- story ----
+     Chapters are separate chips, the stages a short list, and what you ride in a row
+     underneath. Only the stage you have picked says what it asks. */
+  #story .card { width:min(440px,100%); }
+  .stScroll { min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .stChaps { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .stChap { position:relative; display:flex; flex-direction:column; align-items:center; gap:7px; padding:10px 4px 9px; min-width:0; font:inherit; font-size:13px; line-height:1.2; color:var(--text-2);
+    background:var(--ink-2); border:2px solid var(--line); border-radius:var(--r-m); cursor:pointer; }
+  .stChap .face { width:58px; height:58px; display:flex; align-items:center; justify-content:center; font-size:22px; color:var(--muted); }
+  .stChap b { display:block; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; color:var(--muted-hi); }
+  .stChap em { position:absolute; top:5px; right:5px; display:flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:var(--go); color:var(--soot); font-size:13px; }
+  .stChap.on { background:var(--paper); border-color:var(--paper); color:var(--paper-ink); }
+  .stChap.on b { color:inherit; opacity:.75; }
+  .stChap:disabled { cursor:default; color:var(--muted); }
+  .stChap:not(.on):not(:disabled):hover, .stStage:not(.on):not(:disabled):hover, .stKit:hover { border-color:rgba(var(--clay-rgb),.7); }
+  #stLine { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; line-height:1.45; color:var(--text-2); text-align:center; margin:12px 0 10px; }
+  .stStage { display:flex; align-items:flex-start; gap:11px; width:100%; padding:9px 12px; margin-bottom:6px; font:inherit; font-size:16px; text-align:left; color:var(--text);
+    background:var(--ink-2); border:2px solid transparent; border-radius:var(--r-m); cursor:pointer; }
+  .stStage .mk { flex:none; display:flex; align-items:center; justify-content:center; width:22px; height:22px; font-size:15px; color:var(--muted-hi); }
+  .stStage .tx { min-width:0; } .stStage .tx b { display:block; font-weight:inherit; line-height:22px; }
+  .stStage .tx span { display:block; margin-top:2px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; line-height:1.4; color:var(--text-2); }
+  .stStage.on { border-color:var(--paper); }
+  .stStage.on .mk { color:var(--honey); }
+  .stStage:disabled { color:var(--muted); cursor:default; }
+  .stKit { display:flex; align-items:center; gap:9px; width:100%; flex:none; margin:8px 0 14px; padding:7px 14px 7px 7px; font:inherit; text-align:left; color:var(--text-2);
+    background:var(--ink-2); border:2px solid var(--line); border-radius:var(--r-m); cursor:pointer; }
+  .stKit .tx { flex:1; min-width:0; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; line-height:1.4; }
+  .stKit .tx b { display:block; font-family:var(--f-display); font-stretch:inherit; font-size:15px; color:var(--text); }
+  .stKit .ch { flex:none; font-size:14px; color:var(--honey); }
+  .stEnd { flex:none; }
+  .stFoot { display:flex; align-items:center; justify-content:space-between; gap:10px; flex:none; margin-top:14px; }
+  .stFoot .go { width:auto; min-width:120px; }
+  #stReset { font:inherit; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; padding:10px 4px; color:var(--muted-hi); background:none; border:0; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+  /* what you won */
+  #resultPrize { display:flex; align-items:center; gap:13px; padding:9px 14px 9px 9px; margin-bottom:12px; border-radius:var(--r-m); background:var(--paper); color:var(--paper-ink); }
+  #resultPrize .face { width:74px; height:74px; background-color:var(--cork); }
+  #resultPrize span { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; line-height:1.4; }
+  #resultPrize b { display:block; font-size:16px; line-height:1.25; margin-bottom:3px; }
+  #resultPrize.hidden { display:none; }
+  #againBtn.next .ico { display:none; }
+  /* the goal, over the order list */
+  #storyGoal { order:-1; padding:5px 10px 6px 9px; font-size:13px; line-height:1.25; color:var(--honey); }
+  #storyGoal i { display:none; }
+  .storyTask #liveOrder .loRow, .storyTask #posWrap { display:none; }
+  .storyTask #lapWrap { padding-right:0; margin-right:0; border:0; }
+  #storywrap { display:none; }
+  .storyTask #storywrap { display:flex; }
+  #storyfill { opacity:.68; }
+  body.touchui #storyGoal { padding:4px 7px; font-size:clamp(11px,3vh,13px); }
+  body.touchui.storyTask #storyGoal i { display:block; height:7px; margin:5px 0 2px; overflow:hidden; border-radius:var(--r-xs); background:var(--ink-3); }
+  body.touchui.storyTask #storyGoal b { display:block; height:100%; background:var(--c, var(--honey)); transform-origin:0 50%; }
+  /* ---- cutscenes ---- */
+  #cut { position:fixed; inset:0; z-index:12; display:flex; flex-direction:column; justify-content:space-between; pointer-events:none; }
+  #cut.hidden { display:none; }
+  #cut::before { content:''; position:absolute; inset:0; background:var(--soot); opacity:0; transition:opacity .45s; }
+  #cut.dark::before { opacity:1; transition:none; }
+  .cutBar { position:relative; flex:none; background:var(--soot); }
+  .cutBar.top { height:calc(7vh + var(--sat)); }
+  .cutBar.low { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:max(17vh,84px); padding:10px 24px calc(10px + var(--sab)); text-align:center; }
+  #cutWho { min-height:1.3em; font-size:14px; line-height:1.3; color:var(--honey); }
+  #cutSay { max-width:34em; min-height:1.35em; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:clamp(17px,2.9vh,24px); line-height:1.35; color:var(--white); text-wrap:balance; }
+  #cutSkip { position:absolute; top:calc(7vh + 12px + var(--sat)); right:calc(14px + var(--sar)); width:auto; margin:0; padding:9px 20px; min-height:0; font-size:15px; pointer-events:auto; }
+  .inCut :is(#hud, #touch, #abilNotes, #controlsHint, #startCount, #finalLap, #speedFx, #hitFx, #muteBtn) { visibility:hidden; }
   /* ---- pause ----
      The race stays in view, just darker, and the HUD steps aside for the panel. */
   #pause { background:rgba(var(--soot-rgb),.3); }
@@ -541,7 +604,7 @@
     .screen.side, .screen.side.left { align-items:center; justify-content:flex-end; padding-left:12px; padding-right:12px; }
     .screen.side .card { width:min(560px,100%); }
     #results .card { max-height:68%; }
-    #about .card { max-height:76%; }
+    #about .card, #story .card { max-height:76%; }
     #board .brand { --tape:24px; }
     #board { padding:calc(24px + var(--sat)) 16px calc(9vh + var(--sab)); }
     .boardFace { padding:0 12px 12px; }
@@ -573,6 +636,17 @@
     .boardList li { padding:6px 11px; margin-bottom:4px; font-size:13px; }
     .boardList .dl:empty { display:none; } .boardList .rk { width:22px; }
     .boardFoot { padding-top:6px; } .boardFoot .cardBack { padding:7px 18px; font-size:14px; min-height:0; }
+  }
+  @media (max-height:520px) {
+    .stChap { flex-direction:row; gap:7px; padding:5px 7px 5px 5px; font-size:12px; text-align:left; } .stChap .face { width:32px; height:32px; font-size:16px; } .stChap b { font-size:11px; }
+    .stChap em { top:-5px; right:-4px; width:17px; height:17px; font-size:11px; }
+    .stChaps { padding:5px 4px 0 0; } #stLine { display:none; } #stStages { margin-top:8px; }
+    .stStage { padding:4px 9px; margin-bottom:4px; font-size:14px; gap:8px; } .stStage .tx span { font-size:12px; margin-top:0; }
+    .stKit { margin:4px 0 8px; padding:4px 12px 4px 4px; } .stKit .face { width:32px; height:32px; } .stKit .tx b { display:inline; font-size:13px; margin-right:7px; } .stKit .tx { font-size:12px; }
+    #story .card { width:min(480px,62vw); }
+    .stEnd { display:flex; align-items:center; gap:10px; } .stFoot { display:contents; } #stGo { flex:1; width:auto; padding:10px 12px; } #stBack { order:-1; min-width:0; padding:10px 14px; } #stReset { padding:4px; font-size:12px; max-width:92px; }
+    #resultPrize { padding:6px 10px 6px 6px; gap:10px; margin-bottom:8px; } #resultPrize .face { width:52px; height:52px; } #resultPrize span { font-size:12px; line-height:1.3; } #resultPrize b { font-size:14px; }
+    .cutBar.low { min-height:66px; padding-top:6px; padding-bottom:calc(6px + var(--sab)); } #cutWho { font-size:12px; } #cutSay { font-size:16px; }
   }
   /* The smallest phones on their side: the controls stop short of the mute button. */
   @media (max-width:760px) and (max-height:520px) {
@@ -903,6 +977,8 @@
   .nameInput::placeholder { color:var(--muted); letter-spacing:.5px; }
   .nameInput:focus { border-color:var(--honey); background:rgba(var(--soot-rgb),.9); }
   .titleBtns { display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
+  .titleBtns #storyBtn, .titleBtns #netBtn { width:calc(50% - 7px); padding-left:8px; padding-right:8px; }   /* the two other ways to play, side by side */
+  @media (max-width:600px) { .titleBtns #storyBtn, .titleBtns #netBtn { width:100%; } }
 
   /* ---- joining by code ----
      Collapsed to one line of text at rest. The title screen already carries a
@@ -1347,7 +1423,7 @@
        share one. That is a whole button row of height back. */
     .titleBtns { display:grid; grid-template-columns:1fr 1fr; column-gap:12px; row-gap:7px; margin-top:8px; }
     .titleBtns .go { width:auto; margin-top:0; min-height:38px; padding:6px 14px; font-size:15px; }
-    .titleBtns #startBtn, .titleBtns #netBtn { grid-column:1 / -1; }
+    .titleBtns #startBtn { grid-column:1 / -1; } .titleBtns #storyBtn, .titleBtns #netBtn { width:auto; }
     .joinRow { margin-top:8px; gap:6px; }
     .joinLink { font-size:11px; padding:2px 4px; }
     .codeInput { font-size:15px; padding:6px 4px 6px 8px; }
@@ -1540,6 +1616,7 @@ const Loader = (() => {
   <div id="hudBottom">
     <canvas id="minimap" width="190" height="150"></canvas>
     <div id="meters">
+      <div id="storywrap" class="meter"><div class="mFill" id="storyfill"></div><span class="mLab" id="storyname"></span></div>
       <div id="abilitywrap" class="meter"><div class="mFill" id="abilityfill"></div><span class="mKey" id="abilityKey">X</span><span class="mLab" id="abilityname"></span></div>
       <div id="boostwrap" class="meter"><div class="mFill" id="boostfill"></div><span class="mKey" id="boostKey">Space</span><span class="mLab">Boost</span></div>
       <div id="driftwrap" class="meter idle"><div class="mFill" id="driftfill"></div><span class="mKey" id="driftKey">V</span><span class="mLab" id="driftname">Drift</span></div>
@@ -1549,6 +1626,12 @@ const Loader = (() => {
     <button id="pauseBtn" title="Pause (Esc)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="5" width="4" height="14" fill="currentColor"/><rect x="14" y="5" width="4" height="14" fill="currentColor"/></svg></button>
     <button id="tPov" aria-label="Toggle camera view">POV</button>
   </div>
+</div>
+<!-- A scene from the story: the picture runs between the two bars. -->
+<div id="cut" class="hidden">
+  <div class="cutBar top"></div>
+  <div class="cutBar low"><div id="cutWho"></div><div id="cutSay" aria-live="polite"></div></div>
+  <button class="go alt" id="cutSkip">Skip</button>
 </div>
 <div id="finalLap">Final Lap!</div>
 <div id="abilNotes" aria-live="polite"></div>
@@ -1657,6 +1740,7 @@ const Loader = (() => {
     </div>
     <div class="titleBtns">
       <button class="go" id="startBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg></span>Start</button>
+      <button class="go netGo" id="storyBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 6 C9.5 4.3 6.3 4 3 4.6 V18.6 C6.3 18 9.5 18.3 12 20 C14.5 18.3 17.7 18 21 18.6 V4.6 C17.7 4 14.5 4.3 12 6 Z"/><path d="M12 6 V20"/></svg></span>Story</button>
       <button class="go netGo" id="netBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" aria-hidden="true"><circle cx="8.6" cy="6.6" r="3.4" fill="currentColor"/><path d="M2.4 20.5 C2.4 15.6 5.2 13.2 8.6 13.2 C12 13.2 14.8 15.6 14.8 20.5 Z" fill="currentColor"/><circle cx="18" cy="8.4" r="2.7" fill="currentColor" opacity=".62"/><path d="M14.2 20.5 C14.2 16.6 15.9 14.8 18 14.8 C20.1 14.8 21.8 16.6 21.8 20.5 Z" fill="currentColor" opacity=".62"/></svg></span>Race a colleague</button>
       <button class="go alt" id="boardBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><rect x="3" y="12" width="5" height="9" fill="currentColor"/><rect x="9.5" y="6" width="5" height="15" fill="currentColor"/><rect x="16" y="9" width="5" height="12" fill="currentColor"/></svg></span>Leaderboard</button>
       <button class="go alt" id="aboutBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="10.7" y="10" width="2.6" height="8" fill="currentColor"/><rect x="10.7" y="5.6" width="2.6" height="2.8" fill="currentColor"/></svg></span>About</button>
@@ -1686,6 +1770,25 @@ const Loader = (() => {
     <button class="go wide" type="submit">Join the room</button>
   </div>
 </form>
+
+<div id="story" class="screen side left hidden">
+  <div class="card">
+    <div class="brand small"><span class="l1">Story</span></div>
+    <div class="stScroll" id="stScroll">
+      <div class="stChaps" id="stChaps"></div>
+      <p id="stLine"></p>
+      <div id="stStages"></div>
+    </div>
+    <button type="button" class="stKit" id="stKit"></button>
+    <div class="stEnd">
+    <button class="go wide" id="stGo"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg></span><span class="lbl">Play</span></button>
+    <div class="stFoot">
+      <button class="go alt" id="stBack"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Back</button>
+      <button type="button" id="stReset" class="hidden">Start over</button>
+    </div>
+    </div>
+  </div>
+</div>
 
 <div id="about" class="screen side left hidden">
   <div class="card">
@@ -1853,12 +1956,13 @@ const Loader = (() => {
   <div class="card" id="resultCard">
     <div class="brand small"><span class="l1" id="resultTitle">Finish</span></div>
     <div id="resultSub"></div>
+    <div id="resultPrize" class="hidden"></div>
     <ol class="standings" id="standings"></ol>
     <div id="resultTimes" class="resultTimes"></div>
     <div class="cardBtns">
-      <button class="go wide" id="againBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20 11 a8 8 0 1 0 -1.6 5.6"/><path d="M20 4 v6 h-6"/></svg></span>Race again</button>
+      <button class="go wide" id="againBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20 11 a8 8 0 1 0 -1.6 5.6"/><path d="M20 4 v6 h-6"/></svg></span><span class="lbl">Race again</span></button>
       <button class="go alt" id="shareBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 15 V3"/><path d="M7 8 l5-5 5 5"/><path d="M5 13 v6 a2 2 0 0 0 2 2 h10 a2 2 0 0 0 2-2 v-6"/></svg></span><span class="lbl">Share</span></button>
-      <button class="go alt" id="resultMenuBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Main menu</button>
+      <button class="go alt" id="resultMenuBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span><span class="lbl">Main menu</span></button>
     </div>
   </div>
 </div>
@@ -3188,7 +3292,7 @@ const LIGHTING = {
 };
 // The order is fixed: online rooms and the leaderboard know tracks by their place here.
 const MAP_KEYS = Object.keys(MAPS);
-const LAPS = 5;
+let LAPS = 5;   // the story's races are shorter: buildRaceNow sets it
 
 // spectators: office staff + a janitor, used for cheering crowds and track crossers.
 // These are the men's outfits; WOMEN_OUTFITS below are the women's. Hair is
@@ -3798,7 +3902,7 @@ function styleProp(root) {
 // The props that styleProp runs on: every world prop. Wrapping the builders here
 // (function declarations are hoisted, so this runs before anything is built)
 // means callers need no change and a new prop only needs adding to this list.
-const STYLED_PROPS = ['makeOfficeColumn', 'makeLaunchRamp', 'makeCopierClutter', 'makePlaneTree', 'makeMorrisColumn', 'makeWallaceFountain', 'makeMetroEntrance', 'makeNewsKiosk', 'makeBistroChair', 'makeBistroTable', 'makeParisLamp', 'makeParisBench', 'makeCityCar', 'makeFlowerStand', 'makeSeatScreen', 'makePartyArch', 'makeDJStage', 'makePartyBar', 'makeHighTable', 'makePicnicTable', 'makeGazebo', 'makePartyGrill', 'makeGiantJenga', 'makeCornhole', 'makeDeckChair', 'makeHotTub', 'makeRoofPool', 'makeFlamingo', 'makeAwardPodium', 'makeIceCreamCart', 'makeTelescope', 'makeHelipad', 'makeHelicopter', 'makePenthouseBay', 'makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeDeckRail', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeCarton', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeCityTower', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
+const STYLED_PROPS = ['makeOfficeColumn', 'makeCoffeeTray', 'makeLaunchRamp', 'makeCopierClutter', 'makePlaneTree', 'makeMorrisColumn', 'makeWallaceFountain', 'makeMetroEntrance', 'makeNewsKiosk', 'makeBistroChair', 'makeBistroTable', 'makeParisLamp', 'makeParisBench', 'makeCityCar', 'makeFlowerStand', 'makeSeatScreen', 'makePartyArch', 'makeDJStage', 'makePartyBar', 'makeHighTable', 'makePicnicTable', 'makeGazebo', 'makePartyGrill', 'makeGiantJenga', 'makeCornhole', 'makeDeckChair', 'makeHotTub', 'makeRoofPool', 'makeFlamingo', 'makeAwardPodium', 'makeIceCreamCart', 'makeTelescope', 'makeHelipad', 'makeHelicopter', 'makePenthouseBay', 'makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeDeckRail', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeCarton', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeCityTower', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
 for (const n of STYLED_PROPS) {
   const f = window[n];
   window[n] = function () { return styleProp(f.apply(this, arguments)); };
@@ -4653,6 +4757,9 @@ const FACES = {
   relief: { e: [0.85, 0, 0.3, 0.2, 0, 0.96], b: [47, 43.5, 43.5, 47],  m: [3.2, 74.5, -2.2, 4.6, 0, 0, 0, 0], c: 0.08 },
   wow:    { e: [1.14, 0.75, 0, 0, 0, 0], b: [43, 42, 42, 43],         m: [5.4, 72, -1.5, 7.5, 0.1, 0, 0, 0], c: 0.03 },
   talk:   { e: [1, 0, 0, 0, 0, 0],       b: [47.5, 46.5, 46.5, 47.5], m: [5.6, 72.5, 0.6, 4, 0.3, 0, 0, 0], c: 0 },
+  // caught out: wide eyes, a crooked mouth, and the brows up out of sight, since under a low hat they tangle with
+  // the lashes and any frown reads as cross
+  guilt:  { e: [1.08, 0.5, 0, 0.25, 0, 0], b: [42, 38, 38, 42], m: [3.6, 75, -0.9, 0, 0, 0, 0, 0.8], c: 0 },
   calm:   { e: [0.9, 0, 0.3, 0, 0, 0],   b: [48.5, 47.5, 47.5, 48.5], m: [4.6, 74.6, 0.9, 0, 0, 0, 0, 0], c: 0 }
 };
 const FACE_N = 19;
@@ -10646,7 +10753,7 @@ const TOUCH_MENU = TOUCH_SLOTS.filter(k => k !== null);
 const TOUCH_KEY = 'chairchase.touch';
 let myTouch = '';
 try { const k = localStorage.getItem(TOUCH_KEY); if (TOUCHES[k]) myTouch = k; } catch (e) {}
-function setTouch(k) { myTouch = TOUCHES[k] ? k : ''; try { localStorage.setItem(TOUCH_KEY, myTouch); } catch (e) {} }
+function setTouch(k) { myTouch = TOUCHES[k] ? k : ''; if (Story.on) return Story.setMyTouch(myTouch); try { localStorage.setItem(TOUCH_KEY, myTouch); } catch (e) {} }
 
 // The shape of a chair's back, measured from the chair itself, so a new chair needs no
 // numbers here: how far back and forward it goes and how wide it is at each height, and
@@ -11432,6 +11539,7 @@ let netSpectate = false;
 let spectateIdx = 0;
 // The selection menu is reused by the lobby, which only wants chair and
 // character. Set while that flow is running so the menu knows where to go back to.
+let storyFlow = false;     // picking a chair or a person for the story, not the quick race
 let netFlow = false;
 let particles = [], chevrons = [], elapsed = 0, frame = 0;
 let crowd = [], crossers = [], papers = [], startSheets = [];
@@ -11580,7 +11688,7 @@ function writeCrowdMatrices(s) {
   _cEuler.set(s.tilt, s.rotY + s.look, s.lean, 'YXZ');
   _cQuat.setFromEuler(_cEuler);
   _cPos.set(s.px + s.sx, s.bob, s.pz + s.sz);
-  _cRoot.compose(_cPos, _cQuat, s.live ? _cNone : _cScale);   // a stand-in is up: nothing here
+  _cRoot.compose(_cPos, _cQuat, s.live || s.away ? _cNone : _cScale);   // a stand-in is up, or a scene needs the room: nothing here
   if (s.hy || s.hx) _cHead.multiplyMatrices(_cRoot, s.piv).multiply(_cTmp.makeRotationFromEuler(_cEuler.set(s.hx, s.hy, 0, 'YXZ')));
   else _cHead.multiplyMatrices(_cRoot, s.piv);
   for (let k = 0; k < s.slots.length; k++) {
@@ -11588,7 +11696,7 @@ function writeCrowdMatrices(s) {
     if (sl.head) _cTmp.multiplyMatrices(_cHead, sl.head); else _cTmp.multiplyMatrices(_cRoot, sl.local);
     sl.batch.im.setMatrixAt(sl.idx, _cTmp);
   }
-  if (s.propGroup) { s.propGroup.visible = !(s.live && (s.parts.cup || s.parts.flash)); s.propGroup.position.set(s.px + s.sx, s.bob, s.pz + s.sz); s.propGroup.rotation.set(s.tilt, s.rotY + s.look, s.lean, 'YXZ'); }
+  if (s.propGroup) { s.propGroup.visible = !s.away && !(s.live && (s.parts.cup || s.parts.flash)); s.propGroup.position.set(s.px + s.sx, s.bob, s.pz + s.sz); s.propGroup.rotation.set(s.tilt, s.rotY + s.look, s.lean, 'YXZ'); }
   if (s.chunk) s.chunk.dirty = true;
 }
 function cullCrowdChunks() {
@@ -12769,7 +12877,7 @@ const MenuStage = (() => {
     if (mode === 'title') {
       // pan the scene right on the title so the hero clears the text column
       g.x = g.tx = W > 760 ? -3.1 : 0; g.y = 2.9; g.z = 7.6; g.ty = 1.9; g.tz = -0.2; g.ox = 0;
-      g.oy = W < H && !document.getElementById('about').classList.contains('hidden') ? H * 0.09 : 0; return;   // up into view over the About card
+      g.oy = W < H && !['about', 'story'].every(k => document.getElementById(k).classList.contains('hidden')) ? H * 0.09 : 0; return;   // up into view over the card
     }
     const map = stepIdx === 2, h = Math.max(60, free.b - free.t), w = Math.max(60, free.r - free.l);
     const need = map ? [2.3, free.wide ? 5.1 : 3.45] : [free.wide ? 5.0 : 4.6, 3.0];
@@ -14159,7 +14267,7 @@ const menuSteps = [
 let stepIdx = 0, optIdx = 0;
 // Your last picks are waiting for you next time, so coming back is Next, Next, Race.
 const PICKS_KEY = 'chairchase.picks';
-function savePicks() { try { localStorage.setItem(PICKS_KEY, JSON.stringify([selChair, selChar, selMap])); } catch (e) {} }
+function savePicks() { if (Story.on) return Story.keep(); try { localStorage.setItem(PICKS_KEY, JSON.stringify([selChair, selChar, selMap])); } catch (e) {} }
 try {
   const p = JSON.parse(localStorage.getItem(PICKS_KEY)) || [];
   if (CHAIR_MENU.includes(p[0])) selChair = p[0];
@@ -14168,8 +14276,8 @@ try {
 } catch (e) {}
 const menuUI = document.getElementById('menuUI');
 function refreshMenu(dir) {
-  const st = menuSteps[stepIdx];
-  const key = st.keys[optIdx];
+  const st = menuSteps[stepIdx], keys = stepKeys(stepIdx);
+  const key = keys[optIdx];
   st.set(key); savePicks();
   const info = st.info(key);
   document.getElementById('menuTitleTxt').textContent = st.title;
@@ -14190,11 +14298,11 @@ function refreshMenu(dir) {
   document.querySelectorAll('#stepDots .sd').forEach((el, i) => {
     el.classList.toggle('on', i === stepIdx);
     el.classList.toggle('done', i < stepIdx);
-    el.classList.toggle('hidden', netFlow && i > 1);
+    el.classList.toggle('hidden', (netFlow || storyFlow) && i > 1);
   });
   const od = document.getElementById('optDots');
   od.innerHTML = '';
-  st.keys.forEach((_, i) => {
+  keys.forEach((_, i) => {
     const d = document.createElement('div');
     d.className = 'od' + (i === optIdx ? ' on' : '');
     od.appendChild(d);
@@ -14218,8 +14326,8 @@ function refreshMenu(dir) {
   } else {
     sp.classList.add('hidden');
   }
-  const lastStep = netFlow ? 1 : menuSteps.length - 1;
-  document.querySelector('#nextBtn span').textContent = stepIdx === lastStep ? (netFlow ? 'Done' : 'Race!') : 'Next';
+  const lastStep = netFlow || storyFlow ? 1 : menuSteps.length - 1;
+  document.querySelector('#nextBtn span').textContent = stepIdx === lastStep ? (netFlow || storyFlow ? 'Done' : 'Race!') : 'Next';
   if (showcase) { mScene.remove(showcase); showcase = null; }
   MenuStage.show(stepIdx, key, dir || 1);
 }
@@ -14231,7 +14339,7 @@ function openMenu(step) {
   document.getElementById('muteBtn').style.display = 'block';
   stepIdx = step;
   const st = menuSteps[stepIdx];
-  optIdx = Math.max(0, st.keys.indexOf(st.get()));
+  optIdx = Math.max(0, stepKeys(step).indexOf(st.get()));
   document.getElementById('start').classList.add('hidden');
   document.getElementById('results').classList.add('hidden');
   document.getElementById('lobby').classList.add('hidden');
@@ -14312,7 +14420,7 @@ for (const k of TOUCH_MENU) {
   touchRail.appendChild(b);
 }
 function drawTouches() {
-  const on = stepIdx === 0;
+  const on = stepIdx === 0 && (!storyFlow || Story.touches());
   touchRow.classList.toggle('hidden', !on);
   if (!on) return;
   nameTouch(myTouch); TouchPics.want();
@@ -14326,9 +14434,9 @@ function pickTouch(k) {
   }
   MenuStage.retouch(k);
 }
-function cycleTouch(dir) { const n = TOUCH_MENU.length; pickTouch(TOUCH_MENU[(TOUCH_MENU.indexOf(myTouch) + dir + n) % n]); }
+function cycleTouch(dir) { if (storyFlow && !Story.touches()) return; const n = TOUCH_MENU.length; pickTouch(TOUCH_MENU[(TOUCH_MENU.indexOf(myTouch) + dir + n) % n]); }
 function cycleOption(dir) {
-  const n = menuSteps[stepIdx].keys.length;
+  const n = stepKeys(stepIdx).length;
   optIdx = (optIdx + dir + n) % n;
   refreshMenu(dir);
   Sound.nav();
@@ -14339,20 +14447,22 @@ document.getElementById('backBtn').onclick = () => {
   Sound.back();
   if (stepIdx > 0) { openMenu(stepIdx - 1); return; }
   if (netFlow) { netFlow = false; showLobby(); return; }
+  if (storyFlow) { Story.back(); return; }
   showTitle();
 };
 // The step names are a shortcut: straight to the one you want to change.
 document.querySelectorAll('#stepDots .sd').forEach((el, i) => el.addEventListener('click', () => {
-  if (i === stepIdx || (netFlow && i > 1)) return;
+  if (i === stepIdx || ((netFlow || storyFlow) && i > 1)) return;
   Sound.click(); openMenu(i);
 }));
 document.getElementById('nextBtn').onclick = () => {
   Sound.select();
   // The lobby owns the track choice, so the multiplayer flow stops one step
   // short and hands back rather than starting anything.
-  const last = netFlow ? 1 : menuSteps.length - 1;
+  const last = netFlow || storyFlow ? 1 : menuSteps.length - 1;
   if (stepIdx === last) {
     if (netFlow) { netFlow = false; menuUI.classList.add('hidden'); Net.sendKit(); showLobby(); }
+    else if (storyFlow) Story.back();
     else startRace();     // hides the menu itself, once the scene actually exists
   } else openMenu(stepIdx + 1);
 };
@@ -14790,6 +14900,18 @@ function makeDog(running) {
   const g = new THREE.Group(); for (const p of running ? [1, 2] : [0]) g.add(kitMesh('dog' + p, H => dogKit(H, p)));
   if (running) { g.children[1].visible = false; g.userData.gallop = k => { const a = Math.sin(k) > 0; g.children[0].visible = a; g.children[1].visible = !a; }; }
   g.userData.radius = 0.7; return g;
+}
+// The tray and cup of the story's coffee run. The coffee is its own piece, so it can go down.
+function makeCoffeeTray() {
+  const g = new THREE.Group();
+  g.add(kitMesh('coffeeTray', H => {
+    H.lathe([[0, 0], [0.33, 0], [0.4, 0.05], [0.415, 0.05], [0.41, 0.035], [0.34, -0.02], [0, -0.02]].reverse(), null, ...HW.steel, H.round(40));
+    H.lathe([[0, 0.002], [0.24, 0.002], [0.29, 0.03], [0.29, 0.04], [0.22, 0.022], [0, 0.022]], null, PAL.paper, 0.45, H.round(36));   // the saucer
+    H.lathe([[0, 0.022], [0.13, 0.022], [0.14, 0.04], [0.21, 0.16], [0.225, 0.42], [0.215, 0.43], [0.203, 0.42], [0.19, 0.17], [0.12, 0.08], [0, 0.08]], null, PAL.paper, 0.45, H.round(36));
+    H.tube([[0.2, 0.36, 0], [0.32, 0.35, 0], [0.32, 0.18, 0], [0.19, 0.15, 0]], 0.028, PAL.paper, 0.45, { fil: 0.07, cap: false });
+  }));
+  const liquid = kitMesh('coffeeTop', H => H.lathe([[0, 0], [0.198, 0]].reverse(), null, PAL.brown, 0.6, H.round(32)));
+  g.add(liquid); g.userData.liquid = liquid; g.userData.radius = 0.42; return g;
 }
 function makeCoffeeBoost() {
   const g = new THREE.Group();
@@ -21550,7 +21672,7 @@ function makeRacer(chairKey, charCfg, isPlayer, gridSlot, charKey, touch) {
 // The loading screen, showing the track that is about to be built.
 function showLoadVeil(kick) {
   const m = MAPS[selMap] || {};
-  Loader.show({ kick, name: m.name, desc: m.desc });
+  Loader.show({ kick, name: m.name, desc: Story.job ? Story.job.goal : m.desc });
 }
 
 // Warm-up, run while the loading screen is still up. The browser prepares a
@@ -21620,7 +21742,7 @@ function startRace() {
   startPending = true;
   running = false;                   // freeze the old race during the gap, or
                                      // restarting would let it run on two frames
-  showLoadVeil('Next stop');
+  showLoadVeil(Story.job ? Story.kick() : 'Next stop');
   requestAnimationFrame(() => requestAnimationFrame(() => {
     // Leaving for the title during the gap clears the flag, and the build is
     // abandoned rather than dropping you into a race you already backed out of.
@@ -21632,11 +21754,35 @@ function startRace() {
   }));
 }
 
+// Who you race in a quick race.
+function quickField() {
+  const aiNames = pickRivalNames(RIVALS);
+  const chairKeys = Object.keys(CHAIRS);
+  // Four rivals drawn from the characters you did not pick, shuffled, so which
+  // rival wears which character changes from race to race. The CEO, the
+  // Freelancer and the Consultant are women, so they only go to rivals with a
+  // woman's name. The men choose first, so there is always one of the other four
+  // left for each of them.
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pool = shuffle(Object.keys(CHARACTERS).filter(k => k !== selChar));
+  const charKeys = [];
+  for (const i of aiNames.map((_, i) => i).sort((a, b) => aiNames[a].fem - aiNames[b].fem)) {
+    const k = pool.findIndex(c => aiNames[i].fem || !CHARACTERS[c].fem);
+    charKeys[i] = pool.splice(k, 1)[0];
+  }
+  return aiNames.map((n, i) => {
+    const charKey = charKeys[i % charKeys.length];
+    return { chair: chairKeys[Math.floor(Math.random() * chairKeys.length)], cfg: rivalCfg(charKey, n.fem), charKey, name: n.name };
+  });
+}
+
 function buildRaceNow() {
   endFreeDrive();
   endNetRace();
   endSpectate();
-  menuUI.classList.add('hidden');
+  Cut.drop();
+  menuUI.classList.add('hidden'); document.getElementById('story').classList.add('hidden');
+  LAPS = Story.job ? Story.job.laps : FULL_LAPS;
   buildScene(selMap);
   racers = [];
   finishOrder = [];
@@ -21665,29 +21811,13 @@ function buildRaceNow() {
   document.getElementById('muteBtn').style.display = 'none';
   setupCrossers();
   clearPapers();
-  const aiNames = pickRivalNames(RIVALS);
-  const chairKeys = Object.keys(CHAIRS);
-  // Four rivals drawn from the characters you did not pick, shuffled, so which
-  // rival wears which character changes from race to race. The CEO, the
-  // Freelancer and the Consultant are women, so they only go to rivals with a
-  // woman's name. The men choose first, so there is always one of the other four
-  // left for each of them.
-  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const pool = shuffle(Object.keys(CHARACTERS).filter(k => k !== selChar));
-  const charKeys = [];
-  for (const i of aiNames.map((_, i) => i).sort((a, b) => aiNames[a].fem - aiNames[b].fem)) {
-    const k = pool.findIndex(c => aiNames[i].fem || !CHARACTERS[c].fem);
-    charKeys[i] = pool.splice(k, 1)[0];
-  }
   racers.push(makeRacer(selChair, dressed(selChar, lookOf(selChar)), true, 0, selChar, myTouch));
   racers[0].name = cleanName(Leaderboard.getName()) || 'You';
-  for (let i = 0; i < RIVALS; i++) {
-    const ck = chairKeys[Math.floor(Math.random() * chairKeys.length)];
-    const charKey = charKeys[i % charKeys.length];
-    const r = makeRacer(ck, rivalCfg(charKey, aiNames[i].fem), false, i + 1, charKey);
-    r.name = aiNames[i].name;
+  (Story.job ? Story.field() : quickField()).forEach((f, i) => {
+    const r = makeRacer(f.chair, f.cfg, false, i + 1, f.charKey);
+    r.name = f.name;
     racers.push(r);
-  }
+  });
   playerIdx = 0;
   buildLiveOrder();
   // Whichever view was chosen carries over.
@@ -21696,11 +21826,10 @@ function buildRaceNow() {
   document.getElementById('results').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   if (isTouch) document.getElementById('touch').classList.add('on');
-  checkOrientation();
+  if (Story.job) Story.ready();
   warmUpScene();
-  countdownT = 3.6;
-  running = true;
-  clock.getDelta();
+  const go = () => { countdownT = 3.6; running = true; checkOrientation(); clock.getDelta(); };
+  if (!Story.opening(go)) go();
 }
 
 // ---------- particles ----------
@@ -22032,7 +22161,7 @@ const StandIns = (() => {
   function tick(dt) {
     camera.getWorldDirection(F);
     const c = camera.position; near.length = 0;
-    const dist = s => { const dx = s.px - c.x, dz = s.pz - c.z; return dx * F.x + dz * F.z < -1.5 ? 1e4 : Math.hypot(dx, dz); };
+    const dist = s => { if (s.away) return 1e4; const dx = s.px - c.x, dz = s.pz - c.z; return dx * F.x + dz * F.z < -1.5 ? 1e4 : Math.hypot(dx, dz); };
     for (const s of crowd) { if (s.chunk && !s.chunk.visible) continue; if (Math.abs(s.px - c.x) > REACH || Math.abs(s.pz - c.z) > REACH) continue; const d = dist(s); if (d < REACH) { s._d = d; near.push(s); } }
     near.sort((a, b) => a._d - b._d);
     for (let i = on.length - 1; i >= 0; i--) { const s = on[i], d = dist(s); if (d > REACH + 9 || (s.chunk && !s.chunk.visible) || (on.length > MAX && near.indexOf(s) >= MAX)) leave(s); }
@@ -23636,7 +23765,7 @@ function updateRacer(r, dt, controlsOn) {
     ai.mistakeT -= dt;
     if (ai.mistakeT <= 0) { ai.braking = 0.5 + Math.random() * 0.4; ai.mistakeT = 5 + Math.random() * 10; }
     if (ai.braking > 0) ai.braking -= dt;
-    const target = (ROOMS && roomWayBack(r, dt)) || aiSteerAround(r, aiTrapTarget(r) || waypoints[(r.nextWp + ai.look) % WP_COUNT]);
+    const target = (ROOMS && roomWayBack(r, dt)) || aiSteerAround(r, Story.line(r, aiTrapTarget(r) || waypoints[(r.nextWp + ai.look) % WP_COUNT], dt));
     const desired = Math.atan2(target.x - r.pos.x, target.z - r.pos.z);
     const diff = normAngle(desired - r.dir);
     const maxTurn = S.steer * steerM * 1.15 * (slick && !gripAb ? 0.45 : 1) * dt;
@@ -23679,7 +23808,7 @@ function updateRacer(r, dt, controlsOn) {
     const fGap = r.progress - fieldProgress;
     band *= fGap > 0 ? (1 - Math.min(fGap, 34) / 34 * 0.09)
                      : (1 + Math.min(-fGap, 34) / 34 * 0.11);
-    tSpeed *= band;
+    tSpeed *= band * Story.pace(r);
     if (r.speed < tSpeed) r.speed += S.accel * accelM * dt;
     else r.speed -= S.accel * 1.2 * dt;
     // Boost is spent where it pays rather than at random: on a straight, and much
@@ -23698,7 +23827,7 @@ function updateRacer(r, dt, controlsOn) {
         if (o === r || o.finished) continue;
         if (Math.abs(o.progress - r.progress) < 14) { odds = 0.03; break; }
       }
-      if (Math.random() < odds) { r.windT = AI_WIND; r.boost = 0; }
+      if (Math.random() < odds * Story.eager(r)) { r.windT = AI_WIND; r.boost = 0; }
     }
     }
   }
@@ -24462,7 +24591,7 @@ function useAbility(r) {
   const a = ABILITIES[r.charKey];
   if (!a) return;
   r.abilityT = a.dur;
-  r.abilityCd = ABILITY_CD;
+  r.abilityCd = ABILITY_CD * Story.rest(r);
   r.bpKicks = 0;
   r._trX = null; r._trAcc = 0.9; r._pxAcc = 0; r._tkAcc = 0;
   const rig = abilityRig(r);
@@ -25222,6 +25351,7 @@ function buildLiveOrder() {
     box.appendChild(row);
     return { row, r, gap: row.querySelector('.lg'), lastPl: 0, lastGap: '' };
   });
+  Story.hudRow(box);
 }
 function updateLiveOrder(order, dt) {
   loT -= dt;
@@ -25260,7 +25390,7 @@ function updateLiveOrder(order, dt) {
     // Approximate on purpose: it only has to say whether they are catchable. No
     // plus or minus, because the row above you is ahead and the one below is behind.
     let g = '';
-    if (r.finished) g = 'Done';
+    if (r.finished) g = r.out ? 'Out' : 'Done';
     else if (r !== p) {
       const t = Math.abs(r.progress - p.progress) * wpSpacing / Math.max(30, Math.abs(p.speed));
       g = t < 9.95 ? t.toFixed(1) + 's' : Math.min(99, Math.round(t)) + 's';
@@ -25277,6 +25407,7 @@ function setFar(e, far) {
 function updateHUD() {
   const p = racers[playerIdx];
   const order = [...racers].sort((a, b) =>
+    a.out || b.out ? (a.out ? a.place : 0) - (b.out ? b.place : 0) :   // sent home, last to go first
     (a.finished && b.finished) ? a.place - b.place :
     a.finished ? -1 : b.finished ? 1 : b.progress - a.progress);
   const rank = order.indexOf(p) + 1;
@@ -25286,7 +25417,7 @@ function updateHUD() {
     posWrapEl.classList.toggle('lead', rank === 1);
     if (lapEl._t !== lap) { lapEl._t = lap; lapEl.innerHTML = 'Lap ' + lap + '<b>/' + LAPS + '</b>'; }
     // Tenths while it runs, because hundredths are only a flicker. The full time once it stands.
-    const time = fmtTime(p.finished ? p.totalTime : raceT - p.lapStart);
+    const left = Story.clockLeft(), time = fmtTime(p.finished ? p.totalTime : left !== null ? left || 0.01 : raceT - p.lapStart);
     hudText(timeEl, p.finished ? time : time.slice(0, -1));
   }
   const ready = p.boost >= 100;
@@ -25396,6 +25527,7 @@ function showResults(order) {
     ol.appendChild(li);
   });
   document.getElementById('results').classList.remove('hidden');
+  Story.card(p);
   Curtain.show(order, watching ? order[0] : p);
 }
 
@@ -25446,7 +25578,7 @@ const Curtain = (() => {
     if (!cast || !racers.includes(star)) { cast = null; return; }
     t += dt;
     if (crowdHypeT > 0) crowdHypeT = Math.max(0, crowdHypeT - dt);
-    for (const r of cast) { if (r.place > 1) r.act = sulk(r, elapsed + r.place); animateRider(r, dt); racerTouch(r, dt); }
+    for (const r of cast) { if (r.place > 1) r.act = r === star && Story.ok ? IDLES.fist(elapsed % 5) : sulk(r, elapsed + r.place); animateRider(r, dt); racerTouch(r, dt); }
     updateAbilities(dt, false); updateParticles(dt); updatePapers(dt);
     crowdTick(dt, false);
     const W = innerWidth, H = innerHeight, f = free(), w = f.r - f.l, h = f.b - f.t, still = REDUCED_MOTION ? 1 : 0;
@@ -26455,6 +26587,579 @@ function crowdTick(dt, active) {
   if (passes >= 2 && crowdSwellCd <= 0) { crowdSwellCd = 0.7; Sound.swell(Math.min(0.06, 0.015 * passes)); }
 }
 
+// ================= STORY MODE =================
+// Chapters of three short stages: a race, a job with its own rule, and a duel with the
+// person who runs the floor. You are the Intern, on the only chair that was left. Beat
+// somebody in their duel and you may race as them, with their ability. Progress, the
+// chair, the person and the personal touch you use here are kept apart from the quick
+// race's (Story.enter and Story.leave), so neither changes the other.
+//   rivals   who is on the grid: a key of CHARACTERS, or null for a colleague
+//   skill    how quick they are, slowest to quickest (see makeRacer); each failed try
+//            takes a little off, up to three times
+//   goal     on the card and the loading screen; `hud` is the few words over the order list
+const FULL_LAPS = 5;
+const STORY = [
+  { key: 'office', boss: 'manager', line: 'Your first day. Nobody knows your name yet.', prize: { chair: 'ergo' }, stages: [
+    { kind: 'race', name: 'First race', goal: 'Finish in the top 3.', hud: 'Finish in the top 3', laps: 3, need: 3, rivals: [null, null, null, null], skill: [0.70, 0.79], pre: 'opening' },
+    { kind: 'coffee', name: 'Coffee delivery', goal: 'Bring it round in time. Bumps and slides spill it.', hud: 'Don\'t spill the coffee', meter: 'Coffee', laps: 2, time: 100, rivals: [null, null, null], skill: [0.58, 0.66] },
+    { kind: 'duel', name: 'The Manager', goal: 'Beat the Manager. He will block your way.', hud: 'Beat the Manager', laps: 3, need: 1, rivals: ['manager'], skill: [0.78, 0.80], pre: 'managerIn', post: 'managerOut' } ] },
+  { key: 'warehouse', boss: 'freelancer', line: 'Word has reached the warehouse.', prize: { touch: 'tote' }, stages: [
+    { kind: 'race', name: 'Warehouse race', goal: 'Finish in the top 2.', hud: 'Finish in the top 2', laps: 3, need: 2, rivals: ['manager', null, null, null], skill: [0.72, 0.80] },
+    { kind: 'last', name: 'Last one out', goal: 'Every lap, whoever is last goes home. Still be there after 3 laps.', hud: 'Don\'t be last', laps: 3, rivals: ['manager', null, null, null], skill: [0.72, 0.81] },
+    { kind: 'duel', name: 'The Freelancer', goal: 'Beat the Freelancer. She slips through everything.', hud: 'Beat the Freelancer', laps: 3, need: 1, rivals: ['freelancer'], skill: [0.82, 0.84], pre: 'freelancerIn', post: 'freelancerOut' } ] },
+  { key: 'startup', boss: 'founder', line: 'The Co-Founder has noticed you.', prize: { chair: 'gaming' }, stages: [
+    { kind: 'race', name: 'Side by side', goal: 'Finish first. The Freelancer is with you: stay behind her to fill your boost.', hud: 'Finish first', laps: 3, need: 1, ally: 'freelancer', rivals: ['freelancer', 'manager', null, null], skill: [0.74, 0.80] },
+    { kind: 'runway', name: 'Runway', goal: 'Keep your speed up for 2 laps. Slow down and the runway runs out.', hud: 'Keep your speed up', meter: 'Runway', laps: 2, rivals: [null, null, null], skill: [0.62, 0.70] },
+    { kind: 'duel', name: 'The Co-Founder', goal: 'Beat the Co-Founder. He burns through his boost early.', hud: 'Beat the Co-Founder', laps: 3, need: 1, rivals: ['founder'], skill: [0.84, 0.86], pre: 'founderIn', post: 'founderOut' } ] }
+];
+// The chair each of them brings. The Manager gives his away at the end of chapter 1.
+const STORY_CHAIR = { manager: 'ergo', freelancer: 'folding', founder: 'gaming' };
+const Story = (() => {
+  const KEY = 'chairchase.story', el = id => document.getElementById(id);
+  const S = { done: {}, seen: {}, fails: {}, chair: 'folding', chr: 'intern', touch: '' };
+  try { const q = JSON.parse(localStorage.getItem(KEY)); if (q && typeof q === 'object') for (const k in S) if (typeof q[k] === typeof S[k] && q[k]) S[k] = q[k]; } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  let kept = null;                        // the quick race's own picks while you are in here
+  let at = [0, 0], job = null, R = null;  // the stage chosen, the one being raced, and how it is going
+  let shown = '';
+
+  const id = (c, s) => c + '.' + s, isDone = (c, s) => !!S.done[id(c, s)];
+  const open = (c, s) => s > 0 ? isDone(c, s - 1) : c === 0 || isDone(c - 1, 2);
+  const won = c => isDone(c, 2);
+  function next() { for (let c = 0; c < STORY.length; c++) for (let s = 0; s < 3; s++) if (!isDone(c, s)) return [c, s]; return null; }
+  // What you have earned so far.
+  const chairs = () => CHAIR_MENU.filter(k => k === 'folding' || k === 'wheelchair' || STORY.some((c, i) => c.prize.chair === k && won(i)));
+  const people = () => CHARACTER_MENU.filter(k => k === 'intern' || STORY.some((c, i) => c.boss === k && won(i)));
+  const touches = () => STORY.some((c, i) => c.prize.touch && won(i));
+  // Duels are the Intern's own, and nobody can be in the same race twice.
+  const asWho = J => J.kind === 'duel' || J.ally === S.chr ? 'intern' : S.chr;
+  function tidy() { if (!chairs().includes(S.chair)) S.chair = 'folding'; if (!people().includes(S.chr)) S.chr = 'intern'; if (!touches() || !TOUCHES[S.touch]) S.touch = ''; }
+
+  function enter() {
+    if (!kept) kept = [selChair, selChar, selMap, myTouch];
+    tidy(); selChair = S.chair; selChar = S.chr; myTouch = S.touch;
+  }
+  function leave() {
+    job = R = null; LAPS = FULL_LAPS; storyFlow = false; document.body.classList.remove('storyTask');
+    if (kept) { [selChair, selChar, selMap, myTouch] = kept; kept = null; }
+    el('story').classList.add('hidden');
+  }
+
+  // ---- the card ----
+  const TICK = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12.5 L10 17.5 L19 7"/></svg>';
+  const LOCK = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 11 V8 a4 4 0 0 1 8 0 V11"/><path d="M6 11 H18 V19 H6 Z" fill="currentColor"/></svg>';
+  function show(where) {
+    showTitle(); enter();
+    at = where || next() || [STORY.length - 1, 2];
+    shown = ''; el('start').classList.add('hidden'); el('story').classList.remove('hidden');
+    draw(); const b = el('stStages').querySelector('.on'); el('stScroll').scrollTop = Math.max(0, b.offsetTop + b.offsetHeight - el('stScroll').offsetTop - el('stScroll').clientHeight);
+  }
+  function draw() {
+    const [c, s] = at, C = STORY[c], J = C.stages[s], all = !next();
+    el('stChaps').innerHTML = STORY.map((q, i) => '<button type="button" class="stChap' + (i === c ? ' on' : '') + '"' + (open(i, 0) ? '' : ' disabled') + ' aria-label="Chapter ' + (i + 1) + ', ' + MAPS[q.key].name + (open(i, 0) ? '' : ', locked') + '" aria-pressed="' + (i === c) + '">'
+      + (open(i, 0) ? '<i class="face" data-chr="' + q.boss + '"></i>' : '<i class="face lock">' + LOCK + '</i>') + '<span><b>Chapter ' + (i + 1) + '</b>' + MAPS[q.key].name + '</span>' + (won(i) ? '<em>' + TICK + '</em>' : '') + '</button>').join('');
+    el('stLine').textContent = all && c === STORY.length - 1 ? 'To be continued on Level -3.' : C.line;
+    el('stStages').innerHTML = C.stages.map((q, i) => '<button type="button" class="stStage' + (i === s ? ' on' : '') + '"' + (open(c, i) ? '' : ' disabled') + ' aria-pressed="' + (i === s) + '"><span class="mk">' + (isDone(c, i) ? TICK : open(c, i) ? i + 1 : LOCK) + '</span><span class="tx"><b>' + q.name + '</b>' + (i === s ? '<span>' + q.goal + '</span>' : '') + '</span></button>').join('');
+    [...el('stChaps').children].forEach((b, i) => b.onclick = () => { Sound.click(); const f = STORY[i].stages.findIndex((_, k) => !isDone(i, k)); at = [i, f < 0 ? 0 : f]; draw(); });
+    [...el('stStages').children].forEach((b, i) => b.onclick = () => { Sound.click(); at = [c, i]; draw(); });
+    const who = asWho(J);
+    el('stKit').innerHTML = '<i class="face" data-chr="' + who + '"></i><i class="face" data-chair="' + S.chair + '"></i><span class="tx"><b>' + CHARACTERS[who].name + '</b>' + CHAIRS[S.chair].name + '</span><span class="ch">Change</span>';
+    el('stGo').querySelector('.lbl').textContent = isDone(c, s) ? 'Play again' : 'Play';
+    el('stReset').classList.toggle('hidden', !isDone(0, 0)); ask(false);
+    Photos.fill(el('story'));
+    const kit = [who, S.chair, S.touch, lookOf(who)].join();
+    if (kit !== shown) { shown = kit; const f = buildChair(S.chair, dressed(who, lookOf(who))); wearTouch(f, S.chair, S.touch); setShowcase(f, 1.35 * (CHAIRS[S.chair].menuScale || 1)); }
+  }
+  // Starting over takes two taps on the same words.
+  let sure = false;
+  function ask(on) { sure = on; el('stReset').textContent = on ? 'Tap again to erase your progress' : 'Start over'; }
+  function reset() {
+    if (!sure) { ask(true); return; }
+    Object.assign(S, { done: {}, seen: {}, fails: {}, chair: 'folding', chr: 'intern', touch: '' }); save(); enter(); at = [0, 0]; draw();
+  }
+  // Picking a chair or a person uses the usual screens, with only what you have earned.
+  function kit() { storyFlow = true; el('story').classList.add('hidden'); selChair = S.chair; selChar = S.chr; openMenu(0); }
+  function keep() { S.chair = selChair; S.chr = selChar; save(); }
+  function setMyTouch(k) { S.touch = k; save(); }
+
+  // ---- a stage ----
+  function play(c, s) {
+    at = [c, s]; enter();
+    job = Object.assign({ id: id(c, s), chapter: c }, STORY[c].stages[s]);
+    selMap = STORY[c].key; selChar = asWho(job); selChair = S.chair; myTouch = S.touch;
+    startRace();
+  }
+  const kick = () => 'Chapter ' + (job.chapter + 1) + ' \u00b7 ' + job.name;
+  // Who lines up against you, for buildRaceNow.
+  function field() {
+    const names = pickRivalNames(job.rivals.length), taken = new Set([selChar, 'ceo', ...job.rivals.filter(Boolean)]);
+    const powers = Object.keys(CHARACTERS).filter(k => !taken.has(k)).sort(() => Math.random() - 0.5), rides = ['ergo', 'wheelchair', 'folding', 'ergo'].sort(() => Math.random() - 0.5);
+    return job.rivals.map((k, i) => {
+      if (k && k !== selChar) return { chair: k === 'manager' && job.chapter > 0 ? 'folding' : STORY_CHAIR[k], cfg: CHARACTERS[k], charKey: k, name: CHARACTERS[k].name };
+      let cfg; do cfg = pickSpectator(); while (cfg.janitor || !!cfg.fem !== names[i].fem);
+      return { chair: rides[i % rides.length], cfg, charKey: powers[i % powers.length], name: names[i].name };
+    });
+  }
+  // Everybody is on the grid.
+  function ready() {
+    const p = racers[playerIdx], ease = 0.03 * Math.min(3, S.fails[job.id] || 0), [lo, hi] = job.skill, n = racers.length - 1;
+    R = { level: 100, cup: null, slosh: 0, dir: p.dir, speed: 0, out: 0, why: '', low: false, mild: 1 - 0.18 * Math.min(3, S.fails[job.id] || 0), wasDone: isDone(job.chapter, at[1]) };
+    racers.slice(1).forEach((r, i) => { r.ai.skill = lo + (hi - lo) * (n > 1 ? i / (n - 1) : Math.random()) - ease; r.plan = job.kind === 'duel' ? r.charKey : r.charKey === job.ally ? 'ally' : ''; });
+    if (job.ally) racers.find(r => r.plan === 'ally').ai.skill = 0.84;
+    if (job.kind === 'coffee') R.cup = Coffee.give(p);
+    const task = !!job.meter; document.body.classList.toggle('storyTask', task);
+    if (task) el('storyname').textContent = job.meter;
+    for (const k of [job.pre, job.post]) if (k && !S.seen[k]) Cut.load(k);
+  }
+  // The scene before a stage, the first time only. False if there is nothing to show.
+  function opening(go) { return !!job && scene(job.pre, go); }
+  function scene(k, go) {
+    if (!k || S.seen[k]) return false;
+    S.seen[k] = 1; save(); return Cut.play(k, go);
+  }
+
+  // ---- how the named rivals race ----
+  const _pt = new THREE.Vector3(), lat = (r, i) => { const w = waypoints[i], n = wpNormal(i); return (r.pos.x - w.x) * n.x + (r.pos.z - w.z) * n.z; };
+  // Where a rival steers, given where they would have.
+  function line(r, t, dt) {
+    if (!job || (!r.plan && !r.out)) return t;
+    const p = racers[playerIdx], i = (r.nextWp + r.ai.look) % WP_COUNT; let off = 0, hard = 3;
+    if (r.out) off = (r.edge = r.edge || (lat(r, r.nextWp % WP_COUNT) < 0 ? -1 : 1)) * 5.1;
+    else if (r.plan === 'manager') {             // wherever you want to go past, there he is
+      const gap = r.progress - p.progress;
+      if (gap > 0.5 && gap < 13) off = Math.max(-4, Math.min(4, lat(p, p.nextWp % WP_COUNT) * 1.15));
+    } else if (r.plan === 'ally') {              // she leans on whoever is in your way
+      let mark = null, bd = 9;
+      for (const o of racers) if (o !== r && o !== p && !o.finished) { const g = Math.abs(o.progress - r.progress); if (g < bd && o.progress > p.progress - 3) { bd = g; mark = o; } }
+      if (mark && raceT > 6) off = Math.max(-4.2, Math.min(4.2, lat(mark, mark.nextWp % WP_COUNT))); hard = 4;
+    }
+    r.planOff = (r.planOff || 0) + (off - (r.planOff || 0)) * Math.min(1, dt * hard);
+    if (Math.abs(r.planOff) < 0.05) return t;
+    const n = wpNormal(i); return _pt.set(t.x + n.x * r.planOff, 0, t.z + n.z * r.planOff);
+  }
+  // How hard they push, as a share of their usual pace.
+  function pace(r) {
+    if (!job || !r.plan) return 1;
+    const p = racers[playerIdx], gap = r.progress - p.progress;
+    if (r.plan === 'ally') return gap > 10 ? 0.86 : gap > 0 && p.lap >= LAPS - 1 && r.nextWp > WP_COUNT * 0.6 ? 0.9 : 1;     // never leaves you behind, and never takes the win from you
+    if (r.plan === 'founder') return r.lap >= LAPS - 1 ? 0.95 : 1.02;
+    return 1;
+  }
+  const eager = r => job && r.plan === 'founder' && r.lap < LAPS - 1 ? 5 : 1;          // boosts at everything
+  const rest = r => job && r.plan === 'freelancer' ? 0.6 : 1;                           // Out of Office, again
+
+  // ---- the rules ----
+  function tick(dt) {
+    if (!job || !R || dt <= 0) return;
+    const p = racers[playerIdx], K = job.kind;
+    if (R.cup) Coffee.tick(R.cup, p, R.level, dt);
+    if (p.finished) { if (!R.home) { R.home = true; if (!R.why && (job.meter || (K === 'last' && !p.out))) { p.place = 1; crowdHypeAmp = 1; } } return; }
+    if (countdownT > 0.6) { R.dir = p.dir; R.speed = 0; meter(); return; }
+    if (job.ally) {                              // tucked in behind her
+      const a = racers.find(r => r.plan === 'ally'), g = a ? (a.progress - p.progress) * wpSpacing : 0;
+      if (a && g > 1.5 && g < 20 && Math.abs(lat(a, a.nextWp % WP_COUNT) - lat(p, p.nextWp % WP_COUNT)) < 2.4) p.boost = Math.min(100, p.boost + dt * 26);
+    }
+    if (K === 'coffee') {
+      const v = Math.abs(p.speed), hit = Math.max(0, Math.min(R.speed, p.stats.maxSpeed) - v - 60 * dt), turn = normAngle(p.dir - R.dir) / dt * v;
+      R.slosh += (turn - R.slosh) * Math.min(1, dt * 2.6);         // holding a hard turn, not small corrections
+      let lost = dt * (Math.max(0, Math.abs(R.slosh) - 52) * 0.08 + Math.max(0, Math.abs(p.slip) - 0.1) * 20 * Math.min(1, v / 20));
+      if (hit > 5) lost += Math.min(13, hit * 0.65);
+      if (p.wobbleT > 0) lost += dt * 6;
+      spill(p, lost * R.mild);
+    } else if (K === 'runway') {
+      // fills near top speed and on boost, drains below three quarters of it
+      const k = Math.abs(p.speed) / p.stats.maxSpeed, hot = p.boostT > 0 || p.driftBoostT > 0;
+      R.level = Math.min(100, R.level + dt * (hot ? 11 : k > 0.78 ? (k - 0.78) * 14 - 1 : raceT > 4 ? ((k - 0.78) * 18 - 1) * R.mild : 0));
+    }
+    R.dir = p.dir; R.speed = Math.abs(p.speed);
+    if (job.meter) {
+      if (R.level < 30 && !R.low) { R.low = true; Sound.beep(); } else if (R.level > 40) R.low = false;
+      meter();
+      if (R.level <= 0) { R.level = 0; return stop(K === 'coffee' ? 'The cup is empty.' : 'The runway ran out.'); }
+      if (job.time && raceT >= job.time) return stop('The coffee went cold.');
+    }
+    if (K === 'last') {
+      const left = racers.filter(r => !r.out), lap = R.out + 1;
+      if (left.length > 2 && left.filter(r => r.lap >= lap).length === left.length - 1) {
+        const r = left.find(q => q.lap < lap); R.out++; r.out = true;
+        AbilNotes.push({ who: r, name: r.isPlayer ? 'You' : r.name, label: 'Out of the race', css: UI.honey, key: 'out:' + R.out });
+        if (r.isPlayer) return stop('You were last over the line.');
+        r.finished = true; r.place = left.length; r.act = pose(-0.25, 0.04, -0.25, -0.04, -0.35, -0.35, { hx: 0.42, lean: 0.3, face: 'lose' }); Sound.ooh();
+      }
+    }
+  }
+  let dripT = 0;
+  function spill(p, lost) {
+    if (lost <= 0) return;
+    R.level = Math.max(0, R.level - lost); R.cup.jolt = Math.min(1, R.cup.jolt + lost * 0.12); dripT += lost;
+    if (dripT > 1.2) { const n = Math.min(6, Math.ceil(dripT)); dripT = 0; const a = R.cup.at; for (let k = 0; k < n; k++) spawnBit(dustGeo, PAL.brown, a.x, a.y + 0.2, a.z, new THREE.Vector3((Math.random() - 0.5) * 3 + Math.sin(p.dir) * p.speed * 0.6, 1.5 + Math.random() * 1.5, (Math.random() - 0.5) * 3 + Math.cos(p.dir) * p.speed * 0.6), 0.5, 9, 0), particles[particles.length - 1].s0 = 0.28; }
+  }
+  // It is over before the line.
+  function stop(why) {
+    const p = racers[playerIdx]; if (p.finished) return;
+    R.why = why; R.home = true; p.finished = true; p.totalTime = raceT; finishOrder.push(p); p.place = Math.max(2, racers.filter(r => !r.out && r !== p).length + 1); finishFxT = FINISH_FX; Sound.ooh();
+  }
+
+  // ---- what you see while racing ----
+  let row = null;
+  function hudRow(box) { row = null; if (!job) return; row = document.createElement('div'); row.id = 'storyGoal'; row.innerHTML = '<span></span>' + (job.meter ? '<i><b></b></i>' : ''); row.firstChild.textContent = job.hud; box.prepend(row); }
+  function meter() {
+    if (!job.meter || !row) return;
+    const css = R.level < 30 ? UI['alert-hi'] : UI.honey;
+    hudFill(el('storyfill'), R.level, css); hudFill(row.querySelector('b'), R.level, css);
+  }
+  const clockLeft = () => job && job.time && countdownT <= 0.6 ? Math.max(0, job.time - raceT) : null;
+  const where = me => kick() + ' \u00b7 Lap ' + Math.min(me.lap + 1, LAPS) + ' of ' + LAPS;
+
+  // ---- how it ended ----
+  const passed = p => !R.why && !p.out && (job.need ? p.place <= job.need : true);
+  function over(order) {
+    const p = racers[playerIdx], ok = passed(p), C = STORY[job.chapter]; R.ok = ok; R.prize = null;
+    if (!ok) S.fails[job.id] = (S.fails[job.id] || 0) + 1;
+    else {
+      delete S.fails[job.id];
+      if (!isDone(job.chapter, at[1])) { S.done[job.id] = 1; if (job.kind === 'duel') { R.prize = C; if (C.prize.chair) S.chair = C.prize.chair; if (C.prize.touch) S.touch = C.prize.touch; } }
+    }
+    save();
+    const go = () => showResults(order);
+    if (!ok || !scene(job.post, go)) go();
+  }
+  // Your part of the results card. Called with the card already filled in for a quick race.
+  function card(p) {
+    const on = !!job, pr = el('resultPrize'), again = el('againBtn'), nx = on && R.ok && next(), more = on && R.ok;
+    el('resultMenuBtn').querySelector('.lbl').textContent = on ? 'Story' : 'Main menu';
+    again.querySelector('.lbl').textContent = more ? 'Continue' : on ? 'Try again' : 'Race again';
+    again.classList.toggle('next', !!more); pr.classList.add('hidden'); el('standings').classList.toggle('hidden', on && !!job.meter);
+    if (!on) return;
+    el('shareBtn').classList.add('hidden');
+    const t = R.ok ? (job.kind === 'duel' || p.place === 1 && !job.meter && job.kind !== 'last' ? 'You win!' : 'Well done!') : 'Not this time';
+    el('resultTitle').textContent = t; el('resultCard').classList.remove('long');
+    el('resultSub').textContent = R.ok ? !nx && job.chapter === STORY.length - 1 && job.kind === 'duel' ? 'To be continued.' : job.kind === 'duel' ? 'Chapter ' + (job.chapter + 1) + ' complete.' : job.kind === 'race' ? 'You came ' + p.place + ORDINAL(p.place) + '.' : job.kind === 'last' ? 'Still here at the end.' : 'There is runway left.' : R.why || job.goal;
+    if (job.kind === 'coffee' && R.ok) el('resultSub').textContent = Math.round(R.level) > 85 ? 'Hardly a drop spilled.' : 'Delivered. There was ' + Math.round(R.level) + '% left in the cup.';
+    if (R.prize) {
+      const q = R.prize.prize, what = q.chair ? CHAIRS[q.chair].name : 'personal touch';
+      pr.innerHTML = '<i class="face" data-' + (q.chair ? 'chair="' + q.chair : 'chr="' + R.prize.boss) + '"></i><span><b>' + (q.chair ? 'The ' + what + ' is yours' : 'Your chair is yours') + '</b>' + (q.chair ? 'It is under you already. ' : 'You can now put something of your own on it. ') + 'You can race as ' + CHARACTERS[R.prize.boss].name.replace(/^The/, 'the') + ' too.</span>';
+      pr.classList.remove('hidden'); Photos.fill(pr);
+    }
+  }
+  function again() {
+    if (!R.ok) return startRace();
+    const n = next(), here = at[1] < 2 ? [at[0], at[1] + 1] : at[0] + 1 < STORY.length ? [at[0] + 1, 0] : null;
+    if (R.wasDone || !n || !here) return show(n || at);
+    play(here[0], here[1]);
+  }
+  return {
+    get on() { return !!kept; }, get job() { return job; }, get ok() { return !!(R && R.ok); }, get state() { return R; }, S,
+    chairs, people, touches, enter, leave, show, kit, keep, setMyTouch, play, kick, field, ready, opening, line, pace, eager, rest, tick, hudRow, clockLeft, where, over, card, again, back: () => show(at),
+    playNow: () => play(at[0], at[1]), reset
+  };
+})();
+// Which options a menu step offers: in the story, only what you have earned.
+const stepKeys = i => !storyFlow ? menuSteps[i].keys : i === 0 ? Story.chairs() : Story.people();
+
+// The coffee run's cup: up on a tray in your raised hand, tilting with the chair, going
+// down as it spills.
+const Coffee = (() => {
+  const v = new THREE.Vector3();
+  function give(r) {
+    const g = new THREE.Group(), tray = makeCoffeeTray(); g.add(tray); r.mesh.add(g);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    r.act = pose(null, null, -0.65, 1.26, null, -0.71, { a1y: 0.03 });
+    return { g, liquid: tray.userData.liquid, tx: 0, tz: 0, txV: 0, tzV: 0, jolt: 0, at: new THREE.Vector3(), sp: 0 };
+  }
+  function tick(C, r, level, dt) {
+    const arm = r.mesh.userData.arms[1], e = arm.userData.elbow || arm;
+    r.mesh.updateWorldMatrix(true, false); e.updateWorldMatrix(true, false);
+    v.set(0, -arm.userData.len / 2 - 0.1, 0).applyMatrix4(e.matrixWorld); r.mesh.worldToLocal(v);
+    C.g.position.set(v.x, v.y + 0.02, v.z); r.mesh.getWorldPosition(C.at); C.g.getWorldPosition(C.at);
+    const acc = (r.speed - C.sp) / Math.max(dt, 1e-3); C.sp = r.speed; C.jolt = Math.max(0, C.jolt - dt * 1.8);
+    const wob = C.jolt * 0.35;
+    C.g.rotation.x = springTo(C, 'tx', Math.max(-0.2, Math.min(0.2, acc * 0.004)) + Math.sin(elapsed * 21) * wob, 2.4, 0.35, dt);
+    C.g.rotation.z = springTo(C, 'tz', Math.max(-0.3, Math.min(0.3, (r._turn || 0) * 0.16 + r.slip * 0.3)) + Math.cos(elapsed * 17) * wob, 2.4, 0.35, dt);
+    if (C.liquid) { C.liquid.position.y = 0.12 + 0.3 * level / 100; C.liquid.scale.setScalar(0.82 + 0.18 * level / 100); C.liquid.visible = level > 0; }
+  }
+  return { give, tick };
+})();
+
+// ---------- cutscenes ----------
+// Short scenes played by the real people on the real floor: the same bodies, faces and
+// chairs as the race. A scene is a list of shots. Everything in a shot is placed on its
+// own little stage: `loc` is where that stands in the room and which way it faces, and x
+// and z are measured from there, z forward. A camera is said by what it must show (a
+// point, how much width and height round it, and the side to look from), so the same shot
+// fits a wide screen and an upright phone.
+//   d     seconds            cast  who is in it, everybody else is out of the room
+//   say   [from, to, who, words]
+//   set   once, as the shot starts       on(t, dt)  every frame
+//   cam   { at, az, el, w, v, fov, push, to } or a function of t giving one
+const Cut = (() => {
+  const box = document.getElementById('cut'), whoEl = document.getElementById('cutWho'), sayEl = document.getElementById('cutSay'), D2R = Math.PI / 180;
+  let ready = {}, cur = null;
+  const _e = new THREE.Vector3(), _q = new THREE.Vector3();
+
+  // ---- the cast ----
+  function actor(key, fig, sit) {
+    const g = new THREE.Group(); g.add(fig);
+    const a = { key, g, fig, ud: fig.userData, sit, T: Math.random() * 5, gone: 0, px: 0, pz: 0, pose: null, look: null, eyes: new THREE.Vector3(), mouth: false };
+    a.at = (x, z, ry) => { g.position.set(x, 0, z); if (ry !== undefined) g.rotation.y = ry; return a; };
+    // From one mark to another between two moments, slowing down as they arrive.
+    a.go = (t, t0, t1, A, B) => { const u = Math.max(0, Math.min(1, (t - t0) / (t1 - t0))), e = 1 - Math.pow(1 - u, 1.7); return a.at(A[0] + (B[0] - A[0]) * e, A[1] + (B[1] - A[1]) * e, (A[2] || 0) + ((B[2] || 0) - (A[2] || 0)) * _sm(u)); };
+    a.do = (pose, look) => { a.pose = pose || null; a.look = look || null; return a; };
+    return a;
+  }
+  const K = {
+    stand(key, cfg, extra) {
+      const f = buildStanding(cfg || CHARACTERS[key]); f.userData.charKey = key; fidgetProps(f, key, false); phone(f, extra);
+      return actor(key, f, false);
+    },
+    ride(chair, key, cfg, touch, extra) {
+      const f = buildChair(chair, cfg || CHARACTERS[key]), ud = f.userData; if (touch) wearTouch(f, chair, touch); fidgetProps(f, key, true); phone(f, extra);
+      const a = actor(key, f, true); a.chair = chair;
+      a.r = { mesh: f, legs: ud.legs, upper: ud.upper, speed: 0, dir: 0, heading: 0, legPhase: Math.random() * 6, finished: false, wobbleT: 0, slowT: 0, boostT: 0, landT: 0, act: null };
+      return a;
+    },
+    chair(chair, touch) { const f = buildChair(chair, null); if (touch) wearTouch(f, chair, touch); const a = actor('', f, true); a.chair = chair; return a; },
+    prop(o) { return actor('', o, false); },
+    me: (sit, touch) => sit ? K.ride(selChair, 'intern', dressed('intern', lookOf('intern')), touch === undefined ? myTouch : touch) : K.stand('intern', dressed('intern', lookOf('intern')))
+  };
+  function phone(f, on) { if (!on) return; const p = holdInHand(f.userData.arms[1], makePhone(), -0.13, 0.1); p.rotation.x = -Math.PI / 2; p.visible = false; f.userData.props.phone = p; }
+
+  function act(a, t, dt, talking) {
+    const g = a.g, ud = a.ud, dx = g.position.x - a.px, dz = g.position.z - a.pz, d = Math.hypot(dx, dz), v = dt > 0 ? d / dt : 0; a.px = g.position.x; a.pz = g.position.z;
+    if (a.sit && !a.r) { for (const w of ud.rollers) w.rotation.x += d / w.userData.roll; if (ud.hover) ud.top.position.y = 0, copilotHover(a.st || (a.st = { speed: 0 }), ud, elapsed, dt); touchTick(a.fig, dt, 0); return; }
+    if (!ud.arms) return;
+    const P = Object.assign({}, a.pose ? a.pose(t) : null), way = Math.sin(g.rotation.y) * dx + Math.cos(g.rotation.y) * dz < 0 ? -1 : 1;
+    if (a.look) {
+      const L = Array.isArray(a.look) ? _e.set(a.look[0], a.look[1], a.look[2]) : _e.set(a.look.g.position.x, a.look.sit ? 2.75 : 3.1, a.look.g.position.z);
+      const yaw = normAngle(Math.atan2(L.x - g.position.x, L.z - g.position.z) - g.rotation.y);
+      if (P.hy === undefined || P.hy === null) P.hy = Math.max(-0.85, Math.min(0.85, yaw * 0.62)); if (P.ty === undefined && a.sit) P.ty = P.hy * 0.15;   // the eyes do the rest, and we still see the face
+      a.eyes.copy(L); g.parent.localToWorld(a.eyes);
+    }
+    if (talking) P.face = 'talk';
+    if (a.r) {
+      const r = a.r; r.speed = v * way; r.dir = r.heading = g.rotation.y; r.act = P; r._glanceCd = 9;
+      animateRider(r, dt); touchTick(a.fig, dt, 0);
+    } else if (v > 0.4) { a.gone += d * way; ud.act = P; ud._lt = a.gone * 0.36 - dt; animatePerson(a.fig, a.gone * 0.36, true); a.fig.position.y = Math.abs(Math.sin(a.gone * 0.36 * 7)) * 0.05; }
+    else { a.T += dt; ud.act = P; ud._lt = a.T - dt; animatePerson(a.fig, a.T, false); a.fig.position.y *= 1 - Math.min(1, dt * 12); }
+    if (ud.head) ud.head.userData.eyes = a.look ? a.eyes : null;
+  }
+
+  // ---- putting it on ----
+  function load(key) { const S = SCENES[key](K), grp = new THREE.Group(); for (const k in S.cast) grp.add(S.cast[k].g); grp.visible = false; scene.add(grp); RayLook.markDirty(); ready[key] = { S, grp, scene }; }
+  function play(key, done) {
+    const q = ready[key]; if (!q || q.scene !== scene) return false;
+    const p = racers[playerIdx], hid = [];
+    for (const r of racers) { if (r.rig) { r.abilityT = 0; updateRig(r, r.rig, 1); } hid.push([r.mesh, r.mesh.visible]); r.mesh.visible = false; }
+    for (const m of [...crossers.map(c => c.mesh), ...pickups.map(c => c.mesh)]) if (m) { hid.push([m, m.visible]); m.visible = false; }
+    cur = { key, S: q.S, grp: q.grp, i: -1, t: 0, wait: 0.45, done, hid, home: p.pos.clone(), p, line: null };
+    running = false; q.grp.visible = true; document.body.classList.add('inCut'); box.classList.remove('hidden'); box.classList.add('dark');
+    Sound.rollOff(); Sound.duck(true); clearInput(); SpeedLines.update(1, 0, camLook);
+    checkOrientation();   // a scene plays upright too
+    shot(0); return true;
+  }
+  function shot(i) {
+    const s = cur.S.shots[i], L = cur.S.locs[s.loc || 0]; cur.i = i; cur.t = 0;
+    cur.grp.position.set(L.x, 0, L.z); cur.grp.rotation.y = L.h; cur.grp.updateMatrixWorld(true);
+    const C = cur.S.cast; for (const k in C) C[k].g.visible = s.cast.includes(k);
+    cur.p.pos.set(L.x, 0, L.z);
+    if (s.set) s.set(C);
+    // already in the pose when the picture opens, not getting into it
+    for (let n = 0; n < 24; n++) { if (s.on) s.on(0, 0.04, C); for (const k of s.cast) { const a = C[k]; if (!n) { a.px = a.g.position.x; a.pz = a.g.position.z; } act(a, 0, 0.04, false); } }
+    if (ROOMS && ROOMS.building.mood) ROOMS.building.mood(9);
+    // Whoever stands in the picture, or in front of it, steps out while it lasts.
+    aim(typeof s.cam === 'function' ? s.cam(0, C) : s.cam, 0);
+    const ax = camera.position.x, az = camera.position.z, dx = _q.x - ax, dz = _q.z - az, l2 = dx * dx + dz * dz || 1;
+    clear(p => {
+      if (s.alone) return true;
+      for (const k of s.cast) { C[k].g.getWorldPosition(_e); if (Math.hypot(p.px - _e.x, p.pz - _e.z) < 2.6) return true; }
+      const u = Math.max(-0.2, Math.min(1.1, ((p.px - ax) * dx + (p.pz - az) * dz) / l2)); return Math.hypot(p.px - ax - dx * u, p.pz - az - dz * u) < 1.4 + 2.6 * Math.max(0, u);
+    });
+  }
+  function clear(f) { for (const p of crowd) { const a = f(p); if (!!p.away !== a) { p.away = a; writeCrowdMatrices(p); } } }
+  function tick(dt) {
+    let s = cur.S.shots[cur.i];
+    if (cur.wait > 0) { cur.wait -= dt; if (cur.wait <= 0) box.classList.remove('dark'); } else cur.t += dt;
+    if (cur.t >= s.d) { if (cur.i + 1 >= cur.S.shots.length) return end(); shot(cur.i + 1); s = cur.S.shots[cur.i]; }
+    const t = cur.t, C = cur.S.cast;
+    if (s.on) s.on(t, dt, C);
+    let line = null; for (const l of s.say || []) if (t >= l[0] && t < l[1]) line = l;
+    for (const k of s.cast) act(C[k], t, dt, !!line && line[2] === k && t < line[0] + 0.35 + line[3].length * 0.052);
+    if (line !== cur.line) { cur.line = line; whoEl.textContent = line ? CHARACTERS[C[line[2]].key].name : ''; sayEl.textContent = line ? line[3] : ''; }
+    if (crowdHypeT > 0) crowdHypeT = Math.max(0, crowdHypeT - dt);
+    crowdTick(dt, false); updateRoutines(dt); updateParticles(dt); updatePapers(dt);
+    if ((frame & 1) === 0) for (const m of neonMats) m.opacity = 0.96;
+    aim(typeof s.cam === 'function' ? s.cam(t, C) : s.cam, t / s.d);
+  }
+  // The camera, from what it has to show.
+  function aim(c, u) {
+    const W = innerWidth, H = innerHeight, top = box.children[0].offsetHeight, bot = box.children[1].offsetHeight, fh = H - top - bot;
+    const e = REDUCED_MOTION ? 0.5 : _sm(u) * 0.6 + u * 0.4, mix = k => c.to && c.to[k] !== undefined ? c[k] + (c.to[k] - c[k]) * e : c[k], at = c.at.map((q, i) => c.to && c.to.at ? q + (c.to.at[i] - q) * e : q);
+    const fov = (c.fov || 30) * (W < H ? 1.4 : 1), tan = Math.tan(fov * D2R / 2), w = mix('w'), v = mix('v'), az = mix('az'), el = mix('el') || 0;
+    const dist = Math.min(c.far || 13, Math.max(v * H / (2 * tan * fh), w * H / (2 * tan * W))) * (1 - (c.push || 0) * e);
+    _q.set(at[0], at[1], at[2]); cur.grp.localToWorld(_q); const a = cur.grp.rotation.y + az;
+    camera.position.set(_q.x + Math.sin(a) * Math.cos(el) * dist, Math.max(0.5, _q.y + Math.sin(el) * dist), _q.z + Math.cos(a) * Math.cos(el) * dist);
+    if (ROOMS && !c.free) roomCamera(_q);
+    camera.up.set(0, 1, 0); camera.lookAt(_q); camera.fov = fov; camera.near = 0.3;
+    camera.setViewOffset(W, H, 0, (bot - top) / 2, W, H);
+  }
+  function end() {
+    if (!cur) return;
+    const c = cur; cur = null; c.grp.visible = false; clear(() => false); c.p.pos.copy(c.home);
+    for (const [m, v] of c.hid) m.visible = v;
+    camera.clearViewOffset(); camInit = false;
+    document.body.classList.remove('inCut'); box.classList.add('hidden'); whoEl.textContent = sayEl.textContent = ''; Sound.duck(false);
+    clock.getDelta(); c.done();
+  }
+  function drop() { if (cur) { cur = null; document.body.classList.remove('inCut'); box.classList.add('hidden'); camera.clearViewOffset(); } ready = {}; }
+  document.getElementById('cutSkip').onclick = () => { Sound.click(); end(); };
+  return { get on() { return !!cur; }, get now() { return cur; }, load, play, tick, end, drop, shot, K };
+})();
+
+// Where a scene stands: beside the start line, `along` it and `across` it, facing up the lane.
+function cutLane(along, across) {
+  const i = ((Math.round(along / wpSpacing) % WP_COUNT) + WP_COUNT) % WP_COUNT, d = wpDir(i), h = Math.atan2(d.x, d.z), w = waypoints[i];
+  return { x: w.x + Math.cos(h) * (across || 0), z: w.z - Math.sin(h) * (across || 0), h };
+}
+// Things people do with their hands while they talk, for somebody standing or sitting.
+const say = (o, k) => t => Object.assign(chatPose(t + (k || 0), true, 0), o || {});
+const still = o => () => o || {};
+const folded = o => () => Object.assign(PODIUM_POSE.manager(), { lean: 0, hx: 0 }, o || {});
+const cupUp = (k, o) => Object.assign(pose(null, null, -0.05 - 0.3 * k, -0.1, -0.5, -1.1 - 1.1 * k, Object.assign(TW(0, -0.15 - 0.45 * k), { props: { cup: 1 } })), o || {});
+const slumped = o => t => pose(-0.25, 0.04, -0.25, -0.04, -0.35, -0.35, Object.assign({ hx: 0.38, lean: 0.3, face: 'lose' }, o || {}));
+
+const SCENES = {
+  // Day one: the only chair left, the CEO's news, and who it is not for.
+  opening: K => {
+    const cast = { me: K.ride('folding', 'intern', dressed('intern', lookOf('intern'))), boss: K.stand('manager'), ceo: K.stand('ceo'), throne: K.chair('throne'),
+      founder: K.ride('gaming', 'founder'), consultant: K.ride('boardroom', 'consultant'), manager: K.ride('ergo', 'manager') };
+    const seats = C => { C.manager.at(-2.5, 0, 0).do(folded({ face: 'smug' }), [2, 4, 12]); C.consultant.at(0, 0.5, 0).do(FIDGETS.consultant.f.bind(null, 2.2, true), [2, 4, 12]); C.founder.at(2.5, 0, 0).do(still({ face: 'cheer' }), [2, 4, 12]); C.me.at(-5.2, -0.5, 0).do(() => cupUp(0, { face: 'wow' }), [2, 4, 12]); };
+    return { cast, locs: [cutLane(4, 0), { x: -113, z: 59.4, h: 0 }, { x: -113, z: 85.5, h: Math.PI }], shots: [
+      { d: 4.4, cast: ['me'], set: C => C.me.do(t => cupUp(0, { face: t < 2.6 ? 'smile' : 'win', hy: Math.sin(t * 1.9) * 0.6 })), on: (t, dt, C) => C.me.go(t, 0, 3.4, [0.6, -7, 0], [0, 1, 0]),
+        cam: { at: [0.3, 1.7, -3.5], az: 0.5, el: 0.05, w: 3.6, v: 4.3, to: { at: [0, 1.75, 0.8], az: 0.35 } } },
+      { d: 4.2, cast: ['me', 'boss'], say: [[0.4, 4.1, 'boss', 'You\'re the new intern? Sorry, that\'s the only chair left.']],
+        set: C => { C.boss.at(-1.55, 2.7, 2.45).do(say({}, 1), C.me); C.me.at(0.55, 0.9, -0.45).do(t => cupUp(0, { face: t < 2.4 ? 'smile' : 'worry', hx: t > 2.6 ? 0.4 : 0 }), C.boss); },
+        cam: { at: [-0.5, 1.95, 1.8], az: 1.15, el: 0.05, w: 4.6, v: 4.1, push: 0.08 } },
+      { d: 4.0, loc: 1, cast: ['ceo', 'throne'], say: [[0.7, 3.9, 'ceo', 'This is my last quarter.']],
+        set: C => { C.ceo.at(-1.1, 1.6, 0.1).do(t => t < 0.7 ? { face: 'calm' } : both({ hx: -0.04, face: 'calm' }, 'hold'), [0, 2.8, 20]); C.ceo.g.position.y = 1.03; C.throne.at(1.9, 0.6, -0.25); C.throne.g.position.y = 1.03; },
+        cam: { at: [0.3, 3.3, 1.2], az: 0.28, el: -0.02, w: 6.2, v: 5.4, push: 0.1 } },
+      { d: 5.0, loc: 1, cast: ['ceo', 'throne'], say: [[0.2, 3.1, 'ceo', 'Whoever wins the company race gets my job.'], [3.2, 4.9, 'ceo', 'And my chair.']],
+        set: C => { C.ceo.at(-1.1, 1.6, 0.25).do(t => t < 3.1 ? say({ face: 'smug' })(t) : armR({ hx: 0.02, hy: 0.7, face: 'smug' }, [-0.45, -0.1, 0.8, -0.25]), [0, 2.8, 20]); C.throne.at(1.35, 0.9, -0.3); C.ceo.g.position.y = C.throne.g.position.y = 1.03; },
+        cam: { at: [-0.7, 3.75, 1.5], az: -0.3, el: 0.0, w: 3.0, v: 2.6, to: { at: [0.15, 3.35, 1.3], w: 4.6, v: 3.9 } } },
+      { d: 3.6, loc: 2, cast: ['manager', 'consultant', 'founder', 'me'], set: seats, on: (t, dt, C) => { if (t > 1.7) { C.founder.look = C.manager; C.manager.look = C.founder; C.founder.pose = still({ face: 'smug' }); } },
+        cam: { at: [-1.2, 1.9, 0], az: 0.12, el: 0.08, w: 8.6, v: 4.4, far: 15, to: { at: [-0.4, 1.9, 0] } } },
+      { d: 3.8, loc: 2, cast: ['manager', 'me', 'consultant'], say: [[0.3, 3.7, 'manager', 'Not you. You get the coffee.']],
+        set: C => { seats(C); C.manager.at(-2.5, 0, -0.75).do(t => t < 1.7 ? armR({ face: 'smug' }, [-0.5, -0.1, 0.3, -0.95]) : folded({ face: 'smug' })(), C.me); C.me.at(-5.2, 0.4, 0.75).do(t => cupUp(0, { face: t < 1.2 ? 'wow' : 'worry' }), C.manager); },
+        cam: { at: [-3.7, 2.1, 0.2], az: 0.2, el: 0.04, w: 4.9, v: 3.7, push: 0.1 } },
+      { d: 4.0, loc: 2, cast: ['me', 'manager'], set: C => { C.me.at(-5.2, 0.4, 0.2).do(t => cupUp(0, { hx: t < 1.3 ? 0.35 : -0.05, face: t < 1.5 ? 'lose' : t < 2.6 ? 'calm' : 'focus' })); C.manager.at(-2.5, 0, 0).do(folded(), [2, 4, 12]); }, on: (t, dt, C) => { C.me.look = t < 1.3 ? [-5, 1.2, 1.4] : [2, 4, 12]; },
+        cam: { at: [-5.2, 2.6, 0.4], az: 0.3, el: 0.0, w: 2.5, v: 2.4, to: { w: 1.5, v: 1.45, at: [-5.2, 2.75, 0.4] } } } ] };
+  },
+
+  // The Manager will not have it.
+  managerIn: K => {
+    const cast = { me: K.me(true), manager: K.ride('ergo', 'manager') };
+    const place = C => { C.manager.at(0.2, 3.6, Math.PI - 0.5); C.me.at(0, 0, 0.05); };
+    return { cast, locs: [cutLane(3, 0)], shots: [
+      { d: 5.0, cast: ['me', 'manager'], say: [[1.3, 4.9, 'manager', 'The race is for staff. Back to your desk.']],
+        set: C => { place(C); C.me.do(still({ face: 'calm' }), C.manager); C.manager.do(t => t < 1.6 ? null : t < 3.9 ? FIDGETS.manager.f(2.6 + (t - 1.6) * 0.7, true) : folded({ face: 'boo' })(), C.me); }, on: (t, dt, C) => C.manager.go(t, 0, 1.1, [5.5, 4.4, -1.4], [0.2, 3.6, -Math.PI / 2 - 0.9]),
+        cam: { at: [0.1, 2.0, 2.2], az: 2.55, el: 0.12, w: 4.6, v: 4.0, push: 0.06 } },
+      { d: 3.4, cast: ['me', 'manager'], set: C => { place(C); C.manager.do(folded({ face: 'boo' }), C.me); C.me.do(t => { const k = _win(t, 0.7, 2.9, 0.6); return cupUp(k, { hx: -0.2 * k, face: k > 0.6 ? 'smug' : 'calm' }); }, C.manager); },
+        cam: { at: [0.05, 2.55, 0.2], az: 0.38, el: 0.02, w: 2.4, v: 2.3, push: 0.18 } },
+      { d: 3.8, cast: ['me', 'manager'], say: [[0.6, 3.7, 'manager', 'Fine. Then get used to the view of my back.']],
+        set: C => { place(C); C.manager.at(0.2, 3.6, -Math.PI / 2 - 0.9).do(t => t < 0.7 ? { face: 'glare' } : folded({ face: 'smug' })(), C.me); C.me.do(() => cupUp(0, { face: 'smug' }), C.manager); },
+        cam: { at: [0.2, 2.5, 3.6], az: Math.PI + 0.35, el: 0.03, w: 2.7, v: 2.6, push: 0.12 } } ] };
+  },
+  // He gives up his chair, and nearly asks your name.
+  managerOut: K => {
+    const cast = { me: K.me(true), manager: K.ride('ergo', 'manager'), him: K.stand('manager'), chair: K.chair('ergo') };
+    return { cast, locs: [cutLane(8, 0)], shots: [
+      { d: 4.0, cast: ['me', 'manager'], say: [[1.2, 3.9, 'manager', 'Nobody beats me on this floor. Nobody.']],
+        set: C => { C.manager.at(0.9, 0.4, 0.15).do(slumped({ hy: 0 })); C.me.at(-1.9, 0.9, 0.9).do(t => ({ face: t < 1.6 ? 'win' : 'calm' }), C.manager); }, on: (t, dt, C) => { C.manager.pose = slumped({ hy: Math.sin(t * 2.4) * 0.28 }); },
+        cam: { at: [-0.4, 1.8, 0.6], az: 0.1, el: 0.05, w: 4.9, v: 4.1, push: 0.1 } },
+      { d: 4.6, cast: ['me', 'him', 'chair'], say: [[1.5, 4.5, 'him', 'Take it. It\'s a proper chair.']],
+        set: C => { C.me.at(-2.0, 0.9, 1.35).do(t => ({ face: t < 1.6 ? 'calm' : 'wow' }), C.him); C.chair.at(2.4, 0.9, -1.4); }, on: (t, dt, C) => {
+          const push = t < 1.7; C.him.go(t, 0, 1.5, [4.2, 1.1, -Math.PI / 2 - 0.05], [1.75, 1.1, -Math.PI / 2 - 0.05]); C.chair.go(t, 0, 1.5, [2.75, 1.05, Math.PI / 2], [0.3, 1.05, Math.PI / 2]);
+          C.him.do(push ? () => both({ hx: 0.1, lean: 0.08, face: 'lose' }, [-0.95, -0.1, 0.05, -0.35]) : t < 3 ? () => armR({ hx: 0.12, face: 'lose' }, 'talkA') : still({ hx: 0.2, face: 'lose' }), C.me); },
+        cam: { at: [0, 1.85, 1.0], az: 0.0, el: 0.05, w: 5.6, v: 4.3, push: 0.06 } },
+      { d: 3.4, cast: ['me', 'him', 'chair'], say: [[0.9, 3.3, 'him', 'What was your name again?']],
+        set: C => { C.chair.at(0.3, 1.05, Math.PI / 2); C.me.at(-2.0, 0.9, 1.2).do(still({ face: 'wow' }), C.him); C.him.at(2.6, 1.4, 0.25).do(t => t < 0.6 ? { face: 'calm' } : armR({ face: 'calm', hx: -0.03 }, 'talkA'), C.me); },
+        cam: { at: [2.4, 2.9, 1.4], az: -0.45, el: 0.0, w: 2.6, v: 2.4, push: 0.08 } },
+      { d: 4.6, cast: ['me', 'him', 'chair'],
+        set: C => { C.chair.at(0.3, 1.05, Math.PI / 2); C.me.at(-1.9, 0.9, 1.1); }, on: (t, dt, C) => {
+          C.him.go(t, 0, 5.5, [2.3, 1.2, 1.9], [9.5, -3.4, 2.05]).do(null); C.me.do(t < 1.1 ? () => armR({ hx: -0.08, face: 'talk' }, 'wave') : t < 2.4 ? still({ face: 'worry' }) : still({ hx: 0.12, face: t < 3.3 ? 'relief' : 'smile' }), t < 2.5 ? C.him : C.chair); },
+        cam: { at: [0.7, 2.0, 0.9], az: 0.12, el: 0.04, w: 6.8, v: 4.3, to: { at: [-1.0, 2.1, 0.9], w: 4, v: 3.2 } } } ] };
+  },
+
+  // Somebody else on a chair nobody wanted.
+  freelancerIn: K => {
+    const cast = { me: K.me(true), freelancer: K.ride('folding', 'freelancer') };
+    const type = (t, o) => Object.assign(FIDGETS.freelancer.f(t % 3, true), o || {});
+    return { cast, locs: [cutLane(4, 0)], shots: [
+      { d: 5.0, cast: ['me', 'freelancer'], say: [[1.7, 4.9, 'freelancer', 'You beat the Manager? In your first week?']],
+        set: C => { C.freelancer.at(1.35, 0.6, -0.35).do(t => type(t, t < 1.5 ? null : { hx: -0.02, face: 'wow', a0x: 0, a1x: 0 })); C.me.do(still({ face: 'smile' }), C.freelancer); }, on: (t, dt, C) => { C.me.go(t, 0, 1.7, [-1.3, -6, 0], [-1.35, 0.4, 0.4]); C.freelancer.look = t < 1.4 ? null : C.me; },
+        cam: { at: [0, 1.8, 0.6], az: 0.12, el: 0.05, w: 5.0, v: 4.1, push: 0.08 } },
+      { d: 4.8, cast: ['me', 'freelancer'], say: [[0.4, 4.7, 'freelancer', 'Nobody here knows my name either. I\'m just the Freelancer.']],
+        set: C => { C.freelancer.at(1.35, 0.6, -0.35).do(t => t < 2.8 ? { face: 'smile' } : pose(null, null, null, null, null, null, { shrug: _win(t, 2.8, 4.2, 0.4), hz: 0.1, face: 'smile' }), C.me); C.me.at(-1.35, 0.4, 0.4).do(still(), C.freelancer); },
+        cam: { at: [1.3, 2.55, 0.7], az: -0.42, el: 0.02, w: 2.6, v: 2.4, push: 0.12 } },
+      { d: 3.6, cast: ['me', 'freelancer'], say: [[0.5, 3.0, 'freelancer', 'Come on. Show me how you did it.']],
+        set: C => { C.freelancer.at(1.35, 0.6, -0.15).do(t => t < 2.2 ? { face: 'smile' } : { lean: 0.3, face: 'grit' }); C.me.at(-1.35, 0.4, 0.1).do(t => t < 1.8 ? { face: 'win' } : { lean: 0.3, face: 'grit' }); }, on: (t, dt, C) => { C.freelancer.look = t < 2.2 ? C.me : [1.3, 2.4, 14]; C.me.look = t < 1.8 ? C.freelancer : [-1.3, 2.4, 14]; },
+        cam: { at: [0, 1.95, 0.8], az: -0.2, el: -0.02, w: 4.6, v: 3.6, push: 0.1 } } ] };
+  },
+  // Your first friend, and the first thing that is yours. And a message she does not mention.
+  freelancerOut: K => {
+    const bare = Object.assign({}, CHARACTERS.freelancer, { tote: null });
+    const cast = { me: K.me(true, ''), mine: K.me(true, 'tote'), freelancer: K.ride('folding', 'freelancer'), her: K.stand('freelancer', bare, true) };
+    return { cast, locs: [cutLane(8, 0)], shots: [
+      { d: 4.0, cast: ['me', 'freelancer'], say: [[0.9, 3.9, 'freelancer', 'Okay. That was worth losing for.']],
+        set: C => { C.freelancer.at(1.3, 0.3, -0.5).do(t => t < 1.1 ? IDLES.laugh(0.4 + t) : { face: 'win' }, C.me); C.me.at(-1.4, 0.5, 0.5).do(t => t < 1.3 ? { face: 'win' } : { face: 'smile' }, C.freelancer); },
+        cam: { at: [0, 1.85, 0.4], az: 0.05, el: 0.04, w: 5.0, v: 4.1, push: 0.08 } },
+      { d: 5.0, cast: ['mine', 'her'], say: [[0.9, 4.6, 'her', 'A chair should look like it belongs to somebody.']],
+        set: C => { C.mine.at(-0.4, 0.5, 0.15); C.her.at(1.75, -0.35, -1.25); C.her.do(t => t < 1.2 ? both({ hx: 0.3, face: 'smile' }, [-0.95, -0.35, -0.05, -0.75]) : t < 2.6 ? armL({ hx: 0.12, face: 'smile' }, [-0.95, -0.1, 0.05, -0.5]) : { hx: 0.05, face: 'win' }, C.mine); C.mine.do(t => ({ hy: 1.0, face: t < 1.6 ? 'wow' : 'win' }), C.her); },
+        cam: { at: [0.45, 2.0, 0], az: 3.0, el: 0.08, w: 4.6, v: 4.1, to: { az: 2.8, w: 4, v: 3.6 } } },
+      { d: 3.8, cast: ['mine', 'her'], say: [[0.3, 3.7, 'her', 'Next race, I\'m on your side.']],
+        set: C => { C.mine.at(-1.1, 0.5, 0.45).do(t => t > 1.6 ? { hx: -0.1, a1x: -0.3, a1z: 2.35, e1: -1.4 + 0.9 * Math.abs(Math.sin(t * 8)), face: 'win' } : { face: 'smile' }, C.her); C.her.at(1.2, 0.6, -0.7).do(t => t < 1.5 ? armR({ face: 'smile' }, 'talkA') : armR({ hx: -0.04, face: 'win' }, 'thumb'), C.mine); },
+        cam: { at: [0, 2.1, 0.5], az: 0.0, el: 0.02, w: 4.7, v: 3.9, push: 0.08 } },
+      { d: 5.2, cast: ['mine', 'her'],
+        set: C => { C.mine.at(-3.2, 3.2, 0.5).do(still({ face: 'smile' }), [-4, 2.6, 14]); C.her.at(0.9, 0.2, 0.25); }, on: (t, dt, C) => {
+          const up = t > 0.7 && t < 3.9; C.her.do(up ? () => armR({ hx: 0.34, props: { phone: 1 }, face: t < 1.5 ? 'smile' : 'guilt' }, [-0.42, -0.45, -0.1, -1.75]) : still({ hx: t > 3.9 ? 0.08 : 0, face: t > 3.9 ? 'guilt' : 'smile' }), up ? null : C.mine); if (up) C.her.look = [0.75, 2.0, 1.4]; },
+        cam: { at: [0.75, 2.75, 0.4], az: 0.5, el: 0.02, w: 2.9, v: 2.7, push: 0.24 } } ] };
+  },
+
+  // Everybody's best friend, until the results are in.
+  founderIn: K => {
+    const cast = { me: K.me(true), founder: K.stand('founder'), rider: K.ride('gaming', 'founder'), chair: K.chair('gaming'), freelancer: K.ride('folding', 'freelancer') };
+    return { cast, locs: [cutLane(4, 0)], shots: [
+      { d: 4.4, cast: ['me', 'founder', 'chair', 'freelancer'], say: [[0.7, 4.3, 'founder', 'The intern! Everybody is talking about you.']],
+        set: C => { C.me.at(-1.5, 0.3, 0.5).do(still({ face: 'smile' }), C.founder); C.freelancer.at(-3.7, -0.6, 0.6).do(still({ face: 'calm' }), C.founder); C.chair.at(3.4, 1.0, -0.6); }, on: (t, dt, C) => C.founder.go(t, 0, 1.3, [4.6, 3.6, -2.2], [1.2, 1.3, -1.15]).do(() => t < 2.4 ? both({ hx: -0.06, face: 'cheer' }, [-0.55, 0, 1.15, -0.35]) : say({ face: 'cheer' })(t), C.me),
+        cam: { at: [-0.3, 1.95, 0.8], az: 0.18, el: 0.05, w: 8, v: 4.4, push: 0.06 } },
+      { d: 4.6, cast: ['me', 'founder'], say: [[0.2, 4.5, 'founder', 'I love the energy. We should talk about your future.']],
+        set: C => { C.founder.at(1.0, 1.5, -1.2).do(t => t < 2.4 ? IDLES.pitch(t) : armR({ hx: 0.04, face: 'win' }, 'thumb'), C.me); C.me.at(-1.5, 0.3, 0.7).do(still({ face: 'win' }), C.founder); },
+        cam: { at: [0.95, 2.95, 1.5], az: -0.8, el: 0.0, w: 2.7, v: 2.4, push: 0.1 } },
+      { d: 3.8, cast: ['me', 'rider', 'freelancer'], say: [[0.7, 2.6, 'rider', 'After I win.']],
+        set: C => { C.rider.at(1.5, 0.4, -0.1).do(t => t < 2.4 ? { hy: -0.7, face: 'smug' } : { hy: 0, lean: 0.28, face: 'grit' }); C.me.at(-1.4, 0.3, 0.1).do(t => t < 1.6 ? { face: 'wow' } : { face: 'focus' }, C.rider); C.freelancer.at(-3.6, -0.9, 0.35).do(t => ({ hy: 0.4 + Math.sin(t * 5) * 0.22, hx: 0.12, face: 'boo' })); },
+        cam: { at: [0, 1.95, 0.4], az: 0.25, el: 0.03, w: 5.6, v: 3.9, push: 0.1 } } ] };
+  },
+  // What the race is really for.
+  founderOut: K => {
+    const cast = { me: K.me(true), founder: K.ride('gaming', 'founder'), freelancer: K.ride('folding', 'freelancer', null, null, true), consultant: K.stand('consultant'), ai: K.chair('copilot'), ai2: K.chair('copilot'), ai3: K.chair('copilot'), ai4: K.chair('copilot'), ai5: K.chair('copilot') };
+    return { cast, locs: [cutLane(8, 0), cutLane(8, 0)], shots: [
+      { d: 4.6, cast: ['me', 'founder'], say: [[1.1, 4.5, 'founder', 'Keep the chair. It won\'t matter who wins.']],
+        set: C => { C.founder.at(1.2, 0.4, -0.25).do(t => t < 1 ? slumped()(t) : slumped({ hx: 0.12, lean: 0.16 })(t)); C.me.at(-1.5, 0.5, 0.55).do(t => ({ face: t < 1.8 ? 'smile' : 'worry' }), C.founder); }, on: (t, dt, C) => { C.founder.look = t < 1.1 ? null : C.me; },
+        cam: { at: [-0.1, 1.85, 0.4], az: 0.08, el: 0.04, w: 5.0, v: 4.1, push: 0.08 } },
+      { d: 5.0, alone: true, cast: ['me', 'founder'], say: [[0.3, 2.5, 'founder', 'There is no job.'], [2.7, 4.9, 'founder', 'The race is there to keep you busy.']],
+        set: C => { C.founder.at(1.2, 0.4, -0.45).do(t => ({ lean: 0.22, hx: -0.02, face: t < 2.6 ? 'calm' : 'worry' }), C.me); C.me.at(-1.5, 0.5, 0.55).do(still({ face: 'worry' }), C.founder); },
+        cam: { at: [1.1, 2.6, 0.7], az: -0.7, el: 0.0, w: 2.4, v: 2.2, push: 0.16 } },
+      { d: 4.6, alone: true, cast: ['me', 'founder'], say: [[0.4, 4.5, 'founder', 'The Consultant ordered a thousand chairs. They drive themselves.']],
+        set: C => { C.founder.at(1.2, 0.4, -0.45).do(still({ lean: 0.2, face: 'worry' }), C.me); C.me.at(-1.5, 0.5, 0.45).do(t => ({ hx: t > 2.6 ? 0.05 : 0, face: t < 2.2 ? 'worry' : 'wow' }), C.founder); },
+        cam: { at: [-1.4, 2.6, 0.7], az: 0.72, el: 0.0, w: 2.4, v: 2.2, push: 0.16 } },
+      { d: 5.2, loc: 1, alone: true, cast: ['consultant', 'ai', 'ai2', 'ai3', 'ai4', 'ai5'], set: C => { C.consultant.at(-2.0, -1.2, 0.2).do(t => t < 1.6 ? FIDGETS.consultant.f(2 + t, false) : { hx: -0.03, face: 'smug' }, [0, 2.6, 14]); }, on: (t, dt, C) => { C.ai.go(t, 0.4, 3.6, [0.4, -5, 0], [0.4, 0.6, 0]); C.ai2.go(t, 0.9, 4.2, [2.6, -8, 0], [2.6, -2.2, 0]); C.ai3.go(t, 1.2, 4.6, [-0.6, -9, 0], [-0.4, -3.2, 0]); C.ai4.go(t, 1.4, 4.8, [4.8, -12, 0], [4.8, -5, 0]); C.ai5.go(t, 1.6, 5, [1.6, -13, 0], [1.6, -6.6, 0]); },
+        cam: { at: [0.2, 1.9, -1], az: 0.22, el: -0.03, w: 5.8, v: 4.4, far: 18, push: 0.12 } },
+      { d: 5.2, alone: true, cast: ['me', 'freelancer'],
+        set: C => { C.freelancer.at(0.9, 0.3, 0.2); C.me.at(-1.9, -0.5, 0.7).do(still({ face: 'worry' })); }, on: (t, dt, C) => {
+          C.freelancer.do(t < 2.7 ? () => pose(null, null, -0.1, -0.05, -0.5, -1.3, Object.assign(TW(0, -0.5), { hx: 0.36, props: { phone: 1 }, face: 'guilt' })) : still({ hx: 0.24, hy: -0.5 * Math.min(1, (t - 2.7) * 2), face: 'guilt' }), t < 2.7 ? [0.7, 1.8, 1.6] : null); C.me.look = t < 1.4 ? [0, 2.4, 12] : C.freelancer; },
+        cam: { at: [0.5, 2.3, 0.2], az: 0.35, el: 0.02, w: 3.8, v: 3.0, push: 0.22 } } ] };
+  }
+};
+
 function animate() {
   requestAnimationFrame(animate);
   followBox();
@@ -26603,6 +27308,7 @@ function gameFrame(unseen) {
     for (const c of chevrons) c.material.opacity = 0.78 + Math.sin(elapsed * 6) * 0.2;
     const { order } = updateHUD();
     updateLiveOrder(order, dt);
+    Story.tick(dt, order);
     Webcam.update(order, dt);
     reactionsTick(order);
     // Against people the results wait until everybody is over the line (see
@@ -26613,11 +27319,13 @@ function gameFrame(unseen) {
       order.forEach((r, i) => { if (!r.finished) r.place = i + 1; });
       // Wait for the finish sequence to play out rather than dropping the panel
       // over the top of it. FINISH_FX is real seconds, plus a beat to land on.
-      setTimeout(() => showResults(order), FINISH_FX * 1000 + 350);
+      const story = Story.job;
+      setTimeout(() => { if (!story) showResults(order); else if (Story.job === story) Story.over(order); }, FINISH_FX * 1000 + 350);
     }
     if (!unseen) updateCamera(dt);
    }
-  } else if (!running) Curtain.tick(dt);
+  } else if (Cut.on) Cut.tick(rdt);
+  else if (!running) Curtain.tick(dt);
   if (unseen) return;
   if (running) pauseView(rdt);
   if (mode !== 'race') SpeedLines.update(1, 0, camLook);   // never leave streaks over a menu
@@ -26629,7 +27337,7 @@ function gameFrame(unseen) {
   RayLook.before(scene, camera);
   Post.render(scene, camera);
   if (running && (!paused || netSession())) StartCount.tick(rdt);
-  Webcam.draw(rdt);
+  if (!Cut.on) Webcam.draw(rdt);
   liftOff();
   AbilNotes.draw();
   Photos.tick();
@@ -26648,6 +27356,7 @@ const isTypingTarget = e => {
 
 addEventListener('keydown', e => {
   if (isTypingTarget(e)) return;
+  if (Cut.on) { if ((e.code === 'Escape' || e.code === 'Enter') && !e.repeat) Cut.end(); e.preventDefault(); return; }
   // Watching: the only controls that mean anything are which chair to watch.
   if (netSpectate && mode === 'race') {
     if (e.code === 'Tab' || e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'KeyD') {
@@ -26674,6 +27383,7 @@ addEventListener('keydown', e => {
     if (board && !board.classList.contains('hidden')) {
       document.getElementById('boardBackBtn').click(); e.preventDefault(); return;
     }
+    if (!document.getElementById('story').classList.contains('hidden')) { document.getElementById('stBack').click(); e.preventDefault(); return; }
     if (mode === 'menu') { document.getElementById('backBtn').click(); e.preventDefault(); return; }
     // Nothing to pause when it is not your race.
     if (netSpectate) { e.preventDefault(); return; }
@@ -26779,7 +27489,7 @@ bindTouchBtn('tGas', 'up'); bindTouchBtn('tBoost', 'boost'); bindTouchBtn('tDrif
 // once a race is actually running.
 function checkOrientation() {
   const portrait = window.innerHeight > window.innerWidth;
-  const show = isTouch && portrait && mode === 'race';
+  const show = isTouch && portrait && mode === 'race' && !Cut.on;
   document.getElementById('rotate').classList.toggle('show', show);
   // Driving blind behind a full-screen prompt is worse than a pause, so hold the
   // race until the phone comes back round.
@@ -26824,6 +27534,7 @@ function clearInput() { input.up = input.down = input.left = input.right = input
 function pauseWhere() {
   const map = (MAPS[selMap] || {}).name || '', me = racers[playerIdx];
   if (freeDrive || !me) return map;
+  if (Story.job) return Story.where(me);
   if (netRace) return map + ' \u00b7 The race carries on without you';
   return map + ' \u00b7 Lap ' + Math.min(me.lap + 1, LAPS) + ' of ' + LAPS + ' \u00b7 ' + ORD_TXT(Math.max(1, hudLastRank));
 }
@@ -26836,6 +27547,7 @@ function pauseGame() {
   Sound.rollOff();
   refreshVibeBtn(); refreshCamBtn(); refreshSound();
   document.getElementById('pauseWhere').textContent = pauseWhere();
+  document.getElementById('menuBtn').lastElementChild.textContent = Story.job ? 'Story' : 'Main menu';
   closeAbilityCard();
   document.getElementById('pause').classList.remove('hidden');
 }
@@ -26885,11 +27597,12 @@ function closeAbilityCard() { document.getElementById('abilityCard').classList.a
 document.getElementById('abilBtn').onclick = () => { Sound.click(); showAbilityCard(); };
 document.getElementById('abilBackBtn').onclick = () => { Sound.back(); closeAbilityCard(); };
 document.getElementById('vibeBtn').onclick = () => { Sound.click(); Haptics.toggle(); refreshVibeBtn(); };
-document.getElementById('menuBtn').onclick = () => { Sound.click(); bankRun(); running = false; showTitle(); };
+document.getElementById('menuBtn').onclick = () => { Sound.click(); bankRun(); running = false; Story.job ? Story.back() : showTitle(); };
 
 // ---------- title / results ----------
 function showTitle() {
   mode = 'title'; running = false; paused = false; resumeT = 0;
+  Cut.drop(); Story.leave();
   AbilNotes.clear();
   netFlow = false;
   endFreeDrive();
@@ -26952,7 +27665,7 @@ function bankRun(useBeacon) {
   // people is a different contest from a race against three bots. And a
   // spectator did not drive at all. None of it belongs on a board that ranks
   // solo runs.
-  if (freeDrive || netRace || netSpectate ) return;
+  if (freeDrive || netRace || netSpectate || Story.job) return;   // nor a chapter of the story
   if (raceBanked || !racers.length) return;
   const p = racers[playerIdx];
   if (!p) return;
@@ -27429,6 +28142,15 @@ nameInput.addEventListener('mouseup', e => { if (nameJustFocused) e.preventDefau
 nameInput.addEventListener('keydown', e => { if (e.code === 'Enter') document.getElementById('startBtn').click(); });
 
 document.getElementById('boardBtn').onclick = () => { Sound.unlock(); Sound.click(); showBoard(); };
+document.getElementById('storyBtn').onclick = () => {
+  Sound.unlock(); Sound.select();
+  Leaderboard.setName(cleanName(nameInput.value));
+  Story.show();
+};
+document.getElementById('stGo').onclick = () => { Sound.select(); Story.playNow(); };
+document.getElementById('stKit').onclick = () => { Sound.click(); Story.kit(); };
+document.getElementById('stBack').onclick = () => { Sound.back(); showTitle(); };
+document.getElementById('stReset').onclick = () => { Sound.click(); Story.reset(); };
 document.getElementById('aboutBtn').onclick = () => {
   Sound.unlock(); Sound.click();
   document.getElementById('start').classList.add('hidden');
@@ -27478,10 +28200,11 @@ document.getElementById('againBtn').onclick = () => {
   // start another one — not straight into a solo race against three bots.
   if (netRace) { endNetRace(); showLobby(); return; }
   if (netSpectate) { endSpectate(); showLobby(); return; }
+  if (Story.job) { Story.again(); return; }
   startRace();
 };
 document.getElementById('ldLeave').onclick = () => { Sound.click(); showTitle(); };
-document.getElementById('resultMenuBtn').onclick = () => { Sound.click(); showTitle(); };
+document.getElementById('resultMenuBtn').onclick = () => { Sound.click(); Story.job ? Story.back() : showTitle(); };
 
 // ---------- share card ----------
 // The results screen turns into a 1200x630 image (the same shape as the link
