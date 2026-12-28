@@ -19,6 +19,22 @@ and `tools/style-check.js` checks them.
 | Glow | Self-lit colour only for screens, lamps, pickups and ability effects. Teal and cyan belong to AI things (ChairGPT, Data Centre, robots). Neon signs, coves and other abilities use warm glows; IT Support's reboot is terminal green. | `glowMat` |
 | Light | Each map has its own hour, all warm-leaning and soft. Cool light is a fill, never a map's main colour. The Open Office keeps its PR 5 lighting. | `LIGHTING` |
 
+### Sizes
+
+The racers' chairs are drawn about a third bigger than real office chairs, and they
+are always in view. Furniture at its exact real size therefore looks like it was made
+for children. So:
+
+- Anything people sit on, stand at or stand in (sofas, bean bags, benches, cafe sets,
+  booths, standing desks, ping-pong) is sized to go with the racers' chairs and a
+  3.33-unit person, usually 1.15 to 1.4 times the real thing. Set a prop's size once,
+  inside its builder, with `sized(group, k)`. Never scale it where it is placed: the
+  same prop must be the same size on every map.
+- People and chairs at desks use `CUBE_SCALE` (0.9). Nobody is drawn smaller than that.
+- A prop's collision circle or solid must be changed with its size, and the lane must
+  stay as wide as it was.
+- `SCALE` in `tools/style-check.js` holds the allowed height of these props.
+
 Standing decisions: the logo stays blue (a soft denim blue since Dec 2026, not
 teal, so the logo is not mistaken for an AI thing); no new on-screen text pop-ups (prefer
 in-world or audio cues); no god rays unless asked.
