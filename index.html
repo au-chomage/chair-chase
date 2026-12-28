@@ -426,6 +426,12 @@
   #tPov { touch-action:none; color:var(--text-2); font:inherit; font-size:clamp(9px,2.1vh,11px); letter-spacing:.5px; }
   #tPov.on { border-color:var(--honey); color:var(--honey); background:rgba(var(--clay-deep-rgb),.7); }
   #pauseBtn:hover { background:rgba(var(--clay-deep-rgb),.75); }
+  /* After hours: nothing on the picture but a faint way out. */
+  #hoursPause { display:none; position:absolute; z-index:6; top:calc(14px + var(--sat)); left:calc(14px + var(--sal)); width:44px; height:44px; align-items:center; justify-content:center;
+    border-radius:var(--r-l); border:2px solid rgba(var(--clay-rgb),.45); background:rgba(var(--ink-2-rgb),.4); color:var(--white); cursor:pointer; opacity:.5; }
+  #hoursPause:hover, #hoursPause:focus-visible { opacity:1; }
+  body.hours #hoursPause { display:flex; }
+  body.hours #touchPad, body.hours #callDock, body.hours #restartBtn, body.hours #abilBtn, body.hours #camBtn, body.hours #pauseHint { display:none !important; }
   .go.alt { background:var(--ink-2); color:var(--text); border:2px solid var(--line); }
   .go.alt:hover { background:var(--ink-3); border-color:rgba(var(--clay-rgb),.5); }
   /* ---- panels in the world ----
@@ -996,8 +1002,8 @@
   .titleBtns .mode small { display:block; margin-top:2px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; line-height:1.3; color:var(--text-2); }
   .titleBtns #startBtn { grid-column:auto; } .titleBtns #startBtn small { color:inherit; }
   .titleBtns .go.alt { padding:10px 14px; font-size:16px; }
-  .titleBtns #hoursBtn { cursor:default; color:var(--muted); background:rgba(var(--ink-rgb),.8); border:2px dashed var(--line); box-shadow:none; transform:none; }
-  .titleBtns #hoursBtn small { color:var(--muted); } .titleBtns .lock { flex:none; }
+  .titleBtns #hoursBtn:disabled { cursor:default; color:var(--muted); background:rgba(var(--ink-rgb),.8); border:2px dashed var(--line); box-shadow:none; transform:none; }
+  .titleBtns #hoursBtn:disabled small { color:var(--muted); } .titleBtns .lock { flex:none; }
   @media (max-width:600px) {
     .titleBtns { grid-template-columns:1fr 1fr; column-gap:10px; }
     .titleBtns .go.mode { position:relative; flex-direction:column; align-items:flex-start; gap:7px; padding:11px 12px 12px; font-size:clamp(13.5px,4vw,16px); }
@@ -1700,6 +1706,7 @@ const Loader = (() => {
   </div>
 </div>
 
+<button id="hoursPause" aria-label="Pause"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 5 h3.4 v14 H7 Z M13.6 5 H17 v14 h-3.4 Z" fill="currentColor"/></svg></button>
 <div id="touch">
   <div id="stickZone"></div>
   <div id="stick"><div id="stickNub"></div></div>
@@ -2062,6 +2069,34 @@ const Sound = (() => {
   // step whatever each player hears.
   const N = (n, k) => Tone.Frequency(n).transpose(k).toNote();
   const THEMES = {
+    // After hours: hardly music at all. It has to leave room for the wheels and the rain, so
+    // there is no beat, no bass line and no drums: one long chord breathing in and out every
+    // twelve seconds or so, and now and then a few soft piano notes with a lot of nothing
+    // after them. The notes are drawn from the chord's own scale, so any of them will do and
+    // it never comes round the same way twice. Towards morning it climbs a little.
+    hours: {
+      bpm: 40, swing: 0, dawn: 0, rest: 6, left: 0, at: 2, last: 0,
+      prog: [
+        { chord: ['D3', 'A3', 'C#4', 'F#4'], line: ['F#4', 'A4', 'B4', 'E4', 'D5'] },
+        { chord: ['B2', 'F#3', 'A3', 'D4'],  line: ['D4', 'F#4', 'A4', 'E4', 'C#5'] },
+        { chord: ['G2', 'D3', 'B3', 'F#4'],  line: ['B4', 'A4', 'F#4', 'D4', 'E5'] },
+        { chord: ['A2', 'E3', 'B3', 'D4'],   line: ['E4', 'B4', 'A4', 'D4', 'E5'] }
+      ],
+      chords: { osc: 'sine', env: { attack: 3.6, decay: 2, sustain: 0.55, release: 4 }, vol: -23.5 },
+      bass: { osc: 'sine', base: 90, oct: 1, vol: -60 },
+      mel: { osc: 'triangle', env: { attack: 0.012, decay: 2.4, sustain: 0, release: 1.8 }, vol: -23.5 },
+      echo: { mel: 0.42, bass: 0, chords: 0.1, fb: 0.4 },
+      play(s, e, time, p) {
+        if (e === 0) chords.triggerAttackRelease(p.chord, 5.6, time, hum(0.3, 0.06));
+        if (this.left > 0) {
+          if (Math.random() < 0.3) return;                      // a breath, inside the phrase
+          this.at = Math.max(0, Math.min(4, this.at + (Math.random() < 0.6 ? -1 : 1) * (Math.random() < 0.25 ? 2 : 1))); this.left--;
+          if (time < this.last + 0.1 && time > this.last - 5) return; this.last = time;   // after a stall two steps can land together
+          const n = p.line[this.at]; mel.triggerAttackRelease(this.dawn > 0.5 && Math.random() < 0.3 ? N(n, 12) : n, 2.6, time + Math.random() * 0.05, hum(0.32, 0.12));
+          if (!this.left) this.rest = 7 + Math.random() * 14 | 0;
+        } else if (--this.rest <= 0) { this.left = 2 + (Math.random() * 4 | 0); this.at = Math.random() * 5 | 0; }
+      }
+    },
     // The original: ii-V-I-VI in C, walking bass, swung ride. Not used by
     // play() (the office loop is the code above), only for its settings.
     office: {
@@ -2406,8 +2441,55 @@ const Sound = (() => {
     // Sealed concrete: mid-heavy, with a rumble under it.
     concrete: { noise: 'pink',  lo: 300, hi: 1150, q: 1.3, lvl: 0.034, verb: 0.09, rate: [13, 44], depth: 0.42 },
     // Deck seams: the roughest of the four, and the only one that rings.
+    // The next two are for After hours, where the floor is the music: oak boards and glazed tiles.
+    wood:     { noise: 'pink',  lo: 260, hi:  980, q: 1.5, lvl: 0.034, verb: 0.12, rate: [12, 40], depth: 0.40 },
+    tile:     { noise: 'pink',  lo: 640, hi: 2100, q: 1.7, lvl: 0.022, verb: 0.24, rate: [18, 60], depth: 0.42 },
     deck:     { noise: 'pink',  lo: 380, hi: 1500, q: 1.8, lvl: 0.032, verb: 0.20, rate: [12, 40], depth: 0.60 },
   };
+
+  // ---------- After hours: the small sounds ----------
+  // Each chair colours the floor it is on: [loudness, brightness, how fast it ticks]. ChairGPT
+  // has no wheels, so it gets a low, narrow hum instead.
+  const RIDE_VOICE = { gaming: [1, 1.05, 1], ergo: [0.85, 1.2, 1.1], folding: [1.1, 1.4, 1.25], wheelchair: [0.75, 0.8, 0.45], boardroom: [0.95, 0.72, 0.85], throne: [1.25, 0.55, 0.6] };
+  function rideSurface(S, chair) {
+    if (chair === 'copilot') return { noise: 'brown', lo: 96, hi: 150, q: 7, lvl: 0.16, verb: 0.1, rate: [5, 7], depth: 0.2 };
+    const [l, b, r] = RIDE_VOICE[chair] || RIDE_VOICE.ergo; return Object.assign({}, S, { lvl: S.lvl * 2.8 * l, lo: S.lo * b, hi: S.hi * b, rate: S.rate.map(v => v * r) });
+  }
+  // Every one-off is a few hundredths of a second drawn into a buffer once and played back a
+  // little higher or lower each time, so any number can overlap and no two are the same.
+  const RIDE_NIGHT = ['settle', 'lift', 'settle', 'settle'], RIDE_DAWN = ['bird', 'settle', 'birds', 'bird'];
+  let rideKit = null, rideRain = null, rideOn = false;
+  function rideBuild() {
+    if (rideKit) return;
+    const ctx = Tone.getContext(), sr = ctx.sampleRate, R = mulberry32(71), white = () => R() * 2 - 1;
+    const make = (len, fn) => { const n = Math.ceil(len * sr), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0); let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i] = fn(i / sr, i))); for (let i = 0; i < n; i++) d[i] *= 0.9 / (m || 1) * Math.min(1, (n - i) / (0.004 * sr)); return b; };
+    const lp = k => { let v = 0; return x => v += (x - v) * k; }, ring = (t, f, q) => Math.sin(2 * Math.PI * f * t) * Math.exp(-t * q);
+    const grains = (len, n, q, f) => { const a = lp(f), T = [...Array(n)].map(() => [R() * len * 0.8, 0.3 + R() * 0.7]).sort((x, y) => x[0] - y[0]); return make(len, t => { let e = 0; for (const [s, v] of T) if (t >= s) e += v * Math.exp(-(t - s) * q); return a(white()) * e; }); };
+    const p1 = lp(0.5), p2 = lp(0.12), p3 = lp(0.25), p4 = lp(0.2), p5 = lp(0.04), p6 = lp(0.3), p7 = lp(0.09);
+    rideKit = {
+      pop: make(0.07, t => Math.sin(2 * Math.PI * (620 * t + 9 * (1 - Math.exp(-t * 260)))) * Math.exp(-t * 95) + p1(white()) * Math.exp(-t * 900) * 0.9),
+      crunch: grains(0.2, 11, 340, 0.55), rustle: grains(0.6, 26, 60, 0.4),
+      splash: make(0.5, t => p6(white()) * Math.exp(-t * 11) * (1 - Math.exp(-t * 120)) + 0.35 * ring(Math.max(0, t - 0.06), 780 + 900 * t, 26) + 0.25 * ring(Math.max(0, t - 0.15), 1150 + 700 * t, 30)),
+      wood: make(0.16, t => ring(t, 176, 42) + 0.5 * ring(t, 411, 70) + p3(white()) * Math.exp(-t * 420) * 0.6),
+      tile: make(0.1, t => 0.6 * ring(t, 1240, 110) + 0.4 * ring(t, 2380, 160) + 0.6 * ring(t, 320, 80) + p4(white()) * Math.exp(-t * 700)),
+      door: make(0.3, t => ring(t, 82, 20) + 0.4 * ring(t, 190, 40) + p2(white()) * Math.exp(-t * 90)),
+      soft: make(0.3, t => ring(t, 96, 22) + p5(white()) * Math.exp(-t * 26) * 2.4),
+      creak: make(0.55, t => { const u = t / 0.55, f = 150 + 70 * Math.sin(u * 3.1), g = Math.pow(Math.max(0, Math.sin(2 * Math.PI * f * 0.33 * t + 2 * Math.sin(t * 40))), 14); return p7(white() * 0.4 + g) * Math.sin(Math.PI * u) ** 1.5; }),
+      squeak: make(0.24, t => { const u = t / 0.24; return Math.sin(2 * Math.PI * (1250 * t + 240 * t * t / 0.24)) * Math.sin(Math.PI * u) ** 2 * (0.6 + 0.4 * Math.sin(2 * Math.PI * 62 * t)); }),
+      rattle: make(0.34, t => { let v = 0; for (const s of [0, 0.045, 0.082, 0.15, 0.24]) if (t >= s) v += (ring(t - s, 1730, 120) + 0.7 * ring(t - s, 2910, 150) + 0.5 * ring(t - s, 640, 90)) * (1 - s * 2.6); return v; }),
+      whirr: make(0.7, t => { const u = t / 0.7; return p1(white()) * Math.max(0, Math.sin(2 * Math.PI * (17 * t + 9 * t * t))) ** 6 * Math.sin(Math.PI * u); }),
+      iron: make(0.9, t => (0.7 * ring(t, 212, 7) + 0.5 * ring(t, 337, 9) + 0.3 * ring(t, 563, 12)) * (1 - Math.exp(-t * 40)) + p2(white()) * Math.exp(-t * 6) * 0.5),
+      chime: make(1.2, t => (ring(t, 523, 4) + 0.5 * ring(t, 784, 5) + 0.25 * ring(t, 1046, 6)) * (1 - Math.exp(-t * 18)))
+    };
+  }
+  function rideHit(name, vol, rate, pan, wet, when) {
+    if (!ready || !rideOn || !rideKit) return;
+    try {
+      const g = new Tone.Gain(vol), p = new Tone.Panner(Math.max(-1, Math.min(1, pan || 0))), s = new Tone.ToneBufferSource({ url: rideKit[name], playbackRate: rate });
+      s.connect(g); g.connect(p); p.connect(master); let w = null; if (wet) { w = new Tone.Gain(wet); p.connect(w); w.connect(verbSend); }
+      s.onended = () => { for (const n of [s, g, p, w]) if (n) n.dispose(); }; s.start(Tone.now() + 0.005 + (when || 0));
+    } catch (e) {}
+  }
 
   // Tiny velocity jitter so repeated bars are not bit-identical.
   const hum = (v, amt) => v + (Math.random() - 0.5) * (amt || 0.1);
@@ -2431,7 +2513,8 @@ const Sound = (() => {
     carpark:   { noise: 'brown', cut: 190, lvl: 0.055, drift: 0.35, verb: 1.0,  gap: [1.2, 3.4], shots: ['drip', 'drip', 'door', 'drip', 'car', 'drip'] },
     hq:        { noise: 'pink',  cut: 900, lvl: 0.02,  drift: 0.6,  verb: 0.12, gap: [0.7, 2.2], shots: ['bird', 'bird', 'birds', 'bird', 'birds'] },
     rooftop:   { noise: 'pink',  cut: 650, lvl: 0.03,  drift: 0.8,  verb: 0.1,  gap: [1.2, 3.2], shots: ['clink', 'bird', 'clink', 'cork', 'birds', 'clink'] },
-    servers:   { noise: 'brown', cut: 340, lvl: 0.055, drift: 0.15, verb: 0.45, gap: [1.6, 4.0], shots: ['beep', 'beep', 'clank', 'beep', 'door'] }
+    servers:   { noise: 'brown', cut: 340, lvl: 0.055, drift: 0.15, verb: 0.45, gap: [1.6, 4.0], shots: ['beep', 'beep', 'clank', 'beep', 'door'] },
+    hours:     { noise: 'brown', cut: 210, lvl: 0.026, drift: 0.4,  verb: 0.9,  gap: [11, 26],   shots: ['settle', 'lift', 'settle', 'settle'] }
   };
   // What each kind of machine sounds like up close.
   //   band/q  the noise band; chop/depth  how fast and how hard it pulses
@@ -2551,6 +2634,12 @@ const Sound = (() => {
     } else if (kind === 'car') {
       // something driving past on the ramp: the bed swells and brightens
       ambSwell = 1;
+    } else if (kind === 'lift') {
+      // a lift arriving for nobody, a long way off
+      a.shotFilt.frequency.setValueAtTime(1900, t); a.sine.triggerAttackRelease(784, 0.5, t, 0.3); a.sine.triggerAttackRelease(622, 0.6, t + 0.55, 0.26); end = t + 1.3;
+    } else if (kind === 'settle') {
+      // the building ticking as it cools
+      a.shotFilt.frequency.setValueAtTime(900, t); a.boom.triggerAttackRelease(rnd(70, 110), '32n', t, 0.16); a.tick.triggerAttackRelease('64n', t + rnd(0.12, 0.3), 0.3);
     } else if (kind === 'bird' || kind === 'birds') {
       const call = (t0, base) => {
         const n = 2 + (Math.random() * 3 | 0);
@@ -2744,7 +2833,7 @@ const Sound = (() => {
       raceMode = (m === 'race');
       const th = raceMode ? (THEMES[musicKey] || THEMES.office) : THEMES.office;
       applyTheme(th);
-      try { Tone.Transport.bpm.rampTo(raceMode ? th.bpm : 104, 0.6); crowdGain.gain.rampTo(raceMode ? 0.03 : 0, 0.8); } catch (e) {}
+      try { Tone.Transport.bpm.rampTo(raceMode ? th.bpm : 104, 0.6); crowdGain.gain.rampTo(raceMode && musicKey !== 'hours' ? 0.03 : 0, 0.8); } catch (e) {}
       // Leaving the track takes the floor with it. Without this the carpet keeps
       // hissing quietly over the results screen.
       if (!raceMode) api.rollOff();
@@ -2882,8 +2971,8 @@ const Sound = (() => {
     floorLevel(v) { floorScale = Math.max(0, Math.min(2, v)); },
 
     // Which floor you are on. Called once when a track is built.
-    surface(kind) {
-      surf = SURFACES[kind] || SURFACES.carpet;
+    surface(kind, chair) {
+      surf = SURFACES[kind] || SURFACES.carpet; if (chair) surf = rideSurface(surf, chair);
       if (!ready || !roll) return;
       try {
         roll.type = surf.noise;
@@ -2950,6 +3039,38 @@ const Sound = (() => {
       if (!ready || !raceMode || theme !== THEMES.rooftop || Math.abs(v - stageV) < 0.02 && v > 0) return;
       stageV = v; const tr = theme.trim || 0;
       try { kick.volume.rampTo(-20 + tr + 8 * v, 0.1); hat.volume.rampTo(-29 + tr + 3 * v, 0.1); bass.volume.rampTo(theme.bass.vol + tr + 3 * v, 0.1); } catch (e) {}
+    },
+    // ---- After hours ----
+    // Rain on the glass: near a window you hear the drops, away from one only the hush of it.
+    rainOn(on) {
+      rideOn = on; if (!ready) return;
+      try {
+        if (on) {
+          rideBuild();
+          if (!rideRain) { const n = new Tone.Noise('pink'), hp = new Tone.Filter(320, 'highpass'), f = new Tone.Filter(1200, 'lowpass'), g = new Tone.Gain(0).connect(master); n.connect(hp); hp.connect(f); f.connect(g); g.connect(verbSend); rideRain = { n, f, g, drop: 0 }; }
+          if (rideRain.n.state !== 'started') rideRain.n.start();
+        } else if (rideRain) { rideRain.g.gain.rampTo(0, 0.4); const r = rideRain; setTimeout(() => { if (!rideOn && r.n.state === 'started') try { r.n.stop(); } catch (e) {} }, 700); }
+      } catch (e) {}
+    },
+    rain(near, wet) {
+      if (!ready || !rideOn) return; if (!rideRain) api.rainOn(true); const r = rideRain; if (!r) return;
+      try { r.g.gain.value += (0.018 * wet + 0.075 * near - r.g.gain.value) * 0.06; r.f.frequency.value += (900 + 5200 * near - r.f.frequency.value) * 0.06; } catch (e) {}
+      if (near > 0.3 && Math.random() < near * near * 0.12) rideHit('tile', rnd(0.01, 0.035) * near, rnd(1.5, 2.8), rnd(-0.8, 0.8), 0.2);
+    },
+    // How far round to morning it is: the tune climbs, and the first birds start up outside.
+    dawn(v) { THEMES.hours.dawn = v; if (ambMap === AMB.hours) { ambMap.gap[0] = 11 - 6 * v; ambMap.gap[1] = 26 - 14 * v; ambMap.shots = v > 0.35 ? RIDE_DAWN : RIDE_NIGHT; } },
+    // The things you roll over and past.
+    ride(kind, a, b, c) {
+      if (!ready || !rideOn) return; if (!rideKit) api.rainOn(true);
+      const each = (n, name, v, lo, hi, over) => { for (let i = 0; i < n; i++) rideHit(name, v * rnd(0.5, 1), rnd(lo, hi), rnd(-0.55, 0.55), 0.12, Math.random() * over); };
+      if (kind === 'pop') each(Math.min(5, a), 'pop', 0.34, 0.8, 1.5, 0.05);
+      else if (kind === 'crunch') each(Math.min(4, 1 + a / 4 | 0), 'crunch', 0.2, 0.75, 1.35, 0.07);
+      else if (kind === 'rustle') rideHit('rustle', Math.min(0.26, 0.1 + a * 0.05), rnd(0.8, 1.25), rnd(-0.6, 0.6), 0.15);
+      else if (kind === 'splash') rideHit('splash', rnd(0.13, 0.2), rnd(0.85, 1.25), rnd(-0.4, 0.4), 0.35);
+      else if (kind === 'door') { rideHit('door', 0.4, 1, 0, 0.4); rideHit('door', 0.32, 1.08, 0, 0.4, 0.17); }
+      else if (kind === 'bump') rideHit('soft', 0.24 + 0.4 * a, rnd(0.9, 1.1), 0, 0.25);
+      else if (kind === 'tap' && c !== 'copilot') { const w = b === 'wood', k = Math.min(1, a / 8) * (c === 'throne' ? 1.3 : 1), r = (c === 'throne' ? 0.7 : c === 'wheelchair' ? 0.85 : 1) * rnd(0.94, 1.06); rideHit(w ? 'wood' : 'tile', (w ? 0.24 : 0.1) * k, r, -0.12, 0.3); rideHit(w ? 'wood' : 'tile', (w ? 0.17 : 0.075) * k, r * 1.05, 0.12, 0.3, Math.min(0.3, 1.5 / Math.max(2, a))); }
+      else if (kind === 'voice') { const [n, v] = { gaming: ['squeak', 0.022], ergo: ['whirr', 0.09], folding: ['rattle', 0.055], wheelchair: ['whirr', 0.07], boardroom: ['creak', 0.16], copilot: ['chime', 0.035], throne: ['iron', 0.13] }[b] || ['creak', 0.12]; rideHit(n, v * rnd(0.7, 1.1), rnd(0.88, 1.12), rnd(-0.15, 0.15), 0.4); }
     },
     ambLevel(v) { ambScale = Math.max(0, Math.min(2, v)); },
     // Every frame of a race. near is the closest noisy machine, or null:
@@ -4056,7 +4177,7 @@ function styleProp(root) {
 // The props that styleProp runs on: every world prop. Wrapping the builders here
 // (function declarations are hoisted, so this runs before anything is built)
 // means callers need no change and a new prop only needs adding to this list.
-const STYLED_PROPS = ['makeOfficeColumn', 'makeCoffeeTray', 'makeLaunchRamp', 'makeCopierClutter', 'makePlaneTree', 'makeMorrisColumn', 'makeWallaceFountain', 'makeMetroEntrance', 'makeNewsKiosk', 'makeBistroChair', 'makeBistroTable', 'makeParisLamp', 'makeParisBench', 'makeCityCar', 'makeFlowerStand', 'makeSeatScreen', 'makePartyArch', 'makeDJStage', 'makePartyBar', 'makeHighTable', 'makePicnicTable', 'makeGazebo', 'makePartyGrill', 'makeGiantJenga', 'makeCornhole', 'makeDeckChair', 'makeHotTub', 'makeRoofPool', 'makeFlamingo', 'makeAwardPodium', 'makeIceCreamCart', 'makeTelescope', 'makeHelipad', 'makeHelicopter', 'makePenthouseBay', 'makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeDeckRail', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeCarton', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeCityTower', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
+const STYLED_PROPS = ['makeSleepingDog', 'makeOfficeColumn', 'makeCoffeeTray', 'makeLaunchRamp', 'makeCopierClutter', 'makePlaneTree', 'makeMorrisColumn', 'makeWallaceFountain', 'makeMetroEntrance', 'makeNewsKiosk', 'makeBistroChair', 'makeBistroTable', 'makeParisLamp', 'makeParisBench', 'makeCityCar', 'makeFlowerStand', 'makeSeatScreen', 'makePartyArch', 'makeDJStage', 'makePartyBar', 'makeHighTable', 'makePicnicTable', 'makeGazebo', 'makePartyGrill', 'makeGiantJenga', 'makeCornhole', 'makeDeckChair', 'makeHotTub', 'makeRoofPool', 'makeFlamingo', 'makeAwardPodium', 'makeIceCreamCart', 'makeTelescope', 'makeHelipad', 'makeHelicopter', 'makePenthouseBay', 'makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeDeckRail', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeCarton', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeCityTower', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
 for (const n of STYLED_PROPS) {
   const f = window[n];
   window[n] = function () { return styleProp(f.apply(this, arguments)); };
@@ -8455,7 +8576,7 @@ class LodSet {
 }
 let _lodTick = 0;   // counts the cullBatches passes of the main camera
 function updateLods(ch) {
-  const p = camera.position, now = performance.now(), far = ch.lodX === undefined ? 99 : Math.abs(p.x - ch.lodX) + Math.abs(p.z - ch.lodZ), cut = far > 8 || ch.lodTick !== _lodTick - 1;   // just come into view, or the camera jumped: nothing to hide
+  const p = ch.mod ? ch.mod.eye : camera.position, now = performance.now(), far = ch.lodX === undefined ? 99 : Math.abs(p.x - ch.lodX) + Math.abs(p.z - ch.lodZ), cut = far > 8 || ch.lodTick !== _lodTick - 1;   // just come into view, or the camera jumped: nothing to hide
   const step = cut ? 9 : Math.min(now - ch.lodAt, 80) / 1000 / KIT_FADE; ch.lodTick = _lodTick; ch.lodAt = now;
   if (far < 0.3 && !ch.lodBusy && !cut) return;
   if (far >= 0.3) { ch.lodX = p.x; ch.lodZ = p.z; }
@@ -12529,6 +12650,8 @@ const RayLook = (() => {
   return {
     glossChair,
     markDirty() { dirty = true; },
+    // After hours: the rooms move about, so there is no baked shading to keep.
+    none() { if (U.uAO.value) { U.uAO.value.dispose(); U.uAO.value = null; } envFrom(MAPS.startup, raceEnv); flat = []; reflOn = false; dirty = true; },
     // after buildScene: bake the shading, find the floor-level meshes, set the floor gloss
     build(mapKey) {
       const M = MAPS[mapKey], surf = MAP_SURFACE[mapKey] || MAP_SURFACE.office;
@@ -15055,6 +15178,36 @@ function makeDog(running) {
   if (running) { g.children[1].visible = false; g.userData.gallop = k => { const a = Math.sin(k) > 0; g.children[0].visible = a; g.children[1].visible = !a; }; }
   g.userData.radius = 0.7; return g;
 }
+// The same dog, asleep on its bed: curled up nose to tail on its side, one skin again.
+function sleepingDogKit(H) {
+  const lv = H.lv, c = [0.04, 0.055, 0.075][lv], cap = SDF.cap, min = SDF.smin, P = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r], up = 0.2;
+  const spine = [[-0.5, 0.36, 0.3, 0.26], [0.35, 0.42, 0.33, 0.27], [1.2, 0.44, 0.33, 0.25], [2.1, 0.44, 0.34, 0.265], [2.95, 0.43, 0.34, 0.25], [3.7, 0.43, 0.32, 0.185]].map(([a, r, y, w]) => [P(a, r, y + up), w]);
+  const head = P(4.35, 0.44, 0.3 + up), nose = P(5.05, 0.47, 0.22 + up), brow = P(4.62, 0.45, 0.27 + up), tail = [[-0.75, 0.52, 0.2, 0.08], [-1.35, 0.66, 0.13, 0.09], [-1.95, 0.7, 0.11, 0.085], [-2.45, 0.68, 0.1, 0.035]].map(([a, r, y, w]) => [P(a, r, y + up), w]);
+  const g = _sdfGeo('dogAsleep' + c, (x, y, z) => {
+    let d = 9; for (let i = 0; i + 1 < spine.length; i++) d = min(d, cap(x, y, z, spine[i][0], spine[i + 1][0], spine[i][1], spine[i + 1][1]), 0.09);
+    d = min(d, _ell(x, y, z, ...P(-0.15, 0.4, 0.3 + up), 0.27, 0.24, 0.3), 0.08);                                         // the haunch
+    d = min(d, cap(x, y, z, P(0.1, 0.2, 0.2 + up), P(-1.0, 0.24, 0.12 + up), 0.1, 0.065), 0.06);                          // hind leg, tucked in
+    d = min(d, cap(x, y, z, P(2.6, 0.2, 0.2 + up), P(-1.9, 0.14, 0.12 + up), 0.09, 0.062), 0.06);                         // a front leg across the middle
+    for (let i = 0; i + 1 < tail.length; i++) d = min(d, cap(x, y, z, tail[i][0], tail[i + 1][0], tail[i][1], tail[i + 1][1]), 0.05);
+    let h = _ell(x, y, z, ...head, 0.165, 0.15, 0.165); h = min(h, cap(x, y, z, brow, nose, 0.115, 0.07), 0.06); d = min(d, h, 0.07);
+    for (const s of [-1, 1]) d = min(d, cap(x, y, z, P(4.22, 0.44 + s * 0.13, 0.36 + up), P(4.42, 0.44 + s * 0.2, 0.2 + up), 0.055, 0.062), 0.025);   // ears, fallen flat
+    return _smax(d, up + 0.02 - y, 0.03);
+  }, [-0.9, 0.08, -0.95], [0.9, 0.9, 0.9], c);
+  const at = H.P.length; H.geo(g, null, PAL.honey, 0.05); const fur = new THREE.Color(PAL.honey), mix = [PAL.oat, PAL.camel].map(q => { const k = new THREE.Color(q); return [k.r / fur.r, k.g / fur.g, k.b / fur.b]; });
+  for (let i = at; i < H.P.length; i += 3) {
+    const x = H.P[i], y = H.P[i + 1], z = H.P[i + 2], r = Math.hypot(x, z), a = Math.atan2(z, x), ear = Math.max(...[-1, 1].map(s => { const e = P(4.34, 0.44 + s * 0.18, 0.27 + up); return _smoothstep(0.13, 0.085, Math.hypot(x - e[0], y - e[1], z - e[2])); }));
+    const pale = Math.max(0.6 * _smoothstep(0.3, 0.12, r), 0.75 * _smoothstep(0.17, 0.08, Math.hypot(x - nose[0], y - nose[1], z - nose[2])), 0.7 * _smoothstep(0.5, 0.62, r) * _smoothstep(-0.9, -1.4, a) * _smoothstep(-2.7, -2.3, a) * _smoothstep(0.42, 0.34, y));
+    for (let k = 0; k < 3; k++) { const f = 1 + (mix[0][k] - 1) * pale; H.C[i + k] *= (f + (mix[1][k] - f) * ear) * (0.72 + 0.28 * _smoothstep(up, up + 0.4, y)); }
+  }
+  const dir = Math.atan2(nose[0] - brow[0], nose[2] - brow[2]), tip = 0.075;
+  H.at(hAt(nose[0] + Math.sin(dir) * tip, nose[1] + 0.025, nose[2] + Math.cos(dir) * tip, 0, dir), () => H.geo(new THREE.SphereGeometry(1, lv ? 10 : 16, lv ? 7 : 10), new THREE.Matrix4().makeScale(0.042, 0.032, 0.028), PAL.soot, 0.7));
+  if (!lv) H.at(hAt(brow[0], brow[1], brow[2], 0, dir), () => { for (const s of [-1, 1]) H.tube([[s * 0.062, 0.078, 0.066], [s * 0.09, 0.066, 0.036], [s * 0.107, 0.062, -0.006]], 0.0075, PAL.walnut, 0.1, { sides: 8, fil: 0.02 }); });   // eyes shut
+}
+function dogBedKit(H) {
+  H.lathe([[0, 0.1], [0.98, 0.1], [1.08, 0.13], [1.13, 0.23], [1.09, 0.34], [0.98, 0.39], [0.88, 0.35], [0.8, 0.24], [0, 0.235]], null, PAL.denim, 0.05, H.round(48));
+  if (H.lv < 2) for (const [r, y] of [[1.137, 0.235], [0.806, 0.25]]) H.lathe([[r - 0.012, y - 0.014], [r + 0.012, y - 0.014], [r + 0.012, y + 0.014], [r - 0.012, y + 0.014], [r - 0.012, y - 0.014]], null, PAL.oat, 0.1, H.round(48));   // piping
+}
+function makeSleepingDog() { const g = new THREE.Group(); g.add(kitMesh('dogBed', dogBedKit), kitMesh('dogAsleep', sleepingDogKit)); g.userData.radius = 1.1; return g; }
 // The tray and cup of the story's coffee run. The coffee is its own piece, so it can go down.
 function makeCoffeeTray() {
   const g = new THREE.Group();
@@ -19866,6 +20019,347 @@ function buildRooms(batcher, people) {
   buildRoomCity(batcher);
 }
 
+// ---------- After hours: one long ride through an empty office at night ----------
+// There is no track and no end. The office is a pool of finished rooms (HOURS_ROOMS), all
+// built once on the loading screen. While you ride, the room behind you is picked up, turned
+// and set down again past the last one ahead (see Hours), so nothing is ever built, and
+// nothing loads, on the way. For that to work every room keeps to the same rules:
+//   - you come in through the south wall, at x = 0, heading along +z
+//   - the way out is in the north, west or east wall, and it carries the timber lining
+//   - both openings are HOURS_DOOR wide and high, whatever the room
+// A room has two dressings, 'v0' and 'v1', shown in turn, on top of what is always there.
+// Coordinates here are the room's own; buildHours moves them to the room's place on the plan.
+const HOURS_DOOR = { w: 5.4, h: 5.8 };
+const HOURS_ROOMS = {
+  // in: how far the sides are pulled in (see hoursX); then the box: x0, x1, depth; height; the
+  // way out: which wall and where along it; and what the lane goes by
+  desks:   { in: 5, x0: -26, x1: 24, d: 96, h: 8.2, out: ['N', 5],    via: [[0, 14], [-6, 34], [7, 62], [5, 82]],       floor: 'carpet', tap: 0 },
+  meeting: { in: 0, x0: -19, x1: 19, d: 74, h: 6.9, out: ['N', -3],   via: [[0, 14], [2, 30], [-4, 52]],                floor: 'carpet', tap: 0 },
+  kitchen: { in: 6, x0: -24, x1: 20, d: 60, h: 7.2, out: ['W', 42],   via: [[0, 14], [1, 27], [-6, 39.5], [-15, 42]],   floor: 'tile',   tap: 2.2 },
+  library: { in: 5, x0: -20, x1: 24, d: 64, h: 8.2, out: ['E', 47],   via: [[0, 14], [-2, 32], [5, 44.5], [15, 47]],    floor: 'wood',   tap: 3.1 },
+  post:    { in: 5.5, x0: -20, x1: 26, d: 82, h: 7.6, out: ['N', 9],    via: [[0, 14], [-3, 32], [9, 56]],                floor: 'lino',   tap: 0 },
+  print:   { in: 4.5, x0: -20, x1: 20, d: 60, h: 7.0, out: ['E', 42],   via: [[0, 14], [-1, 27], [6, 39.5], [13, 42]],    floor: 'lino',   tap: 0 },
+  gallery: { in: 2, x0: -13, x1: 12, d: 108, h: 8.2, out: ['N', 0],   via: [[0, 16], [2, 40], [-2, 68], [0, 92]],       floor: 'wood',   tap: 3.1 },
+  lounge:  { in: 6.5, x0: -24, x1: 24, d: 66, h: 7.2, out: ['W', 48],   via: [[0, 14], [3, 30], [-4, 45], [-14, 48]],     floor: 'carpet', tap: 0 },
+  lifts:   { in: 3, x0: -17, x1: 20, d: 52, h: 7.4, out: ['E', 34],   via: [[0, 12], [0, 21], [6, 32], [13, 34]],       floor: 'tile',   tap: 3.6 },
+  garden:  { in: 6, x0: -22, x1: 22, d: 84, h: 9.0, out: ['N', -5],   via: [[0, 14], [6, 34], [-6, 62]],                floor: 'tile',   tap: 2.6 },
+  games:   { in: 6.5, x0: -26, x1: 22, d: 68, h: 7.6, out: ['W', 50],   via: [[0, 14], [2, 32], [-5, 47], [-16, 50]],     floor: 'wood',   tap: 3.1 },
+  cinema:  { in: 5, x0: -22, x1: 28, d: 66, h: 9.4, out: ['E', 48],   via: [[0, 14], [-3, 32], [6, 45.5], [18, 48]],    floor: 'carpet', tap: 0 }
+};
+const HOURS_KEYS = Object.keys(HOURS_ROOMS);
+// The rooms are drawn up wide and then drawn in, so what lines the walls stands close to the
+// lane without any of it being squashed: everything past 12 from the middle moves in by p.in.
+const hoursX = (p, x) => { const a = Math.abs(x), s = Math.sign(x); return a <= 5 ? x : a >= 12 ? s * (a - p.in) : s * (5 + (a - 5) * (7 - p.in) / 7); };
+// Where each room is built: far enough apart that none of them can reach another.
+HOURS_KEYS.forEach((k, i) => { const p = HOURS_ROOMS[k]; p.wide = [p.x0, p.x1]; p.x0 = hoursX(p, p.x0); p.x1 = hoursX(p, p.x1); p.ox = (i % 4 - 1.5) * 220; p.oz = (Math.floor(i / 4) - 1) * 220; p.turn = { N: 0, W: -1, E: 1 }[p.out[0]]; p.to = p.out[0] === 'N' ? [p.out[1], p.d] : [p.out[0] === 'W' ? p.x0 : p.x1, p.out[1]]; });
+// The lane through a room, a point every unit or so, from the middle of one doorway to the other.
+function hoursLane(p) {
+  const out = p.out[0] === 'N' ? [0, 1] : p.out[0] === 'W' ? [-1, 0] : [1, 0], pts = [[0, 0], [0, 5], ...p.via.map(q => [hoursX(p, q[0]), q[1]]), [p.to[0] - out[0] * 4, p.to[1] - out[1] * 4], p.to];
+  const c = new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(q[0], 0, q[1])), false, 'centripetal');
+  return c.getSpacedPoints(Math.round(c.getLength())).map(v => [v.x, v.z]);
+}
+BUILDINGS.hours = {
+  plan: Object.fromEntries(HOURS_KEYS.map(k => { const p = HOURS_ROOMS[k]; return [k, { x0: p.ox + p.x0, x1: p.ox + p.x1, z0: p.oz, z1: p.oz + p.d, h: p.h, win: [] }]; })),
+  doors: [], open: {}, plain: [], city: [], night: true, nearFirst: true, furnish: K => buildHours(K)
+};
+// Colours that move with the clock (see Hours): how bright the ceilings are, how much of the
+// sun and of the town's own light comes through the windows, and how hard it is raining.
+const HOURS_SKY = { day: { value: 0 }, glow: { value: 0 }, rain: { value: 1 }, sunAt: new THREE.Vector3(0.94, 0.16, 0.3).normalize() };
+const hoursCeilings = [];   // [material, what it is by night, what it is by day]
+
+// The town outside, painted on the windows themselves, so whatever stands behind one never
+// shows. The far towers stand still; the near ones slide by as you go, because they are
+// worked out from where you are.
+const hoursTown = () => {
+  const c = r => { const k = new THREE.Color(typeof r === 'string' ? palStep(r) : r); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; };
+  return `uniform float uDay, uGlow, uRain, uTime; uniform vec3 uSun;
+float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// one tower face: u across, v up, in units; w wide, tall high. Gives the colour, or a negative alpha.
+vec4 tower(float u, float v, float cell, float seed, float low, float high, float pane, vec3 dark, vec3 lit) {
+  float id = floor(u / cell), s = seed + id, x = u - id * cell, w = cell * (0.62 + 0.34 * h1(s * 1.7)), tall = low + (high - low) * h1(s * 3.1) * h1(s * 5.3 + 2.0);
+  float cap = tall + (x > w * 0.3 && x < w * 0.62 ? 1.6 + 2.6 * h1(s * 7.7) : 0.0);
+  if (x > w || v > cap) return vec4(0.0);
+  vec2 g = vec2(x / pane, v / (pane * 1.25)), f = fract(g), q = floor(g); float edge = step(0.22, f.x) * step(f.x, 0.8) * step(0.26, f.y) * step(f.y, 0.78) * step(v, tall - 0.8) * step(pane * 0.4, x) * step(x, w - pane * 0.4);
+  float on = step(0.74 + 0.2 * h1(s * 9.1), h2(q + s * 13.0)), wd = fwidth(g.x) + fwidth(g.y); edge = mix(edge, 0.3, clamp(wd * 1.1 - 0.35, 0.0, 1.0)); on = mix(on, 0.17, clamp(wd * 1.6 - 0.9, 0.0, 1.0));
+  vec3 warm = mix(lit, lit * vec3(0.82, 0.95, 1.18), h2(q * 1.7 + s));
+  return vec4(dark * (0.82 + 0.3 * h1(s * 2.3)) + warm * edge * on * (0.55 + 0.6 * h2(q + 5.0)) * (1.0 - 0.94 * uDay) + edge * uDay * 0.05, 1.0);
+}
+vec3 town(vec3 d) {
+  float e = d.y / max(0.001, length(d.xz)), up = clamp(e * 1.15, 0.0, 1.0), az = atan(d.z, d.x);
+  float to = max(0.0, dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSun.x, 0.0, uSun.z))));
+  vec3 night = mix(mix(${c('rust-45')}, ${c('plum-45')}, smoothstep(0.0, 0.2, up)), ${c('navy-45')}, smoothstep(0.12, 0.75, up)) * 0.62;
+  vec3 first = mix(mix(${c(PAL.honey)} * vec3(1.0, 0.72, 0.5), ${c(PAL.terracotta)}, smoothstep(0.04, 0.24, up)), ${c('plum-10')}, smoothstep(0.2, 0.75, up)), away = mix(${c('terracotta-30')}, ${c('denim-45')}, smoothstep(0.0, 0.4, up));
+  vec3 morn = mix(mix(${c('honey+30')}, ${c('sky')}, smoothstep(0.02, 0.3, up)), ${c('denim+30')}, smoothstep(0.25, 0.9, up)), sky = mix(night, mix(away, first, to), uGlow); sky = mix(sky, morn, uDay);
+  float cloud = sin(az * 3.0 + sin(e * 9.0) * 1.4 + uTime * 0.004) * sin(e * 14.0 - az * 1.6); sky *= 1.0 + 0.1 * cloud * (1.0 - up);
+  if (uRain < 0.6) { vec2 sg = floor(vec2(az * 60.0, e * 60.0)); sky += vec3(0.5, 0.48, 0.42) * step(0.985, h2(sg)) * smoothstep(0.35, 0.5, length(fract(vec2(az * 60.0, e * 60.0)) - 0.5) < 0.16 ? 1.0 : 0.0) * (1.0 - uGlow) * (1.0 - uRain / 0.6) * smoothstep(0.15, 0.5, up); }
+  // the sun: it comes up between the towers, and climbs while the morning lasts
+  float sun = dot(d, normalize(vec3(uSun.x, 0.04 + uGlow * 0.12 + uDay * 0.22, uSun.z))), out_ = max(uGlow, uDay);
+  sky += out_ * (${c('honey+30')} * 1.6 * smoothstep(0.99885, 0.9992, sun) + ${c('honey')} * vec3(1.0, 0.7, 0.45) * (0.55 * pow(max(0.0, sun), 160.0) + 0.3 * (1.0 - 0.6 * uDay) * pow(max(0.0, sun), 14.0)));
+  vec3 lit = ${c('honey+22')} * 1.15, haze = mix(mix(night * 1.15, mix(away, first, to), uGlow * 0.6), morn, uDay * 0.8), col = sky;
+  vec4 t = tower(az * 100.0 + 400.0, e * 100.0, 7.0, 11.0, 4.0, 26.0, 0.62, mix(night * 0.3 + ${c('navy-60')} * 0.3, mix(haze, ${c('denim+30')}, 0.5 * uDay) * 0.84, max(uDay, uGlow * 0.6)), lit * 0.55); col = mix(col, t.rgb, t.a);
+  t = tower(az * 100.0 + 91.0, e * 100.0, 10.0, 57.0, 1.0, 17.0, 0.85, mix(night * 0.16 + ${c('navy-60')} * 0.22, mix(haze, ${c('denim+12')}, 0.55) * 0.74, max(uDay, uGlow * 0.5)), lit * 0.75); col = mix(col, t.rgb, t.a);
+  // the street across the way: a flat front on each of four sides, 95 units off
+  float ax = abs(d.x), bz = abs(d.z); bool sideX = ax > bz; float k = 95.0 / max(ax, bz), u = sideX ? cameraPosition.z + d.z * k : cameraPosition.x + d.x * k, near = 1.0 - smoothstep(0.5, 0.78, min(ax, bz) / max(ax, bz));
+  float seed = sideX ? (d.x > 0.0 ? 100.0 : 300.0) : (d.z > 0.0 ? 500.0 : 700.0);
+  t = tower(u, d.y * k + 34.0, 24.0, seed, 8.0, 52.0, 1.8, mix(mix(${c('navy-60')} * 0.16, ${c('plum-30')} * 0.7, uGlow * 0.6), mix(haze, ${c('denim')}, 0.6) * 0.62, uDay), lit * 1.05); col = mix(col, t.rgb, t.a * near);
+  col = mix(col, haze, smoothstep(-0.02, -0.5, e) * 0.85);
+  return max(col, 0.0);
+}
+`;
+};
+// A window with the rain on it: beads that sit still, and drops that let go and run.
+const hoursPane = () => _sharedMat('hoursPane', () => new THREE.ShaderMaterial({
+  side: THREE.DoubleSide, uniforms: { uSun: { value: HOURS_SKY.sunAt }, uRain: HOURS_SKY.rain, uDay: HOURS_SKY.day, uGlow: HOURS_SKY.glow, uTime: ambientTime },
+  vertexShader: `varying vec2 vP; varying float vS; varying vec3 vW; void main() {
+#ifdef USE_INSTANCING
+  mat4 M = instanceMatrix;
+#else
+  mat4 M = mat4(1.0);
+#endif
+  vP = (uv - 0.5) * vec2(length(M[0].xyz), length(M[1].xyz)); vS = fract(M[3].x * 0.137 + M[3].z * 0.219) * 40.0; vec4 w = modelMatrix * M * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: hoursTown() + `varying vec2 vP; varying float vS; varying vec3 vW;
+vec2 bead(vec2 p, float n, float thin) { vec2 g = p * n, q = floor(g), f = fract(g) - 0.5; float r = h2(q); vec2 o = (vec2(h2(q + 3.1), h2(q + 7.7)) - 0.5) * 0.6; f -= o; float s = 0.1 + 0.2 * h2(q + 1.3), d = length(f) / s, a = step(r, thin) * smoothstep(1.0, 0.7, d); return vec2(a, a * (0.35 + 0.65 * smoothstep(-0.2, 0.9, f.y / s))); }
+void main() {
+  vec2 p = vP + vS; float fade = 1.0 - clamp(fwidth(p.x) * 7.0 - 0.25, 0.0, 1.0);
+  vec2 a = max(bead(p, 6.0, 0.5 * uRain), bead(p + 9.0, 11.0, 0.55 * uRain));
+  // the ones that run: a lane each, a head and the wet line it leaves
+  float x = p.x * 2.6, i = floor(x), t = uTime * (0.16 + 0.2 * h2(vec2(i, 1.0))) + h2(vec2(i, 2.0)) * 9.0, c = floor(t), y = fract(t); y = y * y * (1.4 - 0.4 * y); float go = step(h2(vec2(i, c)), 0.62 * uRain);
+  float w = fract(x) - 0.5 - (h2(vec2(i, c + 4.0)) - 0.5) * 0.5 - 0.05 * sin(vP.y * 5.0 + i), h = vP.y - (4.0 - y * 8.5), head = smoothstep(0.11, 0.07, length(vec2(w, h * 1.7))), tail = smoothstep(0.045, 0.02, abs(w)) * step(0.0, h) * smoothstep(3.2, 0.0, h);
+  a = max(a, vec2(head, head * 0.9) * go); a = max(a, vec2(tail * 0.45, tail * 0.3) * go); a *= fade;
+  vec3 light = mix(vec3(0.62, 0.5, 0.4), vec3(1.0, 0.86, 0.7), max(uGlow * 0.7, uDay)); float sheen = 0.035 + 0.05 * smoothstep(0.5, 0.0, abs(fract((vP.x + vP.y * 0.5) * 0.12 + vS) - 0.5));
+  gl_FragColor = vec4(mix(town(normalize(vW - cameraPosition)), light * (sheen * 0.5 + a.y * 0.42) + vec3(0.05), sheen + a.x * 0.42), 1.0);
+}` }));
+// What the windows throw on the floor: the town's glow by night, the sun once it is up.
+// Two materials, handed out when a room is set down, because only some windows face the sun.
+const hoursSun = up => _sharedMat('hoursSun' + up, () => new THREE.MeshBasicMaterial({ map: sunTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, onBeforeCompile: sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', 'gl_FragColor.rgb *= 1.0 - smoothstep(18.0, 95.0, fogDepth);'); } }));
+
+// Everything that goes into the rooms. K is what buildRooms knows how to do.
+function buildHours(K) {
+  const { E, T } = K, oak = wood(PAL.oak), steel = lam(PAL.graphite), D = HOURS_DOOR, WARM = 0xffc48a;
+  hoursCeilings.length = 0; waypoints = [];
+  for (const k of HOURS_KEYS) { const p = HOURS_ROOMS[k]; p.lane = hoursLane(p); for (const q of p.lane) waypoints.push(new THREE.Vector3(p.ox + q[0], 0, p.oz + q[1])); p.sets = {}; p.litter = []; p.spots = {}; p.suns = []; }
+  WP_COUNT = waypoints.length;
+  for (const k of HOURS_KEYS) {
+    const p = HOURS_ROOMS[k], X = p.ox, Z = p.oz, h = p.h; let lit = 0;
+    // Whatever fn sets down belongs to this room, or to one dressing of it: 'b' is always there.
+    const scope = (v, fn) => {
+      const L = [ROOMS.walls, obstacles, contactSpots, ROOMS.lamps, ambSpots], n = L.map(a => a.length), was = (ROOMS.loose[k] || []).length; K.at('rm:' + k + '#' + v); p.now = v; fn(); K.at('rm:' + k + '#b'); p.now = 'b';
+      const s = p.sets[v] || (p.sets[v] = [[], [], [], [], []]); L.forEach((a, i) => s[i].push(...a.slice(n[i]))); for (const m of (ROOMS.loose[k] || []).slice(was)) m.userData.v = v;
+    };
+    const part_ = (n, fn) => { K.at('rm:' + k + '#' + p.now + '.' + n); fn(); K.at('rm:' + k + '#' + p.now); };   // a stretch of a long room, culled by itself
+    // The same tools, in the room's own coordinates.
+    let by = null; const mx = x => by === null ? hoursX(p, x) : x + by, bunch = (x, fn) => { by = hoursX(p, x) - x; fn(); by = null; };   // things that belong together keep their distance from each other
+    const span = (a, b) => { if (by !== null) return [a + by, b + by]; if (b - a > 24) return [mx(a), mx(b)]; const c = (a + b) / 2, d = a <= p.wide[0] + 1 ? mx(a) - a : b >= p.wide[1] - 1 ? mx(b) - b : mx(c) - c; return [a + d, b + d]; };
+    const put = (o, x, y, z, ry, cast) => K.put(o, mx(x) + X, y, z + Z, ry, cast), set = (o, x, z, ry, hw, hd, low) => K.set(o, mx(x) + X, z + Z, ry, hw, hd, low), block = (a, b, c, d, e, f, m, s) => ([a, b] = span(a, b)) && K.block(a + X, b + X, c, d, e + Z, f + Z, m, s);
+    const solid = (a, b, c, d, low) => ([a, b] = span(a, b)) && K.solid(a + X, b + X, c + Z, d + Z, low), decal = (x, z, w, d, m, y, ry) => K.decal(mx(x) + X, z + Z, w, d, m, y, ry), ob = (x, z, r) => K.ob(mx(x) + X, z + Z, r), plant = (x, z) => K.plant(mx(x) + X, z + Z), lounge = (x, z, ry, c) => K.lounge(mx(x) + X, z + Z, ry, c);
+    const free = (x, z, hw, hd, g) => K.free(mx(x) + X, z + Z, hw, hd, g), claim = (x, z, a, b) => K.claim(mx(x) + X, z + Z, a, b), at = (ax, v) => ax === 'x' ? v + Z : v + X, run = (ax, v) => ax === 'x' ? v + X : v + Z;
+    const wall = (ax, v, a, b, y, n, m, holes, o) => K.wall(ax, at(ax, v), run(ax, a), run(ax, b), y, n, m, holes && holes.map(q => [run(ax, q[0]), run(ax, q[1]), q[2]]), o), letters = (key, t, w, hh, c, x, y, z, ry) => K.letters('hr' + key, t, w, hh, c, mx(x) + X, y, z + Z, ry);
+    const art = (n, x, y, z, ry, w, q) => put(makeWallArt(n, w, q), x, y, z, ry), touch = (x, z, r) => contactSpots.push({ x: mx(x) + X, z: z + Z, r }), chair = (x, z, ry) => { K.chair(mx(x) + X, z + Z, ry); ob(x, z, 0.75); };
+    const paint = {}, side = (sd, hex) => {   // a wall, with its opening if it has one
+      const ax = sd === 'N' || sd === 'S' ? 'x' : 'z', v = { N: p.d, S: 0, W: p.x0, E: p.x1 }[sd], inward = sd === 'S' || sd === 'W', m = wallPaint(hex), c = sd === 'S' ? 0 : sd === p.out[0] ? p.out[1] : null;
+      paint[sd] = m; wall(ax, v, ax === 'x' ? p.x0 : 0, ax === 'x' ? p.x1 : p.d, h, inward ? null : m, inward ? m : null, c === null ? null : [[c - D.w, c + D.w, D.h]]);
+      if (sd === p.out[0]) { K.portal(ax, at(ax, v), run(ax, c - D.w), run(ax, c + D.w), D.h, oak, 2.0); const e = at(ax, v) + (inward ? 1.02 : -1.02), u = run(ax, c), g = glowMat(0xffb066, 0.9); if (ax === 'x') K.block(u - D.w + 0.6, u + D.w - 0.6, D.h + 0.2, D.h + 0.32, e - 0.04, e + 0.04, g); else K.block(e - 0.04, e + 0.04, D.h + 0.2, D.h + 0.32, u - D.w + 0.6, u + D.w - 0.6, g); }
+    };
+    // A wall of windows. The pane and the light on the floor are the ride's own (see Hours.set).
+    const windows = (sd, hex, sill, top, bay, reach) => {
+      const ax = sd === 'N' || sd === 'S' ? 'x' : 'z', v = { N: p.d, S: 0, W: p.x0, E: p.x1 }[sd], n = (ROOMS.loose[k] || []).length;
+      K.glazing(ax, at(ax, v), sd === 'S' || sd === 'W' ? 1 : -1, run(ax, ax === 'x' ? p.x0 : 0), run(ax, ax === 'x' ? p.x1 : p.d), sill, top, h, wallPaint(hex), bay || 5.4, reach || 10);
+      p.suns.push([ROOMS.loose[k][n], { N: [0, 1], S: [0, -1], W: [-1, 0], E: [1, 0] }[sd]]);
+    };
+    const lay = (tex, per, surface, tint, day) => {
+      K.slab(X + p.x0, X + p.x1, Z, Z + p.d, 0.012, tex, per, surface, true); const c = K.slab(X + p.x0, X + p.x1, Z, Z + p.d, h, plankCeil(), 8, tint); hoursCeilings.push([c.material, new THREE.Color(...tint), new THREE.Color(...(day || [0.5, 0.45, 0.4]))]);
+    };
+    const lamp = (x, y, z, k, r, c) => K.lampAt(mx(x) + X, y, z + Z, k, r, c), over = (x, z, drop) => K.pt(mx(x) + X, z + Z) < 5 ? Math.min(drop, h - 6.6) : drop;   // clear of your view when it hangs over the lane
+    // Most of the lights are off. One left on throws a pool, and there is dark until the next.
+    const pend = (x, z, hex, drop, r, on, pool) => { drop = over(x, z, drop); put(makeDomePendant(hex, drop, r, !on), x, h, z); if (on) { decal(x, z, pool || 17, pool || 17, poolGlow(WARM, 0.8), 0.07 + (lit++ % 5) * 0.004); lamp(x, h - drop - r * 0.6, z, 1.0, 26); } };
+    const ring = (x, z, r, drop, on) => { drop = over(x, z, drop); put(makeRingPendant(r, drop), x, h, z); if (on) { decal(x, z, r * 7, r * 7, poolGlow(WARM, 0.6), 0.07 + (lit++ % 5) * 0.004); lamp(x, h - drop - 0.6, z, 0.9, 30); } };
+    const floorLamp = (x, z) => { put(makeFloorLamp(), x, 0, z, x, true); touch(x, z, 1); ob(x, z, 0.5); decal(x, z, 11, 11, poolGlow(WARM, 0.7), 0.075); lamp(x, 3.2, z, 0.8, 18, 0xffb871); };
+    const beams = (step, y, m) => { for (let z = step / 2; z < p.d; z += step) K.block(X + p.x0 + 0.1, X + p.x1 - 0.1, h - y, h, Z + z - 0.16, Z + z + 0.16, m, true); };
+    const litter = (kind, x, z, o) => p.litter.push(Object.assign({ kind, x: mx(x), z, v: p.now, s: p.litter.length + k.length }, o));
+    const spot = (who, x, z, ry) => (p.spots[who] || (p.spots[who] = [])).push([mx(x), z, ry, p.now]);
+    // Desks people have gone home from: chairs pushed in, or not quite.
+    const bank = (x, z, n, q) => bunch(x, () => { put(makeDeskBank(n, q % 4), x, 0, z, 0, true); solid(x - n * 1.45, x + n * 1.45, z - 1.9, z + 1.9, true); touch(x, z, 4.4); claim(x, z, n * 1.45 + 0.6, 3.6); for (let i = 0; i < n; i++) for (const s of [-1, 1]) if ((i * 3 + q + (s > 0 ? 1 : 0)) % 5) chair(x + (i - (n - 1) / 2) * 2.9, z + s * 2.45, (s > 0 ? Math.PI : 0) + ((i * 7 + q * 3) % 5 - 2) * 0.16); });
+    HOURS_DRESS[k]({ x0: p.wide[0], x1: p.wide[1], K, p, k, E, T, h, oak, steel, put, set, block, solid, decal, ob, plant, lounge, free, claim, wall, letters, art, touch, chair, side, windows, lay, pend, ring, floorLamp, beams, litter, spot, bank, bunch, scope, lamp, part: part_ });
+  }
+}
+// What is in each room. R is the room's own tools, from buildHours.
+const HOURS_DRESS = {
+  // the open floor: banks of desks either side, the town down the left
+  desks(R) {
+    const { p, put, set, side, windows, lay, pend, bank, plant, scope, part, E, h, art, litter, spot, block, oak, letters } = R;
+    scope('b', () => {
+      lay(surfaceTexture('carpet', PAL.denim), 6, 'carpet', [0.105, 0.09, 0.092]);
+      side('S', palStep('navy-10')); side('N', palStep('navy-10')); side('E', PAL.linen); windows('W', PAL.linen, 0.9, 7.0, 5.33, 13);
+      [18, 31, 44, 57, 70, 83].forEach((z, i) => part(Math.floor(i / 2), () => { bank(-18.4, z, 3, i); if (i !== 2 && i !== 3) bank(17.4, z, 3, i + 2); put(makeBaffleLight(7.2), -18.4, h, z, 0); put(makeBaffleLight(7.2), 17.4, h, z, 0); }));
+      for (const z of [44, 57]) set(makeLowCabinet(6), 21.8, z, -E, 0.9, 3.1); art('hills', R.x1 - 0.3, 4.6, 50.5, -E, 7, 3.6); art('arcs', R.x1 - 0.3, 4.4, 24, -E, 3, 3.6); art('dusk', R.x1 - 0.3, 4.4, 78, -E, 3, 3.6);
+      put(makeWallClock(1.1), -13, 5.4, p.d - 0.3, Math.PI); for (const [x, z] of [[-23.4, 8], [21.4, 7], [-23.4, 92.6], [21.6, 92.4], [11.4, 48]]) plant(x, z);
+      pend(-6, 34, PAL.terracotta, 2.2, 1.2, true, 19); pend(7, 62, PAL.honey, 2.2, 1.2, true, 19); pend(3, 12, PAL.sage, 2.2, 1.2, false); pend(4, 88, PAL.terracotta, 2.2, 1.2, false);
+      R.beams(12, 0.5, oak);
+    });
+    scope('v0', () => { litter('paper', -4, 38, { n: 26, w: 9, l: 14 }); spot('vacuum', 0, 70, 0); set(makeWhiteboard(), 12.6, 41, -0.9, 1.4, 1.2, false); });
+    scope('v1', () => { spot('dog', 10.6, 40.6, -1.7); litter('paper', 5, 66, { n: 18, w: 7, l: 10 }); set(makeRecycleBins(), -9.4, 91.6, Math.PI, 1, 0.5); });
+  },
+  // glass rooms on both sides, one of them still lit
+  meeting(R) {
+    const { K, p, put, set, side, lay, plant, scope, part, E, T, h, art, litter, spot, block, solid, oak, steel, decal, touch, wall, pend, chair } = R;
+    const X = p.ox, Z = p.oz;
+    scope('b', () => {
+      lay(surfaceTexture('carpet', PAL.heather), 6, 'carpet', [0.11, 0.094, 0.094]); for (const s of 'SNWE') side(s, s === 'N' || s === 'S' ? PAL.sage : PAL.linen);
+      const glass = _sharedMat('hoursInner', () => { const m = roomGlass(1).clone(); m.opacity = 0.45; return m; });
+      for (const s of [-1, 1]) {
+        const f = s * 10.2, back = s < 0 ? R.x0 : R.x1;
+        for (let i = 0; i < 4; i++) part(s + 'g' + i, () => {
+          const z0 = 6 + i * 16, z1 = z0 + 14, zc = (z0 + z1) / 2, on = i === (s < 0 ? 1 : 2);
+          for (const z of [z0, z1]) { block(Math.min(f, back), Math.max(f, back), 0, h, z - 0.16, z + 0.16, wallPaint(s < 0 ? PAL.denim : palStep('terracotta-20'))); solid(Math.min(f, back), Math.max(f, back), z - 0.3, z + 0.3); }
+          block(f - 0.12, f + 0.12, 0, 0.34, z0, z1, steel); block(f - 0.12, f + 0.12, 5.4, 5.7, z0, z1, steel, true); block(f - 0.1, f + 0.1, 5.7, h, z0, z1, wallPaint(PAL.linen)); solid(f - 0.3, f + 0.3, z0, z1);
+          for (let q = 0; q <= 4; q++) block(f - 0.09, f + 0.09, 0.3, 5.45, z0 + q * 3.5 - 0.07, z0 + q * 3.5 + 0.07, steel);
+          const g = new THREE.Mesh(PlaneG(1, 1), glass); g.scale.set(14, 5.1, 1); put(g, f, 2.85, zc, E);
+          put(makeMeetingTable(8), (f + back) / 2, 0, zc, E, true); touch((f + back) / 2, zc, 3.6); for (let q = 0; q < 3; q++) for (const u of [-1, 1]) put(makeTaskChair(), (f + back) / 2 + u * 2.2, 0, zc - 2.6 + q * 2.6, -u * E + ((q + i) % 3 - 1) * 0.3);
+          put(makeWallScreen((i + (s > 0 ? 1 : 0)) % 3), (f + back) / 2, 3.6, z1 - 0.17, Math.PI); if (i % 2) art('chair', back - s * T, 3.6, zc, -s * E, 2.6, 3.4); else art('arcs', back - s * T, 3.6, zc, -s * E, 2.6, 3.4);
+          put(makeRingPendant(1.5, 1.4), (f + back) / 2, h, zc); if (on) { decal((f + back) / 2, zc, 12, 13, poolGlow(0xffc48a, 0.8), 0.075); R.lamp((f + back) / 2, 5, zc, 1.1, 24); decal(f - s * 3.4, zc, 7, 12, poolGlow(0xffc48a, 0.35), 0.08); }
+        });
+      }
+      for (const z of [21, 53]) for (const s of [-1, 1]) if (z === 21 || s > 0) plant(s * 12.4, z); pend(0, 38, PAL.honey, 1.5, 1, false); pend(-1, 8, PAL.honey, 1.5, 1, true, 14); pend(-3, 66, PAL.honey, 1.5, 1, true, 14);
+    });
+    scope('v0', () => { spot('vacuum', 1, 40, 0); litter('paper', -2, 50, { n: 18, w: 7, l: 9 }); });
+    scope('v1', () => { litter('paper', 1, 26, { n: 16, w: 6, l: 9 }); spot('dog', -7.6, 21.2, 1.4); });
+  },
+  // tiles, a row of units, and the machines that never go off
+  kitchen(R) {
+    const { p, put, set, side, windows, lay, plant, scope, E, T, art, litter, spot, solid, pend, ob, touch, block, letters, claim, floorLamp } = R;
+    scope('b', () => {
+      lay(kitchenTex(), 8.8, 'lino', [0.115, 0.098, 0.09], [0.6, 0.52, 0.44]); side('S', PAL.linen); side('W', palStep('forest-22')); side('N', PAL.linen); windows('E', PAL.linen, 1.0, 6.0, 5, 10);
+      R.bunch(-19, () => { ['fridge', 'jars', 'sink', 'coffee', 'micro', 'jars'].forEach((q, i) => put(makeKitchenUnit(q), -17.6 + i * 2.4, 0, p.d - T - 1.1, Math.PI, true)); solid(-19, -4.2, p.d - 2.8, p.d, true); for (const x of [-15, -8.2]) put(makeKitchenShelf(6), x, 3.9, p.d - T, Math.PI); });
+      for (const z of [12, 14.2, 16.4]) put(makeVendingMachine(), R.x0 + 0.9, 0, z, E, true); solid(R.x0, R.x0 + 1.5, 10.6, 17.6); R.decal(R.x0 + 2.6, 14.2, 7, 9, poolGlow(0xbcd0ff, 0.5), 0.08); R.lamp(R.x0 + 2.4, 2.2, 14.2, 0.8, 16, 0xc4d4ff);
+      put(makeWaterCooler(), R.x0 + 1, 0, 20, E, true); ob(R.x0 + 1, 20, 0.7); put(makeRecycleBins(), R.x0 + 0.8, 0, 23.4, E, true); ob(R.x0 + 0.8, 23.4, 0.9);
+      R.bunch(12, () => { set(makeKitchenIsland(9), 11, 47, 0, 4.7, 1.6); for (let i = 0; i < 4; i++) { put(makeBarStool(), 8 + i * 2, 0, 44.6, 0, true); ob(8 + i * 2, 44.6, 0.4); } pend(8.6, 47, PAL.terracotta, 1.9, 1, true, 13); pend(13.4, 47, PAL.terracotta, 1.9, 1, false); });
+      art('hills', -11.4, 4, T, 0, 5, 3); art('dusk', 13, 4, T, 0, 2.6, 3.2); put(makeWallClock(1), 11, 5, p.d - T, Math.PI); plant(17, 57); plant(17, 3.4); plant(-20.6, 3.6); R.beams(5, 0.5, R.oak);
+    });
+    const table = (x, z, q) => R.bunch(x, () => { put(makeCanteenTable(), x, 0, z, q, true); ob(x, z, 1.7); touch(x, z, 2.3); for (let s = 0; s < 3; s++) { const a = q + s * 2.094; R.chair(x + Math.sin(a) * 2.45, z + Math.cos(a) * 2.45, a + Math.PI + (s - 1) * 0.3); } });
+    scope('v0', () => { table(15, 14, 0.4); table(15, 28, 1.3); table(-15.4, 28, 2.2); litter('puddle', -1.4, 27, { r: 3 }); spot('cleaner', -7, 21, 1.0); });
+    scope('v1', () => { table(15, 20, 1); table(15, 34, 2); table(-15.4, 29, 0.6); litter('puddle', 2.4, 19, { r: 2.4 }); spot('dog', 9.6, 9, -2.2); });
+  },
+  // oak boards, long shelves, a rug and a lamp
+  library(R) {
+    const { p, put, set, side, windows, lay, plant, scope, E, T, art, litter, spot, solid, pend, floorLamp, lounge, block, letters, touch } = R;
+    scope('b', () => {
+      lay(oakFloorTex(), 9, 'lino', [0.12, 0.096, 0.08], [0.56, 0.46, 0.36]); side('S', palStep('forest-22')); side('E', palStep('forest-22')); side('N', palStep('forest-22')); windows('W', palStep('forest-22'), 2.0, 7.0, 5.33, 10);
+      for (const [x, z] of [[11.4, 7], [11.4, 14], [11.4, 21], [11.4, 28]]) { set(makeLibraryShelf(9), 16.6, z, Math.PI, 4.7, 0.7, false); }
+      R.bunch(0, () => { for (const x of [-10.2, -1.5, 7.2, 14.8]) { put(makeLibraryShelf(8.4), x, 0, p.d - T - 0.7, Math.PI, true); } solid(-15, 19, p.d - 1.6, p.d); }); put(makeLibraryShelf(8), R.x0 + T + 0.7, 0, 7, E, true); solid(R.x0, R.x0 + 1.6, 3, 11);
+      for (const x of [-14, 12.6]) art(x < 0 ? 'hills' : 'dusk', x, 4.4, T, 0, x < 0 ? 5 : 2.8, 3.4); art('arcs', 6.6, 6.5, p.d - T, Math.PI, 2, 1.8); plant(20.6, 60); plant(-16.6, 59.4); plant(9.4, 2.8);
+      R.beams(8, 0.6, R.oak);
+    });
+    scope('v0', () => { lounge(-13, 45, 0.5, PAL.terracotta); floorLamp(-17.6, 38.4); spot('dog', -8.6, 27.4, 1.2); pend(4, 44, PAL.forest, 2, 1.1, true, 18); });
+    scope('v1', () => { lounge(-14.6, 29, -0.4, PAL.denim); floorLamp(-17.4, 22); spot('dog', -9.2, 45.6, 2.2); set(makeFrontDesk(), -11, 55, Math.PI, 4.6, 1.3); pend(-11, 53, PAL.forest, 2, 1.1, true, 16); litter('paper', -1, 18, { n: 14, w: 6, l: 8 }); });
+  },
+  // parcels, and what they come wrapped in
+  post(R) {
+    const { p, put, set, side, lay, windows, plant, scope, E, T, litter, spot, solid, pend, letters, ob, touch, block, art } = R;
+    scope('b', () => {
+      lay(surfaceTexture('lino', PAL.stone), 10, 'lino', [0.11, 0.096, 0.088]); side('S', PAL.linen); side('N', PAL.denim); side('W', PAL.linen); windows('E', PAL.linen, 1.6, 6.2, 5.5, 10);
+      for (const z of [10, 20, 30, 40]) { put(makePigeonholes(9, 3.6), R.x0 + T, 0.9, z, E); block(R.x0 + T, R.x0 + 1.1, 0, 0.9, z - 4.6, z + 4.6, lam(PAL.stone), true); } solid(R.x0, R.x0 + 1.4, 5, 45);
+      for (const z of [55, 64, 73]) set(makePaperShelf(7), R.x0 + 1.2, z, E, 0.7, 3.5, false); letters('post', 'POST ROOM', 12, 1.6, PAL.paper, -8.6, 6.4, p.d - T - 0.05, Math.PI);
+      set(makeSortingTable(8), -11, 24, E, 1.4, 4.1); set(makeSortingTable(8), 18.6, 40, E, 1.4, 4.1); set(makeWrapStand(), 17, 16, -E, 1.3, 2.5); set(makeCrateStack(), 20.6, 60, 0.2, 1.7, 1.1); set(makeCrateStack(), 20.8, 66, -E, 1.2, 1.7);
+      plant(22.6, 78.6); pend(-3, 30, PAL.graphite, 1.5, 1.3, true, 18); pend(9, 58, PAL.graphite, 1.5, 1.3, true, 18); pend(3, 76, PAL.graphite, 1.5, 1.3, false); R.beams(9, 0.6, lam(PAL.graphite));
+    });
+    const boxes = (x, z, q) => R.bunch(x, () => { put(makeCarton(2, 1.5, 1.6), x, 0, z, q, true); put(makeCarton(1.5, 1.1, 1.2), x + 0.2, 1.52, z - 0.1, q + 0.4, true); put(makeCarton(1.6, 1.2, 1.4), x + 1.5, 0, z + 1.1, q - 0.5, true); ob(x + 0.5, z + 0.4, 1.7); touch(x + 0.5, z + 0.4, 2.2); });
+    scope('v0', () => { litter('wrap', -2.4, 26, { w: 7.2, l: 15, ry: 0.1 }); litter('peanuts', 7.4, 55, { n: 340, r: 5 }); boxes(15.6, 50, 0.5); boxes(-9.4, 42, 1.1); set(makeMailTrolley(), -8.4, 57, 1.2, 1.1, 1.1); });
+    scope('v1', () => { litter('peanuts', -2.6, 28, { n: 340, r: 5 }); litter('wrap', 8.8, 60, { w: 7.2, l: 15, ry: -0.28 }); boxes(7.6, 30, 0.2); boxes(-6.6, 63, 0.9); set(makeMailTrolley(), 6.4, 14, 0.4, 1.1, 0.8); });
+  },
+  // one machine is still printing for somebody who left at six
+  print(R) {
+    const { p, put, set, side, windows, lay, plant, scope, E, T, litter, spot, solid, pend, art, letters } = R;
+    scope('b', () => {
+      lay(surfaceTexture('lino', PAL.oat), 10, 'lino', [0.11, 0.094, 0.086]); side('S', PAL.honey); side('E', PAL.linen); side('N', PAL.linen); windows('W', PAL.linen, 2.0, 5.6, 5, 9);
+      for (const z of [8, 11.6, 15.2, 18.8, 22.4]) { put(makePhotocopier(), R.x1 - 1.3, 0, z, -E, true); } solid(R.x1 - 2.4, R.x1, 6.6, 24); for (const x of [-9.4, -2.9, 3.6]) R.bunch(0, () => set(makePaperShelf(6.2), x, p.d - 1, Math.PI, 3.1, 0.7, false));
+      for (const z of [8, 15, 50]) set(makeLowCabinet(6), R.x0 + 1.3, z, E, 0.9, 3.1); art('chair', -13, 3.8, T, 0, 3, 3.6); art('arcs', 13, 3.8, T, 0, 3, 3.6); art('dusk', R.x1 - T, 3.8, 30, -E, 2.4, 3); put(makeWallClock(1), 14.4, 5.2, p.d - T, Math.PI); plant(-17, 57); plant(17, 56.6); plant(9.8, 3);
+      pend(6, 16, PAL.sage, 1.7, 1, true, 17); pend(0, 44, PAL.sage, 1.7, 1, false); R.beams(6, 0.4, lam(PAL.graphite));
+    });
+    scope('v0', () => { litter('paper', 1, 25, { n: 44, w: 12, l: 20 }); set(makeSortingTable(7), -10.6, 30, E, 1.3, 3.6); set(makeRecycleBins(), -9.4, 40, 0.3, 1.1, 0.8); });
+    scope('v1', () => { litter('paper', 0, 20, { n: 24, w: 8, l: 12 }); litter('wrap', 4.6, 39.4, { w: 6.6, l: 10, ry: 1.25 }); set(makeSortingTable(7), -12, 26, E, 1.3, 3.6); spot('vacuum', -3, 34, 0); });
+  },
+  // the long wall of windows: boards under you, rain beside you
+  gallery(R) {
+    const { p, put, set, side, windows, lay, plant, scope, part, E, T, h, spot, solid, floorLamp, litter, art, block, oak, ob, touch, pend, decal } = R;
+    scope('b', () => {
+      lay(oakFloorTex(), 9, 'lino', [0.115, 0.094, 0.082], [0.62, 0.5, 0.4]); side('S', PAL.linen); side('N', PAL.linen); side('E', palStep('plum-10')); windows('W', PAL.linen, 0.7, 7.3, 5.4, 12);
+      [['hills', 12, 7], ['chair', 24, 3], ['arcs', 34, 3], ['dusk', 46, 5], ['hills', 60, 7], ['arcs', 72, 3], ['chair', 82, 3], ['dusk', 94, 5]].forEach(([n, z, w], i) => part(Math.floor(i / 2), () => { art(n, R.x1 - T, 3.9, z, -E, w, 3.8); block(R.x1 - 1.3, R.x1 - 0.35, 6.55, 6.7, z - w / 2 + 0.4, z + w / 2 - 0.4, lam(PAL.graphite), true); if (i % 2 === 0) { decal(R.x1 - 2.4, z, 7, 10, poolGlow(0xffc48a, 0.75), 0.075); R.lamp(R.x1 - 2.6, 5.4, z, 0.75, 17); } }));
+      [18, 42, 66, 90].forEach((z, i) => part(i, () => { set(makeBench(), 8.9, z, E, 0.6, 1.4); })); [6, 30, 54, 78, 102].forEach((z, i) => part(Math.min(3, i), () => plant(-10.6, z)));
+      for (let z = 4.5; z < p.d; z += 9) block(R.x0 + 0.1, R.x1 - 0.1, h - 0.7, h, z - 0.2, z + 0.2, oak, true);
+    });
+    scope('v0', () => { for (const z of [18, 42, 66, 90]) set(makeBench(), -9.6, z, E, 0.6, 1.4); spot('dog', -8.6, 36, 0.4); spot('cleaner', 8.6, 73.6, -2.3); litter('puddle', 2.6, 74, { r: 2.5 }); });
+    scope('v1', () => { for (const z of [24, 66]) { set(makeBreakSofa(), -10.4, z, E, 0.8, 1.6); put(makeLowTable(), -10.2, 0, z + 4, 0.4, true); ob(-10.2, z + 4, 1.2); touch(-10.2, z + 4, 1.5); } R.floorLamp(-10.8, 44); spot('vacuum', 0, 50, 0); });
+  },
+  lounge(R) {
+    const { p, put, set, side, windows, lay, plant, scope, E, T, spot, solid, floorLamp, lounge, litter, art, pend, ob, ring, block } = R;
+    scope('b', () => {
+      lay(surfaceTexture('carpet', PAL.terracotta), 6, 'carpet', [0.115, 0.09, 0.085]); side('S', PAL.linen); side('W', PAL.plum); side('E', PAL.linen); windows('N', PAL.linen, 0.9, 6.2, 5.33, 11);
+      put(makeLivingWall(9, 5), -14, 0.9, T, 0); block(-18.6, -9.4, 0, 0.9, 0, 1.4, lam(PAL.stone), true); solid(-18.8, -9.2, 0, 1.5, true); art('hills', 14.6, 4, T, 0, 7, 3.8); art('dusk', R.x1 - T, 4, 20, -E, 5, 3.6); art('chair', R.x1 - T, 4, 50, -E, 3, 3.6); art('arcs', R.x0 + T, 4, 12, E, 3, 3.6); art('hills', R.x0 + T, 4, 24, E, 6, 3.6);
+      lounge(-14, 21, 0.15, PAL.denim); lounge(15.4, 40, 1.4, PAL.sage); for (const [x, z] of [[-21, 5], [21, 4], [21, 62.4], [-21, 62.4], [4, 62.6]]) plant(x, z); ring(2, 28, 2.2, 1.7, true); R.beams(8, 0.5, R.oak);
+    });
+    scope('v0', () => { floorLamp(-20.6, 29); set(makeLibraryShelf(6), 16, 1.2, 0, 3.1, 0.8); spot('dog', 9, 58.4, -2.6); for (const [x, z, c] of [[14, 14, 'honey'], [17, 17, 'terracotta'], [12.6, 18, 'sage']]) { put(makeBeanBag(PAL[c]), x, 0, z, x, true); ob(x, z, 0.8); R.touch(x, z, 1.2); } });
+    scope('v1', () => { floorLamp(19.6, 31); set(makePlanterRun(6), 12.4, 20, 1.3, 1.6, 3.2); litter('paper', 3, 28, { n: 12, w: 5, l: 6 }); set(makeCoatRack(), 20.6, 12, 0, 0.6, 0.6); });
+  },
+  lifts(R) {
+    const { p, put, set, side, windows, lay, plant, scope, E, T, solid, art, ring, block, oak, letters, spot, litter, decal } = R;
+    scope('b', () => {
+      lay(terrazzoTex(), 11, 'slab', [0.13, 0.11, 0.095], [0.66, 0.57, 0.47]); side('S', PAL.linen); side('E', PAL.linen); side('N', PAL.sage); side('W', PAL.linen);
+      R.bunch(0, () => { for (const x of [-9.6, -3, 3.6]) put(makeLiftDoors(), x, 0, p.d - T, Math.PI, false); block(-12.2, 6.2, 5.75, 6.1, p.d - 1.5, p.d - T, oak, true); solid(-12.6, 6.6, p.d - 0.9, p.d); letters('lifts', 'LIFTS', 3.4, 0.9, PAL.paper, 9.6, 5, p.d - T - 0.05, Math.PI); });
+      decal(-3, p.d - 4, 19, 8, poolGlow(0xffd6a0, 0.45), 0.08); R.lamp(-3, 5, p.d - 3.4, 0.8, 22);
+      set(makeFrontDesk(), -12.6, 20, E, 1.3, 4.6); art('hills', R.x0 + T, 4.2, 20, E, 7, 3.8); art('arcs', R.x0 + T, 4.2, 38, E, 3, 3.6); art('dusk', R.x1 - T, 4.2, 14, -E, 5, 3.6); art('chair', 12.4, 4.2, T, 0, 3, 3.6); for (const [x, z] of [[-14.4, 49], [17, 49], [-14.4, 4], [17, 3.6], [-14.4, 32]]) plant(x, z);
+      ring(1, 20, 2.6, 1.8, true); ring(1, 42, 1.8, 1.8, false); R.beams(8, 0.5, oak);
+    });
+    scope('v0', () => { set(makeBreakSofa(), 16.6, 14, -E, 0.8, 1.6); litter('puddle', 1.2, 16, { r: 2.4 }); spot('cleaner', -6.6, 13, 1.5); });
+    scope('v1', () => { set(makePlanterRun(6), 13, 14, E, 1.2, 3.3); litter('paper', 1, 18, { n: 16, w: 7, l: 8 }); spot('vacuum', 4, 28, 0); });
+  },
+  // a courtyard under glass: trees in tubs, rain on both sides
+  garden(R) {
+    const { p, put, set, side, windows, lay, plant, scope, part, E, T, h, spot, litter, block, steel, touch, ob, pend, floorLamp, solid } = R;
+    scope('b', () => {
+      lay(kitchenTex(), 10, 'lino', [0.075, 0.078, 0.098], [0.72, 0.66, 0.58]); side('S', PAL.linen); side('N', PAL.linen); windows('W', PAL.linen, 0.6, 8.2, 5.6, 12); windows('E', PAL.linen, 0.6, 8.2, 5.6, 12);
+      const tub = (x, z) => { put(makeTreePlanter(), x, 0, z, x + z, true).scale.setScalar(1.35); ob(x, z, 1.8); touch(x, z, 2.6); };
+      const tubs = [[-14, 10], [15, 13], [-9, 30], [17, 40], [-16, 48], [7, 57], [-16.6, 72], [9, 75]]; tubs.forEach(([x, z], i) => part(i % 4, () => { const t = makeTreePlanter(); t.scale.multiplyScalar(1.3); put(t, x, 0, z, x + z, true); ob(x, z, 1.8); touch(x, z, 2.6); }));
+      for (const [x, z, q] of [[-18.4, 24, E], [18.4, 26, E], [-18.4, 60, E], [18.4, 62, E]]) set(makePlanterRun(8), x, z, q, 1.2, 4.2);
+      for (let z = 5.25; z < p.d; z += 10.5) block(R.x0 + 0.1, R.x1 - 0.1, h - 0.5, h, z - 0.12, z + 0.12, steel, true); for (const z of [21, 63]) { put(makeBulbString(20, 1.3), 0, 7.6, z, 0.25); R.lamp(0, 6, z, 0.7, 28, 0xffb871); R.decal(0, z, 24, 16, poolGlow(0xffb871, 0.45), 0.075); }
+      set(makeBench(), 13, 20, -0.9, 1.4, 1.0); set(makeBench(), -14.6, 34, 1.3, 1.0, 1.4);
+    });
+    scope('v0', () => { litter('puddle', 5, 32, { r: 3.4 }); litter('puddle', -5.4, 60, { r: 2.6 }); spot('dog', 15.6, 33.6, -1.9); });
+    scope('v1', () => { litter('puddle', 1, 47, { r: 3.6 }); spot('cleaner', 9, 48.4, -2.2); set(makeCafeSet(false), -13.6, 38.6, 0.4, 1.6, 1.6); });
+  },
+  games(R) {
+    const { p, put, set, side, lay, windows, plant, scope, E, T, h, spot, litter, solid, art, decal, pend, lounge, ob, touch } = R;
+    scope('b', () => {
+      lay(oakFloorTex(), 9, 'lino', [0.095, 0.08, 0.088], [0.42, 0.36, 0.34]); side('S', PAL.plum); side('W', PAL.linen); side('E', palStep('forest-22')); windows('N', PAL.linen, 1.2, 6.6, 6, 10);
+      for (let i = 0; i < 6; i++) put(makeArcade(), R.x1 - 1.1, 0, 8 + i * 2.2, -E, true); solid(R.x1 - 2, R.x1, 6.8, 20.4); decal(R.x1 - 3.6, 13.5, 7, 15, poolGlow(0xffa888, 0.55), 0.08); R.lamp(R.x1 - 3, 3, 13.5, 0.8, 18, 0xffa888);
+      const pool = (x, z, on) => { set(makePoolTable(), x, z, E, 1.6, 2.8); for (const o of [-1.4, 1.4]) put(makeDomePendant(PAL.forest, 2.6, 0.9, !on), x, h, z + o); if (on) { decal(x, z, 10, 12, poolGlow(0xffc48a, 0.8), 0.08); R.lamp(x, 4.4, z, 1.0, 22); } };
+      pool(-12.4, 14, true); pool(-12.4, 27, false); art('arcs', R.x0 + T, 4.4, 14, E, 3.2, 3.8); art('dusk', R.x0 + T, 4.4, 26, E, 5, 3.8); art('hills', R.x1 - T, 4.4, 34, -E, 7, 3.8); for (const [x, z] of [[-23, 3.6], [-23, 64.4], [19, 64.6], [12.6, 3]]) plant(x, z); R.beams(8, 0.6, R.oak);
+    });
+    scope('v0', () => { set(makeFoosball(), 13, 30, 0.1, 1.7, 1.5); lounge(11.6, 54, 0.2, PAL.honey); spot('vacuum', 0, 40, 0); });
+    scope('v1', () => { const t = makePingPong(); t.scale.setScalar(1.55); put(t, 13, 0, 32, 0.2, true); solid(10.8, 15.2, 30.6, 33.4, true); touch(13, 32, 2.8); for (const [x, z, c] of [[11, 50, 'honey'], [15, 54, 'denim'], [9.6, 56, 'terracotta']]) { put(makeBeanBag(PAL[c]), x, 0, z, x, true); ob(x, z, 0.8); touch(x, z, 1.2); } spot('dog', 15, 47.6, -1.2); });
+  },
+  // somebody left the projector running
+  cinema(R) {
+    const { p, put, set, side, lay, plant, scope, E, T, h, spot, litter, solid, block, oak, ob, touch, decal, K, art } = R;
+    scope('b', () => {
+      lay(surfaceTexture('carpet', PAL.burgundy || PAL.plum), 6, 'carpet', [0.06, 0.05, 0.056], [0.3, 0.26, 0.25]); side('S', palStep('plum-20')); side('W', palStep('plum-20')); side('N', palStep('plum-20')); side('E', palStep('plum-20'));
+      block(-14, 14, 1.5, 8.6, p.d - 0.62, p.d - T, lam(PAL.soot), true); const s = new THREE.Mesh(PlaneG(1, 1), hoursFilm()); s.scale.set(27, 6.5, 1); put(s, 0, 5.05, p.d - 0.65, Math.PI); set(makeStage(26), 0, p.d - 3.6, Math.PI, 13, 3.2);
+      decal(0, p.d - 11, 36, 20, poolGlow(0xffb8a0, 0.5), 0.08); R.lamp(0, 5, p.d - 9, 1.0, 34, 0xffb8a0); for (const x of [-18.6, 22]) { plant(x, p.d - 4); } plant(-18.8, 4); plant(24, 4);
+      for (let z = 6; z < 60; z += 9) for (const [x, q] of [[R.x0 + T, E], [R.x1 - T, -E]]) { if (x > 0 && z > 38 && z < 58) continue; const l = new THREE.Mesh(PlaneG(1, 1), poolGlow(0xffb871, 0.6)); l.scale.set(4, 7, 1); put(l, x + Math.sin(q) * 0.05, 4.2, z, q); block(x + Math.sin(q) * 0.02 - 0.14, x + Math.sin(q) * 0.02 + 0.14, 3.9, 4.5, z - 0.3, z + 0.3, glowMat(0xffc48a, 1.1), true); }
+    });
+    const seats = (xs, zs) => { for (const x of xs) for (const z of zs) { if (R.free(x, z, 0.8, 0.8, 1.3)) { put(makeBeanBag(PAL[['terracotta', 'honey', 'denim', 'sage'][Math.abs(Math.round(x + z)) % 4]]), x, 0, z, x, true); ob(x, z, 0.8); touch(x, z, 1.2); } } };
+    scope('v0', () => { seats([-17, -14, -11.6, 9.4, 12.4, 15.4, 18.6], [12, 17, 22, 27]); spot('dog', 10.8, 32.6, -0.6); });
+    scope('v1', () => { for (const z of [14, 22, 30]) { set(makeBreakSofa(), -15, z, 0, 1.7, 0.8); set(makeBreakSofa(), 13, z, 0, 1.7, 0.8); set(makeBreakSofa(), 18, z, 0, 1.7, 0.8); } litter('peanuts', -2.4, 27, { n: 220, r: 3.4 }); spot('vacuum', 2, 40, 0); });
+  }
+};
+// What is on the screen: slow soft shapes, drifting over one another.
+const hoursFilm = () => _sharedMat('hoursFilm', () => { const c = h => { const k = new THREE.Color(h); return `vec3(${k.r.toFixed(3)}, ${k.g.toFixed(3)}, ${k.b.toFixed(3)})`; }; return new THREE.ShaderMaterial({ uniforms: { uTime: ambientTime },
+  vertexShader: 'varying vec2 vU; void main() { vU = uv;\n#ifdef USE_INSTANCING\n mat4 M = instanceMatrix;\n#else\n mat4 M = mat4(1.0);\n#endif\n gl_Position = projectionMatrix * modelViewMatrix * M * vec4(position, 1.0); }',
+  fragmentShader: `uniform float uTime; varying vec2 vU; float ball(vec2 p, vec2 c, float r) { return smoothstep(r, r - 0.012, length(p - c)); }
+void main() { vec2 p = vec2(vU.x * 4.15, vU.y); float t = uTime * 0.11; vec3 k = mix(${c(palStep('plum-20'))}, ${c(PAL.terracotta)}, smoothstep(0.0, 1.1, p.y + 0.15 * sin(p.x + t))); k = mix(k, ${c(PAL.honey)}, ball(p, vec2(2.1 + 0.9 * sin(t * 0.7), 0.52 + 0.2 * sin(t)), 0.34));
+for (int i = 0; i < 4; i++) { float f = float(i), y = 0.36 - f * 0.1 + 0.05 * sin(p.x * (1.6 + f * 0.5) + t * (2.0 + f) + f * 2.0); k = mix(k, mix(${c(palStep('terracotta-20'))}, ${c(palStep('navy-10'))}, f / 3.0), smoothstep(0.006, -0.006, p.y - y)); }
+gl_FragColor = vec4(k * 0.72, 1.0); }` }); });
+
 // ---------- The Startup: a loft in an old factory, after hours ----------
 // The racing line is the one the map has always had; the building stands round it.
 // Reception > engineering > the brew hall > glass meeting rooms > the games loft >
@@ -22899,7 +23393,7 @@ const AI_WIND = 0.22;                // rivals crouch first and boost after; you
 function raceSense(r, dt) {
   const F = r._feel || (r._feel = { brace: 0, bx: 0, bz: 1, worry: 0, jump: 0, relief: 0, coil: 0, held: 0, scan: Math.random() * 0.1, ob: 0, ox: 0, oz: 0, at: new THREE.Vector3(), lead: 0, keep: 0, who: null });
   const head = r.mesh.userData.head;
-  if (!r.pos || mode !== 'race' || !racers || r.finished) { F.brace = F.jump = F.coil = F.worry = F.relief = F.lead = 0; F.boost = false; if (head) head.userData.eyes = null; return F; }
+  if (!r.pos || mode !== 'race' || !racers || r.finished || r.easy) { F.brace = F.jump = F.coil = F.worry = F.relief = F.lead = 0; F.boost = false; if (head) head.userData.eyes = null; return F; }
   F.relief = Math.max(0, F.relief - dt);
   const spd = r.speed, vx = Math.sin(r.dir) * spd, vz = Math.cos(r.dir) * spd, fx = Math.sin(r.heading), fz = Math.cos(r.heading);
   const grid = countdownT > 0.6;
@@ -23047,6 +23541,11 @@ function animateRider(r, dt) {
   } else if (r.boostT > 0) {
     // coasting on boost: recline into the chair and kick the legs up
     legA = -0.85; legB = -0.7; upX = -0.26;
+  } else if (r.easy && spd > 0.4) {
+    // After hours: one easy push with alternate feet, then a long glide with both heels up.
+    const u = 1 - r.push; if (r._push > r.push + 0.5 || r._push === undefined) r._foot = !r._foot; r._push = r.push;
+    const dig = _smoothstep(0, 0.14, u) * _smoothstep(0.62, 0.3, u), pull = _smoothstep(0.1, 0.46, u), a = -0.36 + 0.02 * Math.sin(T * 0.9), b = a + dig * (-0.16 + (LEG_BACK + 0.5) * pull);
+    legA = r._foot ? b : a; legB = r._foot ? a : b; liftA = r._foot ? 0.1 * (1 - dig) : 0.14; liftB = r._foot ? 0.14 : 0.1 * (1 - dig); upX = -0.05 + dig * 0.07;
   } else if (spd > 0.4) {
     // Heels reach out in front, dig in and pull back, stopping short of the seat
     // (LEG_BACK): any further and the shin is inside the cushion. The knee lifts as
@@ -23060,7 +23559,7 @@ function animateRider(r, dt) {
     // waiting on the grid: idle feet
     legA = Math.sin(T * 2.1) * 0.1; legB = Math.sin(T * 2.1 + 2) * 0.1;
   }
-  if (spd > 0.4 && r.boostT <= 0 && !r.finished && !air && !tight) { r.legs[0].rotation.x = legA; r.legs[1].rotation.x = legB; }
+  if (spd > 0.4 && r.boostT <= 0 && !r.finished && !air && !tight && !r.easy) { r.legs[0].rotation.x = legA; r.legs[1].rotation.x = legB; }
   else { r.legs[0].rotation.x = lerp(r.legs[0].rotation.x, legA); r.legs[1].rotation.x = lerp(r.legs[1].rotation.x, legB); }
   if (ud.legRig) [liftA, liftB].forEach((l, i) => { const L = ud.legRig[i]; L.thigh.rotation.x = lerp(L.thigh.rotation.x, L.rest - l); });
   if (upper) {
@@ -23120,7 +23619,7 @@ function animateRider(r, dt) {
     else if (r.boostT > 0 || r.driftBoostT > 0) expr = 'grit';
     else if (F.worry > 0.45) expr = 'worry';
     else if (F.relief > 0) expr = F.relief > 0.45 ? 'relief' : 'smile';   // a breath out, then pleased about it
-    else if (spd > 8) expr = 'focus';
+    else if (spd > 8 && !r.easy) expr = 'focus';
     // Overtake reactions (see Webcam): a grin for getting past, a sulk for being
     // passed. A knock still wins, since nobody looks smug while spinning out.
     if (r._reactT > 0) { r._reactT -= dt; if (!r.finished && expr !== 'ouch') expr = r._reactExpr; }
@@ -27405,6 +27904,291 @@ function backgroundClock() {
 document.addEventListener('visibilitychange', backgroundClock);
 addEventListener('blur', () => clearInput());
 
+// ---------- After hours: the ride ----------
+// Keeps a short run of rooms standing: the one behind you, the one you are in, and three
+// ahead. Stepping into the next one hands the last one back to the pool and sets another
+// down at the far end. That is a turn and a shift of things that already exist, so it costs
+// less than a frame. The office never strays far from the middle of the map either: with
+// every room there is a choice of which way to turn, and it leans towards home.
+const Hours = (() => {
+  const AHEAD = 3, PACE = 6.6, FAST = 10.5, DAY = 1260, DAWN = 660;     // units a second; seconds from one night to the next, and to the sun being up
+  const api = { on: false, t: 0, live: [], rooms: null };
+  let rooms = {}, chain = [], recent = [], me = null, li = 0, free_ = 9, stuck = 0, ghost = 0, gone = 0, sinceTap = 0, voiceAt = 0, hemi, amb, fill, cap, back, guests, guestAt = 0, R = Math.random, wasIn = '', nearWin = 0, cruise = PACE, pushT = 1;
+  const V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Eu = new THREE.Euler();
+  const C = Math.cos, N = Math.sin;
+  const ease = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+  // A room's own spot in the world, and back.
+  const out = (m, x, z) => [m.x + x * m.c + z * m.s, m.z - x * m.s + z * m.c], into = (m, x, z) => { const a = x - m.x, b = z - m.z; return [a * m.c - b * m.s, a * m.s + b * m.c]; };
+  const rect = (m, x0, x1, z0, z1) => { const a = out(m, x0, z0), b = out(m, x1, z1); return [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])]; };
+
+  // ---- the clock ----
+  // Night, first light, sunrise, a quiet morning, and slowly back round to night.
+  const mixed = new THREE.Color(), pick = (o, a, b, c, d) => { const u = HOURS_SKY; o.setHex(a); o.lerp(mixed.setHex(b), u.glow.value); o.lerp(mixed.setHex(c), u.day.value); return o; };
+  function clockTo(t) {
+    const u = t % DAY, U = HOURS_SKY, k = ease(400, 560, u) * (1 - ease(1110, 1230, u)), d = ease(540, 720, u) * (1 - ease(1000, 1150, u));
+    U.glow.value = k; U.day.value = d; U.rain.value = (1 - ease(300, 440, u)) + ease(1130, 1250, u) * 0.9;
+    pick(scene.fog.color, palStep('plum-60'), palStep('blush-55'), palStep('linen-22')); scene.background.copy(scene.fog.color); if (cap) cap.material.color.copy(scene.fog.color).multiplyScalar(0.12 + 0.6 * d); scene.fog.near = 45 + 20 * d; scene.fog.far = 200;
+    pick(hemi.color, 0x9c94b4, 0xc4a6b0, 0xfff0dc); pick(hemi.groundColor, 0x2c2430, 0x4a3a3c, 0x8a7a68); hemi.intensity = 0.33 + 0.13 * k + 0.36 * d;
+    pick(amb.color, 0xc8bcd0, 0xe0b8ac, 0xffeedd); amb.intensity = 0.06 + 0.04 * k + 0.08 * d;
+    pick(sunLight.color, 0xb9b4d8, 0xffa06a, 0xffd9a8); sunLight.intensity = 0.13 + 0.12 * k + 0.32 * d; fill.intensity = 0.2;
+    for (const [m, a, b] of hoursCeilings) { m.color.copy(a).lerp(b, Math.min(1, k * 0.16 + d * 0.84)); }
+    hoursSun(0).color.setHex(0x7f86b8).multiplyScalar(0.16 * (1 - k)); hoursSun(1).color.setHex(0x7f86b8).multiplyScalar(0.16 * (1 - k)).add(mixed.setHex(0xffa062).multiplyScalar(k * 0.62 * (1 - d))).add(mixed.setHex(0xffd090).multiplyScalar(d * 0.52));
+    api.lamps = 1 - 0.55 * d; api.u = u;
+  }
+
+  // ---- setting a room down ----
+  function set(k, x, z, turn, v) {
+    const m = rooms[k], p = m.p; m.x = x; m.z = z; m.turn = turn; m.s = N(turn); m.c = C(turn); if (Math.abs(m.s) < 1e-6) m.s = 0; if (Math.abs(m.c) < 1e-6) m.c = 0; m.v = v;
+    m.group.rotation.y = turn; m.group.position.set(x - (p.ox * m.c + p.oz * m.s), 0, z - (-p.ox * m.s + p.oz * m.c)); m.group.updateMatrix(); m.group.updateMatrixWorld(true); scene.add(m.group);
+    m.walls = []; m.obs = []; m.lamps = []; m.amb = []; m.chunks = [];
+    for (const q of ['b', 'v' + v]) {
+      const s = p.sets[q]; if (!s) continue;
+      for (const w of s[0]) { const b = rect(m, w.x0 - p.ox, w.x1 - p.ox, w.z0 - p.oz, w.z1 - p.oz); m.walls.push({ x0: b[0], x1: b[1], z0: b[2], z1: b[3], low: w.low }); }
+      for (const o of s[1]) { const a = out(m, o.position.x - p.ox, o.position.z - p.oz); m.obs.push({ position: new THREE.Vector3(a[0], 0, a[1]), userData: o.userData }); }
+      for (const l of s[3]) { const a = out(m, l.x - p.ox, l.z - p.oz); m.lamps.push({ x: a[0], y: l.y, z: a[1], k0: l.k, k: l.k, r: l.r, c: l.c }); }
+      for (const a of s[4]) { const b = out(m, a.x - p.ox, a.z - p.oz); m.amb.push(Object.assign({}, a, { x: b[0], z: b[1] })); }
+    }
+    for (const ch of m.all) { const on = ch.set === 'b' || ch.set === 'v' + v; for (const q of ch.meshes) q.visible = false; if (!on) continue; const a = out(m, ch.at.x - p.ox, ch.at.z - p.oz); ch.center.set(a[0], ch.at.y, a[1]); ch.lodX = undefined; m.chunks.push(ch); }
+    for (const q in m.shade) m.shade[q].visible = q === 'b' || q === 'v' + v;
+    m.loose = m.every.filter(q => { const s = q.userData.v || 'b', on = s === 'b' || s === 'v' + v; if (!on) q.visible = false; return on; });
+    for (const [mesh, n] of p.suns) { const wx = n[0] * m.c + n[1] * m.s, wz = -n[0] * m.s + n[1] * m.c; mesh.material = hoursSun(wx * HOURS_SKY.sunAt.x + wz * HOURS_SKY.sunAt.z > 0.35 ? 1 : 0); }
+    for (const l of m.litter) { l.mesh.visible = l.v === 'b' || l.v === 'v' + v; if (l.mesh.visible) l.reset(); }
+    m.lane = p.lane.map(q => out(m, q[0], q[1])); m.box = rect(m, p.x0, p.x1, 0, p.d); m.exit = out(m, p.to[0], p.to[1]); m.exitTurn = turn + p.turn * Math.PI / 2; m.guest = null;
+    return m;
+  }
+  const lift = m => { scene.remove(m.group); for (const g of m.held || []) { m.group.remove(g.o); g.room = null; } m.held = []; };
+  const hits = (a, b) => a[0] < b[1] - 0.5 && a[1] > b[0] + 0.5 && a[2] < b[3] - 0.5 && a[3] > b[2] + 0.5;
+  // Which room next: not one that is standing, nor one you have only just been in, nor one
+  // that would run into another. Of the rest, one that keeps the office near the middle.
+  function choose(at, turn, live, seen, rnd) {
+    const f = { s: N(turn), c: C(turn), x: at[0], z: at[1] }; let best = null, bs = 1e9;
+    for (const k of HOURS_KEYS) {
+      if (live.some(m => m.k === k)) continue; const p = HOURS_ROOMS[k], b = rect(f, p.x0, p.x1, 0, p.d), e = out(f, p.to[0], p.to[1]), q = turn + p.turn * Math.PI / 2; let bad = 0;
+      for (const m of live) if (hits(b, m.box)) bad++;
+      // somewhere to go afterwards as well
+      const ahead = rect({ s: N(q), c: C(q), x: e[0], z: e[1] }, -24, 24, 0, 70); for (const m of live) if (hits(ahead, m.box)) bad += 0.4;
+      const age = seen.lastIndexOf(k), old = age < 0 ? 0 : 1 - (seen.length - 1 - age) / HOURS_KEYS.length, far = Math.hypot(e[0] + N(q) * 120, e[1] + C(q) * 120), s = bad * 100 + Math.max(0, old) * 9 + far / 420 + rnd() * 2.4;
+      if (s < bs) { bs = s; best = { k, bad }; }
+    }
+    return best;
+  }
+  function grow() {
+    const last = chain[chain.length - 1], c = choose(last.exit, last.exitTurn, chain, recent, R), n = (api.count = (api.count || 0) + 1), m = rooms[c.k];
+    api.bad = (api.bad || 0) + (c.bad >= 1 ? 1 : 0); set(c.k, last.exit[0], last.exit[1], last.exitTurn, m.next = m.next === undefined ? (R() * 2 | 0) : 1 - m.next); chain.push(m); recent.push(c.k); if (recent.length > 40) recent.shift(); visit(m); return n;
+  }
+  // Everything that asks where the walls, lamps and doors are gets just the rooms that stand.
+  function publish() {
+    api.live = chain; AREAS = {}; DOORS = []; ROOMS.walls = [].concat(...chain.map(m => m.walls)); obstacles = [].concat(...chain.map(m => m.obs)); ROOMS.lamps = [].concat(...chain.map(m => m.lamps)); ambSpots = [].concat(...chain.map(m => m.amb)); batchChunks = [].concat(...chain.map(m => m.chunks));
+    ROOMS.loose = {};
+    chain.forEach((m, i) => { AREAS[m.k] = m.box; ROOMS.loose[m.k] = m.loose; const n = chain[i + 1]; if (!n) return; const alongX = Math.abs(N(m.exitTurn)) < 0.5, [x, z] = m.exit; DOORS.push([m.k, n.k, alongX ? 'x' : 'z', alongX ? z : x, (alongX ? x : z) - HOURS_DOOR.w, (alongX ? x : z) + HOURS_DOOR.w, HOURS_DOOR.h]); });
+    const e = chain[chain.length - 1]; cap.position.set(e.exit[0] + N(e.exitTurn) * 0.4, HOURS_DOOR.h / 2, e.exit[1] + C(e.exitTurn) * 0.4); cap.rotation.y = e.exitTurn;
+    const b = chain[0]; back.position.set(b.x - b.s * 0.4, HOURS_DOOR.h / 2, b.z - b.c * 0.4); back.rotation.y = b.turn;
+  }
+  function advance() {
+    const old = chain.shift(); lift(old); grow(); publish();
+  }
+
+  // ---- who is still about ----
+  // Not every room has somebody in it. A dressing says where they would be.
+  function visit(m) {
+    m.held = m.held || []; for (const who in m.p.spots) for (const s of m.p.spots[who]) {
+      const g = guests[who]; if (g.room || s[3] !== 'b' && s[3] !== 'v' + m.v || api.count < guestAt && who !== 'vacuum') continue;
+      g.room = m; g.s = s; g.t = R() * 9; g.o.position.set(m.p.ox + s[0], 0, m.p.oz + s[1]); g.o.rotation.set(0, s[2], 0); g.o.visible = true; m.group.add(g.o); g.o.updateMatrixWorld(true); m.held.push(g); g.x = s[0]; g.z = s[1]; g.a = s[2]; if (who !== 'vacuum') guestAt = api.count + 2;
+    }
+  }
+  function guestTick(dt) {
+    for (const who in guests) {
+      const g = guests[who], m = g.room; if (!m || m === chain[4] || m === chain[3]) continue; g.t += dt; const [px, pz] = into(m, me.pos.x, me.pos.z), dx = px - g.x, dz = pz - g.z, d = Math.hypot(dx, dz);
+      if (who === 'dog') g.o.scale.y = 1 + 0.022 * N(g.t * 1.5);                              // breathing
+      else if (who === 'vacuum') {
+        if (d < 3.4) { const a = Math.atan2(g.x - px, g.z - pz); g.a += normAngle(a - g.a) * Math.min(1, dt * 5); } else if (pt2(m, g.x + N(g.a) * 1.6, g.z + C(g.a) * 1.6)) g.a += dt * 2.2; else { g.x += N(g.a) * dt * 0.9; g.z += C(g.a) * dt * 0.9; g.a += N(g.t * 0.31) * dt * 0.25; }
+        if (d < 1.9) { const k = (1.9 - d) / Math.max(d, 0.01); g.x -= dx * k; g.z -= dz * k; } g.o.position.set(m.p.ox + g.x, 0, m.p.oz + g.z); g.o.rotation.y = g.a;
+      } else {
+        const ud = g.o.userData, look = Math.max(0, 1 - Math.max(0, d - 9) / 8), yaw = normAngle(Math.atan2(dx, dz) - g.s[2]); animatePerson(g.o, elapsed, false);
+        const sw = N(g.t * 1.5); g.o.rotation.y = g.s[2] + sw * 0.1; if (ud.mop) { ud.mop.rotation.z = sw * 0.42; ud.mop.rotation.x = 0.3 + C(g.t * 1.5) * 0.1; }
+        g.look = (g.look || 0) + ((look > 0.05 ? Math.max(-1.15, Math.min(1.15, yaw)) * look : 0) - (g.look || 0)) * Math.min(1, dt * 3.4); if (ud.head) { ud.head.rotation.y = g.look; ud.head.rotation.x = look * 0.1 * Math.max(0, N(Math.min(Math.PI, Math.max(0, 9 - d) * 0.9))); if (g.f !== (look > 0.5)) { g.f = look > 0.5; setFace(ud.head, g.f ? 'smile' : 'calm'); } }
+      }
+    }
+  }
+  const pt2 = (m, x, z) => { const p = m.p; if (x < p.x0 + 1.6 || x > p.x1 - 1.6 || z < 1.6 || z > p.d - 1.6) return true; const a = out(m, x, z); return m.walls.some(w => a[0] > w.x0 - 0.7 && a[0] < w.x1 + 0.7 && a[1] > w.z0 - 0.7 && a[1] < w.z1 + 0.7) || m.obs.some(o => Math.hypot(o.position.x - a[0], o.position.z - a[1]) < o.userData.radius + 0.7); };
+
+  // ---- things to roll through ----
+  // Each lives in one room, in that room's coordinates, and is laid out afresh when the room is.
+  const LITTER = {
+    // A sheet of bubble wrap. What the wheels go over goes flat, for good.
+    wrap(l, X, Z) {
+      const g = new THREE.Group(), pw = 0.44, ph = pw * 0.866, nx = Math.floor(l.w / pw), nz = Math.floor(l.l / ph), n = nx * nz;
+      const sheet = new THREE.Mesh(PlaneG(l.w + 0.3, l.l + 0.3), _sharedMat('hoursWrap', () => new THREE.MeshPhongMaterial({ color: PAL.sky, specular: 0x8a8a92, shininess: 40, transparent: true, opacity: 0.2, depthWrite: false }))); sheet.rotation.x = -Math.PI / 2; sheet.position.y = 0.125; sheet.renderOrder = 3; g.add(sheet);
+      const dome = new THREE.InstancedMesh(new THREE.SphereGeometry(0.185, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2), _sharedMat('hoursBubble', () => new THREE.MeshPhongMaterial({ color: PAL.sky, specular: 0xfff0dc, shininess: 70, transparent: true, opacity: 0.34, depthWrite: false })), n); dome.frustumCulled = false; dome.renderOrder = 4; g.add(dome);
+      const px = new Float32Array(n), pz = new Float32Array(n), flat = new Uint8Array(n); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { px[j * nx + i] = (i + 0.25 + (j % 2) * 0.5) * pw - l.w / 2; pz[j * nx + i] = (j + 0.5) * ph - l.l / 2; }
+      const put = (i, y) => dome.setMatrixAt(i, M.compose(V.set(px[i], 0.13, pz[i]), Q.identity(), S.set(1, y, 1)));
+      g.position.set(X + l.x, 0, Z + l.z); g.rotation.y = l.ry || 0; const c = C(l.ry || 0), s = N(l.ry || 0);
+      return { mesh: g, reset() { flat.fill(0); for (let i = 0; i < n; i++) put(i, 0.62); dome.instanceMatrix.needsUpdate = true; }, tick(x, z, dt, sp) {
+        const a = x - l.x, b = z - l.z, u = a * c - b * s, w = a * s + b * c; if (Math.abs(u) > l.w / 2 + 1.5 || Math.abs(w) > l.l / 2 + 1.5) return; let k = 0;
+        for (let i = 0; i < n; i++) { if (flat[i]) continue; const d = (px[i] - u) ** 2 + (pz[i] - w) ** 2; if (d > 1.32 || d < 0.3) continue; flat[i] = 1; put(i, 0.16); k++; } if (k) { dome.instanceMatrix.needsUpdate = true; Sound.ride('pop', k); Haptics.tick(); }
+      } };
+    },
+    // Loose sheets. The air you push along lifts them, and they rock back down behind you.
+    paper(l, X, Z) {
+      const g = new THREE.Group(), ims = [0, 1, 2].map(q => { const im = new THREE.InstancedMesh(PlaneG(0.62, 0.86), _sharedMat('hoursPage' + q, () => new THREE.MeshLambertMaterial({ map: pageTexture(q), side: THREE.DoubleSide })), Math.ceil(l.n / 3)); im.frustumCulled = false; im.receiveShadow = true; g.add(im); return im; }), P = [...Array(l.n).keys()].map(() => ({}));
+      const put = (p, i) => { ims[i % 3].setMatrixAt(Math.floor(i / 3), M.compose(V.set(p.x, p.y, p.z), Q.setFromEuler(Eu.set(-Math.PI / 2 + p.a, p.b, p.r, 'YXZ')), S.set(1, 1, 1))); ims[i % 3].instanceMatrix.needsUpdate = true; };
+      for (const im of ims) for (let i = 0; i < im.count; i++) im.setMatrixAt(i, M.makeScale(0, 0, 0)); g.position.set(X, 0, Z);
+      return { mesh: g, reset() { P.forEach((p, i) => { p.x = l.x + (R() - 0.5) * l.w; p.z = l.z + (R() - 0.5) * l.l; p.y = 0.135 + i * 0.0012; p.a = p.b = 0; p.r = R() * 6.3; p.vy = p.vx = p.vz = 0; p.up = false; put(p, i); }); }, tick(x, z, dt, sp, fx, fz) {
+        let lifted = 0; for (let i = 0; i < l.n; i++) { const p = P[i], dx = p.x - x, dz = p.z - z, d = dx * dx + dz * dz;
+          if (!p.up) { if (sp < 2 || d > 3.6) continue; const q = Math.sqrt(d) || 1, k = 0.5 + 0.5 * R(); p.up = true; p.h = R() * 6; p.vx = dx / q * 1.6 * k + fx * sp * 0.34; p.vz = dz / q * 1.6 * k + fz * sp * 0.34; p.vy = 1.5 + sp * 0.2 * k; p.w = (R() - 0.5) * 3; lifted++; }
+          p.h += dt * 4.2; p.vy = Math.max(-0.95, p.vy - 4.6 * dt); const s = N(p.h), fall = p.vy < 0 ? 1 : 0.4; p.vx *= 1 - 1.3 * dt; p.vz *= 1 - 1.3 * dt; p.x += (p.vx + C(p.r) * s * fall * 0.9) * dt; p.z += (p.vz - N(p.r) * s * fall * 0.9) * dt; p.y += p.vy * dt * (1 - 0.4 * Math.abs(s) * fall); p.r += p.w * dt; p.b = s * 0.55; p.a = C(p.h * 0.7) * 0.22;
+          const lo = 0.135 + i * 0.0012; if (p.y <= lo) { p.y = lo; p.a = p.b = 0; p.up = false; } put(p, i); } if (lifted) Sound.ride('rustle', lifted);
+      } };
+    },
+    // Packing peanuts: they skitter off the wheels, bump along and stop.
+    peanuts(l, X, Z) {
+      let bean = _geoCache.hoursBean; if (!bean) {   // a stretched ball, bent, a little thin at the waist
+        bean = _geoCache.hoursBean = new THREE.SphereGeometry(1, 9, 9); const p = bean.attributes.position;
+        for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = y * 0.1 + Math.sign(Math.round(y * 9)) * 0.13 * Math.min(1, Math.abs(y) * 2.2), w = 0.105 * (0.84 + 0.16 * Math.min(1, Math.abs(a) / 0.14)); p.setXYZ(i, a, p.getZ(i) * w, p.getX(i) * w + 0.05 - a * a * 2.4); } bean.computeVertexNormals();
+      }
+      const im = new THREE.InstancedMesh(bean, _sharedMat('hoursBean', () => new THREE.MeshLambertMaterial({ color: 0xffffff })), l.n), k = new THREE.Color(), P = [...Array(l.n).keys()].map(i => { im.setColorAt(i, k.setHex(i % 5 ? PAL.paper : i % 2 ? palStep('blush+45') : palStep('sage+55'))); return {}; }); im.frustumCulled = false; im.receiveShadow = true; im.position.set(X, 0, Z);
+      const put = (p, i) => im.setMatrixAt(i, M.compose(V.set(p.x, p.y, p.z), Q.setFromEuler(Eu.set(p.a, p.r, p.b)), S.set(1, 1, 1)));
+      return { mesh: im, reset() { P.forEach((p, i) => { const a = R() * 6.3, q = l.r * Math.pow(R(), 0.72); p.x = l.x + C(a) * q; p.z = l.z + N(a) * q; p.y = 0.2; p.a = (R() - 0.5) * 0.5; p.b = (R() - 0.5) * 0.4; p.r = R() * 6.3; p.vx = p.vy = p.vz = 0; put(p, i); }); im.instanceMatrix.needsUpdate = true; }, tick(x, z, dt, sp, fx, fz) {
+        let k = 0, any = false; for (let i = 0; i < l.n; i++) { const p = P[i], dx = p.x - x, dz = p.z - z, d2 = dx * dx + dz * dz;
+          if (d2 < 1.7 && sp > 0.6 && p.y < 0.5) { const d = Math.sqrt(d2) || 0.1, side = dx * fz - dz * fx > 0 ? 1 : -1, v = sp * (0.35 + 0.4 * R()); p.vx = (dx / d * 0.6 + side * fz * 0.7) * v + fx * sp * 0.3; p.vz = (dz / d * 0.6 - side * fx * 0.7) * v + fz * sp * 0.3; p.vy = 0.8 + R() * sp * 0.28; p.w = (R() - 0.5) * 14; k++; }
+          if (!p.vx && !p.vz && !p.vy) continue; any = true; p.vy -= 12 * dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt; p.r += p.w * dt; p.b += p.w * dt * 0.7;
+          if (p.y <= 0.2) { p.y = 0.2; p.vy = p.vy < -1.6 ? -p.vy * 0.36 : 0; const q = Math.max(0, 1 - 4.5 * dt); p.vx *= q; p.vz *= q; p.w *= q; if (!p.vy && Math.hypot(p.vx, p.vz) < 0.12) { p.vx = p.vz = 0; p.b = N(p.b) * 0.3; } } put(p, i); }
+        if (any) im.instanceMatrix.needsUpdate = true; if (k) Sound.ride('crunch', k);
+      } };
+    },
+    // Where the mop has just been.
+    puddle(l, X, Z) {
+      const mat = _sharedMat('hoursPuddle', () => new THREE.MeshPhongMaterial({ color: palStep('denim-45'), specular: 0xe0c8b0, shininess: 45, transparent: true, depthWrite: false, opacity: 0.34, alphaMap: _roomTex('puddle', 128, 128, (g, q) => { g.fillStyle = '#000'; g.fillRect(0, 0, q, q); g.filter = 'blur(5px)'; g.fillStyle = '#fff'; for (const [x, y, a, b] of [[62, 64, 40, 34], [40, 52, 22, 18], [88, 78, 24, 20]]) { g.beginPath(); g.ellipse(x, y, a, b, 0.4, 0, 7); g.fill(); } }) }));
+      const m = new THREE.Mesh(PlaneG(1, 1), mat); m.scale.set(l.r * 2.9, l.r * 2.6, 1); m.rotation.set(-Math.PI / 2, 0, l.s); m.position.set(X + l.x, 0.095, Z + l.z); m.renderOrder = 3; let next = 0;
+      return { mesh: m, reset() { next = 0; }, tick(x, z, dt, sp, fx, fz) {
+        if (sp < 0.8 || Math.hypot(x - l.x, z - l.z) > l.r * 0.95) { next = 0; return; } if ((next -= dt * sp) > 0) return; next = 0.85; Sound.ride('splash', 1);
+        for (const s of [-1, 1]) { spawnShock(me.pos.x + fzW(s) * 0.8, me.pos.z + fxW(s) * 0.8, PAL.sky, 0.1, 1.1, 0.8); for (let i = 0; i < 3; i++) spawnBit(dropGeo(), palStep('sky-20'), me.pos.x + fzW(s) * 0.9, 0.16, me.pos.z + fxW(s) * 0.9, new THREE.Vector3(fzW(s) * (0.8 + R() * 1.2) + (R() - 0.5), 1.1 + R() * 1.3, fxW(s) * (0.8 + R() * 1.2) + (R() - 0.5)), 0.5, 7, 0); }
+      } };
+    }
+  };
+  const fzW = s => s * C(me.dir), fxW = s => -s * N(me.dir), dropGeo = () => SphG(0.05, 6, 5);
+
+  // ---- riding ----
+  const angTo = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
+  const spotAt = i => { let k = 0; while (k < chain.length - 1 && i >= chain[k].lane.length - 1) { i -= chain[k].lane.length - 1; k++; } return chain[k].lane[Math.min(i, chain[k].lane.length - 1)]; };
+  function drive(dt) {
+    const r = me, p = r.pos, angOf = (x, z) => Math.atan2(x - p.x, z - p.z);
+    // where along the lane: only ever forwards, a little at a time
+    for (let g = 0; g < 6; g++) { const a = spotAt(li), b = spotAt(li + 1), ux = b[0] - a[0], uz = b[1] - a[1]; if ((p.x - b[0]) * ux + (p.z - b[1]) * uz > 0) { li++; gone++; stuck = 0; } else break; }
+    const here = angTo(spotAt(li), spotAt(li + 2)), reach = 6 + r.speed * 0.6, to = spotAt(li + Math.round(reach));
+    const key = (input.up ? 1 : 0) - (input.down ? 1 : 0), push = key || (Math.abs(input.axisY) > 0.35 ? -input.axisY : 0), hand = steerInput(), want = push > 0 ? cruise + (FAST - cruise) * push : push < 0 ? cruise * (1 + push) : cruise;
+    // Feet, then a glide, then feet again: the pace breathes a little with each push.
+    pushT -= dt * (0.5 + r.speed * 0.06); if (pushT <= 0) pushT = 1; r.push = pushT; const pace = want * (0.95 + 0.1 * Math.max(0, pushT - 0.55) / 0.45);
+    r.speed += (pace - r.speed) * Math.min(1, dt * (want < r.speed ? 1.1 : 0.75));
+    const turnK = Math.min(1, r.speed / 3);
+    // Coming up to a doorway well wide of it, the chair leans in by itself: the more it has to, the less your hand counts.
+    const n0 = chain[0].lane.length - 1, door = li < n0 ? n0 : n0 + chain[1].lane.length - 1, D = spotAt(door), f = [D[0] - spotAt(door - 1)[0], D[1] - spotAt(door - 1)[1]], fl = Math.hypot(f[0], f[1]) || 1, back_ = ((D[0] - p.x) * f[0] + (D[1] - p.z) * f[1]) / fl, wide = Math.abs((p.x - D[0]) * f[1] - (p.z - D[1]) * f[0]) / fl;
+    const lean = Math.abs(hand) > 0.06 && back_ > -1 && back_ < 26 ? ease(0, 5, wide - HOURS_DOOR.w + 2.6 - Math.max(0, back_ - 3) * 0.55) : 0, steer = hand * (1 - lean), aim = angOf(D[0] - f[0] / fl * Math.max(0, back_ - 4) * 0.5, D[1] - f[1] / fl * Math.max(0, back_ - 4) * 0.5);
+    if (Math.abs(steer) > 0.06) { free_ = 0; r.turnV = (r.turnV || 0) + (steer * 1.15 * turnK - (r.turnV || 0)) * Math.min(1, dt * 5); }
+    else if (lean < 0.02) { free_ += dt; const err = normAngle(Math.atan2(to[0] - p.x, to[1] - p.z) - r.dir), k = ease(0.5, 2.2, free_); r.turnV = (r.turnV || 0) + (Math.max(-0.9, Math.min(0.9, err * 1.5)) * k * turnK - (r.turnV || 0)) * Math.min(1, dt * 4); }
+    r.dir += r.turnV * dt; const off = normAngle(r.dir - here), lim = 1.05 + lean * 0.6; if (lean > 0) r.dir += normAngle(aim - r.dir) * lean * Math.min(1, dt * 2.6); if (Math.abs(off) > lim) r.dir = here + Math.sign(off) * (lim + (Math.abs(off) - lim) * Math.max(0, 1 - dt * 6));
+    r.heading = r.dir + r.turnV * 0.1; r.slip = 0; p.x += N(r.dir) * r.speed * dt; p.z += C(r.dir) * r.speed * dt;
+    // Held up by something for a while? Slip past it, back to the lane.
+    stuck += push >= 0 ? dt : 0; if (stuck > 2.4) { ghost = 1.6; stuck = 0; api.ghosts = (api.ghosts || 0) + 1; if (api.log) api.log(p); }
+    if (ghost > 0) { ghost -= dt; const a = spotAt(li + 5), k = Math.min(1, dt * 1.6); p.x += (a[0] - p.x) * k; p.z += (a[1] - p.z) * k; r.dir += normAngle(here - r.dir) * k; }
+    else bumpers(dt);
+    if (li >= chain[0].lane.length - 1 + 14) { li -= chain[0].lane.length - 1; advance(); }
+  }
+  // Nothing here knocks you about: you lean off whatever you touch and roll on.
+  function bumpers(dt) {
+    const r = me, p = r.pos, q = 1.12, goal = spotAt(li + 9); let hit = 0;
+    // Slide along whatever it is, whichever way leads on.
+    const push = (nx, nz, d) => { p.x += nx * d; p.z += nz * d; const vx = N(r.dir), vz = C(r.dir), into_ = -(vx * nx + vz * nz); if (into_ <= 0) return; hit = Math.max(hit, into_ * r.speed); const u = (goal[0] - p.x) * nz - (goal[1] - p.z) * nx > 0 ? 1 : -1, a = u * nz + nx * 0.14, b = -u * nx + nz * 0.14; r.dir += normAngle(Math.atan2(a, b) - r.dir) * Math.min(1, dt * 9 + 0.05); if (r.speed > 3) r.speed = Math.max(3, r.speed * (1 - 0.3 * into_ * Math.min(1, dt * 14))); };   // never to a stop
+    for (const w of ROOMS.walls) { if (p.x < w.x0 - q || p.x > w.x1 + q || p.z < w.z0 - q || p.z > w.z1 + q) continue; const cx = Math.max(w.x0, Math.min(w.x1, p.x)), cz = Math.max(w.z0, Math.min(w.z1, p.z)), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz); if (d >= q) continue;
+      if (d < 1e-4) { const s = [[p.x - w.x0, -1, 0], [w.x1 - p.x, 1, 0], [p.z - w.z0, 0, -1], [w.z1 - p.z, 0, 1]].sort((a, b) => a[0] - b[0])[0]; push(s[1], s[2], s[0] + q); } else push(dx / d, dz / d, q - d); }
+    for (const o of obstacles) { const dx = p.x - o.position.x, dz = p.z - o.position.z, m = o.userData.radius + 0.85, d2 = dx * dx + dz * dz; if (d2 >= m * m) continue; const d = Math.sqrt(d2) || 0.01; push(dx / d, dz / d, m - d); }
+    if (guests) for (const who in guests) { const g = guests[who]; if (!g.room || who === 'vacuum') continue; const a = out(g.room, g.x, g.z), dx = p.x - a[0], dz = p.z - a[1], m = who === 'dog' ? 2 : 1.7, d = Math.hypot(dx, dz); if (d < m) push(dx / (d || 1), dz / (d || 1), m - d); }
+    if (hit > 2.2 && !(r.touchCd > 0)) { r.touchCd = 0.7; Sound.ride('bump', Math.min(1, hit / 9)); Haptics.tick(); } r.touchCd = Math.max(0, (r.touchCd || 0) - dt);
+  }
+  function hear(dt) {
+    const p = me.pos, m = chain[0].box[0] - 1 < p.x && chain[0].box[1] + 1 > p.x && chain[0].box[2] - 1 < p.z && chain[0].box[3] + 1 > p.z && li < chain[0].lane.length ? chain[0] : chain[1];
+    if (m.k !== wasIn) { if (wasIn) Sound.ride('door', 1); wasIn = m.k; Sound.surface(m.p.floor, me.chairKey); sinceTap = 0; }
+    let d = 40; for (const [, n] of m.p.suns) { const [x, z] = into(m, p.x, p.z); d = Math.min(d, n[0] ? Math.abs(x - (n[0] > 0 ? m.p.x1 : m.p.x0)) : Math.abs(z - (n[1] > 0 ? m.p.d : 0))); } nearWin += (Math.max(0.22, 1 - d / 30) - nearWin) * Math.min(1, dt * 1.6);
+    sinceTap += me.speed * dt; if (m.p.tap && sinceTap > m.p.tap) { sinceTap -= m.p.tap; Sound.ride('tap', me.speed, m.p.floor, me.chairKey); }
+    if ((voiceAt -= me.speed * dt * (1 + Math.abs(me.turnV || 0) * 2.4)) < 0) { voiceAt = 16 + R() * 26; Sound.ride('voice', me.speed, me.chairKey); }
+    const wet = HOURS_SKY.rain.value; Sound.rain(wet * nearWin, wet); Sound.dawn(HOURS_SKY.glow.value); Sound.roll(me.speed, false, true); Sound.ambTick(dt, true, nearestAmb());
+  }
+
+  // ---- building it, once ----
+  function build() {
+    skyDome = null; const L = LIGHTING.startup; WP_COUNT = 420; ROOMS = { walls: [], loose: {}, lamps: [], clear: [], building: enterBuilding('hours') };
+    resetStartupSystems(); StandIns.reset(); deskHeads = []; ambSpots = []; obstacles = []; chevrons = []; batchChunks = []; contactSpots = []; infieldGrid = null; crowd = []; crowdChunks = []; crossers = []; blinkMats.length = 0;
+    scene = new THREE.Scene(); scene.background = new THREE.Color(L.fogCol); scene.fog = new THREE.Fog(L.fogCol, 45, 200); scene.userData.grade = L.grade; camera.far = 250; camera.updateProjectionMatrix();
+    hemi = new THREE.HemisphereLight(0x9c94b4, 0x2c2430, 0.26); amb = new THREE.AmbientLight(0xc8bcd0, 0.06); fill = new THREE.DirectionalLight(L.fill, 0.2); fill.position.set(-50, 45, -35); sunLight = new THREE.DirectionalLight(0xb9b4d8, 0.13); _sunOff.set(52, 62, 17); sunLight.position.copy(_sunOff); sunLight.castShadow = true; sunLight.shadow.mapSize.set(1024, 1024);
+    const sc = sunLight.shadow.camera; sc.left = sc.bottom = -SHADOW_SPAN; sc.right = sc.top = SHADOW_SPAN; sc.near = 1; sc.far = 260; sunLight.shadow.bias = -0.0006; scene.add(hemi, amb, fill, sunLight, sunLight.target);
+    const batcher = makeBatcher(); buildRooms(batcher, []); const root = new THREE.Group(); batcher.flush(root);
+    rooms = {}; for (const k of HOURS_KEYS) { const group = new THREE.Group(); group.matrixAutoUpdate = false; rooms[k] = { k, p: HOURS_ROOMS[k], group, all: [], every: ROOMS.loose[k] || [], loose: [], litter: [], shade: {}, eye: new THREE.Vector3(), held: [] }; }
+    const clear = roomGlass(0);
+    for (const ch of batchChunks) { const [, k, s] = /^rm:(\w+)#(\w+)/.exec(ch.id), m = rooms[k]; ch.set = s; ch.at = ch.center.clone(); ch.mod = m; m.all.push(ch); for (const q of ch.meshes) { if (q.material === clear) q.material = hoursPane(); q.matrixAutoUpdate = false; m.group.add(q); } }
+    for (const k in rooms) {
+      const m = rooms[k]; for (const q of m.every) { q.updateMatrix(); q.matrixAutoUpdate = false; m.group.add(q); }
+      for (const s in m.p.sets) { contactSpots = m.p.sets[s][2]; if (!contactSpots.length) continue; const n = m.group.children.length; buildContactShadows(m.group); const q = m.group.children[n]; q.matrixAutoUpdate = false; m.shade[s] = q; }
+      for (const l of m.p.litter) { const o = LITTER[l.kind](l, m.p.ox, m.p.oz); o.v = l.v; o.x = l.x; o.z = l.z; o.mesh.traverse(q => { q.updateMatrix(); q.matrixAutoUpdate = false; }); m.group.add(o.mesh); m.litter.push(o); }
+      scene.add(m.group);
+    }
+    contactSpots = []; const cleaner = buildStanding(JANITOR_CFGS[0], 'stand'), dog = makeSleepingDog(), vacuum = makeRobotVacuum(); guests = { cleaner: { o: cleaner }, dog: { o: dog }, vacuum: { o: vacuum } };
+    for (const w in guests) { guests[w].o.traverse(o => { if (o.isMesh) o.castShadow = true; }); const s = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contactMaterial(0.7)); s.rotation.x = -Math.PI / 2; s.position.y = CONTACT_Y - (w === 'dog' ? 0.05 : 0); s.scale.setScalar(w === 'dog' ? 4.4 : 2.4); guests[w].o.add(s); scene.add(guests[w].o); }
+    cap = new THREE.Mesh(PlaneG(HOURS_DOOR.w * 2 + 3, HOURS_DOOR.h), new THREE.MeshBasicMaterial({ color: PAL.soot, side: THREE.DoubleSide })); back = cap.clone(); scene.add(cap, back); makeMotes(L); RayLook.none();
+    api.rooms = rooms; api.guests = guests; cruise = PACE;
+  }
+  function begin(at = 'gallery', v = 1) {
+    chain = []; recent = []; api.count = 0; guestAt = 0; li = 8; gone = 0; stuck = 0; ghost = 0; free_ = 9; wasIn = ''; api.t = 0; run.secs = run.dist = run.rise = run.part = 0; for (const k in rooms) { rooms[k].next = undefined; rooms[k].held = []; } for (const w in guests) { guests[w].room = null; scene.remove(guests[w].o); }
+    const first = rooms[at]; set(at, 0, -54, 0, v); chain.push(first); recent.push(at); visit(first); while (chain.length < 5) grow(); publish(); clockTo(0);
+    const a = first.lane[8]; Object.assign(me, { easy: true, speed: 0, turnV: 0 }); me.pos.set(a[0], 0, a[1]); me.dir = me.heading = 0; me.lastDir = undefined; camInit = false;
+  }
+
+  function start() {
+    if (startPending) return; startPending = true; running = false; Sound.click();
+    Loader.show({ kick: 'After hours', name: 'The office', desc: 'Everyone has gone home.' });
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (!startPending) { Loader.hide(); return; } try { buildNow(); } finally { startPending = false; Loader.after(); } }));
+  }
+  function buildNow() {
+    freeDrive = false; menuUI.classList.add('hidden'); build(); api.on = true; document.body.classList.add('hours');
+    racers = []; finishOrder = []; particles = []; raceOver = false; finishFxT = 0; crowdHypeT = 0; paused = false; resumeT = 0; elapsed = 0; raceT = 0; raceBanked = true; mode = 'race'; AbilNotes.clear(); clearPapers(); clearInput();
+    for (const id of ['pause', 'start', 'results', 'hud']) document.getElementById(id).classList.add('hidden'); document.getElementById('muteBtn').style.display = 'none'; document.getElementById('rotate').classList.remove('show'); document.getElementById('speedFx').classList.remove('on');
+    playerIdx = 0; racers.push(makeRacer(selChair, dressed(selChar, lookOf(selChar)), true, 0, selChar, myTouch)); me = racers[0]; api.me = me; me.legPhase = 0; for (const k in rooms) { rooms[k].group.updateMatrixWorld(true); }
+    clockTo(0); warmUpScene(); for (const k in rooms) scene.remove(rooms[k].group); begin(); countdownT = -2;
+    Sound.ambience('hours'); Sound.setMode('race'); Sound.duck(false); Sound.rainOn(true);
+    if (isTouch) document.getElementById('touch').classList.add('on'); running = true; clock.getDelta();
+  }
+  // The board adds up the time you roll, the ground you cover and the sunrises you see, in stretches, so a long
+  // night is not lost if the tab goes away. A pause stops both. `more` is the same ride going on.
+  const run = { secs: 0, dist: 0, rise: 0, part: 0 }, dawns = t => Math.floor((t - DAWN) / DAY) + 1;
+  function bank(beacon) {
+    if (!api.on || !me || run.secs < (run.part ? 1 : 10)) return;
+    const secs = Math.min(1800, run.secs), dist = run.dist, rise = run.rise; run.secs = run.dist = run.rise = 0; if (dist < 1) return;
+    Leaderboard.submit({ name: ensureName(), map: 'hours', chair: me.chairKey, chr: me.charKey, bestLap: 0, laps: 0, hr: 0, total: +secs.toFixed(1), dist: +dist.toFixed(1), rise, more: run.part++ > 0, ts: Date.now() }, beacon);
+  }
+  addEventListener('pagehide', () => bank(true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden && run.secs > 60) bank(true); });
+  function end() {
+    if (!api.on) return; bank(); api.on = false; document.body.classList.remove('hours'); Sound.rainOn(false); WP_COUNT = 420; running = false; racers = []; me = null; rooms = {}; chain = []; api.rooms = null; batchChunks = []; scene = null; ROOMS = null; deskHeads = []; hoursCeilings.length = 0;
+  }
+  // One frame of it, in place of a race's.
+  function frame(dt, rdt, unseen) {
+    if (!paused) {
+      const was = dawns(api.t); api.t += dt; run.rise += dawns(api.t) - was; run.secs += dt; run.dist += me.speed * dt; if (run.secs > 600) bank(); const n = Math.max(1, Math.ceil(dt / 0.03)); for (let i = 0; i < n; i++) drive(dt / n);
+      const r = me, fx = N(r.dir), fz = C(r.dir); r.mesh.position.copy(r.pos); animateRider(r, dt); r.mesh.rotation.y = r.heading; r.roll = (r.roll || 0) + (-(r.turnV || 0) * 0.05 - (r.roll || 0)) * Math.min(1, dt * 4); r.mesh.rotation.z = r.roll; chairFeel(r, dt);
+      for (const m of [chain[0], chain[1]]) { const [x, z] = into(m, r.pos.x, r.pos.z), a = fx * m.c - fz * m.s, b = fx * m.s + fz * m.c; for (const l of m.litter) if (l.mesh.visible || l.v === 'b' || l.v === 'v' + m.v) { l.tick(x, z, Math.min(dt, 0.05), r.speed, a, b); } }
+      guestTick(dt); clockTo(api.t); hear(dt); updateParticles(dt); if (!unseen) updateCamera(dt);
+    }
+    if (unseen) return;
+    pauseView(rdt); draw();
+  }
+  function draw() {
+    LIFT.y = 0; 
+    for (const m of chain) { const p = m.p, [x, z] = into(m, camera.position.x, camera.position.z); m.eye.set(x + p.ox, camera.position.y, z + p.oz); for (const l of m.lamps) l.k = l.k0 * api.lamps; }
+    updateSunShadow(); cullBatches(); chain.forEach(m => { const v = _seen.has(m.k); for (const q in m.shade) m.shade[q].visible = v && (q === 'b' || q === 'v' + m.v); for (const l of m.litter) l.mesh.visible = v && (l.v === 'b' || l.v === 'v' + m.v); for (const g of m.held) g.o.visible = v; });
+    RayLook.before(scene, camera); Post.render(scene, camera);
+  }
+  return Object.assign(api, { bank, run, start, buildNow, end, frame, draw, clockTo, choose, rect, out, into, set, begin, room: () => wasIn, progress: () => gone, lane: () => spotAt(li), laneAt: spotAt });
+})();
+
 // Online the clock is everybody's, so a machine that stutters has to catch up
 // rather than fall behind: hence the longer step it is allowed to take there.
 function gameFrame(unseen) {
@@ -27451,6 +28235,7 @@ function gameFrame(unseen) {
     return;
   }
   if (!scene) return;
+  if (Hours.on) { Hours.frame(dt, rdt, unseen); return; }
 
   if (running && (!paused || netSession())) {
    if (resumeT > 0) {
@@ -27581,7 +28366,7 @@ addEventListener('keydown', e => {
     if (e.code === 'Escape') { endSpectate(); showLobby(); e.preventDefault(); return; }
   }
   if (e.code === 'KeyF' && mode === 'race') { setPov(!povMode); e.preventDefault(); return; }
-  if (e.code === 'KeyC' && mode === 'race' && !paused) { Webcam.toggle(); refreshCamBtn(); Sound.click(); e.preventDefault(); return; }
+  if (e.code === 'KeyC' && mode === 'race' && !paused && !Hours.on) { Webcam.toggle(); refreshCamBtn(); Sound.click(); e.preventDefault(); return; }
   if (e.code === 'Escape' && shareSheetOpen()) { closeShareSheet(); e.preventDefault(); return; }
   if (e.code === 'Escape' && trackSheetOpen()) { closeTrackSheet(); e.preventDefault(); return; }
   if (e.code === 'Escape' && abilityCardOpen()) { closeAbilityCard(); e.preventDefault(); return; }
@@ -27704,7 +28489,7 @@ bindTouchBtn('tGas', 'up'); bindTouchBtn('tBoost', 'boost'); bindTouchBtn('tDrif
 // once a race is actually running.
 function checkOrientation() {
   const portrait = window.innerHeight > window.innerWidth;
-  const show = isTouch && portrait && mode === 'race' && !Cut.on;
+  const show = isTouch && portrait && mode === 'race' && !Cut.on && !Hours.on;   // that one rides either way up
   document.getElementById('rotate').classList.toggle('show', show);
   // Driving blind behind a full-screen prompt is worse than a pause, so hold the
   // race until the phone comes back round.
@@ -27747,6 +28532,7 @@ addEventListener('orientationchange', () => setTimeout(checkOrientation, 120));
 function clearInput() { input.up = input.down = input.left = input.right = input.boost = input.ability = input.drift = false; input.axisX = input.axisY = 0; }
 // Where you had got to, since the HUD steps aside while the panel is up.
 function pauseWhere() {
+  if (Hours.on) return 'After hours';
   const map = (MAPS[selMap] || {}).name || '', me = racers[playerIdx];
   if (freeDrive || !me) return map;
   if (Story.job) return Story.where(me);
@@ -27776,9 +28562,9 @@ function resumeGame() {
   lastCountShown = -1;
   // Paused before the start: count the start again, not a second countdown on top of it.
   if (countdownT > 0.6) countdownT = 3.6;
-  else resumeT = 3;
+  else if (!Hours.on) resumeT = 3;   // nothing to count back in there
 }
-document.getElementById('pauseBtn').onclick = () => { Sound.click(); pauseGame(); };
+document.getElementById('pauseBtn').onclick = document.getElementById('hoursPause').onclick = () => { Sound.click(); pauseGame(); };
 document.getElementById('resumeBtn').onclick = () => { Sound.click(); resumeGame(); };
 document.getElementById('restartBtn').onclick = () => {
   Sound.click(); bankRun(); paused = false;
@@ -27817,7 +28603,7 @@ document.getElementById('menuBtn').onclick = () => { Sound.click(); bankRun(); r
 // ---------- title / results ----------
 function showTitle() {
   mode = 'title'; running = false; paused = false; resumeT = 0;
-  Cut.drop(); Story.leave();
+  Cut.drop(); Story.leave(); Hours.end();
   AbilNotes.clear();
   netFlow = false;
   endFreeDrive();
@@ -27865,6 +28651,11 @@ function fmtTime(t) {
   if (!t || t <= 0 || !isFinite(t)) return '--:--.--';
   const m = Math.floor(t / 60), sec = t - m * 60;
   return m + ':' + (sec < 10 ? '0' : '') + sec.toFixed(2);
+}
+// Time spent somewhere, for After hours: whole minutes are plenty.
+function fmtStay(s) {
+  const m = Math.floor((s || 0) / 60);
+  return m < 1 ? Math.round(s || 0) + ' s' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0');
 }
 // Strip control characters and angle brackets, collapse whitespace, cap the length.
 // Real moderation belongs on the server; this only stops the obvious mess.
@@ -27931,9 +28722,10 @@ const Leaderboard = (() => {
         ...cur, chair: e.chair, chr: e.chr, ts: e.ts,
         bestLap: bestOf(cur.bestLap, e.bestLap),
         dist: (cur.dist || 0) + e.dist,
-        hr: (cur.hr || 0) + (e.hr || 0),
-        races: (cur.races || 0) + 1
-      } : { name: e.name, map: e.map, chair: e.chair, chr: e.chr, bestLap: e.bestLap, dist: e.dist, hr: e.hr || 0, races: 1, ts: e.ts };
+        hr: (cur.hr || 0) + (e.hr || e.rise || 0),   // After hours keeps its sunrises here
+        total: (cur.total || 0) + (e.map === 'hours' ? e.total : 0),   // only After hours adds its time up
+        races: (cur.races || 0) + (e.more ? 0 : 1)
+      } : { name: e.name, map: e.map, chair: e.chair, chr: e.chr, bestLap: e.bestLap, dist: e.dist, hr: e.hr || e.rise || 0, total: e.map === 'hours' ? e.total : 0, races: 1, ts: e.ts };
       writeLocal(all);
     },
     submit(entry, useBeacon, again) {
@@ -27998,6 +28790,8 @@ const Leaderboard = (() => {
       const rows = Object.values(readLocal())
         .filter(e => e.map === mapKey && (by !== 'lap' || e.bestLap > 0))
         .sort((a, b) => by === 'dist' ? (b.dist - a.dist)
+                      : by === 'time' ? ((b.total || 0) - (a.total || 0))
+                      : by === 'rise' ? ((b.hr || 0) - (a.hr || 0))
                       : by === 'hr'   ? ((b.hr || 0) - (a.hr || 0))
                       : (a.bestLap - b.bestLap))
         .slice(0, 20);
@@ -28080,6 +28874,11 @@ const Names = (() => {
 })();
 
 let boardMap = null, boardBy = 'lap';
+// The tracks, then After hours once its button is open. It has no laps, so it is ranked by
+// time spent, ground covered or sunrises seen, which the server keeps in `hr`.
+const BOARD_HOURS = [['time', 'Time spent'], ['dist', 'Distance'], ['rise', 'Sunrises']], BOARD_RACE = [['lap', 'Fastest lap'], ['dist', 'Distance'], ['hr', 'HR complaints']];
+const boardKeys = () => document.getElementById('hoursBtn').disabled ? MAP_KEYS : [...MAP_KEYS, 'hours'];
+const boardName = k => k === 'hours' ? 'After hours' : MAPS[k].name;
 // One thing you would remember from each map, as a 24-unit UI icon (STYLE.md,
 // "The interface"). A new map needs one here. The circuit's own shape is only on
 // the in-race minimap.
@@ -28091,12 +28890,13 @@ const TRACK_ICONS = {
   hq: '<circle cx="12" cy="12" r="9.3"/><circle cx="12" cy="12" r="4.6"/>',                           // the ring
   rooftop: '<path d="M2.5 11.5a9.5 8.5 0 0 1 19 0zM12 11.5V21M8.5 21h7"/>',                       // parasol
   servers: '<rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/>',   // chip
+  hours: '<path d="M20 14.6A8.6 8.6 0 1 1 9.4 4 7 7 0 0 0 20 14.6z"/>',                                 // the moon on its button
 };
 function trackIcon(k) {
   return '<svg class="trackIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + (TRACK_ICONS[k] || '') + '</svg>';
 }
 function boardStep(d) {
-  const keys = MAP_KEYS, n = keys.length;
+  const keys = boardKeys(), n = keys.length;
   boardMap = keys[(keys.indexOf(boardMap) + d + n) % n];
   Sound.click(); showBoard();
 }
@@ -28104,11 +28904,11 @@ function boardPick(k) { Sound.click(); boardMap = k; closeTrackSheet(); showBoar
 function openTrackSheet() {
   const grid = document.getElementById('tsGrid');
   grid.innerHTML = '';
-  MAP_KEYS.forEach(k => {
+  boardKeys().forEach(k => {
     const b = document.createElement('button');
     b.className = 'tsCard' + (k === boardMap ? ' on' : '');
     b.innerHTML = '<span class="ri">' + trackIcon(k) + '</span><span></span>';
-    b.lastChild.textContent = MAPS[k].name;
+    b.lastChild.textContent = boardName(k);
     b.onclick = () => boardPick(k);
     grid.appendChild(b);
   });
@@ -28140,7 +28940,7 @@ function showBoard() {
   document.getElementById('start').classList.add('hidden');
   document.getElementById('results').classList.add('hidden');
   document.getElementById('board').classList.remove('hidden');
-  const keys = MAP_KEYS;
+  const keys = boardKeys(), stay = () => boardMap === 'hours';
   // Open on the track you last picked, not always the first one.
   if (!keys.includes(boardMap)) boardMap = keys.includes(selMap) ? selMap : keys[0];
   const rail = document.getElementById('boardRail');
@@ -28150,16 +28950,17 @@ function showBoard() {
     b.className = 'railItem' + (k === boardMap ? ' on' : '');
     if (k === boardMap) b.setAttribute('aria-current', 'true');
     b.innerHTML = '<span class="ri">' + trackIcon(k) + '</span><span></span>';
-    b.lastChild.textContent = MAPS[k].name;
+    b.lastChild.textContent = boardName(k);
     b.onclick = () => boardPick(k);
     rail.appendChild(b);
   });
   document.getElementById('tsIco').innerHTML = trackIcon(boardMap);
-  document.getElementById('tsName').textContent = MAPS[boardMap].name;
-  document.getElementById('tsCount').textContent = 'Track ' + (keys.indexOf(boardMap) + 1) + ' of ' + keys.length + ' \u00b7 tap to see all';
+  document.getElementById('tsName').textContent = boardName(boardMap);
+  document.getElementById('tsCount').textContent = (stay() ? 'Endless' : 'Track ' + (keys.indexOf(boardMap) + 1) + ' of ' + MAP_KEYS.length) + ' \u00b7 tap to see all';
   const metric = document.getElementById('boardMetric');
   metric.innerHTML = '';
-  [['lap', 'Fastest lap'], ['dist', 'Distance'], ['hr', 'HR complaints']].forEach(([k, label]) => {
+  const ways = stay() ? BOARD_HOURS : BOARD_RACE; if (!ways.some(w => w[0] === boardBy)) boardBy = ways[0][0];
+  ways.forEach(([k, label]) => {
     const b = document.createElement('button');
     b.className = 'boardTab' + (k === boardBy ? ' on' : '');
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', k === boardBy);
@@ -28198,7 +28999,7 @@ async function renderBoard() {
   list.innerHTML = '';
   if (!rows.length) {
     list.innerHTML = '<li class="boardEmpty">' +
-      (boardBy === 'hr' ? 'A spotless record. For now.' : 'No times yet. Be the first.') + '</li>';
+      (boardMap === 'hours' ? 'Nobody has stayed late yet.' : boardBy === 'hr' ? 'A spotless record. For now.' : 'No times yet. Be the first.') + '</li>';
   } else {
     // How many rows count as "the top of the board". Twenty normally, but
     // overridable from the address bar, because the part of this screen that
@@ -28248,6 +29049,7 @@ async function renderBoard() {
         t.className = 'boardTarget';
         t.textContent = boardBy === 'lap'
           ? 'No time here yet. ' + fmtTime(r.cut.bestLap) + ' puts you on the board.'
+          : boardMap === 'hours' ? 'Nothing here yet. One ride and you are on it.'
           : 'Nothing banked here yet. Race this track and you are on it.';
         list.appendChild(t);
       }
@@ -28299,9 +29101,12 @@ function boardRow(e, rank, me) {
   const li = document.createElement('li');
   if (me && e.name === me) li.classList.add('you');
   const main = boardBy === 'dist' ? fmtDist(e.dist)
+             : boardBy === 'time' ? fmtStay(e.total)
+             : boardBy === 'rise' ? String(e.hr || 0)
              : boardBy === 'hr' ? String(e.hr || 0)
              : fmtTime(e.bestLap);
-  const sub  = boardBy === 'lap'
+  const sub  = boardMap === 'hours' ? (boardBy === 'time' ? fmtDist(e.dist) : fmtStay(e.total))
+    : boardBy === 'lap'
     ? (CHAIRS[e.chair] ? CHAIRS[e.chair].name : '')
     : (e.races || 1) + ((e.races || 1) === 1 ? ' race' : ' races');
   li.innerHTML = '<span class="rk">' + rank + '</span><span class="who"><span class="nm"></span>' +
@@ -28323,6 +29128,8 @@ function gapRow(label) {
 // How far ahead the person immediately above you is, in whatever the board
 // happens to measure.
 function boardDelta(above, mine) {
+  if (boardBy === 'time') return '+' + fmtStay(Math.max(0, above.total - mine.total));
+  if (boardBy === 'rise') return '+' + Math.max(0, (above.hr || 0) - (mine.hr || 0));
   if (boardBy === 'dist') return '+' + fmtDist(Math.max(0, above.dist - mine.dist));
   if (boardBy === 'hr') return '+' + Math.max(0, (above.hr || 0) - (mine.hr || 0));
   const d = Math.max(0, mine.bestLap - above.bestLap);
@@ -28404,6 +29211,12 @@ document.getElementById('boardBackBtn').onclick = () => {
   document.getElementById('start').classList.remove('hidden');
 };
 
+// After hours is locked for now. ?hours=1 on the address opens it.
+if (new URLSearchParams(location.search).get('hours') === '1') {
+  const b = document.getElementById('hoursBtn'); b.disabled = false;
+  b.querySelector('small').textContent = 'One long ride'; const l = b.querySelector('.lock'); if (l) l.remove();
+  b.onclick = () => { ensureName(); Hours.start(); };
+}
 document.getElementById('startBtn').onclick = () => {
   Sound.unlock(); Sound.select();
   Leaderboard.setName(cleanName(nameInput.value));
