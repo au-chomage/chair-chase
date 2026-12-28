@@ -627,6 +627,16 @@ All three menu steps happen in the same cubicle, one option at a time. `MenuStag
 - A map model is built from the map's real plan and path, then baked. Keep the whole map
   step under about 400 draw calls.
 
+## The corner by the window (before After hours)
+
+After hours has its own place to pick a chair and a character: `buildNightCorner`, shown by `menuRoom('hours')` while
+`hoursFlow` is on. Same two screens as everywhere else, no map step, and the last button starts the ride.
+
+- **It is the ride's own world**: its rain and town on the glass, its fire doors, its music, its sleeping dog.
+- **One lamp does the work.** The room stays low, but the person or chair you are picking must be easy to see.
+- Give the panes a size through an instance's scale, not the geometry: the rain reads it from there.
+- What a character uses on arriving (the side table, the coffee cups) belongs to `MenuStage`, so it is in every room.
+
 ## The break room (the online lobby)
 
 Where people wait for each other. `buildBreakRoom` makes the room and `Lounge` runs it. The
