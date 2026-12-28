@@ -116,7 +116,10 @@ One long ride through the empty office at night. `HOURS_ROOMS` lists the rooms, 
 hands the last back and sets it down again far ahead, so nothing loads during the ride.
 
 - **Nothing asks anything of you**: no choosing, timer, rivals, abilities or words on the picture, only a faint pause
-  button. With hands off, the chair finds its own way. Bumps slow it and are never loud.
+  button. The chair goes only while you push, rolls to a stop when you let go, and backs up or swings round on the
+  spot. Pushing without steering, it follows the lane. Bumps are never loud.
+- **Everything is solid.** Never slip the chair through furniture to free it. Whatever stands where the chair can reach
+  needs a `solid` or an `ob` as wide as it looks, leaves included.
 - **A room is a box you enter at `x` 0 on the south side** and leave through `out`; the lane between is made from
   `via`. Keep 2 units clear of the lane, and lamps off it. Every room has the things that are always there (`b`) and
   two dressings (`v0`, `v1`) that take turns. Give each something to roll through, somebody asleep, or a different corner.
