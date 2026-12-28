@@ -109,6 +109,26 @@ rules, `Cut` plays the scenes in `SCENES`.
 - **The race display gets one short goal** over the order list and, for a stage with its own rule, one meter.
 - The story has its own chair, person and personal touch. It never changes the quick race's picks or the leaderboard.
 
+## After hours
+
+One long ride through the empty office at night. `HOURS_ROOMS` lists the rooms, `HOURS_DRESS` fills them,
+`Hours` lays them end to end and drives, `HOURS_SKY` is the clock. Five rooms stand at a time; entering one
+hands the last back and sets it down again far ahead, so nothing loads during the ride.
+
+- **Nothing asks anything of you**: no choosing, timer, rivals, abilities or words on the picture, only a faint pause
+  button. With hands off, the chair finds its own way. Bumps slow it and are never loud.
+- **A room is a box you enter at `x` 0 on the south side** and leave through `out`; the lane between is made from
+  `via`. Keep 2 units clear of the lane, and lamps off it. Every room has the things that are always there (`b`) and
+  two dressings (`v0`, `v1`) that take turns. Give each something to roll through, somebody asleep, or a different corner.
+- **`in` draws the sides closer.** Things that belong together go in `bunch`, or they are squeezed into each other.
+- **Dark with pools of light.** Most lamps are off; one left on throws a pool, then there is dark until the next. The
+  town and the rain are painted on the panes (`hoursPane`), so a room behind a window never shows.
+- **Puddles and the mop only on hard floors.** Carpet gets paper, wood and stone get anything.
+- **The floor is the music.** A room names its floor (`carpet`, `wood`, `tile`, `lino`) and how far apart its joints
+  tick (`tap`); each chair has its own voice (`RIDE_VOICE`). The tune (`THEMES.hours`) has no beat and stays under the wheels.
+- **The board counts time, distance and sunrises** (`Hours.bank`), never while paused. A new chair or person must be
+  on the score server's lists too.
+
 ## How to build a prop
 
 Furniture, machines, plants, vehicles and anything else seen up close is made with **the furniture kit** (next
