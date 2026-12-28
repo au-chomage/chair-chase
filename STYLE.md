@@ -586,6 +586,7 @@ The After hours windows and the Rooftop look out on the same town: Paris, painte
   chimneys, and the rest is a ring that travels with the sky (`makeTownRing`).
 - Things far off go towards the colour of the air. Nothing on the skyline is as dark or as sharp as the house opposite.
 - **Clouds are heaps** (`skyCloud`): flat underneath, round on top, lit from the sun's side, with thin `skyWisps` above.
+- The Eiffel Tower is drawn once, in metres from its real measurements (`paintEiffel`). It is left out of the window behind the After hours chair and character menu (`hoursPane(true)`), where it drew the eye away from what you are picking.
 
 ## The Rooftop party
 
