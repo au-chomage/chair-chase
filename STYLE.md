@@ -569,6 +569,21 @@ what is there and what happens.
 - The view starts at the head of the grid and swings round behind you (`gridShot`), still before GO. It
   passes between two chairs, so check it on both sides of the grid after changing the grid's spacing.
 
+## The town outside
+
+The After hours windows and the Rooftop look out on the same town: Paris, painted once in code and lit twice.
+
+- **Four paintings**: the boulevard's fronts (`townFacades`), the roofs to the horizon (`townFar`), the iron tower and
+  the white church on its hill (`townMarks`), and the kerb's trees (`townTrees`). Each keeps shade and light apart, so
+  one painting does for night, sunrise and day. Add to these; don't paint a second town.
+- **On the windows** (`hoursTown`) it is all in the glass: fronts 95 units off, a road 46 below, cars with lamps, wet
+  reflections. Do texture lookups outside every `if`, and only the sums inside; a lookup with its own slopes
+  (`texture2DGradEXT`) is for the corner of two streets and nowhere else, because it is several times slower.
+- **On the Rooftop** the near blocks are real houses in one draw (`makeTownBlocks`), with steep zinc roofs and upright
+  chimneys, and the rest is a ring that travels with the sky (`makeTownRing`).
+- Things far off go towards the colour of the air. Nothing on the skyline is as dark or as sharp as the house opposite.
+- **Clouds are heaps** (`skyCloud`): flat underneath, round on top, lit from the sun's side, with thin `skyWisps` above.
+
 ## The Rooftop party
 
 The Rooftop is one open space, so `themeRooftop` splits it into places to be instead of rooms:
