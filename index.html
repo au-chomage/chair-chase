@@ -14330,7 +14330,7 @@ function layNightCorner() {
   flat(X1 - X0, Y0, paint, (X0 + X1) / 2, Y0 / 2, B); flat(X1 - X0, H - Y1, paint, (X0 + X1) / 2, (H + Y1) / 2, B);
   for (const s of [-1, 1]) flat(F, H, paint, s * W, H / 2, B + F / 2, -s * Math.PI / 2);
   const ceil = flat(2 * W, F, new THREE.MeshLambertMaterial({ map: tiled(plankCeil(), 2 * W / 9, F / 9), color: PAL.oat }), 0, H, B + F / 2); ceil.rotation.x = Math.PI / 2;
-  const glass = new THREE.InstancedMesh(PlaneG(1, 1), hoursPane(), N), m4 = new THREE.Matrix4(); glass.frustumCulled = false;   // the rain reads its size off each pane's scale
+  const glass = new THREE.InstancedMesh(PlaneG(1, 1), hoursPane(true), N), m4 = new THREE.Matrix4(); glass.frustumCulled = false;   // the rain reads its size off each pane's scale
   for (let k = 0; k < N; k++) glass.setMatrixAt(k, m4.makeScale(bay, Y1 - Y0, 1).setPosition(X0 + bay * (k + 0.5), (Y0 + Y1) / 2, B - 0.2)); g.add(glass);
   _at(S, kitWood('nightFrame', K => {
     for (let k = 0; k <= N; k++) K.slab(k % N ? 0.16 : 0.26, Y1 - Y0 + 0.2, 0.34, 0.02, hAt(X0 + bay * k, (Y0 + Y1) / 2, B + 0.02, H_X), PAL.walnut, 0.3, { b: 0.02, u: k * 0.3 });
@@ -15759,12 +15759,17 @@ void farTexels(vec2 dir, float e, float az, out vec3 mark, out vec3 town) {
   bool h = dot(dir, HILL) > dot(dir, IRON); vec2 at = h ? HILL : IRON; vec4 box = h ? vec4(0.508, 0.0, 0.488, 0.4) : vec4(0.0, 0.0, 0.5, 1.0); vec2 size = h ? vec2(0.46, 0.2) : vec2(0.13, 0.26); float foot = h ? -0.02 : 0.036;   // the tower stands clear of the roofs, arch and all
   float c = dot(dir, at); vec2 q = vec2((dir.y * at.x - dir.x * at.y) / max(c, 0.01), e - foot) / size + vec2(0.5, 0.0);
   mark = texture2D(tMark, box.xy + clamp(q, 0.0, 1.0) * box.zw).rgb; if (c < 0.3 || q.x < 0.01 || q.x > 0.99 || q.y < 0.0 || q.y > 0.99) mark = vec3(0.5, 0.0, 0.0);
+#ifdef NO_TOWER
+  if (!h) mark = vec3(0.5, 0.0, 0.0);
+#endif
   town = texture2D(tFar, vec2(az * 0.4774648, clamp((e + 0.17) / 0.44, 0.002, 0.996))).rgb;
 }
 vec3 farTown(vec3 col, vec2 dir, float e, vec3 air, vec3 lamp, float on, float time, float az, vec3 mark, vec3 town) {
   float gold = dot(dir, IRON) < 0.7 ? on : on * (1.0 + 0.9 * step(0.93, fract(sin(dot(floor(vec2(az, e) * 420.0), vec2(12.99, 78.23)) + floor(time * 7.0)) * 43758.5)) * step(fract(time / 150.0), 0.13)); col = farLay(col, mark, air, lamp, gold);
+#ifndef NO_TOWER
   // the light that goes round at the top of it
   vec2 at = IRON; if (dot(dir, at) > 0.0) { float x = atan(dir.y * at.x - dir.x * at.y, dot(dir, at)), y = e - 0.2622, turn = sin(time * 0.35), side = x * sign(turn); float beam = smoothstep(0.03 + abs(x) * 0.05, 0.0, abs(y - abs(x) * 0.05)) * step(0.0, side) * exp(-abs(x) * 5.0) * abs(turn); col += on * ${_townC('linen')} * (beam * 0.2 + 0.7 * smoothstep(0.006, 0.0, length(vec2(x, y)))); }
+#endif
   return farLay(col, town, air, lamp, on);
 }
 `;
@@ -20533,8 +20538,9 @@ vec3 town(vec3 d) {
 `;
 };
 // A window with the rain on it: beads that sit still, and drops that let go and run.
-const hoursPane = () => _sharedMat('hoursPane', () => new THREE.ShaderMaterial({
-  side: THREE.DoubleSide, uniforms: { ...townUniforms(), uSun: { value: HOURS_SKY.sunAt }, uRain: HOURS_SKY.rain, uDay: HOURS_SKY.day, uGlow: HOURS_SKY.glow, uTime: ambientTime },
+// `corner`: the menu's window, which leaves the tower out so nothing stands behind the character you are picking.
+const hoursPane = corner => _sharedMat(corner ? 'hoursPaneCorner' : 'hoursPane', () => new THREE.ShaderMaterial({
+  defines: corner ? { NO_TOWER: 1 } : {}, side: THREE.DoubleSide, uniforms: { ...townUniforms(), uSun: { value: HOURS_SKY.sunAt }, uRain: HOURS_SKY.rain, uDay: HOURS_SKY.day, uGlow: HOURS_SKY.glow, uTime: ambientTime },
   vertexShader: `varying vec2 vP; varying float vS; varying vec3 vW; void main() {
 #ifdef USE_INSTANCING
   mat4 M = instanceMatrix;
