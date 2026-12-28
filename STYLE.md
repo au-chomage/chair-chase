@@ -76,6 +76,8 @@ actions, honey for highlights, the cream label-tape titles.
 - **Teal is for AI things** in the UI too (ChairGPT's card and icon). Your own
   ability card has a honey edge, a rival's a red one. Only a token named `ai*` may
   be teal. Character ability colours are effect glows and keep their own tints.
+- **The title screen** has four ways to play as equal cards, a name and one line on what you get, with Quick race in
+  terracotta. Something not made yet is a dashed, muted card with a padlock and "Coming soon".
 - **Race messages are one card** (`AbilNotes.push`): abilities, traps, drifts and the throne taking the lead all
   use it. Never float loose text over the road. Something that happens every corner, like a drift, is `minor`:
   short, rewritten in place, and never pushes out an ability or a trap.
@@ -96,6 +98,12 @@ rules, `Cut` plays the scenes in `SCENES`.
 - **Scenes are played by the real people on the real floor**: same bodies, faces, chairs and light as the race.
   Say what a shot must show (`at`, `w`, `v`) and the camera finds its distance, on a wide screen and an upright phone.
 - **One or two short lines a scene**, no em dashes, never replayed on a retry, always one tap to skip.
+- **Words go in a speech bubble** beside the head of whoever says them (`speak` in `Cut` finds the place: near, off
+  every face, clear of Skip), word by word while the mouth moves. The shot leaves room over the heads for it.
+- **Every scene has music** from `SCORES` in `Sound`, never the race's: a shot names its cue (`music`) and the cue
+  starts there. The Intern has a tune (G C D E): hopeful, warm with a friend, alone and minor when something is wrong.
+- **A button says where it goes**: `Next: The Manager`, `All chapters`, not `Story` or `Continue`. Chapters still to
+  come are listed in `STORY_SOON`, dashed and unpressable.
 - **Two people talking face the camera a little.** Eyes and a part turn of the head say who they look at. Check
   every shot up close: hats hide brows, so use `guilt`, not `worry` or `lose`, for somebody under a beanie.
 - **The race display gets one short goal** over the order list and, for a stage with its own rule, one meter.
