@@ -97,7 +97,15 @@ rules, `Cut` plays the scenes in `SCENES`.
 
 - **Scenes are played by the real people on the real floor**: same bodies, faces, chairs and light as the race.
   Say what a shot must show (`at`, `w`, `v`) and the camera finds its distance, on a wide screen and an upright phone.
-- **One or two short lines a scene**, no em dashes, never replayed on a retry, always one tap to skip.
+- **A scene is acted, not told.** About 20 seconds before a duel, 30 to 40 after it, up to a minute to open the story.
+  The time goes to looks, pauses, props and moves; lines stay short, one thought each, no em dashes. One tap skips.
+- **Every scene moves the story**: what the Intern wants, what the other one stands to lose, and a question left open.
+- **Small things carry the story**: the badge with an empty Name line (`makeStaffBadge`), the folding chair the CEO
+  knows, a message on a phone. Show them close (`K.close`, with `eyes` for whose look it is), readable on a phone.
+- **A scene plays each time you enter a race, until you have finished that race once.** A retry goes straight to racing.
+- **Watch scene is offered only for a scene already seen** (`S.seen`). Never hint at one that has not been.
+- **People keep their feeling while they talk** (`talk-` faces), listeners react, and hands and chairs make their
+  sounds (`fx`, `Sound.foley`).
 - **Words go in a speech bubble** beside the head of whoever says them (`speak` in `Cut` finds the place: near, off
   every face, clear of Skip), word by word while the mouth moves. The shot leaves room over the heads for it.
 - **Every scene has music** from `SCORES` in `Sound`, never the race's: a shot names its cue (`music`) and the cue
