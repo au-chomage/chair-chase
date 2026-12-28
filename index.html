@@ -5979,7 +5979,7 @@ function dressTorso(parent, cfg, lod) {
     put(RBoxG(0.16, 0.21, 0.026, 0.012, 3), lam(0xf6f4ef), 0, by, fz + 0.014, 'trim');
     put(BoxG(0.12, 0.045, 0.03), lm, 0, by + 0.07, fz + 0.016, 'trim');
   }
-  if (cfg.scarf) put(scarfGeo(), _sharedMat('scarf' + cfg.scarf, () => new THREE.MeshLambertMaterial({ color: cfg.scarf })), 0, -TORSO.y, sh.hz - 0.25, 'scarf');
+  if (cfg.scarf) put(scarfGeo(!!cfg.cardigan), _sharedMat('scarf' + cfg.scarf, () => new THREE.MeshLambertMaterial({ color: cfg.scarf })), 0, -TORSO.y, sh.hz - 0.25, 'scarf');
   T.userData.shell = sh;
   return T;
 }
@@ -6461,7 +6461,9 @@ function garments(cfg, S, seated) {
       // the edges turn in a little, so they are round
       const e = o.open ? Math.min(u, 1 - u) * nu : 9; r -= 0.006 * (v > 0.999 ? 1 : 0) + (e < 0.5 ? 0.006 : 0);
       if (inside) r -= TH * (0.4 + 0.6 * s) - (v > 0.999 || e < 0.5 ? 0.008 : 0);
-      const x = dx * r, z = dz * r, free = Math.pow(_smoothstep(0, 1, Math.max(0, (Math.min(yT, 2.2) - y) / (Math.min(yT, 2.2) - Math.max(yH, 1.6)))), 1.3);
+      // an open coat's front edges fall back towards the legs, or the far one shows past the near one from the side
+      const back = coat && !seated && dz > 0 ? 0.055 * _smoothstep(0, 0.35, below) * _smoothstep(0.2, 0.02, Math.min(u, 1 - u)) : 0;
+      const x = dx * r, z = dz * r - back, free = Math.pow(_smoothstep(0, 1, Math.max(0, (Math.min(yT, 2.2) - y) / (Math.min(yT, 2.2) - Math.max(yH, 1.6)))), 1.3);
       let bones = hemBones(x, z, Math.min(1, free));
       if (coat && !seated) {
         // tails go with the legs, and trail after them
@@ -7125,11 +7127,12 @@ function _sdfGeo(key, f, lo, hi, c) {
 }
 // A big scarf wound once round the neck, one end down the front with a fringe. In the standing
 // body's own heights, made for a chest 0.25 deep.
-function scarfGeo() {
-  return _sdfGeo('scarf', (x, y, z) => {
+function scarfGeo(coat) {      // coat: it rests on the coat's collar instead of the shoulders
+  return _sdfGeo('scarf' + (coat ? 'Coat' : ''), (x, y, z) => {
     const a = Math.atan2(x, z), rn = Math.hypot(x, (z - 0.01) * 0.94);
-    // soft folds run round it, a little off level
-    const ring = Math.hypot(rn - 0.205, (y - 2.69 + 0.05 * Math.cos(a) + 0.02 * Math.sin(a)) * 0.82) - 0.078 - 0.009 * Math.sin((y - 2.69) * 62 + a * 1.5);
+    // soft folds run round it, up over the collar on both shoulders
+    let ring = Math.hypot(rn - 0.205, (y - 2.69 + 0.05 * Math.cos(a) - 0.06 * Math.abs(Math.sin(a))) * 0.82) - 0.078 - 0.009 * Math.sin((y - 2.69) * 62 + a * 1.5);
+    if (coat) ring = _smax(ring, 2.705 - 0.2 * _smoothstep(0.95, 0.35, Math.abs(a)) - y, 0.03);
     const k = Math.max(0, Math.min(1, (2.62 - y) / 0.5)), fringe = y < 2.14 ? 0.014 * Math.cos(x * 150) : 0;
     const end = SDF.rbox(x, y, z, 0.1 + 0.02 * k, 2.36, 0.272 - 0.03 * _smoothstep(2.45, 2.62, y), 0.082 + 0.012 * k, 0.29, 0.034 + fringe, 0.03);
     return SDF.smin(ring, end, 0.05);
@@ -14351,7 +14354,7 @@ function layNightCorner() {
   _at(S, makeLibraryShelf(4.8), 12.5, 0, -1.2, -Math.PI / 2); _at(S, makeCoatRack(), -11.6, 0, B + 1.1); _at(S, makeWallArt('hills', 1.7, 2.3), -11.6, 3.9, B);
   const lamp = makeReadingLamp(); _at(g, lamp, NIGHT_LAMP.x, 0, NIGHT_LAMP.z); lamp.traverse(o => { o.castShadow = o.receiveShadow = false; });   // lit from inside
   const dog = makeSleepingDog(); _at(g, dog, 3.35, 0, -2.2, 2.4); dog.scale.setScalar(0.95);
-  const p1 = makePlant(), p2 = makePlant(); _at(g, p1, -4.35, 0, B + 1.0); _at(g, p2, 9.6, 0, -3.0, 2); p2.scale.setScalar(1.15);
+  const p1 = makePlant(), p2 = makePlant(); _at(g, p1, -4.6, 0, -2.8); p1.scale.setScalar(0.9); _at(g, p2, 9.6, 0, -2.45, 2); p2.scale.setScalar(1.15);   // leaves clear of the seat, the door and the lamp
   // What the lamp and the windows throw on the floor and the wall.
   const pool = (r, k, x, y, z, up) => { const q = new THREE.Mesh(PlaneG(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: lightPoolTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: k })); if (!up) q.rotation.x = -Math.PI / 2; _at(g, q, x, y, z); };
   pool(4.6, 0.42, NIGHT_LAMP.x + 0.9, 0.045, NIGHT_LAMP.z + 0.9);
@@ -15260,6 +15263,12 @@ const DOG_LEGS = [
   [[[0.74, 0.36], [0.6, 0.62], [0.5, 0.86], [0.47, 0.95]], [[0.76, -0.38], [0.58, -0.62], [0.52, -0.88], [0.44, -1.0]]],
   [[[0.74, 0.34], [0.5, 0.2], [0.33, 0.0], [0.28, -0.07]], [[0.76, -0.34], [0.52, -0.08], [0.3, -0.1], [0.22, 0.04]]]
 ];
+// The head, shared by the dog that stands and the one asleep: skull, brow, muzzle, and ears hanging flat.
+function dogHead(x, y, z) {
+  const ax = Math.abs(x), min = SDF.smin; let h = _ell(x, y, z, 0, 1.37, 0.7, 0.158, 0.148, 0.175); h = min(h, _ell(ax, y, z, 0.07, 1.31, 0.78, 0.085, 0.085, 0.1), 0.06);
+  h = min(h, SDF.rbox(x, y, z, 0, 1.3 - 0.06 * (z - 0.9), 0.93, 0.078 - 0.07 * (z - 0.93), 0.074 - 0.06 * (z - 0.93), 0.15, 0.06), 0.05);
+  return min(h, _ell(ax - 0.05 * (1.42 - y), y, z + 0.12 * (1.42 - y), 0.158, 1.32, 0.665, 0.032, 0.145, 0.085), 0.025);
+}
 function dogKit(H, pose) {
   const lv = H.lv, c = [0.04, 0.055, 0.075][lv], up = pose === 1 ? 0.05 : 0, legs = DOG_LEGS[pose], cap = SDF.cap, min = SDF.smin;
   const g = _sdfGeo('dog' + pose + c, (x, y, z) => {
@@ -15275,10 +15284,7 @@ function dogKit(H, pose) {
     // the tail: out, up, and long hair hanging from it
     const T = pose ? [[0.98, -0.5], [1.03, -0.78], [1.06, -1.06]] : [[0.98, -0.5], [1.02, -0.72], [1.2, -0.95]]; let t = min(cap(x, y, z, [0, ...T[0]], [0, ...T[1]], 0.07, 0.062), cap(x, y, z, [0, ...T[1]], [0, ...T[2]], 0.062, 0.03), 0.05);
     t = min(t, cap(x * 1.5, y, z, [0, T[1][0] - 0.05, T[1][1] - 0.02], [0, T[2][0] - 0.05, T[2][1] + 0.03], 0.075, 0.03), 0.05); d = min(d, t, 0.07);
-    // the head: skull, brow, muzzle, cheeks
-    const Z = z - up; let h = _ell(x, y, Z, 0, 1.37, 0.7, 0.158, 0.148, 0.175); h = min(h, _ell(ax, y, Z, 0.07, 1.31, 0.78, 0.085, 0.085, 0.1), 0.06);
-    h = min(h, SDF.rbox(x, y, Z, 0, 1.3 - 0.06 * (Z - 0.9), 0.93, 0.078 - 0.07 * (Z - 0.93), 0.074 - 0.06 * (Z - 0.93), 0.15, 0.06), 0.05); d = min(d, h, 0.07);
-    const e = _ell(ax - 0.05 * (1.42 - y), y, Z + 0.12 * (1.42 - y), 0.158, 1.32, 0.665, 0.032, 0.145, 0.085); return min(d, e, 0.025);       // the ears, hanging flat
+    return min(d, dogHead(x, y, z - up), 0.05);
   }, [-0.4, -0.07, -1.24], [0.4, 1.6, 1.2], c);
   const at = H.P.length; H.geo(g, null, PAL.honey, 0.05);
   const fur = new THREE.Color(PAL.honey), mix = [PAL.oat, PAL.camel].map(q => { const k = new THREE.Color(q); return [k.r / fur.r, k.g / fur.g, k.b / fur.b]; });
@@ -15300,36 +15306,57 @@ function makeDog(running) {
   if (running) { g.children[1].visible = false; g.userData.gallop = k => { const a = Math.sin(k) > 0; g.children[0].visible = a; g.children[1].visible = !a; }; }
   g.userData.radius = 0.7; return g;
 }
-// The same dog, asleep on its bed: curled up nose to tail on its side, one skin again.
+// The same dog, asleep on its bed: lying in a curve, chin on a front paw, a hind leg folded up beside its nose and
+// the tail brought round. The head is the standing dog's own. The coat is carved in locks that lie towards the tail.
+const SLEEP = {
+  spine: [[0.47, 0.4, 0.16, 0.17], [0.4, 0.45, -0.08, 0.235], [0.2, 0.42, -0.3, 0.205], [-0.08, 0.475, -0.36, 0.265], [-0.33, 0.475, -0.22, 0.265], [-0.46, 0.43, 0.02, 0.205], [-0.45, 0.45, 0.24, 0.17]],
+  tail: [[0.55, 0.42, 0.16, 0.085], [0.62, 0.34, 0.36, 0.115], [0.5, 0.325, 0.57, 0.13], [0.27, 0.315, 0.7, 0.105], [0.04, 0.29, 0.745, 0.028]],
+  head: [-0.36, 0.36, 0.4, 0.86]   // x, how high the chin is, z, which way it looks
+};
 function sleepingDogKit(H) {
-  const lv = H.lv, c = [0.04, 0.055, 0.075][lv], cap = SDF.cap, min = SDF.smin, P = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r], up = 0.2;
-  const spine = [[-0.5, 0.36, 0.3, 0.26], [0.35, 0.42, 0.33, 0.27], [1.2, 0.44, 0.33, 0.25], [2.1, 0.44, 0.34, 0.265], [2.95, 0.43, 0.34, 0.25], [3.7, 0.43, 0.32, 0.185]].map(([a, r, y, w]) => [P(a, r, y + up), w]);
-  const head = P(4.35, 0.44, 0.3 + up), nose = P(5.05, 0.47, 0.22 + up), brow = P(4.62, 0.45, 0.27 + up), tail = [[-0.75, 0.52, 0.2, 0.08], [-1.35, 0.66, 0.13, 0.09], [-1.95, 0.7, 0.11, 0.085], [-2.45, 0.68, 0.1, 0.035]].map(([a, r, y, w]) => [P(a, r, y + up), w]);
+  const lv = H.lv, c = [0.028, 0.045, 0.075][lv], cap = SDF.cap, min = SDF.smin, bed = 0.225, [hx, chin, hz, yaw] = SLEEP.head, cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const inHead = (x, y, z) => { const a = x - hx, b = z - hz; return [a * cy - b * sy, y - chin + 1.22, a * sy + b * cy + 0.7]; };
+  const chain = (N, x, y, z, k) => { let d = 9; for (let i = 0; i + 1 < N.length; i++) d = min(d, cap(x, y, z, N[i], N[i + 1], N[i][3], N[i + 1][3]), k); return d; };
+  // Long hair in loose waves, 0 in a parting and 1 on top of a lock. The dog lies in a ring, so the hair runs round the
+  // ring and `v` round its thickness; only whole turns of v, or a seam shows. The knee is
+  // where the ring's middle comes out, so it stays plain there.
+  const hair = (x, y, z, tail) => { const u = y - (tail ? 0.32 : 0.44), w = Math.hypot(x, z) - (tail ? 0.7 : 0.42); return [Math.atan2(x, -z) * (tail ? 0.6 : 0.45), Math.atan2(u, w), tail ? 1 : _smoothstep(0.1, 0.22, Math.hypot(u, w)) * _smoothstep(0.42, 0.3, z)]; };
+  const waves = (x, y, z, tail) => { const [s, v, on] = hair(x, y, z, tail), q = 0.5 + 0.5 * Math.sin(v * (tail ? 4 : 9) + 2.1 * Math.sin(s * 5.2 + v) + 0.9 * Math.sin(s * 11.3 - v * 2)); return 0.5 + (q * (1.6 - 0.6 * q) - 0.5) * on; };
   const g = _sdfGeo('dogAsleep' + c, (x, y, z) => {
-    let d = 9; for (let i = 0; i + 1 < spine.length; i++) d = min(d, cap(x, y, z, spine[i][0], spine[i + 1][0], spine[i][1], spine[i + 1][1]), 0.09);
-    d = min(d, _ell(x, y, z, ...P(-0.15, 0.4, 0.3 + up), 0.27, 0.24, 0.3), 0.08);                                         // the haunch
-    d = min(d, cap(x, y, z, P(0.1, 0.2, 0.2 + up), P(-1.0, 0.24, 0.12 + up), 0.1, 0.065), 0.06);                          // hind leg, tucked in
-    d = min(d, cap(x, y, z, P(2.6, 0.2, 0.2 + up), P(-1.9, 0.14, 0.12 + up), 0.09, 0.062), 0.06);                         // a front leg across the middle
-    for (let i = 0; i + 1 < tail.length; i++) d = min(d, cap(x, y, z, tail[i][0], tail[i + 1][0], tail[i][1], tail[i + 1][1]), 0.05);
-    let h = _ell(x, y, z, ...head, 0.165, 0.15, 0.165); h = min(h, cap(x, y, z, brow, nose, 0.115, 0.07), 0.06); d = min(d, h, 0.07);
-    for (const s of [-1, 1]) d = min(d, cap(x, y, z, P(4.22, 0.44 + s * 0.13, 0.36 + up), P(4.42, 0.44 + s * 0.2, 0.2 + up), 0.055, 0.062), 0.025);   // ears, fallen flat
-    return _smax(d, up + 0.02 - y, 0.03);
-  }, [-0.9, 0.08, -0.95], [0.9, 0.9, 0.9], c);
+    const b = chain(SLEEP.spine, x, y, z, 0.1), t = chain(SLEEP.tail, x, y, z, 0.05); let d = b, tail = t;
+    d = min(d, _ell(x, y, z, -0.06, 0.36, -0.2, 0.3, 0.16, 0.2), 0.1);                                                    // the belly, let go
+    d = min(d, _ell(x, y, z, -0.5, 0.45, -0.08, 0.15, 0.22, 0.2), 0.05);                                                 // the shoulder
+    let leg = cap(x, y, z, [0.44, 0.47, -0.02], [0.24, 0.43, 0.27], 0.215, 0.14);                                        // the thigh, a big flat muscle
+    leg = min(leg, cap(x, y, z, [0.24, 0.36, 0.3], [0.48, 0.3, 0.37], 0.1, 0.06), 0.05); d = min(d, leg, 0.04);
+    if (!lv) { const face = _smoothstep(0.34, 0.56, Math.hypot(x - hx, y - 0.5, z - hz - 0.05)); d -= 0.011 * face * (waves(x, y, z) - 0.5); tail -= 0.02 * (waves(x, y, z, true) - 0.4); }
+    const foot = (a, e, w) => { let f = cap(x, y, z, a, e, 0.056, 0.05); const dx = e[0] - a[0], dz = e[2] - a[2], l = Math.hypot(dx, dz), u = ((x - e[0]) * dx + (z - e[2]) * dz) / l, v = ((x - e[0]) * dz - (z - e[2]) * dx) / l; return min(f, _ell(v, y, u, 0, e[1], 0.04, w, 0.058, 0.1) - (lv ? 0 : 0.009 * Math.cos(v * 105) * _smoothstep(0.03, 0.1, u)), 0.03); };
+    d = min(d, foot([0.5, 0.29, 0.39], [0.2, 0.285, 0.47], 0.072), 0.025);
+    d = min(d, min(cap(x, y, z, [-0.5, 0.33, 0.1], [-0.52, 0.3, 0.42], 0.1, 0.066), foot([-0.52, 0.295, 0.42], [-0.22, 0.285, 0.7], 0.074), 0.04), 0.035);
+    d = min(d, tail, 0.02);
+    return _smax(min(d, dogHead(...inHead(x, y, z)), 0.045), bed - y, 0.02);
+  }, [-0.86, 0.14, -0.8], [0.86, 0.86, 0.92], c);
   const at = H.P.length; H.geo(g, null, PAL.honey, 0.05); const fur = new THREE.Color(PAL.honey), mix = [PAL.oat, PAL.camel].map(q => { const k = new THREE.Color(q); return [k.r / fur.r, k.g / fur.g, k.b / fur.b]; });
   for (let i = at; i < H.P.length; i += 3) {
-    const x = H.P[i], y = H.P[i + 1], z = H.P[i + 2], r = Math.hypot(x, z), a = Math.atan2(z, x), ear = Math.max(...[-1, 1].map(s => { const e = P(4.34, 0.44 + s * 0.18, 0.27 + up); return _smoothstep(0.13, 0.085, Math.hypot(x - e[0], y - e[1], z - e[2])); }));
-    const pale = Math.max(0.6 * _smoothstep(0.3, 0.12, r), 0.75 * _smoothstep(0.17, 0.08, Math.hypot(x - nose[0], y - nose[1], z - nose[2])), 0.7 * _smoothstep(0.5, 0.62, r) * _smoothstep(-0.9, -1.4, a) * _smoothstep(-2.7, -2.3, a) * _smoothstep(0.42, 0.34, y));
-    for (let k = 0; k < 3; k++) { const f = 1 + (mix[0][k] - 1) * pale; H.C[i + k] *= (f + (mix[1][k] - f) * ear) * (0.72 + 0.28 * _smoothstep(up, up + 0.4, y)); }
+    const x = H.P[i], y = H.P[i + 1], z = H.P[i + 2], [X, Y, Z] = inHead(x, y, z), ax = Math.abs(X), inside = _smoothstep(0.36, 0.26, Math.hypot(ax, Y - 1.35, Z - 0.82)), b = chain(SLEEP.spine, x, y, z, 0.1), t = chain(SLEEP.tail, x, y, z, 0.05), isTail = t < b && t < 0.06, lock = waves(x, y, z, isTail), [hs, hv, on] = hair(x, y, z, isTail);
+    const paw = _smoothstep(0.36, 0.3, y) * Math.max(_smoothstep(0.22, 0.12, Math.hypot(x - 0.2, z - 0.48)), _smoothstep(0.24, 0.14, Math.hypot(x + 0.22, z - 0.7)));
+    const pale = Math.max(0.65 * _smoothstep(0.84, 0.96, Z) * _smoothstep(1.4, 1.3, Y) * inside, 0.45 * paw, (1 - inside) * (isTail ? 0.25 + 0.4 * lock : 0.3 * _smoothstep(0.34, 0.12, Math.hypot(x - 0.02, z - 0.02))));
+    const ear = _smoothstep(0.158, 0.185, ax) * _smoothstep(1.13, 1.2, Y) * _smoothstep(0.86, 0.8, Z) * inside, deep = (1 - 0.14 * ear) * (lv ? 1 : 1 - (1 - inside) * (1 - paw) * 0.17 * (1 - lock));
+    const strand = lv ? 1 : 1 + 0.05 * on * (1 - inside) * Math.sin(hv * (isTail ? 15 : 27) + 3 * Math.sin(hs * 6)); for (let k = 0; k < 3; k++) { const f = 1 + (mix[0][k] - 1) * pale; H.C[i + k] *= (f + (mix[1][k] - f) * ear) * deep * strand * (0.66 + 0.34 * _smoothstep(bed, bed + 0.3, y)); }
   }
-  const dir = Math.atan2(nose[0] - brow[0], nose[2] - brow[2]), tip = 0.075;
-  H.at(hAt(nose[0] + Math.sin(dir) * tip, nose[1] + 0.025, nose[2] + Math.cos(dir) * tip, 0, dir), () => H.geo(new THREE.SphereGeometry(1, lv ? 10 : 16, lv ? 7 : 10), new THREE.Matrix4().makeScale(0.042, 0.032, 0.028), PAL.soot, 0.7));
-  if (!lv) H.at(hAt(brow[0], brow[1], brow[2], 0, dir), () => { for (const s of [-1, 1]) H.tube([[s * 0.062, 0.078, 0.066], [s * 0.09, 0.066, 0.036], [s * 0.107, 0.062, -0.006]], 0.0075, PAL.walnut, 0.1, { sides: 8, fil: 0.02 }); });   // eyes shut
+  H.at(hAt(hx - 0.7 * sy, chin - 1.22, hz - 0.7 * cy, 0, yaw), () => {
+    H.at(hAt(0, 1.345, 1.075, 0.2), () => H.geo(new THREE.SphereGeometry(1, lv ? 10 : 16, lv ? 7 : 10), new THREE.Matrix4().makeScale(0.046, 0.034, 0.03), PAL.soot, 0.7));
+    if (!lv) for (const s of [-1, 1]) {   // eyes shut, and the line of the mouth
+      H.tube([[s * 0.05, 1.402, 0.866], [s * 0.075, 1.386, 0.866], [s * 0.1, 1.384, 0.85], [s * 0.122, 1.396, 0.822]], 0.0085, PAL.walnut, 0.1, { sides: 8, fil: 0.02 });
+      H.tube([[s * 0.004, 1.292, 1.083], [s * 0.034, 1.274, 1.066], [s * 0.071, 1.278, 0.98], [s * 0.084, 1.282, 0.9]], 0.007, PAL.walnut, 0.1, { sides: 8, fil: 0.02 });
+    }
+  });
+  H.at(hAt(-0.45, 0.448, 0.19, H_X + 0.06, 0), () => H.lathe([[0.185, -0.03], [0.208, -0.03], [0.208, 0.03], [0.185, 0.03]], null, PAL.brick, 0.25, H.round(30)));
 }
 function dogBedKit(H) {
   H.lathe([[0, 0.1], [0.98, 0.1], [1.08, 0.13], [1.13, 0.23], [1.09, 0.34], [0.98, 0.39], [0.88, 0.35], [0.8, 0.24], [0, 0.235]], null, PAL.denim, 0.05, H.round(48));
   if (H.lv < 2) for (const [r, y] of [[1.137, 0.235], [0.806, 0.25]]) H.lathe([[r - 0.012, y - 0.014], [r + 0.012, y - 0.014], [r + 0.012, y + 0.014], [r - 0.012, y + 0.014], [r - 0.012, y - 0.014]], null, PAL.oat, 0.1, H.round(48));   // piping
 }
-function makeSleepingDog() { const g = new THREE.Group(); g.add(kitMesh('dogBed', dogBedKit), kitMesh('dogAsleep', sleepingDogKit)); g.userData.radius = 1.1; return g; }
+function makeSleepingDog() { const g = new THREE.Group(), dog = kitMesh('dogAsleep', sleepingDogKit); dog.rotation.y = Math.PI; g.add(kitMesh('dogBed', dogBedKit), dog); g.userData.radius = 1.1; return g; }
 // The tray and cup of the story's coffee run. The coffee is its own piece, so it can go down.
 function makeCoffeeTray() {
   const g = new THREE.Group();
@@ -15618,6 +15645,42 @@ const townFacades = () => _surfCache.townFacades || (_surfCache.townFacades = ((
   return [_townTex(B.ca, true, 4), _townTex(B.cl, true, 4)];
 })());
 const _townInk = (lum, lit, near) => `rgb(${Math.round(lum * 255)},${Math.round(lit * 255)},${Math.round((0.3 + 0.7 * near) * 255)})`;
+// The Eiffel Tower, in metres, from its own published figures: 330 high on a base of 125, pillars 25 wide, floors at 57,
+// 115 and 276. `g` is a canvas set up with the ground at 0 and y up; `ink(kind)` picks the paint. The legs run straight
+// to the first floor, curve in to the second, and are one shaft from about 190 up.
+function paintEiffel(g, ink) {
+  const OUT = [[0, 62.5], [28, 47.6], [57, 33.2], [86, 25], [115, 18.8], [150, 13.4], [190, 9.4], [235, 6.8], [276, 5.2]], IN = [[0, 37.5], [28, 27.6], [57, 18.4], [86, 13], [115, 8.6], [150, 4.4], [190, 0]];
+  const on = (P, y) => { let i = 0; while (i < P.length - 2 && y > P[i + 1][0]) i++; const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)], w = c[0] - b[0], t = Math.max(0, Math.min(1, (y - b[0]) / w)), m0 = y < 57 ? c[1] - b[1] : (c[1] - a[1]) / (c[0] - a[0]) * w, m1 = y < 57 ? c[1] - b[1] : (d[1] - b[1]) / (d[0] - b[0]) * w, t2 = t * t, t3 = t2 * t; return b[1] * (2 * t3 - 3 * t2 + 1) + m0 * (t3 - 2 * t2 + t) + c[1] * (3 * t2 - 2 * t3) + m1 * (t3 - t2); };
+  const out = y => on(OUT, y), inn = y => y < 190 ? on(IN, y) : 0, line = (w, ...p) => { g.lineWidth = w; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }, box = (h, y, t) => g.fillRect(-h, y, 2 * h, t);
+  const shape = p => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); }, steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+  g.lineCap = 'butt'; g.lineJoin = 'round';
+  // the far side of the lattice, seen through the near one
+  ink('haze'); for (const s of [-1, 1]) shape([...steps(4, 276, 40).map(y => [s * out(y), y]), [0, 276], ...steps(4, 190, 30).reverse().map(y => [s * inn(y), y])]);
+  // the lattice: crosses between two edges, with a bar across at every joint
+  const lace = (Y, a, b, w) => { for (let i = 0; i + 1 < Y.length; i++) for (const s of [-1, 1]) { const [p, q] = [Y[i], Y[i + 1]]; line(w, [s * a(p), p], [s * b(q), q]); line(w, [s * b(p), p], [s * a(q), q]); line(w * 1.15, [s * a(q), q], [s * b(q), q]); } };
+  ink('lace'); lace([4, 14.5, 25, 35.5, 46], out, inn, 1.35); lace([62, 74, 85, 95.5, 105.5, 112], out, inn, 1.2); lace([120, 129, 138, 147, 156, 165, 174, 183, 191], out, inn, 0.95);
+  const shaft = [191]; for (let y = 191; y < 266;) shaft.push(y = Math.min(268, y + 2.1 * out(y) * 0.62)); for (let i = 0; i + 1 < shaft.length; i++) { const [p, q] = [shaft[i], shaft[i + 1]]; line(0.95, [-out(p), p], [out(q), q]); line(0.95, [out(p), p], [-out(q), q]); line(1, [-out(q), q], [out(q), q]); }
+  // between the legs above the second floor, two bars tie them
+  for (const y of [138, 156, 174]) line(0.9, [-inn(y), y], [inn(y), y]);
+  // the four edges of every leg
+  ink('iron'); for (const s of [-1, 1]) { line(2.3, ...steps(3, 276, 60).map(y => [s * (out(y) - 1.1), y])); line(1.8, ...steps(3, 188, 44).map(y => [s * (inn(y) + 0.8), y])); }
+  // the great arch: two rims 74 across and 39 high, with rays between, and the girder over it
+  const arch = (R, w) => line(w, ...steps(0.05, Math.PI - 0.05, 40).map(a => [Math.cos(a) * R, 2 + Math.sin(a) * R])); ink('lace'); for (const a of steps(0.12, Math.PI - 0.12, 34)) line(0.75, [Math.cos(a) * 34, 2 + Math.sin(a) * 34], [Math.cos(a) * 37.4, 2 + Math.sin(a) * 37.4]);
+  for (const x of steps(0, 20, 5)) for (const s of [-1, 1]) line(0.7, [s * x, 2 + Math.sqrt(Math.max(0, 1400 - x * x))], [s * x, 45]);
+  const G = steps(-23, 23, 10); for (let i = 0; i < 10; i++) { line(0.85, [G[i], 45], [G[i + 1], 52]); line(0.85, [G[i + 1], 45], [G[i], 52]); }
+  ink('iron'); arch(37.6, 1.9); arch(33.6, 1.5); line(1.6, [-inn(45), 45], [inn(45), 45]);
+  // the stone feet
+  ink('stone'); for (const s of [-1, 1]) shape([[s * 65, 0], [s * 62.6, 4.2], [s * 35.6, 4.2], [s * 33.4, 0]]);
+  // first floor: brackets, the frieze with its row of names, the arcade, and the pavilions behind the rail
+  ink('deck'); shape([[-33.4, 51.5], [33.4, 51.5], [35.6, 55], [-35.6, 55]]); box(35.6, 55, 5.2); ink('dark'); for (let i = -17; i <= 17; i++) g.fillRect(i * 2 - 0.62, 52.4, 1.24, 1.9); box(35, 56.4, 0.8); ink('deck'); box(26, 60.2, 1); ink('lamp'); for (const x of [-22, 6]) g.fillRect(x, 60.4, 16, 3.4); ink('dark'); for (let i = -10; i <= 10; i++) g.fillRect(i * 2.2 - 0.25, 60.4, 0.5, 3.4);
+  // second floor, in two decks
+  ink('deck'); shape([[-19, 110], [19, 110], [21, 113.4], [-21, 113.4]]); box(21, 113.4, 3.6); box(16.6, 117, 1); ink('lamp'); box(14.6, 118, 2.4); ink('deck'); box(17, 120.4, 1.5); ink('dark'); box(20.4, 114.8, 0.7); for (let i = -9; i <= 9; i++) g.fillRect(i * 2.1 - 0.5, 110.9, 1, 1.5);
+  // where the lifts change, halfway up the shaft
+  ink('deck'); box(10.6, 195, 2); 
+  // the top: brackets that flare out, the closed gallery, the open one, the little arched lantern, the light and the mast
+  ink('deck'); shape([[-5.3, 266], [5.3, 266], [9.3, 274.6], [-9.3, 274.6]]); box(9.4, 274.6, 1.6); ink('lamp'); box(8.6, 276.2, 3.2); ink('dark'); for (let i = -4; i <= 4; i++) g.fillRect(i * 1.9 - 0.25, 276.2, 0.5, 3.2); ink('deck'); box(8.9, 279.4, 1.3); box(6.2, 280.7, 4); box(7, 284.7, 1); shape([[-5, 285.7], [5, 285.7], [4, 289.4], [2.4, 291.8], [-2.4, 291.8], [-4, 289.4]]); ink('dark'); for (const x of [-2.4, 0, 2.4]) { g.beginPath(); g.ellipse(x, 286.4, 0.8, 2.4, 0, 0, Math.PI); g.fill(); }
+  ink('lamp'); g.fillRect(-1.9, 291.8, 3.8, 4.4); ink('iron'); g.fillRect(-2.3, 296.2, 4.6, 1.2); g.fillRect(-1.5, 297.4, 3, 11); g.fillRect(-1, 308.4, 2, 10); g.fillRect(-0.6, 318.4, 1.2, 11.6); for (const y of [300, 303.4, 306.6]) box(2.6, y, 0.9);
+}
 // `x` in radians, 0 to a third of a turn; `y` is height over distance, from -0.17 to 0.27.
 const townFar = () => _surfCache.townFar || (_surfCache.townFar = (() => {
   const K = MOBILE_GPU ? 2 : 1, W = Math.PI * 2 / 3, [c, g] = _canvas(4096 / K, 1024 / K), R = _srng('townFar'); g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, c.width, c.height); g.setTransform(c.width / W, 0, 0, -c.height / 0.44, 0, c.height * 0.27 / 0.44);
@@ -15655,16 +15718,10 @@ const townFar = () => _surfCache.townFar || (_surfCache.townFar = (() => {
   return _townTex(c, true);
 })());
 const townMarks = () => _surfCache.townMarks || (_surfCache.townMarks = (() => {
-  const S = MOBILE_GPU ? 512 : 1024, [c, g] = _canvas(S, S); g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, S, S); g.setTransform(S / 1024, 0, 0, -S / 1024, 0, S);
-  // left half: the iron tower, 1000 high on 400
-  const X = 256, half = y => 14 + 178 * Math.pow(1 - y / 1000, 3.1) + 12 * (1 - y / 1000), near = 0.78; g.lineCap = 'round';
-  const line = (x0, y0, x1, y1, t, lum, lit) => { g.strokeStyle = _townInk(lum, lit, near); g.lineWidth = t; g.beginPath(); g.moveTo(X + x0, y0); g.lineTo(X + x1, y1); g.stroke(); };
-  const lev = [0, 60, 118, 172, 224, 280, 330, 378]; for (let y = 378; y < 890;) lev.push(y += 34 + (890 - y) * 0.035);
-  for (let i = 0; i + 1 < lev.length; i++) { const y0 = lev[i], y1 = lev[i + 1], a = half(y0), b = half(y1), leg = y => y < 378 ? 0.36 + 0.3 * y / 378 : 0, p = a * leg(y0), q = b * leg(y1), lit = 0.95 - 0.3 * (i % 2);
-    for (const s of [-1, 1]) if (y0 < 378) { line(s * a, y0, s * q, y1, 4, 0.3, 0.62); line(s * p, y0, s * b, y1, 4, 0.3, 0.62); line(s * a, y0, s * b, y1, 9, 0.34, lit); line(s * p, y0, s * q, y1, 7, 0.3, lit * 0.9); line(s * a, y0, s * p, y0, 4, 0.3, 0.6); } else { line(s * a, y0, -s * b, y1, 3.6, 0.3, 0.62); line(s * a, y0, s * b, y1, 8, 0.34, lit); } if (y0 >= 378) line(-a, y0, a, y0, 3.4, 0.3, 0.6); }
-  g.strokeStyle = _townInk(0.34, 0.8, near); g.lineWidth = 8; g.beginPath(); g.ellipse(X, 60, half(100) * 0.5, 74, 0, 0.1, Math.PI - 0.1); g.stroke();                              // the arch between the legs
-  for (const [y, k, h] of [[184, 1.12, 22], [378, 1.2, 18], [880, 2, 16]]) { g.fillStyle = _townInk(0.36, 1, near); g.fillRect(X - half(y) * k, y, half(y) * k * 2, h); g.fillStyle = _townInk(0.2, 0.3, near); g.fillRect(X - half(y) * k, y + h * 0.4, half(y) * k * 2, h * 0.2); }
-  g.fillStyle = _townInk(0.36, 0.9, near); g.fillRect(X - 14, 890, 28, 40); g.beginPath(); g.ellipse(X, 930, 14, 14, 0, 0, 7); g.fill(); g.fillRect(X - 3, 930, 6, 70);
+  const S = MOBILE_GPU ? 1024 : 2048, [c, g] = _canvas(S, S); g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, S, S); g.setTransform(S / 1024, 0, 0, -S / 1024, 0, S);
+  // left half: the tower, 1000 high. By night it glows from inside, so the lattice is lit and the floors are brightest
+  const near = 0.78, INK = { haze: 'rgb(84,104,54)', lace: _townInk(0.3, 0.66, near), iron: _townInk(0.36, 0.92, near), deck: _townInk(0.38, 0.86, near), lamp: _townInk(0.55, 1, near), dark: _townInk(0.16, 0.34, near), stone: _townInk(0.75, 0.3, near) };
+  g.save(); g.translate(256, 0); g.scale(1000 / 330, 1000 / 330); paintEiffel(g, k => { g.fillStyle = g.strokeStyle = INK[k]; }); g.restore();
   // right half, lower: the hill, its houses, and the white church on the top
   const R = _srng('townHill'), hill = u => 250 * Math.pow(Math.max(0, Math.sin(Math.PI * u)), 1.5), O = 520, Q = 0.42, F = (x, y, w, h, lum, lit) => { g.fillStyle = _townInk(lum, lit, Q); g.fillRect(O + x, y, w, h); }, dome = (x, y, r, h, lit) => { g.fillStyle = _townInk(0.96, lit, Q); g.beginPath(); g.ellipse(O + x, y, r, h, 0, 0, Math.PI); g.fill(); F(x - r * 0.16, y + h * 0.96, r * 0.32, h * 0.22, 0.96, lit); F(x - 1.5, y + h * 1.1, 3, h * 0.24, 0.9, lit); };
   g.fillStyle = _townInk(0.3, 0, Q); g.beginPath(); g.moveTo(O, 0); for (let i = 0; i <= 60; i++) g.lineTo(O + i / 60 * 500, hill(i / 60)); g.lineTo(O + 500, 0); g.fill();
@@ -15697,15 +15754,15 @@ vec3 farLay(vec3 col, vec3 t, vec3 air, vec3 lamp, float on) {
 // The two landmarks stand far apart, so whichever is nearer to where you look is the only one worth a lookup.
 const vec2 HILL = vec2(-0.8235, 0.5673), IRON = vec2(0.2961, -0.9552);
 void farTexels(vec2 dir, float e, float az, out vec3 mark, out vec3 town) {
-  bool h = dot(dir, HILL) > dot(dir, IRON); vec2 at = h ? HILL : IRON; vec4 box = h ? vec4(0.508, 0.0, 0.488, 0.4) : vec4(0.0, 0.0, 0.5, 1.0); vec2 size = h ? vec2(0.46, 0.2) : vec2(0.14, 0.28);
-  float c = dot(dir, at); vec2 q = vec2((dir.y * at.x - dir.x * at.y) / max(c, 0.01), e + 0.02) / size + vec2(0.5, 0.0);
+  bool h = dot(dir, HILL) > dot(dir, IRON); vec2 at = h ? HILL : IRON; vec4 box = h ? vec4(0.508, 0.0, 0.488, 0.4) : vec4(0.0, 0.0, 0.5, 1.0); vec2 size = h ? vec2(0.46, 0.2) : vec2(0.13, 0.26); float foot = h ? -0.02 : 0.036;   // the tower stands clear of the roofs, arch and all
+  float c = dot(dir, at); vec2 q = vec2((dir.y * at.x - dir.x * at.y) / max(c, 0.01), e - foot) / size + vec2(0.5, 0.0);
   mark = texture2D(tMark, box.xy + clamp(q, 0.0, 1.0) * box.zw).rgb; if (c < 0.3 || q.x < 0.01 || q.x > 0.99 || q.y < 0.0 || q.y > 0.99) mark = vec3(0.5, 0.0, 0.0);
   town = texture2D(tFar, vec2(az * 0.4774648, clamp((e + 0.17) / 0.44, 0.002, 0.996))).rgb;
 }
 vec3 farTown(vec3 col, vec2 dir, float e, vec3 air, vec3 lamp, float on, float time, float az, vec3 mark, vec3 town) {
   float gold = dot(dir, IRON) < 0.7 ? on : on * (1.0 + 0.9 * step(0.93, fract(sin(dot(floor(vec2(az, e) * 420.0), vec2(12.99, 78.23)) + floor(time * 7.0)) * 43758.5)) * step(fract(time / 150.0), 0.13)); col = farLay(col, mark, air, lamp, gold);
   // the light that goes round at the top of it
-  vec2 at = IRON; if (dot(dir, at) > 0.0) { float x = atan(dir.y * at.x - dir.x * at.y, dot(dir, at)), y = e - 0.236, turn = sin(time * 0.35), side = x * sign(turn); float beam = smoothstep(0.03 + abs(x) * 0.05, 0.0, abs(y - abs(x) * 0.05)) * step(0.0, side) * exp(-abs(x) * 5.0) * abs(turn); col += on * ${_townC('linen')} * (beam * 0.2 + 0.7 * smoothstep(0.006, 0.0, length(vec2(x, y)))); }
+  vec2 at = IRON; if (dot(dir, at) > 0.0) { float x = atan(dir.y * at.x - dir.x * at.y, dot(dir, at)), y = e - 0.2622, turn = sin(time * 0.35), side = x * sign(turn); float beam = smoothstep(0.03 + abs(x) * 0.05, 0.0, abs(y - abs(x) * 0.05)) * step(0.0, side) * exp(-abs(x) * 5.0) * abs(turn); col += on * ${_townC('linen')} * (beam * 0.2 + 0.7 * smoothstep(0.006, 0.0, length(vec2(x, y)))); }
   return farLay(col, town, air, lamp, on);
 }
 `;
@@ -19599,12 +19656,10 @@ const parisSlabTex = () => _roomTex('parisSlabs', 512, 512, (g, n, h, R) => {
 const parisSettTex = () => _roomTex('parisSetts', 512, 512, (g, n, h, R) => {
   g.fillStyle = hexCss(palStep('graphite-10')); g.fillRect(0, 0, n, n); const s = 32; for (let r = 0; r < 16; r++) for (let i = 0; i < 16; i++) { const x = i * s + (r % 2) * 16; g.fillStyle = hexCss(palStep(['grey-24', 'grey-32', 'grey-18', 'steel-38', 'grey-28', 'heather-46'][Math.floor(R() * 6)])); for (const o of [0, -n]) { g.beginPath(); g.roundRect(x + o + 2, r * s + 2, s - 4, s - 4, 7); g.fill(); } g.fillStyle = 'rgba(255,255,255,0.07)'; for (const o of [0, -n]) g.fillRect(x + o + 6, r * s + 4, s - 12, 5); }
 });
-// The Eiffel Tower as a hazy cut-out: legs, arch, three platforms, lattice.
-const towerTex = () => _roomTex('eiffel', 512, 860, (g, w, h) => {
-  const half = y => { const t = 1 - y / h; return t < 0.02 ? 205 : 8 + 200 * Math.pow(1 - t, 3.1) * (1 - 0.12 * t); }; g.clearRect(0, 0, w, h); g.fillStyle = g.strokeStyle = hexCss(palStep('grey+18'));
-  for (let y = 36; y < h; y++) { const a = half(y), leg = y < 470 ? a : a * (0.52 - 0.12 * (y - 470) / 390); g.globalAlpha = 0.72; g.fillRect(w / 2 - a, y, leg, 1.2); g.fillRect(w / 2 + a - leg, y, leg, 1.2); g.globalAlpha = 1; for (const s of [-1, 1]) { g.fillRect(w / 2 + s * a - 2, y, 4, 1.2); if (y > 470) g.fillRect(w / 2 + s * (a - leg) - 2, y, 4, 1.2); } }
-  g.lineWidth = 3; for (let y = 60; y < h - 20;) { const a = half(y), step = Math.max(14, a * 0.34), b = half(y + step), la = y < 470 ? 2 * a : a * 0.45, lb = y < 470 ? 2 * b : b * 0.45; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(w / 2 + s * a, y); g.lineTo(w / 2 + s * (b - lb), y + step); g.moveTo(w / 2 + s * (a - la), y); g.lineTo(w / 2 + s * b, y + step); g.stroke(); } y += step; }
-  for (const [y, t, e] of [[210, 9, 1.35], [470, 14, 1.22], [655, 20, 1.1]]) g.fillRect(w / 2 - half(y) * e, y, half(y) * 2 * e, t); g.lineWidth = 11; g.beginPath(); g.ellipse(w / 2, h - 34, half(h - 90) * 0.62, 128, 0, Math.PI, 0); g.stroke(); g.fillRect(w / 2 - 2.5, 0, 5, 60); g.fillRect(w / 2 - 9, 44, 18, 18);
+// The Eiffel Tower as a hazy cut-out.
+const towerTex = () => _roomTex('eiffel', 1024, 1720, (g, w, h) => {
+  const iron = hexCss(palStep('grey+18')), A = { haze: 0.42, lace: 0.85, dark: 0.55 }; g.clearRect(0, 0, w, h); g.setTransform(h / 334, 0, 0, -h / 334, w / 2, h);
+  paintEiffel(g, k => { g.globalAlpha = A[k] || 1; g.fillStyle = g.strokeStyle = k === 'dark' ? hexCss(palStep('grey-8')) : k === 'lamp' ? hexCss(palStep('grey+30')) : iron; }); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
 });
 // The studio on the corner, two rounded corners under zinc domes and a ground floor that is
 // all glass. x0..x1 by z0..z1, the round corners on the x0 side. `add` takes loose meshes.
