@@ -33,6 +33,9 @@ for children. So:
 - People and chairs at desks use `CUBE_SCALE` (0.9). Nobody is drawn smaller than that.
 - A prop's collision circle or solid must be changed with its size, and the lane must
   stay as wide as it was.
+- Anything held in a hand or standing on a table (cups, badges, plates, bottles, fruit) stays close to its real size:
+  a mug is 0.17 units across, a big cup 0.2, and a phone 0.16. Compare it with the hand and the head beside it. If a
+  message on it must be read, bring the camera closer; don't make the thing bigger. Pickups in the lane are the exception.
 - `SCALE` in `tools/style-check.js` holds the allowed height of these props.
 
 Standing decisions: the logo stays blue (a soft denim blue since Dec 2026, not

@@ -7742,7 +7742,7 @@ function makeStaffBadge(role) {
     x.textAlign = 'left'; x.fillStyle = hexCss(PAL.graphite); x.font = '650 62px Archivo, Arial, sans-serif'; x.fillText('Name', 54, 425);
     x.fillRect(54, 590, w - 108, 9);
   })); face.position.z = 0.0142; g.add(face); const back = face.clone(); back.position.z = -0.0142; back.rotation.y = Math.PI; g.add(back);
-  return g;
+  return sized(g, 0.6);
 }
 // The body is buildStanding's, at crowd detail, with the arms posed for the
 // behaviour and the prop put in the hand.
@@ -9777,9 +9777,9 @@ function pickersWood(H) {
   H.at(hAt(1.9, 0, 0.3, 0, 0.3), () => { for (const s of [-1, 1]) { for (let k = 0; k < 3; k++) { H.slab(1.7, 0.24, 0.07, 0.02, hAt(0, 0.17 + k * 0.29, s * 0.58, H_X), PAL.camel, 0.1, { b: 0.015, u: k + s }); H.slab(1.1, 0.24, 0.07, 0.02, hAt(s * 0.82, 0.17 + k * 0.29, 0, 0, H_X).multiply(hAt(0, 0, 0, H_X)), PAL.camel, 0.1, { b: 0.015, u: k - s }); } for (const e of [-1, 1]) H.slab(0.12, 0.12, 0.9, 0.01, hAt(s * 0.76, 0.45, e * 0.5), PAL.walnut, 0.1, { sharp: true }); } H.slab(1.6, 1.1, 0.06, 0, hAt(0, 0.08, 0), PAL.camel, 0.1, { sharp: true }); });
 }
 function pickersKit(H) {
-  const lv = H.lv, apple = (x, y, z, i) => kitApple(H, 0.24, hAt(x, y, z, 0.3 * Math.sin(i * 5), i, 0.3 * Math.cos(i * 3)), PAL[i % 3 ? 'brick' : 'honey'], true);
-  H.at(hAt(1.9, 0, 0.3, 0, 0.3), () => { H.slab(1.5, 1.04, 0.1, 0, hAt(0, 0.62, 0), PAL.brown, 0.05, { sharp: true, open: true }); for (let k = 0; k < 12; k++) apple(-0.57 + (k % 4) * 0.38, 0.78 + ((k * 7) % 3) * 0.05, -0.34 + Math.floor(k / 4) * 0.34, k); if (lv < 2) for (const [x, z, i] of [[-0.35, -0.12, 13], [0.1, 0.14, 14], [0.42, -0.1, 16]]) apple(x, 1.12, z, i); });
-  apple(0.7, 0.2, 1.1, 4); if (lv < 2) for (const s of [-1, 1]) H.lathe([[0.1, 0], [0.1, 0.12], [0.08, 0.14]], hAt(s * 0.62, 0, 0.05), ...HW.rubber, 12);
+  const lv = H.lv, apple = (x, y, z, i) => kitApple(H, 0.14, hAt(x, y, z, 0.3 * Math.sin(i * 5), i, 0.3 * Math.cos(i * 3)), PAL[i % 3 ? 'brick' : 'honey'], true);
+  H.at(hAt(1.9, 0, 0.3, 0, 0.3), () => { H.slab(1.5, 1.04, 0.1, 0, hAt(0, 0.62, 0), PAL.brown, 0.05, { sharp: true, open: true }); for (let k = 0; k < 24; k++) apple(-0.65 + (k % 6) * 0.26, 0.76 + ((k * 7) % 3) * 0.03, -0.39 + Math.floor(k / 6) * 0.26, k); if (lv < 2) for (const [x, z, i] of [[-0.38, -0.12, 13], [-0.12, 0.12, 15], [0.14, -0.1, 14], [0.4, 0.13, 16]]) apple(x, 0.98, z, i); });
+  apple(0.7, 0.13, 1.1, 4); if (lv < 2) for (const s of [-1, 1]) H.lathe([[0.1, 0], [0.1, 0.12], [0.08, 0.14]], hAt(s * 0.62, 0, 0.05), ...HW.rubber, 12);
 }
 function treeBoxWood(H) {
   for (let q = 0; q < 4; q++) H.at(hAt(0, 0, 0, 0, q * H_X), () => { for (let k = 0; k < 4; k++) H.slab(2.36, 0.21, 0.1, 0.02, hAt(0, 0.21 + k * 0.232, 1.22, H_X), palStep('oak-22'), 0.2, { b: 0.018, u: k + q * 0.7 }); H.slab(0.26, 0.26, 1.02, 0.04, hAt(1.18, 0.54, 1.18), palStep('oak-30'), 0.2, { b: 0.03, turn: true }); H.slab(2.64, 0.26, 0.09, 0.03, hAt(0, 1.05, 1.2), palStep('oak-14'), 0.25, { b: 0.025, u: q }); });
@@ -9982,9 +9982,9 @@ const kitHoop = (H, R, y, h, n, hex, gloss) => kitLoft(H, [[0, -h], [0.07, -h * 
 // A smooth path through a few points, as n + 1 of them.
 const kitCurve = (P, n) => { const c = new THREE.CatmullRomCurve3(P.map(p => new THREE.Vector3(p[0], p[1], p[2] || 0))); return Array.from({ length: n + 1 }, (_, i) => { const q = c.getPoint(i / n); return [q.x, q.y, q.z]; }); };
 // A tumbler with something in it, standing on y.
-function kitDrink(H, x, y, z, hex, straw) { H.lathe(H.lv === 2 ? [[0.085, 0], [0.122, 0.3], [0, 0.26]] : [[0, 0], [0.085, 0], [0.122, 0.3], [0.108, 0.3], [0.104, 0.25], [0, 0.25]], hAt(x, y, z), hex, 1.3, 14); if (!H.lv && straw) H.tube([[x + 0.03, y + 0.2, z], [x + 0.09, y + 0.44, z + 0.03]], 0.014, straw, 0.4, { sides: 8 }); }
+function kitDrink(H, x, y, z, hex, straw) { H.lathe(H.lv === 2 ? [[0.064, 0], [0.09, 0.225], [0, 0.195]] : [[0, 0], [0.064, 0], [0.09, 0.225], [0.08, 0.225], [0.077, 0.19], [0, 0.19]], hAt(x, y, z), hex, 1.3, 14); if (!H.lv && straw) H.tube([[x + 0.022, y + 0.15, z], [x + 0.068, y + 0.33, z + 0.022]], 0.011, straw, 0.4, { sides: 8 }); }
 // A plate with a burger on it.
-function kitBurger(H, x, y, z) { if (H.lv === 2) { H.lathe([[0, 0.05], [0.33, 0.05]], hAt(x, y, z), PAL.paper, 0.9, 24); H.lathe([[0.185, 0.05], [0.2, 0.2], [0.13, 0.31], [0, 0.34]], hAt(x, y, z), PAL.camel, 0.5, 18); return; } H.lathe([[0, 0], [0.2, 0], [0.34, 0.05], [0.33, 0.07], [0.2, 0.03], [0, 0.03]], hAt(x, y, z), PAL.paper, 0.9, 24); H.lathe([[0, 0.03], [0.17, 0.03], [0.185, 0.08], [0.18, 0.1], [0, 0.1]], hAt(x, y, z), PAL.camel, 0.3, 18); if (H.lv < 2) { H.lathe([[0.1, 0.1], [0.215, 0.105], [0.2, 0.125], [0.1, 0.13]], hAt(x, y, z), PAL.leaf, 0.3, 14); H.lathe([[0, 0.12], [0.18, 0.12], [0.19, 0.15], [0.18, 0.18], [0, 0.18]], hAt(x, y, z), PAL.brown, 0.4, 16); } H.lathe([[0, 0.17], [0.19, 0.18], [0.185, 0.24], [0.13, 0.31], [0, 0.34]], hAt(x, y, z), PAL.camel, 0.6, 18); }
+function kitBurger(H, x, y, z) { if (H.lv === 2) { H.lathe([[0, 0.035], [0.231, 0.035]], hAt(x, y, z), PAL.paper, 0.9, 24); H.lathe([[0.13, 0.035], [0.14, 0.14], [0.091, 0.217], [0, 0.238]], hAt(x, y, z), PAL.camel, 0.5, 18); return; } H.lathe([[0, 0], [0.14, 0], [0.238, 0.035], [0.231, 0.049], [0.14, 0.021], [0, 0.021]], hAt(x, y, z), PAL.paper, 0.9, 24); H.lathe([[0, 0.021], [0.119, 0.021], [0.13, 0.056], [0.126, 0.07], [0, 0.07]], hAt(x, y, z), PAL.camel, 0.3, 18); if (H.lv < 2) { H.lathe([[0.07, 0.07], [0.15, 0.073], [0.14, 0.087], [0.07, 0.091]], hAt(x, y, z), PAL.leaf, 0.3, 14); H.lathe([[0, 0.084], [0.126, 0.084], [0.133, 0.105], [0.126, 0.126], [0, 0.126]], hAt(x, y, z), PAL.brown, 0.4, 16); } H.lathe([[0, 0.119], [0.133, 0.126], [0.13, 0.168], [0.091, 0.217], [0, 0.238]], hAt(x, y, z), PAL.camel, 0.6, 18); }
 // The start arch: balloons on a hoop between two weighted poles, and the banner's cords.
 function partyArchKit(H, span) {
   const lv = H.lv, R = _srng('arch'), Q = _srng('archTurn'), T = 9.6, hues = ['terracotta', 'honey', 'paper', 'blush', 'coral'], N = 34;
@@ -10091,7 +10091,7 @@ function grillKit(H) {
   for (const x of [-1.5, 1.5]) for (const s of [-1, 1]) H.tube([[x, 0.06, s * 0.74], [x, 1.25, s * 0.55]], 0.06, ...HW.dark, { cap: false, sides: 11 }); for (const s of [-1, 1]) H.at(hAt(-1.62, 0.24, s * 0.74, 0, H_X), () => kitTyre(H, 0.24, 0.1, HW.steel)); H.tube([[-1.76, 1.55, -0.3], [-2.08, 1.55, -0.3], [-2.08, 3.3, -0.3]], 0.12, ...HW.dark, { fil: 0.16, sides: 16 }); H.lathe([[0, 0.24], [0.24, 0.1], [0.24, 0.07], [0, 0.14]], hAt(-2.08, 3.32, -0.3), ...HW.dark, 18); H.tube([[-2.08, 3.25, -0.3], [-2.08, 3.5, -0.3]], 0.03, ...HW.dark, { cap: false, sides: 7 });
   // the thermometer and the handle's brackets are on the outside of the lid, and go up with it
   H.at(GRILL_LID(), () => { H.at(hAt(0, 0.66, 0.6, 0.83), () => kitDial(H, 0.16, new THREE.Matrix4(), 0.6)); for (const x of [-0.55, 0.55]) H.tube([[x, 0.2, 0.84], [x, 0.25, 1.05]], 0.03, ...HW.steel, { cap: false, sides: 8 }); });
-  for (const [x, c] of [[2.4, PAL.brick], [2.8, PAL.mustard]]) H.lathe([[0, 0], [0.15, 0], [0.16, 0.06], [0.16, 0.36], [0.07, 0.46], [0.02, 0.62], [0, 0.62]], hAt(x, 1.91, 0.2), c, 0.9, 18); if (lv < 2) { H.lathe([[0, 0], [0.2, 0], [0.32, 0.05], [0.31, 0.07], [0.2, 0.03], [0, 0.03]], hAt(2.6, 1.91, -0.3), PAL.paper, 0.9, 22); H.tube([[2.2, 1.95, 0.62], [3.0, 1.95, 0.55]], 0.03, ...HW.steel, { sides: 8 }); }
+  for (const [x, c] of [[2.46, PAL.brick], [2.72, PAL.mustard]]) H.lathe([[0, 0], [0.095, 0], [0.1, 0.04], [0.1, 0.24], [0.045, 0.31], [0.014, 0.42], [0, 0.42]], hAt(x, 1.91, 0.2), c, 0.9, 18); if (lv < 2) { H.lathe([[0, 0], [0.2, 0], [0.32, 0.05], [0.31, 0.07], [0.2, 0.03], [0, 0.03]], hAt(2.6, 1.91, -0.3), PAL.paper, 0.9, 22); H.tube([[2.2, 1.95, 0.62], [3.0, 1.95, 0.55]], 0.03, ...HW.steel, { sides: 8 }); }
 }
 // A pergola: braced posts, shaped beam ends and slats, with a sofa's frame and a table under it.
 function pergolaWood(H) {
@@ -10143,7 +10143,7 @@ function djStageKit(H) {
   for (const s of [-1, 1]) for (let k = 0; k < 2; k++) H.at(hAt(s * (W / 2 - 1.7), 2.46 + k * 2.45, 1.8, 0, -s * 0.18), () => { H.slab(2.5, 2.1, 2.38, 0.12, null, ...HW.black, { b: 0.05 }); H.slab(2.3, 2.18, 0.04, 0.08, F(0, 0, 1.055), PAL.soot, 0.15, { sharp: true }); for (const [r, y] of [[0.82, -0.25], [0.28, 0.85]]) { H.lathe([[0, -0.06], [r * 1.12, -0.06], [r * 1.12, 0.05], [r, 0.07], [r * 0.93, 0.05], [r * 0.5, -0.02], [r * 0.38, 0.0], [r * 0.2, 0.08], [0, 0.1]], F(0, y, 1.1), PAL.graphite, 1.2, 32); H.lathe([[r * 1.0, 0.075], [r * 1.02, 0.1], [r * 1.12, 0.09], [r * 1.14, 0.0]].reverse(), F(0, y, 1.1), ...S, 32); if (!lv) for (let j = 0; j < 6; j++) H.disc(0.035, 0.02, 0.008, F(Math.cos(j * 1.047) * r * 1.06, y + Math.sin(j * 1.047) * r * 1.07, 1.2), ...HW.black, 9); } if (lv < 2) for (const a of [-1, 1]) for (const b of [-1, 1]) H.slab(0.26, 0.26, 0.3, 0.05, hAt(a * 1.16, b * 1.1, 0.96), ...S, { sharp: true }); });
 }
 // A bottle standing on y, h tall to its shoulder.
-const kitBottle = (H, x, y, z, h, hex) => { H.lathe(H.lv === 2 ? [[0.15, 0], [0.15, h - 0.04], [0.06, h + 0.08], [0.05, h + 0.3]] : H.lv ? [[0.15, 0], [0.15, h - 0.08], [0.055, h + 0.08], [0.055, h + 0.3], [0, h + 0.3]] : [[0, 0], [0.135, 0], [0.15, 0.03], [0.15, h - 0.1], [0.12, h], [0.06, h + 0.08], [0.052, h + 0.26], [0.068, h + 0.27], [0.068, h + 0.32], [0, h + 0.32]], hAt(x, y, z), hex, 1.7, 13); if (!H.lv) H.lathe([[0.154, h * 0.28], [0.154, h * 0.62]], hAt(x, y, z), PAL.linen, 0.3, 13); };
+const kitBottle = (H, x, y, z, h, hex) => { H.lathe(H.lv === 2 ? [[0.1, 0], [0.1, h - 0.03], [0.042, h + 0.06], [0.036, h + 0.2]] : H.lv ? [[0.1, 0], [0.1, h - 0.06], [0.038, h + 0.06], [0.038, h + 0.2], [0, h + 0.2]] : [[0, 0], [0.09, 0], [0.1, 0.02], [0.1, h - 0.07], [0.08, h], [0.042, h + 0.055], [0.036, h + 0.175], [0.047, h + 0.18], [0.047, h + 0.215], [0, h + 0.215]], hAt(x, y, z), hex, 1.7, 13); if (!H.lv) H.lathe([[0.103, h * 0.28], [0.103, h * 0.62]], hAt(x, y, z), PAL.linen, 0.3, 13); };
 function partyBarWood(H, len) {
   const lv = H.lv, n = Math.round(len / 1.2), O = PAL.oak, W = PAL.walnut, o = { b: 0.025, sharp: lv > 0, cs: 1 }, v = { ...o, turn: true };
   for (let k = 0; k < 8; k++) H.slab(len + 3, 1.15, 0.12, 0.02, hAt(0, 0.06, -3.91 + k * 1.175), k % 2 ? PAL.camel : PAL.tan, 0.1, { sharp: true, u: k * 0.4 }); H.slab(len, 1.5, 1.9, 0.04, hAt(0, 1.05, 1.7), W, 0.1, { sharp: true });
@@ -10154,7 +10154,7 @@ function partyBarWood(H, len) {
 }
 function partyBarKit(H, len) {
   const lv = H.lv, R = _srng('partybar'), S = HW.steel; H.slab(len, 0.3, 5.0, 0.04, hAt(0, 2.6, -2.6), PAL.burgundy, 0.3, { sharp: true }); for (let k = 0; k < (lv === 2 ? 0 : 24); k++) H.face(0.03, 4.9, kF((k + 0.5) * len / 24 - len / 2, 2.6, -2.445), PAL.soot, 0.1);
-  for (const y of [2.5, 3.9]) { H.face(len - 1.4, 1.15, kF(0, y + 0.62, -2.41), 0xffc684, 8.95); for (let x = -len / 2 + 1.1; x < len / 2 - 0.9; x += 0.62) { if (R() < 0.12) continue; const h = 0.5 + R() * 0.32, c = PAL[['forest', 'brown', 'burgundy', 'honey', 'olive', 'paper'][Math.floor(R() * 6)]]; kitBottle(H, x, y + 0.05, -2.05, h, c); } }
+  for (const y of [2.5, 3.9]) { H.face(len - 1.4, 1.15, kF(0, y + 0.62, -2.41), 0xffc684, 8.95); for (let x = -len / 2 + 1.1; x < len / 2 - 0.9; x += 0.44) { if (R() < 0.12) continue; const h = 0.38 + R() * 0.2, c = PAL[['forest', 'brown', 'burgundy', 'honey', 'olive', 'paper'][Math.floor(R() * 6)]]; kitBottle(H, x, y + 0.05, -2.05, h, c); } }
   H.tube([[-len / 2, 0.34, 2.85], [len / 2, 0.34, 2.85]], 0.06, ...HW.brass, { sides: 13 }); if (lv < 2) for (let k = 0; k < 9; k++) H.tube([[(k - 4) * len / 8.2, 0.34, 2.85], [(k - 4) * len / 8.2, 0.34, 2.5]], 0.04, ...HW.brass, { sides: 9 });
   H.slab(len * 0.62, 1.5, 0.2, 0.1, kF(0, 7.9, 4.0), PAL.linen, 0.3, { b: 0.04 });
   for (let k = 0; k < 9; k++) { const x = -len / 2 + 1.6 + k * (len - 3) / 8; if (k % 4 === 2) H.at(hAt(x, 2.21, 1.5), () => { H.lathe([[0, 0], [0.24, 0], [0.24, 0.05], [0.12, 0.1], [0.09, 0.9], [0, 0.9]], null, ...S, 18); H.tube([[-0.5, 0.86, 0], [0.5, 0.86, 0]], 0.09, ...S, { cap: 0.6, sides: 14 }); for (const q of [-0.34, 0, 0.34]) { H.tube([[q, 0.86, 0], [q, 0.86, 0.26], [q, 0.7, 0.28]], 0.035, ...S, { fil: 0.08, sides: 9 }); H.lathe([[0, 0], [0.04, 0], [0.065, 0.3], [0, 0.34]], hAt(q, 0.94, 0.04, 0.2), [PAL.brick, PAL.honey, PAL.forest][Math.round(q / 0.34) + 1], 0.8, 12); } }); else for (const d of [0, 0.4]) kitDrink(H, x + d, 2.21, 2.1 + d * 0.6, d ? PAL.honey : PAL.coral, PAL.paper); }
@@ -15359,17 +15359,19 @@ function dogBedKit(H) {
   if (H.lv < 2) for (const [r, y] of [[1.137, 0.235], [0.806, 0.25]]) H.lathe([[r - 0.012, y - 0.014], [r + 0.012, y - 0.014], [r + 0.012, y + 0.014], [r - 0.012, y + 0.014], [r - 0.012, y - 0.014]], null, PAL.oat, 0.1, H.round(48));   // piping
 }
 function makeSleepingDog() { const g = new THREE.Group(), dog = kitMesh('dogAsleep', sleepingDogKit); dog.rotation.y = Math.PI; g.add(kitMesh('dogBed', dogBedKit), dog); g.userData.radius = 1.1; return g; }
-// The tray and cup of the story's coffee run. The coffee is its own piece, so it can go down.
+// The tray and cup of the story's coffee run: a big cappuccino cup (CUP_K sizes it), about as wide as
+// the hand under it. The coffee is its own piece, so it can go down.
+const CUP_K = 0.46;
 function makeCoffeeTray() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), C = CUP_K, up = p => p.map(q => [q[0] * C, 0.01 + q[1] * C]);
   g.add(kitMesh('coffeeTray', H => {
-    H.lathe([[0, 0], [0.33, 0], [0.4, 0.05], [0.415, 0.05], [0.41, 0.035], [0.34, -0.02], [0, -0.02]].reverse(), null, ...HW.steel, H.round(40));
-    H.lathe([[0, 0.002], [0.24, 0.002], [0.29, 0.03], [0.29, 0.04], [0.22, 0.022], [0, 0.022]], null, PAL.paper, 0.45, H.round(36));   // the saucer
-    H.lathe([[0, 0.022], [0.13, 0.022], [0.14, 0.04], [0.21, 0.16], [0.225, 0.42], [0.215, 0.43], [0.203, 0.42], [0.19, 0.17], [0.12, 0.08], [0, 0.08]], null, PAL.paper, 0.45, H.round(36));
-    H.tube([[0.2, 0.36, 0], [0.32, 0.35, 0], [0.32, 0.18, 0], [0.19, 0.15, 0]], 0.028, PAL.paper, 0.45, { fil: 0.07, cap: false });
+    H.lathe([[0, 0], [0.235, 0], [0.285, 0.036], [0.297, 0.036], [0.293, 0.024], [0.243, -0.016], [0, -0.016]].reverse(), null, ...HW.steel, H.round(40));
+    H.lathe(up([[0, 0.002], [0.24, 0.002], [0.29, 0.03], [0.29, 0.04], [0.22, 0.022], [0, 0.022]]), null, PAL.paper, 0.45, H.round(36));   // the saucer
+    H.lathe(up([[0, 0.022], [0.13, 0.022], [0.14, 0.04], [0.21, 0.16], [0.225, 0.42], [0.215, 0.43], [0.203, 0.42], [0.19, 0.17], [0.12, 0.08], [0, 0.08]]), null, PAL.paper, 0.45, H.round(36));
+    H.tube([[0.2, 0.36], [0.32, 0.35], [0.32, 0.18], [0.19, 0.15]].map(q => [q[0] * C, 0.01 + q[1] * C, 0]), 0.028 * C, PAL.paper, 0.45, { fil: 0.07 * C, cap: false });
   }));
-  const liquid = kitMesh('coffeeTop', H => H.lathe([[0, 0], [0.198, 0]].reverse(), null, PAL.brown, 0.6, H.round(32)));
-  g.add(liquid); g.userData.liquid = liquid; g.userData.radius = 0.42; return g;
+  const liquid = kitMesh('coffeeTop', H => H.lathe([[0, 0], [0.198 * C, 0]].reverse(), null, PAL.brown, 0.6, H.round(32)));
+  g.add(liquid); g.userData.liquid = liquid; g.userData.radius = 0.3; return g;
 }
 function makeCoffeeBoost() {
   const g = new THREE.Group();
@@ -18461,8 +18463,8 @@ function makeKitchenIsland(len) {
     H.slab(len + 0.3, 3.3, 0.16, 0.08, hAt(0, 1.8, 0), PAL.paper, 0.6, { b: 0.035 });
     const T = 1.88;
     // a turned bowl of fruit
-    H.lathe([[0.26, 0], [0.28, 0.04], [0.5, 0.18], [0.62, 0.3], [0.58, 0.3], [0.44, 0.18], [0, 0.1]], hAt(1.2, T, 0), PAL.walnut, 0.4, H.round(30));
-    [[0.95, 0.24, 0.12, 'brick'], [1.38, 0.24, 0.2, 'honey'], [1.3, 0.24, -0.2, 'terracotta'], [1.05, 0.25, -0.2, 'moss'], [1.17, 0.45, 0.02, 'brick']].forEach(([x, y, z, c]) => { H.ball(0.18, hAt(x, T + y, z), PAL[c], 0.4, 0.92); if (!H.lv) H.tube([[x, T + y + 0.14, z], [x + 0.02, T + y + 0.22, z]], 0.012, PAL.walnut, 0.1, { sides: 6 }); });
+    H.lathe([[0.19, 0], [0.2, 0.03], [0.36, 0.13], [0.45, 0.22], [0.42, 0.22], [0.32, 0.13], [0, 0.07]], hAt(1.2, T, 0), PAL.walnut, 0.4, H.round(30));
+    [[1.02, 0.18, 0.09, 'brick'], [1.33, 0.18, 0.14, 'honey'], [1.27, 0.18, -0.14, 'terracotta'], [1.09, 0.19, -0.14, 'moss'], [1.18, 0.33, 0.01, 'brick']].forEach(([x, y, z, c]) => { H.ball(0.13, hAt(x, T + y, z), PAL[c], 0.4, 0.92); if (!H.lv) H.tube([[x, T + y + 0.1, z], [x + 0.015, T + y + 0.16, z]], 0.01, PAL.walnut, 0.1, { sides: 6 }); });
     // somebody's birthday cake, on a stand, one slice gone
     H.at(hAt(-2.4, T, 0.2), () => {
       H.lathe([[0.3, 0], [0.26, 0.03], [0.07, 0.07], [0.07, 0.14], [0.3, 0.17], [0.7, 0.18], [0.72, 0.22], [0, 0.22]], null, PAL.white, 0.6, H.round(32));
@@ -25249,8 +25251,8 @@ function abilityRig(r) {
   rig.plateT = 0;
 
   if (r.charKey === 'intern') {
-    const cup = makeCup(); cup.scale.setScalar(1.4); cup.position.set(0.6, 1.95, 0.3);
-    cup.visible = false; r.mesh.add(cup); rig.cup = cup; rig.props.push([cup, 1.4, 0]);
+    const cup = makeCup(); cup.position.set(0.6, 1.95, 0.3);
+    cup.visible = false; r.mesh.add(cup); rig.cup = cup; rig.props.push([cup, 1, 0]);
     // Two light trails off the back casters, coffee-hot.
     rig.trails = [fxTrail(0xe0913f, 'streak', 0.32, 0.16, -0.62, 0.38, 0.75),
                   fxTrail(0xe0913f, 'streak', 0.32, 0.16, 0.62, 0.38, 0.75)];
@@ -27978,7 +27980,7 @@ const Coffee = (() => {
     const wob = C.jolt * 0.35;
     C.g.rotation.x = springTo(C, 'tx', Math.max(-0.2, Math.min(0.2, acc * 0.004)) + Math.sin(elapsed * 21) * wob, 2.4, 0.35, dt);
     C.g.rotation.z = springTo(C, 'tz', Math.max(-0.3, Math.min(0.3, (r._turn || 0) * 0.16 + r.slip * 0.3)) + Math.cos(elapsed * 17) * wob, 2.4, 0.35, dt);
-    if (C.liquid) { C.liquid.position.y = 0.12 + 0.3 * level / 100; C.liquid.scale.setScalar(0.82 + 0.18 * level / 100); C.liquid.visible = level > 0; }
+    if (C.liquid) { C.liquid.position.y = 0.01 + CUP_K * (0.12 + 0.3 * level / 100); C.liquid.scale.setScalar(0.82 + 0.18 * level / 100); C.liquid.visible = level > 0; }
   }
   return { give, tick };
 })();
@@ -28220,7 +28222,7 @@ const SCENES = {
       { d: 4.4, alone: true, cast: ['me0', 'boss'], say: [[0.5, 4.2, 'boss', 'You\'re the new intern. Here\'s your badge.']],
         set: C => { C.boss.at(-1.25, 4.6, 1.35).do(t => t < 1.6 ? still({ face: 'calm' })() : armR({ face: 'calm', props: { badge: t < 3.3 ? 1 : 0 } }, [-0.75, -0.1, 0.05, -0.75]), C.me0); C.me0.at(1.35, 4.6, -1.25).do(t => t < 2.5 ? { face: 'smile' } : armR({ face: 'win', props: { badge: t < 3.3 ? 0 : 1 } }, [-0.75, -0.1, 0.05, -0.75]), C.boss); },
         cam: { at: [0, 2.0, 4.6], az: 0.12, el: 0.03, w: 5.2, v: 4.1, push: 0.08 } },
-      { d: 3.4, alone: true, cast: ['me0'], eyes: 'me0', set: C => C.me0.at(1.35, 4.6, -0.6).do(holding('badge', { face: 'calm' })), cam: K.close('me0', 'badge', { w: 0.5, v: 0.56, push: 0.08 }) },
+      { d: 3.4, alone: true, cast: ['me0'], eyes: 'me0', set: C => C.me0.at(1.35, 4.6, -0.6).do(holding('badge', { face: 'calm' })), cam: K.close('me0', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
       { d: 4.6, music: 'doubt', alone: true, cast: ['me0', 'boss'], say: [[0.6, 3.6, 'boss', 'Names are for people who stay.']],
         set: C => { C.boss.at(-1.25, 4.6, 1.1).do(t => t < 3.4 ? { face: 'calm', hx: -0.04 } : { face: 'smug' }, C.me0); C.me0.at(1.35, 4.6, -1.0).do(t => armR({ hx: t < 1.5 ? 0.3 : t < 3.5 ? 0 : 0.36, face: t < 1.8 ? 'smile' : 'lose', props: { badge: 1 } }, [-0.35, -0.45, -0.05, -1.35]), C.boss); }, on: (t, dt, C) => { C.me0.look = t > 1.3 && t < 3.4 ? C.boss : null; },
         cam: { at: [0.1, 2.5, 4.6], az: -0.08, el: 0.02, w: 4.5, v: 3.0, push: 0.1 } },
@@ -28327,7 +28329,7 @@ const SCENES = {
       { d: 4.6, cast: ['me', 'freelancer'], say: [[0.4, 4.4, 'freelancer', 'Four years here. Still no name on my badge.']],
         set: C => { sit(C); C.freelancer.do(t => t < 1.7 ? { face: 'smile' } : armR({ hx: t > 2.4 ? 0.26 : 0.05, face: 'smile', props: { badge: 1 } }, [-0.3, -0.45, -0.05, -1.35]), C.me); C.me.do(still(), C.freelancer); },
         cam: { at: [1.3, 2.4, 0.7], az: -0.3, el: 0.02, w: 2.6, v: 2.5, push: 0.1 } },
-      { d: 2.8, cast: ['freelancer'], eyes: 'freelancer', set: C => C.freelancer.at(1.35, 0.6, -0.35).do(holding('badge', null, true)), cam: K.close('freelancer', 'badge', { w: 0.5, v: 0.56, push: 0.08 }) },
+      { d: 2.8, cast: ['freelancer'], eyes: 'freelancer', set: C => C.freelancer.at(1.35, 0.6, -0.35).do(holding('badge', null, true)), cam: K.close('freelancer', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
       { d: 5.6, music: 'doubt', cast: ['me', 'freelancer'], say: [[0.4, 2.8, 'freelancer', 'My contract ends with the quarter.'], [3.0, 5.4, 'freelancer', 'If I win this, I get to stay.']],
         set: C => { sit(C); C.freelancer.do(t => t < 2.4 ? { hx: 0.22, face: 'calm' } : { hx: 0, face: 'worry' }); C.me.do(still({ face: 'calm' }), C.freelancer); }, on: (t, dt, C) => { C.freelancer.pose = still(t < 2.7 ? { hx: 0.2, face: 'guilt' } : { hx: 0, face: 'guilt' }); C.freelancer.look = t < 2.7 ? [1.2, 1.2, 4] : C.me; },
         cam: { at: [1.3, 2.55, 0.7], az: -0.3, el: 0.0, w: 2.5, v: 2.3, push: 0.16 } },
@@ -28419,7 +28421,7 @@ const SCENES = {
         set: C => { C.founder.at(1.2, 0.4, -0.45); C.me.at(-1.5, 0.5, 0.55).do(still({ face: 'worry' }), C.founder); }, on: (t, dt, C) => C.founder.do(still({ lean: t < 3.1 ? 0.2 : 0.3, hx: t < 3.1 ? 0 : 0.26, face: t < 3.1 ? 'worry' : 'lose' }), t < 3.1 ? C.me : [1.4, 1.2, 5]),
         cam: { at: [1.15, 2.5, 0.7], az: -0.35, el: 0.0, w: 2.7, v: 2.5, push: 0.14 } },
       // the empty line on your badge
-      { d: 3.0, music: 'doubt', alone: true, cast: ['me'], eyes: 'me', set: C => C.me.at(-1.5, 0.5, 0.45).do(holding('badge', null, true)), cam: K.close('me', 'badge', { w: 0.5, v: 0.56, push: 0.1 }) },
+      { d: 3.0, music: 'doubt', alone: true, cast: ['me'], eyes: 'me', set: C => C.me.at(-1.5, 0.5, 0.45).do(holding('badge', null, true)), cam: K.close('me', 'badge', { w: 0.3, v: 0.336, push: 0.1 }) },
       { d: 4.4, alone: true, cast: ['me', 'freelancer'], fx: [[1.4, 'buzz']], set: C => { C.me.at(-1.9, -0.5, 0.5); C.freelancer.at(0.9, 0.3, 0.2); }, on: (t, dt, C) => {
           C.me.do(() => armR({ hx: t < 2.4 ? 0.34 : 0, face: t < 2.4 ? 'lose' : 'worry', props: { badge: 1 } }, [-0.3, -0.45, -0.05, -1.3]), t < 2.4 ? null : C.freelancer);
           C.freelancer.do(t < 1.7 ? still({ face: 'worry' }) : read(), t < 1.6 ? C.me : [0.7, 1.8, 1.6]); },

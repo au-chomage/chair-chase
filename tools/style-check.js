@@ -46,7 +46,9 @@ const SCALE = {
   // what people sit on, stand at or stand in: sized to go with the chairs (STYLE.md, "Sizes")
   'makeBreakSofa()': [0.9, 1.1], 'makeBeanBag(0xa8552f)': [0.62, 0.85], 'makeLowTable()': [0.7, 0.95], 'makeCafeSet(true)': [0.85, 1.1], 'makePhoneBooths()': [2.1, 2.4],
   'makeStandingDesk()': [1.45, 1.75], 'makeWhiteboard()': [1.75, 2.1], 'makeRecycleBins()': [0.6, 0.9], 'makeTicketMachine()': [1.5, 1.8], 'makeParasol(0xd29a3a)': [2.2, 2.6],
-  'makeBikeRack()': [0.8, 1.05], "makeBicycle('denim')": [0.9, 1.1], 'makeSeatChair(PAL.denim)': [1.4, 1.7]
+  'makeBikeRack()': [0.8, 1.05], "makeBicycle('denim')": [0.9, 1.1], 'makeSeatChair(PAL.denim)': [1.4, 1.7],
+  // held in a hand: close to the real thing
+  'makeCoffeeTray()': [0.08, 0.13], "makeStaffBadge('INTERN')": [0.12, 0.18], 'makeCup()': [0.11, 0.16], 'makePhone()': [0.13, 0.17]
 };
 const SHARP_MAX = 0.35;   // share of a prop's surface allowed to be plain sharp boxes
 
