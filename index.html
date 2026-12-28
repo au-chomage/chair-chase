@@ -123,9 +123,6 @@
     #start.title { padding-left:0; align-items:center; background:linear-gradient(180deg, rgba(var(--soot-rgb),.32), rgba(var(--soot-rgb),.84)); }
     .titleInner { text-align:center; }
     .titleBtns { margin-left:auto; margin-right:auto; }
-    /* Too narrow to keep two labels side by side at full size without cramming,
-       and a single column of four is unremarkable on a phone. */
-    .titleBtns { grid-template-columns:1fr; }
     .titleBtns .go { padding:13px 18px; }
     .joinRow { align-items:center; margin-left:auto; margin-right:auto; }
   }
@@ -142,9 +139,8 @@
      shrunk to fit rather than chosen. Wider grid and tighter side padding so the
      longest label still fits a half-width cell at full size. */
   .titleBtns .go { margin-top:0; width:100%; padding:14px 14px; white-space:nowrap; }
-  .titleBtns #startBtn { grid-column:1 / -1; padding:14px 22px; }
   /* Multiplayer is a way to play, not a menu item, so it keeps its own dark
-     cast without competing with Start for the eye. */
+     cast without competing with Quick race for the eye. */
   /* Deliberately not .go.alt: that rule lives further down the sheet and, at equal
      specificity, would override this and quietly flatten the accent. */
   .go.netGo { background:var(--ink-3); color:var(--honey-hi); }
@@ -479,6 +475,16 @@
   .stChap.on { background:var(--paper); border-color:var(--paper); color:var(--paper-ink); }
   .stChap.on b { color:inherit; opacity:.75; }
   .stChap:disabled { cursor:default; color:var(--muted); }
+  /* the chapters still being made: what comes next, not something to press */
+  .stSoon { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:8px; }
+  .stSoon div { display:flex; flex-direction:column; align-items:center; gap:4px; padding:7px 2px 6px; min-width:0; border:2px dashed var(--line); border-radius:var(--r-m); font-size:11px; line-height:1.2; text-align:center; color:var(--muted); }
+  .stSoon i { width:24px; height:24px; }
+  .stSoon p { grid-column:1 / -1; margin:4px 0 -2px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; line-height:1.3; text-align:center; color:var(--muted-hi); }
+  @media (max-width:600px) { .stChap { padding:8px 4px 7px; gap:5px; } .stChap .face { width:46px; height:46px; } #stLine { margin:8px 0; } .stStage { padding:7px 12px; } }
+  @media (max-width:600px), (max-height:780px) {   /* one line of symbols, so the stages stay in view */
+    .stSoon { display:flex; align-items:center; justify-content:center; gap:14px; padding:4px 10px; border:2px dashed var(--line); border-radius:var(--r-m); }
+    .stSoon p { margin:0 2px 0 0; } .stSoon div { padding:0; border:0; } .stSoon span { display:none; } .stSoon i { width:19px; height:19px; }
+  }
   .stChap:not(.on):not(:disabled):hover, .stStage:not(.on):not(:disabled):hover, .stKit:hover { border-color:rgba(var(--clay-rgb),.7); }
   #stLine { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; line-height:1.45; color:var(--text-2); text-align:center; margin:12px 0 10px; }
   .stStage { display:flex; align-items:flex-start; gap:11px; width:100%; padding:9px 12px; margin-bottom:6px; font:inherit; font-size:16px; text-align:left; color:var(--text);
@@ -523,9 +529,15 @@
   #cut.dark::before { opacity:1; transition:none; }
   .cutBar { position:relative; flex:none; background:var(--soot); }
   .cutBar.top { height:calc(7vh + var(--sat)); }
-  .cutBar.low { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:max(17vh,84px); padding:10px 24px calc(10px + var(--sab)); text-align:center; }
-  #cutWho { min-height:1.3em; font-size:14px; line-height:1.3; color:var(--honey); }
-  #cutSay { max-width:34em; min-height:1.35em; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:clamp(17px,2.9vh,24px); line-height:1.35; color:var(--white); text-wrap:balance; }
+  .cutBar.low { height:calc(7vh + var(--sab)); }
+  #cut.dip::before { opacity:1; transition-duration:.25s; }
+  /* what somebody says, beside their head (Cut places it and points the tail at them) */
+  #cutBubble { box-sizing:border-box; position:absolute; left:0; top:0; width:max-content; max-width:min(20em, calc(100vw - 28px)); padding:11px 18px 13px; font-family:var(--f-body); font-stretch:100%; font-size:clamp(17px,2.7vh,24px); line-height:1.32;
+    color:var(--paper-ink); background:var(--paper); border-radius:var(--r-l); box-shadow:0 var(--card-depth) 0 var(--linen), 0 10px 22px rgba(0,0,0,.32); }
+  #cutWho { margin-bottom:2px; font-family:var(--f-display); font-stretch:125%; font-size:max(12px,.64em); line-height:1.3; opacity:.72; }
+  #cutSay { text-wrap:balance; } #cutSay i { font-style:normal; opacity:0; }
+  #cutTail { position:absolute; left:0; top:0; width:26px; height:30px; margin:0 0 0 -13px; transform-origin:50% 0; background:var(--paper); clip-path:polygon(0 0, 100% 0, 50% 100%); }
+  #cutRead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   #cutSkip { position:absolute; top:calc(7vh + 12px + var(--sat)); right:calc(14px + var(--sar)); width:auto; margin:0; padding:9px 20px; min-height:0; font-size:15px; pointer-events:auto; }
   .inCut :is(#hud, #touch, #abilNotes, #controlsHint, #startCount, #finalLap, #speedFx, #hitFx, #muteBtn) { visibility:hidden; }
   /* ---- pause ----
@@ -646,7 +658,7 @@
     #story .card { width:min(480px,62vw); }
     .stEnd { display:flex; align-items:center; gap:10px; } .stFoot { display:contents; } #stGo { flex:1; width:auto; padding:10px 12px; } #stBack { order:-1; min-width:0; padding:10px 14px; } #stReset { padding:4px; font-size:12px; max-width:92px; }
     #resultPrize { padding:6px 10px 6px 6px; gap:10px; margin-bottom:8px; } #resultPrize .face { width:52px; height:52px; } #resultPrize span { font-size:12px; line-height:1.3; } #resultPrize b { font-size:14px; }
-    .cutBar.low { min-height:66px; padding-top:6px; padding-bottom:calc(6px + var(--sab)); } #cutWho { font-size:12px; } #cutSay { font-size:16px; }
+    #cutBubble { max-width:17.5em; font-size:15px; line-height:1.27; padding:5px 13px 7px; }
   }
   /* The smallest phones on their side: the controls stop short of the mute button. */
   @media (max-width:760px) and (max-height:520px) {
@@ -976,9 +988,22 @@
   #inviteCard .nameInput { width:100%; box-sizing:border-box; text-align:center; }
   .nameInput::placeholder { color:var(--muted); letter-spacing:.5px; }
   .nameInput:focus { border-color:var(--honey); background:rgba(var(--soot-rgb),.9); }
-  .titleBtns { display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
-  .titleBtns #storyBtn, .titleBtns #netBtn { width:calc(50% - 7px); padding-left:8px; padding-right:8px; }   /* the two other ways to play, side by side */
-  @media (max-width:600px) { .titleBtns #storyBtn, .titleBtns #netBtn { width:100%; } }
+  /* The ways to play are four equal cards, each saying what you get; what is only for reading sits smaller underneath. */
+  .titleBtns { column-gap:14px; row-gap:15px; }
+  .titleBtns .go.mode { display:flex; align-items:center; gap:12px; padding:12px 14px 13px; text-align:left; font-size:18px; line-height:1.2; }
+  .titleBtns .mode .ico { flex:none; margin:0; font-size:23px; }
+  .titleBtns .mode .tx { flex:1; min-width:0; }
+  .titleBtns .mode small { display:block; margin-top:2px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; line-height:1.3; color:var(--text-2); }
+  .titleBtns #startBtn { grid-column:auto; } .titleBtns #startBtn small { color:inherit; }
+  .titleBtns .go.alt { padding:10px 14px; font-size:16px; }
+  .titleBtns #hoursBtn { cursor:default; color:var(--muted); background:rgba(var(--ink-rgb),.8); border:2px dashed var(--line); box-shadow:none; transform:none; }
+  .titleBtns #hoursBtn small { color:var(--muted); } .titleBtns .lock { flex:none; }
+  @media (max-width:600px) {
+    .titleBtns { grid-template-columns:1fr 1fr; column-gap:10px; }
+    .titleBtns .go.mode { position:relative; flex-direction:column; align-items:flex-start; gap:7px; padding:11px 12px 12px; font-size:clamp(13.5px,4vw,16px); }
+    .titleBtns .mode small { font-size:13px; white-space:normal; } .titleBtns .lock { position:absolute; top:12px; right:11px; }
+    .titleBtns .go.alt { padding:10px 8px; font-size:15px; }
+  }
 
   /* ---- joining by code ----
      Collapsed to one line of text at rest. The title screen already carries a
@@ -1419,11 +1444,10 @@
     .nameInput { font-size:15px; padding:8px 12px; }
     .nameField .nameInput { padding-right:38px; }
     .nameEdit { right:11px; width:17px; height:17px; }
-    /* The two ways to play keep a full-width row each; the two reference items
-       share one. That is a whole button row of height back. */
     .titleBtns { display:grid; grid-template-columns:1fr 1fr; column-gap:12px; row-gap:7px; margin-top:8px; }
     .titleBtns .go { width:auto; margin-top:0; min-height:38px; padding:6px 14px; font-size:15px; }
-    .titleBtns #startBtn { grid-column:1 / -1; } .titleBtns #storyBtn, .titleBtns #netBtn { width:auto; }
+    .titleBtns .go.mode { padding:5px 12px 6px; gap:10px; font-size:15px; } .titleBtns .mode .ico { font-size:19px; } .titleBtns .mode small { margin-top:0; font-size:12px; line-height:1.2; }
+    .titleBtns .go.alt { min-height:34px; padding:4px 12px; font-size:14px; }
     .joinRow { margin-top:8px; gap:6px; }
     .joinLink { font-size:11px; padding:2px 4px; }
     .codeInput { font-size:15px; padding:6px 4px 6px 8px; }
@@ -1630,7 +1654,10 @@ const Loader = (() => {
 <!-- A scene from the story: the picture runs between the two bars. -->
 <div id="cut" class="hidden">
   <div class="cutBar top"></div>
-  <div class="cutBar low"><div id="cutWho"></div><div id="cutSay" aria-live="polite"></div></div>
+  <div class="cutBar low"></div>
+  <div id="cutTail" class="hidden"></div>
+  <div id="cutBubble" class="hidden" aria-hidden="true"><div id="cutWho"></div><div id="cutSay"></div></div>
+  <div id="cutRead" aria-live="polite"></div>
   <button class="go alt" id="cutSkip">Skip</button>
 </div>
 <div id="finalLap">Final Lap!</div>
@@ -1739,9 +1766,10 @@ const Loader = (() => {
       </form>
     </div>
     <div class="titleBtns">
-      <button class="go" id="startBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg></span>Start</button>
-      <button class="go netGo" id="storyBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 6 C9.5 4.3 6.3 4 3 4.6 V18.6 C6.3 18 9.5 18.3 12 20 C14.5 18.3 17.7 18 21 18.6 V4.6 C17.7 4 14.5 4.3 12 6 Z"/><path d="M12 6 V20"/></svg></span>Story</button>
-      <button class="go netGo" id="netBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" aria-hidden="true"><circle cx="8.6" cy="6.6" r="3.4" fill="currentColor"/><path d="M2.4 20.5 C2.4 15.6 5.2 13.2 8.6 13.2 C12 13.2 14.8 15.6 14.8 20.5 Z" fill="currentColor"/><circle cx="18" cy="8.4" r="2.7" fill="currentColor" opacity=".62"/><path d="M14.2 20.5 C14.2 16.6 15.9 14.8 18 14.8 C20.1 14.8 21.8 16.6 21.8 20.5 Z" fill="currentColor" opacity=".62"/></svg></span>Race a colleague</button>
+      <button class="go mode" id="startBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg></span><span class="tx">Quick race<small>You choose the track</small></span></button>
+      <button class="go netGo mode" id="storyBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 6 C9.5 4.3 6.3 4 3 4.6 V18.6 C6.3 18 9.5 18.3 12 20 C14.5 18.3 17.7 18 21 18.6 V4.6 C17.7 4 14.5 4.3 12 6 Z"/><path d="M12 6 V20"/></svg></span><span class="tx">Story<small id="storySub">Chapters 1 to 3</small></span></button>
+      <button class="go netGo mode" id="netBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" aria-hidden="true"><circle cx="8.6" cy="6.6" r="3.4" fill="currentColor"/><path d="M2.4 20.5 C2.4 15.6 5.2 13.2 8.6 13.2 C12 13.2 14.8 15.6 14.8 20.5 Z" fill="currentColor"/><circle cx="18" cy="8.4" r="2.7" fill="currentColor" opacity=".62"/><path d="M14.2 20.5 C14.2 16.6 15.9 14.8 18 14.8 C20.1 14.8 21.8 16.6 21.8 20.5 Z" fill="currentColor" opacity=".62"/></svg></span><span class="tx">Race a colleague<small>Online, in your own room</small></span></button>
+      <button class="go netGo mode" id="hoursBtn" disabled><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" aria-hidden="true"><path d="M20 14.6 A8.6 8.6 0 1 1 9.4 4 A7 7 0 0 0 20 14.6 Z" fill="currentColor"/></svg></span><span class="tx">After hours<small>Coming soon</small></span><svg class="lock" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 11 V8 a4 4 0 0 1 8 0 V11"/><path d="M6 11 H18 V19 H6 Z" fill="currentColor"/></svg></button>
       <button class="go alt" id="boardBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><rect x="3" y="12" width="5" height="9" fill="currentColor"/><rect x="9.5" y="6" width="5" height="15" fill="currentColor"/><rect x="16" y="9" width="5" height="12" fill="currentColor"/></svg></span>Leaderboard</button>
       <button class="go alt" id="aboutBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="10.7" y="10" width="2.6" height="8" fill="currentColor"/><rect x="10.7" y="5.6" width="2.6" height="2.8" fill="currentColor"/></svg></span>About</button>
     </div>
@@ -1776,6 +1804,7 @@ const Loader = (() => {
     <div class="brand small"><span class="l1">Story</span></div>
     <div class="stScroll" id="stScroll">
       <div class="stChaps" id="stChaps"></div>
+      <div class="stSoon" id="stSoon"></div>
       <p id="stLine"></p>
       <div id="stStages"></div>
     </div>
@@ -2205,6 +2234,123 @@ const Sound = (() => {
       }
     }
   };
+  // ---------- cutscene music ----------
+  // Scored like a film rather than looped like a race: slow, few drums, and one tune that
+  // belongs to the Intern (a step up from below: G C D E). It is hopeful at the start, warm
+  // with a friend, and comes back alone and in the minor when something is wrong. A shot asks
+  // for a cue by name (`music` in SCENES) and it begins again from its first bar there.
+  const line = (tune, bar, e, time, v) => { for (const n of tune[bar]) if (n[0] === e) mel.triggerAttackRelease(n[1], n[2], time, hum(v, 0.05)); };
+  const SCORES = {
+    hope: {
+      bpm: 92, swing: 0.2, trim: 0,
+      prog: [{ chord: ['E3','G3','B3','D4'], b: 'C2' }, { chord: ['E3','G3','A3','C4'], b: 'A1' }, { chord: ['F3','A3','C4','E4'], b: 'F1' }, { chord: ['F3','G3','B3','D4'], b: 'G1' }],
+      tune: [[[0,'G4','8n'],[1,'C5','8n'],[2,'D5','8n'],[3,'E5','2n']], [[1,'D5','8n'],[2,'C5','8n'],[3,'A4','2n']], [[0,'A4','8n'],[1,'C5','8n'],[2,'D5','8n'],[3,'E5','4n'],[6,'G5','4n']], [[0,'D5','2n'],[6,'B4','8n'],[7,'D5','8n']]],
+      chords: { osc: 'sine', env: { attack: 0.02, decay: 1.1, sustain: 0.3, release: 1.6 }, vol: -14 },
+      bass: { osc: 'sine', base: 110, oct: 1.6, vol: -15 },
+      mel: { osc: 'triangle', env: { attack: 0.01, decay: 0.5, sustain: 0.18, release: 0.7 }, vol: -15 },
+      echo: { mel: 0.16, bass: 0, chords: 0.05, fb: 0.22 },
+      play(s, e, time, p, bar) {
+        if (e === 0) { chords.triggerAttackRelease(p.chord, '2n', time, hum(0.36, 0.05)); bass.triggerAttackRelease(p.b, '2n', time, hum(0.75, 0.05)); }
+        if (e === 5) { chords.triggerAttackRelease(p.chord.slice(1), '4n', time, hum(0.2, 0.05)); bass.triggerAttackRelease(N(p.b, 7), '8n', time, hum(0.5, 0.05)); }
+        if (e % 2 === 0) hat.triggerAttackRelease('32n', time, hum(0.14, 0.04));
+        line(this.tune, bar, e, time, 0.6);
+      }
+    },
+    // The CEO on her stage: low strings, a drum far off, and a horn that takes its time.
+    stage: {
+      bpm: 76, swing: 0, trim: -1,
+      prog: [{ chord: ['D3','A3','D4','F4'], b: 'D2' }, { chord: ['D3','A#3','D4','F4'], b: 'A#1' }, { chord: ['D3','G3','A#3','D4'], b: 'G1' }, { chord: ['C#3','E3','A3','E4'], b: 'A1' }],
+      tune: [[[2,'D4','4n'],[4,'A4','2n']], [[2,'G4','4n'],[4,'F4','2n']], [[2,'D4','4n'],[4,'A#4','2n']], [[0,'A4','1n']]],
+      chords: { osc: 'sawtooth', env: { attack: 0.35, decay: 0.6, sustain: 0.6, release: 1.4 }, vol: -30 },
+      bass: { osc: 'triangle', base: 70, oct: 1.5, vol: -15 },
+      mel: { osc: 'triangle', env: { attack: 0.09, decay: 0.4, sustain: 0.6, release: 0.6 }, vol: -16 },
+      echo: { mel: 0.14, bass: 0, chords: 0, fb: 0.3 },
+      play(s, e, time, p, bar) {
+        if (e === 0) { chords.triggerAttackRelease(p.chord, '1n', time, 0.42); bass.triggerAttackRelease(p.b, '1n', time, 0.8); }
+        if (e === 0 || e >= 6 && bar % 2) kick.triggerAttackRelease(e ? 'A0' : 'D1', '4n', time, e ? 0.5 : 0.85);
+        line(this.tune, bar, e, time, 0.55);
+      }
+    },
+    // Somebody thinks they are cleverer than you: a tiptoeing bass and a dry little clarinet.
+    sly: {
+      bpm: 108, swing: 0.34, trim: 2.5,
+      prog: [{ chord: ['C4','E4'], b: ['A2','C3','E3','D#3'] }, { chord: ['C4','F4'], b: ['D3','C3','A2','G#2'] }, { chord: ['C4','E4'], b: ['A2','C3','E3','G3'] }, { chord: ['B3','D4'], b: ['F3','E3','D3','G#2'] }],
+      tune: [[[1,'E5','16n'],[2,'F5','16n'],[3,'E5','8n'],[6,'C5','8n']], [[2,'A4','8n'],[4,'B4','16n'],[5,'C5','8n']], [[1,'E5','16n'],[2,'F5','16n'],[3,'E5','8n'],[6,'A5','8n']], [[1,'G#5','16n'],[2,'F5','16n'],[4,'E5','4n']]],
+      chords: { osc: 'triangle', env: { attack: 0.004, decay: 0.13, sustain: 0, release: 0.12 }, vol: -15 },
+      bass: { osc: 'triangle', base: 130, oct: 1.8, vol: -14 },
+      mel: { osc: 'square', env: { attack: 0.012, decay: 0.12, sustain: 0.3, release: 0.08 }, vol: -27 },
+      echo: { mel: 0.08, bass: 0, chords: 0, fb: 0.15 },
+      play(s, e, time, p, bar) {
+        if (e % 2 === 0) bass.triggerAttackRelease(p.b[e / 2], '16n', time, hum(0.85, 0.06));
+        else if (e === 3 || e === 7) chords.triggerAttackRelease(p.chord, '16n', time, hum(0.42, 0.06));
+        if (e === 2 || e === 6) brush.triggerAttackRelease('16n', time, hum(0.5, 0.06));
+        line(this.tune, bar, e, time, 0.55);
+      }
+    },
+    // A friend: the Intern's tune, answered, over brushes.
+    warm: {
+      bpm: 88, swing: 0.36, trim: 0,
+      prog: [{ chord: ['A3','C4','E4','G4'], b: 'F2' }, { chord: ['A3','C4','D4','F4'], b: 'D2' }, { chord: ['A#3','D4','F4','A4'], b: 'A#1' }, { chord: ['A#3','D4','E4','G4'], b: 'C2' }],
+      tune: [[[0,'C5','8n'],[1,'F5','8n'],[2,'G5','8n'],[3,'A5','4n'],[6,'G5','8n'],[7,'F5','8n']], [[1,'D5','8n'],[2,'F5','4n'],[5,'E5','8n'],[6,'D5','4n']], [[0,'D5','8n'],[1,'F5','8n'],[2,'G5','8n'],[3,'A5','4n'],[6,'C6','4n']], [[0,'G5','2n'],[6,'A5','8n'],[7,'G5','8n']]],
+      chords: { osc: 'sine', env: { attack: 0.012, decay: 0.9, sustain: 0.25, release: 1.2 }, vol: -14 },
+      bass: { osc: 'sine', base: 110, oct: 1.7, vol: -14 },
+      mel: { osc: 'sine', env: { attack: 0.02, decay: 0.3, sustain: 0.4, release: 0.4 }, vol: -18 },
+      echo: { mel: 0.14, bass: 0, chords: 0.06, fb: 0.22 },
+      play(s, e, time, p, bar) {
+        if (e === 0 || e === 3) chords.triggerAttackRelease(p.chord, e ? '4n' : '8n', time, hum(e ? 0.36 : 0.28, 0.05));
+        if (e === 0 || e === 5) bass.triggerAttackRelease(e ? N(p.b, 7) : p.b, e ? '8n' : '4n.', time, hum(e ? 0.6 : 0.85, 0.05));
+        if (e === 2 || e === 6) brush.triggerAttackRelease('8n', time, hum(0.65, 0.06));
+        if (e === 0) kick.triggerAttackRelease('C1', '8n', time, 0.4);
+        hat.triggerAttackRelease('32n', time, hum(e % 2 ? 0.1 : 0.2, 0.04));
+        line(this.tune, bar, e, time, 0.55);
+      }
+    },
+    // The Co-Founder is delighted to meet you. Everything is amazing.
+    pitch: {
+      bpm: 122, swing: 0, trim: 2.5,
+      prog: [{ chord: ['G3','B3','D4','G4'], b: 'G1' }, { chord: ['F#3','A3','D4','F#4'], b: 'D2' }, { chord: ['G3','B3','E4','G4'], b: 'E2' }, { chord: ['G3','C4','E4','G4'], b: 'C2' }],
+      pluck: [0, 2, 3, 2, 1, 2, 3, 1],
+      chords: { osc: 'triangle', env: { attack: 0.006, decay: 0.28, sustain: 0.1, release: 0.3 }, vol: -17 },
+      bass: { osc: 'triangle', base: 100, oct: 2, vol: -16 },
+      mel: { osc: 'triangle', env: { attack: 0.003, decay: 0.16, sustain: 0, release: 0.12 }, vol: -15 },
+      echo: { mel: 0.24, bass: 0, chords: 0, fb: 0.24 },
+      play(s, e, time, p) {
+        if (e === 0 || e === 3 || e === 6) chords.triggerAttackRelease(p.chord, '16n', time, hum(0.36, 0.05));
+        if (e % 2 === 0) { bass.triggerAttackRelease(p.b, '8n', time, hum(0.75, 0.05)); kick.triggerAttackRelease('C1', '8n', time, 0.5); } else hat.triggerAttackRelease('32n', time, hum(0.3, 0.05));
+        if (e === 2 || e === 6) brush.triggerAttackRelease('16n', time, hum(0.9, 0.05));
+        mel.triggerAttackRelease(N(p.chord[this.pluck[e]], 12), '16n', time, hum(0.5, 0.08));
+      }
+    },
+    // The same tune on its own, in the minor, with nobody answering.
+    doubt: {
+      bpm: 72, swing: 0, trim: 0,
+      prog: [{ chord: ['A3','C4','E4','B4'], b: 'A1' }, { chord: ['A3','C4','F4'], b: 'F1' }, { chord: ['A3','D4','F4'], b: 'D2' }, { chord: ['G#3','B3','E4'], b: 'E2' }],
+      tune: [[[0,'E4','8n'],[1,'A4','8n'],[2,'B4','8n'],[3,'C5','2n']], [[1,'B4','8n'],[2,'A4','2n']], [[0,'F4','8n'],[1,'A4','8n'],[2,'B4','8n'],[3,'C5','4n'],[5,'A4','4n']], [[0,'B4','1n']]],
+      chords: { osc: 'sine', env: { attack: 0.12, decay: 1.2, sustain: 0.3, release: 2 }, vol: -16 },
+      bass: { osc: 'sine', base: 90, oct: 1.4, vol: -16 },
+      mel: { osc: 'triangle', env: { attack: 0.015, decay: 0.7, sustain: 0.15, release: 1 }, vol: -14 },
+      echo: { mel: 0.34, bass: 0, chords: 0, fb: 0.36 },
+      play(s, e, time, p, bar) {
+        if (e === 0) { chords.triggerAttackRelease(p.chord, '1n', time, 0.34); bass.triggerAttackRelease(p.b, '1n', time, 0.7); }
+        line(this.tune, bar, e, time, 0.6);
+      }
+    },
+    // What the race is for: a machine's pulse, and far off the arpeggio of the AI Data Centre.
+    dread: {
+      bpm: 84, swing: 0, trim: 8,
+      prog: [{ chord: ['C3','D#3','G3'], b: 'C2', arp: ['C5','D#5','G5','A#5'] }, { chord: ['C3','D#3','G#3'], b: 'G#1', arp: ['C5','D#5','G5','G#5'] }, { chord: ['C3','F3','G#3'], b: 'F1', arp: ['C5','F5','G5','G#5'] }, { chord: ['B2','D3','G3'], b: 'G1', arp: ['B4','D5','F5','G5'] }],
+      chords: { osc: 'sawtooth', env: { attack: 0.7, decay: 0.8, sustain: 0.7, release: 1.8 }, vol: -29 },
+      bass: { osc: 'sawtooth', base: 60, oct: 1.6, vol: -20 },
+      mel: { osc: 'square', env: { attack: 0.003, decay: 0.09, sustain: 0, release: 0.06 }, vol: -30 },
+      echo: { mel: 0.5, bass: 0, chords: 0.12, fb: 0.42 },
+      play(s, e, time, p, bar, sx) {
+        if (e === 0) chords.triggerAttackRelease(p.chord, '1n', time, 0.45);
+        bass.triggerAttackRelease(p.b, '16n', time, hum(e % 4 ? 0.55 : 0.9, 0.04));
+        if (e === 0 || e === 1) kick.triggerAttackRelease('C1', '8n', time, e ? 0.5 : 0.85);
+        if (s >= 4) { mel.triggerAttackRelease(p.arp[e % 4], '32n', time, hum(0.5, 0.06)); mel.triggerAttackRelease(p.arp[(e + 2) % 4], '32n', time + sx, hum(0.35, 0.06)); }
+      }
+    }
+  };
   let stageV = 0, theme = THEMES.office, musicKey = 'office', playErr = false;
   // Swap the band's instruments and the groove over to a theme. The menu and
   // the Open Office always get THEMES.office, which is the original sound.
@@ -2602,6 +2748,14 @@ const Sound = (() => {
       // Leaving the track takes the floor with it. Without this the carpet keeps
       // hissing quietly over the results screen.
       if (!raceMode) api.rollOff();
+    },
+    // The music of a cutscene, by its name in SCORES, from its first bar. Nothing: the race's own again.
+    score(k) {
+      if (!ready) return;
+      const th = SCORES[k] || THEMES[musicKey] || THEMES.office;
+      try { chords.releaseAll(); } catch (e) {}
+      applyTheme(th); step = 0;
+      try { Tone.Transport.bpm.rampTo(th.bpm, 0.02); crowdGain.gain.rampTo(SCORES[k] ? 0.01 : 0.03, 0.4); } catch (e) {}
     },
     duck(on) { if (master) try { master.gain.rampTo(on ? 0.3 : 0.85, 0.3); } catch (e) {} },
     nav() { if (ready) try { click.triggerAttackRelease('C6', '16n'); } catch (e) {} },
@@ -26612,6 +26766,8 @@ const STORY = [
     { kind: 'runway', name: 'Runway', goal: 'Keep your speed up for 2 laps. Slow down and the runway runs out.', hud: 'Keep your speed up', meter: 'Runway', laps: 2, rivals: [null, null, null], skill: [0.62, 0.70] },
     { kind: 'duel', name: 'The Co-Founder', goal: 'Beat the Co-Founder. He burns through his boost early.', hud: 'Beat the Co-Founder', laps: 3, need: 1, rivals: ['founder'], skill: [0.84, 0.86], pre: 'founderIn', post: 'founderOut' } ] }
 ];
+// The chapters after these, shown as on their way. One moves up into STORY when it is made.
+const STORY_SOON = ['carpark', 'servers', 'hq', 'rooftop'];
 // The chair each of them brings. The Manager gives his away at the end of chapter 1.
 const STORY_CHAIR = { manager: 'ergo', freelancer: 'folding', founder: 'gaming' };
 const Story = (() => {
@@ -26639,8 +26795,10 @@ const Story = (() => {
     if (!kept) kept = [selChair, selChar, selMap, myTouch];
     tidy(); selChair = S.chair; selChar = S.chr; myTouch = S.touch;
   }
+  // What the title screen says under Story.
+  function sub() { const n = next(); el('storySub').textContent = !isDone(0, 0) ? 'Chapters 1 to ' + STORY.length : n ? 'Continue chapter ' + (n[0] + 1) : 'Play a chapter again'; }
   function leave() {
-    job = R = null; LAPS = FULL_LAPS; storyFlow = false; document.body.classList.remove('storyTask');
+    sub(); job = R = null; LAPS = FULL_LAPS; storyFlow = false; document.body.classList.remove('storyTask');
     if (kept) { [selChair, selChar, selMap, myTouch] = kept; kept = null; }
     el('story').classList.add('hidden');
   }
@@ -26658,6 +26816,7 @@ const Story = (() => {
     const [c, s] = at, C = STORY[c], J = C.stages[s], all = !next();
     el('stChaps').innerHTML = STORY.map((q, i) => '<button type="button" class="stChap' + (i === c ? ' on' : '') + '"' + (open(i, 0) ? '' : ' disabled') + ' aria-label="Chapter ' + (i + 1) + ', ' + MAPS[q.key].name + (open(i, 0) ? '' : ', locked') + '" aria-pressed="' + (i === c) + '">'
       + (open(i, 0) ? '<i class="face" data-chr="' + q.boss + '"></i>' : '<i class="face lock">' + LOCK + '</i>') + '<span><b>Chapter ' + (i + 1) + '</b>' + MAPS[q.key].name + '</span>' + (won(i) ? '<em>' + TICK + '</em>' : '') + '</button>').join('');
+    el('stSoon').innerHTML = '<p>Coming soon</p>' + STORY_SOON.map((k, i) => '<div aria-label="Chapter ' + (STORY.length + 1 + i) + ', ' + MAPS[k].name + '"><i>' + trackIcon(k) + '</i><span>' + MAPS[k].name + '</span></div>').join('');
     el('stLine').textContent = all && c === STORY.length - 1 ? 'To be continued on Level -3.' : C.line;
     el('stStages').innerHTML = C.stages.map((q, i) => '<button type="button" class="stStage' + (i === s ? ' on' : '') + '"' + (open(c, i) ? '' : ' disabled') + ' aria-pressed="' + (i === s) + '"><span class="mk">' + (isDone(c, i) ? TICK : open(c, i) ? i + 1 : LOCK) + '</span><span class="tx"><b>' + q.name + '</b>' + (i === s ? '<span>' + q.goal + '</span>' : '') + '</span></button>').join('');
     [...el('stChaps').children].forEach((b, i) => b.onclick = () => { Sound.click(); const f = STORY[i].stages.findIndex((_, k) => !isDone(i, k)); at = [i, f < 0 ? 0 : f]; draw(); });
@@ -26703,7 +26862,7 @@ const Story = (() => {
   // Everybody is on the grid.
   function ready() {
     const p = racers[playerIdx], ease = 0.03 * Math.min(3, S.fails[job.id] || 0), [lo, hi] = job.skill, n = racers.length - 1;
-    R = { level: 100, cup: null, slosh: 0, dir: p.dir, speed: 0, out: 0, why: '', low: false, mild: 1 - 0.18 * Math.min(3, S.fails[job.id] || 0), wasDone: isDone(job.chapter, at[1]) };
+    R = { level: 100, cup: null, slosh: 0, dir: p.dir, speed: 0, out: 0, why: '', low: false, mild: 1 - 0.18 * Math.min(3, S.fails[job.id] || 0) };
     racers.slice(1).forEach((r, i) => { r.ai.skill = lo + (hi - lo) * (n > 1 ? i / (n - 1) : Math.random()) - ease; r.plan = job.kind === 'duel' ? r.charKey : r.charKey === job.ally ? 'ally' : ''; });
     if (job.ally) racers.find(r => r.plan === 'ally').ai.skill = 0.84;
     if (job.kind === 'coffee') R.cup = Coffee.give(p);
@@ -26824,11 +26983,14 @@ const Story = (() => {
     const go = () => showResults(order);
     if (!ok || !scene(job.post, go)) go();
   }
+  // The button out of a race: here it goes to the chapters, not the main menu.
+  const HOME = el('resultMenuBtn').querySelector('.ico').innerHTML, BOOK = el('storyBtn').querySelector('.ico').innerHTML;
+  function wayOut(b) { b.querySelector('.ico').innerHTML = job ? BOOK : HOME; b.lastElementChild.textContent = job ? 'All chapters' : 'Main menu'; }
   // Your part of the results card. Called with the card already filled in for a quick race.
   function card(p) {
     const on = !!job, pr = el('resultPrize'), again = el('againBtn'), nx = on && R.ok && next(), more = on && R.ok;
-    el('resultMenuBtn').querySelector('.lbl').textContent = on ? 'Story' : 'Main menu';
-    again.querySelector('.lbl').textContent = more ? 'Continue' : on ? 'Try again' : 'Race again';
+    wayOut(el('resultMenuBtn')); el('resultMenuBtn').classList.toggle('hidden', !!more && !nx);
+    again.querySelector('.lbl').textContent = nx ? 'Next: ' + STORY[nx[0]].stages[nx[1]].name : more ? 'All chapters' : on ? 'Try again' : 'Race again';
     again.classList.toggle('next', !!more); pr.classList.add('hidden'); el('standings').classList.toggle('hidden', on && !!job.meter);
     if (!on) return;
     el('shareBtn').classList.add('hidden');
@@ -26844,13 +27006,12 @@ const Story = (() => {
   }
   function again() {
     if (!R.ok) return startRace();
-    const n = next(), here = at[1] < 2 ? [at[0], at[1] + 1] : at[0] + 1 < STORY.length ? [at[0] + 1, 0] : null;
-    if (R.wasDone || !n || !here) return show(n || at);
-    play(here[0], here[1]);
+    const n = next(); if (n) play(n[0], n[1]); else show(at);
   }
+  sub();
   return {
     get on() { return !!kept; }, get job() { return job; }, get ok() { return !!(R && R.ok); }, get state() { return R; }, S,
-    chairs, people, touches, enter, leave, show, kit, keep, setMyTouch, play, kick, field, ready, opening, line, pace, eager, rest, tick, hudRow, clockLeft, where, over, card, again, back: () => show(at),
+    chairs, people, touches, enter, leave, show, kit, keep, setMyTouch, play, kick, field, ready, opening, line, pace, eager, rest, tick, hudRow, clockLeft, where, over, card, wayOut, again, back: () => show(at),
     playNow: () => play(at[0], at[1]), reset
   };
 })();
@@ -26890,10 +27051,11 @@ const Coffee = (() => {
 // fits a wide screen and an upright phone.
 //   d     seconds            cast  who is in it, everybody else is out of the room
 //   say   [from, to, who, words]
+//   music the cue that starts with this shot (SCORES, in Sound); without one the last goes on
 //   set   once, as the shot starts       on(t, dt)  every frame
 //   cam   { at, az, el, w, v, fov, push, to } or a function of t giving one
 const Cut = (() => {
-  const box = document.getElementById('cut'), whoEl = document.getElementById('cutWho'), sayEl = document.getElementById('cutSay'), D2R = Math.PI / 180;
+  const box = document.getElementById('cut'), whoEl = document.getElementById('cutWho'), sayEl = document.getElementById('cutSay'), bub = document.getElementById('cutBubble'), tail = document.getElementById('cutTail'), readEl = document.getElementById('cutRead'), skipBtn = document.getElementById('cutSkip'), D2R = Math.PI / 180;
   let ready = {}, cur = null;
   const _e = new THREE.Vector3(), _q = new THREE.Vector3();
 
@@ -26953,12 +27115,12 @@ const Cut = (() => {
     for (const m of [...crossers.map(c => c.mesh), ...pickups.map(c => c.mesh)]) if (m) { hid.push([m, m.visible]); m.visible = false; }
     cur = { key, S: q.S, grp: q.grp, i: -1, t: 0, wait: 0.45, done, hid, home: p.pos.clone(), p, line: null };
     running = false; q.grp.visible = true; document.body.classList.add('inCut'); box.classList.remove('hidden'); box.classList.add('dark');
-    Sound.rollOff(); Sound.duck(true); clearInput(); SpeedLines.update(1, 0, camLook);
+    Sound.rollOff(); clearInput(); SpeedLines.update(1, 0, camLook);
     checkOrientation();   // a scene plays upright too
     shot(0); return true;
   }
   function shot(i) {
-    const s = cur.S.shots[i], L = cur.S.locs[s.loc || 0]; cur.i = i; cur.t = 0;
+    const s = cur.S.shots[i], L = cur.S.locs[s.loc || 0]; cur.i = i; cur.t = 0; hush(); box.classList.remove('dip'); if (s.music) Sound.score(s.music);
     cur.grp.position.set(L.x, 0, L.z); cur.grp.rotation.y = L.h; cur.grp.updateMatrixWorld(true);
     const C = cur.S.cast; for (const k in C) C[k].g.visible = s.cast.includes(k);
     cur.p.pos.set(L.x, 0, L.z);
@@ -26984,15 +27146,68 @@ const Cut = (() => {
     if (s.on) s.on(t, dt, C);
     let line = null; for (const l of s.say || []) if (t >= l[0] && t < l[1]) line = l;
     for (const k of s.cast) act(C[k], t, dt, !!line && line[2] === k && t < line[0] + 0.35 + line[3].length * 0.052);
-    if (line !== cur.line) { cur.line = line; whoEl.textContent = line ? CHARACTERS[C[line[2]].key].name : ''; sayEl.textContent = line ? line[3] : ''; }
+    const nx = cur.S.shots[cur.i + 1]; box.classList.toggle('dip', t > s.d - 0.28 && (!nx || (nx.loc || 0) !== (s.loc || 0)));   // through dark to another room, and out at the end
     if (crowdHypeT > 0) crowdHypeT = Math.max(0, crowdHypeT - dt);
     crowdTick(dt, false); updateRoutines(dt); updateParticles(dt); updatePapers(dt);
     if ((frame & 1) === 0) for (const m of neonMats) m.opacity = 0.96;
     aim(typeof s.cam === 'function' ? s.cam(t, C) : s.cam, t / s.d);
+    speak(line, t, dt);
+  }
+
+  // ---- who says what ----
+  // The words stand beside the head of whoever says them, on the side where they cover
+  // nobody's face, and come word by word while the mouth moves.
+  function hush() { if (cur) { cur.line = null; cur.side = null; } bub.classList.add('hidden'); tail.classList.add('hidden'); }
+  // A head on the screen: its middle and how big it is, in pixels.
+  function headAt(a) {
+    a.ud.head.getWorldPosition(_e); _e.y += HEAD_UP; const y = _e.y; _e.project(camera); const x = (_e.x + 1) / 2 * innerWidth, sy = (1 - _e.y) / 2 * innerHeight;
+    a.ud.head.getWorldPosition(_e); _e.y = y + HEAD_R; _e.project(camera); return { x, y: sy, r: Math.abs(sy - (1 - _e.y) / 2 * innerHeight) };
+  }
+  const HEAD_UP = 0.03, HEAD_R = 0.44;
+  function speak(line, t, dt) {
+    const C = cur.S.cast, W = innerWidth, H = innerHeight;
+    if (line !== cur.line) {
+      hush(); cur.line = line; if (!line) return;
+      whoEl.textContent = CHARACTERS[C[line[2]].key].name; sayEl.innerHTML = '<span></span><i></i>'; readEl.textContent = whoEl.textContent + ': ' + line[3];
+      cur.shown = null;
+    }
+    if (!line) return;
+    let n = REDUCED_MOTION ? 1e3 : Math.floor((t - line[0]) / 0.04) + 1; n = n >= line[3].length ? line[3].length : line[3].lastIndexOf(' ', n);
+    if (n !== cur.shown) { cur.shown = n; sayEl.firstChild.textContent = line[3].slice(0, Math.max(0, n)); sayEl.lastChild.textContent = line[3].slice(Math.max(0, n)); }
+    camera.updateMatrixWorld(); camera.updateProjectionMatrix(); bub.classList.remove('hidden'); tail.classList.remove('hidden');
+    if (!cur.side) {                            // no wider than its longest line
+      bub.style.width = ''; const g = document.createRange(); let l = 1e9, r = 0;
+      for (const e of [whoEl, sayEl]) { g.selectNodeContents(e); for (const q of g.getClientRects()) { l = Math.min(l, q.left); r = Math.max(r, q.right); } }
+      bub.style.width = Math.ceil(r - l + 1 + parseFloat(getComputedStyle(bub).paddingLeft) * 2) + 'px';
+    }
+    const h = headAt(C[line[2]]), w = bub.offsetWidth, b = bub.offsetHeight, gap = Math.max(14, h.r * 0.22), top = box.children[0].offsetHeight + 10, low = H - box.children[1].offsetHeight - 12, skip = skipBtn.getBoundingClientRect();
+    // A place is a direction from the head and how far out; the box hangs off that point, kept inside the picture.
+    const fit = c => { const x = h.x + c[0] * (h.r + gap) * c[2] + (c[0] - 1) / 2 * w, y = h.y + c[1] * (h.r + gap) * c[2] + (c[1] - 1) / 2 * b, q = [Math.max(14, Math.min(W - w - 14, x)), Math.max(top, Math.min(low - b, y))]; if (q[0] + w > skip.left - 8 && q[1] < skip.bottom + 8) q[1] = skip.bottom + 8; return q; };
+    if (!cur.side) {
+      const heads = cur.S.shots[cur.i].cast.filter(k => C[k].ud.head).map(k => headAt(C[k]));
+      let best = 1e9;
+      for (const far of [1, 1.7, 2.5]) for (let n = 0; n < 24; n++) {
+        const c = [Math.sin(n / 24 * 2 * Math.PI), -Math.cos(n / 24 * 2 * Math.PI), far], [x, y] = fit(c), edge = Math.hypot(Math.max(x - h.x, 0, h.x - x - w), Math.max(y - h.y, 0, h.y - y - b));
+        const hit = (l, tp, r, bt) => Math.max(0, Math.min(x + w, r) - Math.max(x, l)) * Math.max(0, Math.min(y + b, bt) - Math.max(y, tp));
+        // near the head, beside or above it, and off every face
+        let bad = edge + Math.max(0, c[1]) * 420 + (1 - Math.abs(c[0])) * 25;
+        for (const q of heads) bad += hit(q.x - q.r * 1.15, q.y - q.r * 1.15, q.x + q.r * 1.15, q.y + q.r * 1.15) * 0.6;
+        if (bad < best) { best = bad; cur.side = c; }
+      }
+      cur.bx = fit(cur.side);
+    }
+    const to = fit(cur.side), q = Math.min(1, dt * 5); cur.bx[0] += (to[0] - cur.bx[0]) * q; cur.bx[1] += (to[1] - cur.bx[1]) * q;
+    const x = cur.bx[0], y = cur.bx[1]; bub.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+    // the tail leaves the nearest edge and leans towards the mouth
+    const mx = h.x, my = h.y + h.r * 0.35, tx = Math.max(x + 24, Math.min(x + w - 24, mx)), ty = Math.max(y + 20, Math.min(y + b - 20, my)), ex = mx < x ? x : mx > x + w ? x + w : tx, ey = my < y ? y : my > y + b ? y + b : ty;
+    const side = ex !== tx, sx = side ? ex + (mx < x ? 6 : -6) : tx, sy = side ? ty : ey + (my < y ? 6 : -6);
+    tail.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) rotate(' + (Math.atan2(my - sy, mx - sx) / D2R - 90).toFixed(1) + 'deg)';
   }
   // The camera, from what it has to show.
   function aim(c, u) {
-    const W = innerWidth, H = innerHeight, top = box.children[0].offsetHeight, bot = box.children[1].offsetHeight, fh = H - top - bot;
+    const W = innerWidth, H = innerHeight, top = box.children[0].offsetHeight, bot = box.children[1].offsetHeight;
+    // On a wide screen a shot with words in it keeps room over the heads for the bubble. An upright phone has it anyway.
+    const pad = W > H && cur.S.shots[cur.i].say && (c.v >= 3 || H < 520) ? Math.min(88, (H - top - bot) * 0.21) : 0, fh = H - top - bot - pad;
     const e = REDUCED_MOTION ? 0.5 : _sm(u) * 0.6 + u * 0.4, mix = k => c.to && c.to[k] !== undefined ? c[k] + (c.to[k] - c[k]) * e : c[k], at = c.at.map((q, i) => c.to && c.to.at ? q + (c.to.at[i] - q) * e : q);
     const fov = (c.fov || 30) * (W < H ? 1.4 : 1), tan = Math.tan(fov * D2R / 2), w = mix('w'), v = mix('v'), az = mix('az'), el = mix('el') || 0;
     const dist = Math.min(c.far || 13, Math.max(v * H / (2 * tan * fh), w * H / (2 * tan * W))) * (1 - (c.push || 0) * e);
@@ -27000,18 +27215,18 @@ const Cut = (() => {
     camera.position.set(_q.x + Math.sin(a) * Math.cos(el) * dist, Math.max(0.5, _q.y + Math.sin(el) * dist), _q.z + Math.cos(a) * Math.cos(el) * dist);
     if (ROOMS && !c.free) roomCamera(_q);
     camera.up.set(0, 1, 0); camera.lookAt(_q); camera.fov = fov; camera.near = 0.3;
-    camera.setViewOffset(W, H, 0, (bot - top) / 2, W, H);
+    camera.setViewOffset(W, H, 0, (bot - top - pad) / 2, W, H);
   }
   function end() {
     if (!cur) return;
     const c = cur; cur = null; c.grp.visible = false; clear(() => false); c.p.pos.copy(c.home);
     for (const [m, v] of c.hid) m.visible = v;
     camera.clearViewOffset(); camInit = false;
-    document.body.classList.remove('inCut'); box.classList.add('hidden'); whoEl.textContent = sayEl.textContent = ''; Sound.duck(false);
+    document.body.classList.remove('inCut'); box.classList.add('hidden'); box.classList.remove('dip'); hush(); readEl.textContent = ''; Sound.score(null);
     clock.getDelta(); c.done();
   }
-  function drop() { if (cur) { cur = null; document.body.classList.remove('inCut'); box.classList.add('hidden'); camera.clearViewOffset(); } ready = {}; }
-  document.getElementById('cutSkip').onclick = () => { Sound.click(); end(); };
+  function drop() { if (cur) { cur = null; document.body.classList.remove('inCut'); box.classList.add('hidden'); hush(); camera.clearViewOffset(); } ready = {}; }
+  skipBtn.onclick = () => { Sound.click(); end(); };
   return { get on() { return !!cur; }, get now() { return cur; }, load, play, tick, end, drop, shot, K };
 })();
 
@@ -27034,23 +27249,23 @@ const SCENES = {
       founder: K.ride('gaming', 'founder'), consultant: K.ride('boardroom', 'consultant'), manager: K.ride('ergo', 'manager') };
     const seats = C => { C.manager.at(-2.5, 0, 0).do(folded({ face: 'smug' }), [2, 4, 12]); C.consultant.at(0, 0.5, 0).do(FIDGETS.consultant.f.bind(null, 2.2, true), [2, 4, 12]); C.founder.at(2.5, 0, 0).do(still({ face: 'cheer' }), [2, 4, 12]); C.me.at(-5.2, -0.5, 0).do(() => cupUp(0, { face: 'wow' }), [2, 4, 12]); };
     return { cast, locs: [cutLane(4, 0), { x: -113, z: 59.4, h: 0 }, { x: -113, z: 85.5, h: Math.PI }], shots: [
-      { d: 4.4, cast: ['me'], set: C => C.me.do(t => cupUp(0, { face: t < 2.6 ? 'smile' : 'win', hy: Math.sin(t * 1.9) * 0.6 })), on: (t, dt, C) => C.me.go(t, 0, 3.4, [0.6, -7, 0], [0, 1, 0]),
+      { d: 4.4, music: 'hope', cast: ['me'], set: C => C.me.do(t => cupUp(0, { face: t < 2.6 ? 'smile' : 'win', hy: Math.sin(t * 1.9) * 0.6 })), on: (t, dt, C) => C.me.go(t, 0, 3.4, [0.6, -7, 0], [0, 1, 0]),
         cam: { at: [0.3, 1.7, -3.5], az: 0.5, el: 0.05, w: 3.6, v: 4.3, to: { at: [0, 1.75, 0.8], az: 0.35 } } },
       { d: 4.2, cast: ['me', 'boss'], say: [[0.4, 4.1, 'boss', 'You\'re the new intern? Sorry, that\'s the only chair left.']],
         set: C => { C.boss.at(-1.55, 2.7, 2.45).do(say({}, 1), C.me); C.me.at(0.55, 0.9, -0.45).do(t => cupUp(0, { face: t < 2.4 ? 'smile' : 'worry', hx: t > 2.6 ? 0.4 : 0 }), C.boss); },
         cam: { at: [-0.5, 1.95, 1.8], az: 1.15, el: 0.05, w: 4.6, v: 4.1, push: 0.08 } },
-      { d: 4.0, loc: 1, cast: ['ceo', 'throne'], say: [[0.7, 3.9, 'ceo', 'This is my last quarter.']],
+      { d: 4.0, music: 'stage', loc: 1, cast: ['ceo', 'throne'], say: [[0.7, 3.9, 'ceo', 'This is my last quarter.']],
         set: C => { C.ceo.at(-1.1, 1.6, 0.1).do(t => t < 0.7 ? { face: 'calm' } : both({ hx: -0.04, face: 'calm' }, 'hold'), [0, 2.8, 20]); C.ceo.g.position.y = 1.03; C.throne.at(1.9, 0.6, -0.25); C.throne.g.position.y = 1.03; },
         cam: { at: [0.3, 3.3, 1.2], az: 0.28, el: -0.02, w: 6.2, v: 5.4, push: 0.1 } },
       { d: 5.0, loc: 1, cast: ['ceo', 'throne'], say: [[0.2, 3.1, 'ceo', 'Whoever wins the company race gets my job.'], [3.2, 4.9, 'ceo', 'And my chair.']],
         set: C => { C.ceo.at(-1.1, 1.6, 0.25).do(t => t < 3.1 ? say({ face: 'smug' })(t) : armR({ hx: 0.02, hy: 0.7, face: 'smug' }, [-0.45, -0.1, 0.8, -0.25]), [0, 2.8, 20]); C.throne.at(1.35, 0.9, -0.3); C.ceo.g.position.y = C.throne.g.position.y = 1.03; },
         cam: { at: [-0.7, 3.75, 1.5], az: -0.3, el: 0.0, w: 3.0, v: 2.6, to: { at: [0.15, 3.35, 1.3], w: 4.6, v: 3.9 } } },
-      { d: 3.6, loc: 2, cast: ['manager', 'consultant', 'founder', 'me'], set: seats, on: (t, dt, C) => { if (t > 1.7) { C.founder.look = C.manager; C.manager.look = C.founder; C.founder.pose = still({ face: 'smug' }); } },
+      { d: 3.6, music: 'sly', loc: 2, cast: ['manager', 'consultant', 'founder', 'me'], set: seats, on: (t, dt, C) => { if (t > 1.7) { C.founder.look = C.manager; C.manager.look = C.founder; C.founder.pose = still({ face: 'smug' }); } },
         cam: { at: [-1.2, 1.9, 0], az: 0.12, el: 0.08, w: 8.6, v: 4.4, far: 15, to: { at: [-0.4, 1.9, 0] } } },
       { d: 3.8, loc: 2, cast: ['manager', 'me', 'consultant'], say: [[0.3, 3.7, 'manager', 'Not you. You get the coffee.']],
         set: C => { seats(C); C.manager.at(-2.5, 0, -0.75).do(t => t < 1.7 ? armR({ face: 'smug' }, [-0.5, -0.1, 0.3, -0.95]) : folded({ face: 'smug' })(), C.me); C.me.at(-5.2, 0.4, 0.75).do(t => cupUp(0, { face: t < 1.2 ? 'wow' : 'worry' }), C.manager); },
         cam: { at: [-3.7, 2.1, 0.2], az: 0.2, el: 0.04, w: 4.9, v: 3.7, push: 0.1 } },
-      { d: 4.0, loc: 2, cast: ['me', 'manager'], set: C => { C.me.at(-5.2, 0.4, 0.2).do(t => cupUp(0, { hx: t < 1.3 ? 0.35 : -0.05, face: t < 1.5 ? 'lose' : t < 2.6 ? 'calm' : 'focus' })); C.manager.at(-2.5, 0, 0).do(folded(), [2, 4, 12]); }, on: (t, dt, C) => { C.me.look = t < 1.3 ? [-5, 1.2, 1.4] : [2, 4, 12]; },
+      { d: 4.0, music: 'hope', loc: 2, cast: ['me', 'manager'], set: C => { C.me.at(-5.2, 0.4, 0.2).do(t => cupUp(0, { hx: t < 1.3 ? 0.35 : -0.05, face: t < 1.5 ? 'lose' : t < 2.6 ? 'calm' : 'focus' })); C.manager.at(-2.5, 0, 0).do(folded(), [2, 4, 12]); }, on: (t, dt, C) => { C.me.look = t < 1.3 ? [-5, 1.2, 1.4] : [2, 4, 12]; },
         cam: { at: [-5.2, 2.6, 0.4], az: 0.3, el: 0.0, w: 2.5, v: 2.4, to: { w: 1.5, v: 1.45, at: [-5.2, 2.75, 0.4] } } } ] };
   },
 
@@ -27059,7 +27274,7 @@ const SCENES = {
     const cast = { me: K.me(true), manager: K.ride('ergo', 'manager') };
     const place = C => { C.manager.at(0.2, 3.6, Math.PI - 0.5); C.me.at(0, 0, 0.05); };
     return { cast, locs: [cutLane(3, 0)], shots: [
-      { d: 5.0, cast: ['me', 'manager'], say: [[1.3, 4.9, 'manager', 'The race is for staff. Back to your desk.']],
+      { d: 5.0, music: 'sly', cast: ['me', 'manager'], say: [[1.3, 4.9, 'manager', 'The race is for staff. Back to your desk.']],
         set: C => { place(C); C.me.do(still({ face: 'calm' }), C.manager); C.manager.do(t => t < 1.6 ? null : t < 3.9 ? FIDGETS.manager.f(2.6 + (t - 1.6) * 0.7, true) : folded({ face: 'boo' })(), C.me); }, on: (t, dt, C) => C.manager.go(t, 0, 1.1, [5.5, 4.4, -1.4], [0.2, 3.6, -Math.PI / 2 - 0.9]),
         cam: { at: [0.1, 2.0, 2.2], az: 2.55, el: 0.12, w: 4.6, v: 4.0, push: 0.06 } },
       { d: 3.4, cast: ['me', 'manager'], set: C => { place(C); C.manager.do(folded({ face: 'boo' }), C.me); C.me.do(t => { const k = _win(t, 0.7, 2.9, 0.6); return cupUp(k, { hx: -0.2 * k, face: k > 0.6 ? 'smug' : 'calm' }); }, C.manager); },
@@ -27072,10 +27287,10 @@ const SCENES = {
   managerOut: K => {
     const cast = { me: K.me(true), manager: K.ride('ergo', 'manager'), him: K.stand('manager'), chair: K.chair('ergo') };
     return { cast, locs: [cutLane(8, 0)], shots: [
-      { d: 4.0, cast: ['me', 'manager'], say: [[1.2, 3.9, 'manager', 'Nobody beats me on this floor. Nobody.']],
+      { d: 4.0, music: 'doubt', cast: ['me', 'manager'], say: [[1.2, 3.9, 'manager', 'Nobody beats me on this floor. Nobody.']],
         set: C => { C.manager.at(0.9, 0.4, 0.15).do(slumped({ hy: 0 })); C.me.at(-1.9, 0.9, 0.9).do(t => ({ face: t < 1.6 ? 'win' : 'calm' }), C.manager); }, on: (t, dt, C) => { C.manager.pose = slumped({ hy: Math.sin(t * 2.4) * 0.28 }); },
         cam: { at: [-0.4, 1.8, 0.6], az: 0.1, el: 0.05, w: 4.9, v: 4.1, push: 0.1 } },
-      { d: 4.6, cast: ['me', 'him', 'chair'], say: [[1.5, 4.5, 'him', 'Take it. It\'s a proper chair.']],
+      { d: 4.6, music: 'hope', cast: ['me', 'him', 'chair'], say: [[1.5, 4.5, 'him', 'Take it. It\'s a proper chair.']],
         set: C => { C.me.at(-2.0, 0.9, 1.35).do(t => ({ face: t < 1.6 ? 'calm' : 'wow' }), C.him); C.chair.at(2.4, 0.9, -1.4); }, on: (t, dt, C) => {
           const push = t < 1.7; C.him.go(t, 0, 1.5, [4.2, 1.1, -Math.PI / 2 - 0.05], [1.75, 1.1, -Math.PI / 2 - 0.05]); C.chair.go(t, 0, 1.5, [2.75, 1.05, Math.PI / 2], [0.3, 1.05, Math.PI / 2]);
           C.him.do(push ? () => both({ hx: 0.1, lean: 0.08, face: 'lose' }, [-0.95, -0.1, 0.05, -0.35]) : t < 3 ? () => armR({ hx: 0.12, face: 'lose' }, 'talkA') : still({ hx: 0.2, face: 'lose' }), C.me); },
@@ -27094,7 +27309,7 @@ const SCENES = {
     const cast = { me: K.me(true), freelancer: K.ride('folding', 'freelancer') };
     const type = (t, o) => Object.assign(FIDGETS.freelancer.f(t % 3, true), o || {});
     return { cast, locs: [cutLane(4, 0)], shots: [
-      { d: 5.0, cast: ['me', 'freelancer'], say: [[1.7, 4.9, 'freelancer', 'You beat the Manager? In your first week?']],
+      { d: 5.0, music: 'warm', cast: ['me', 'freelancer'], say: [[1.7, 4.9, 'freelancer', 'You beat the Manager? In your first week?']],
         set: C => { C.freelancer.at(1.35, 0.6, -0.35).do(t => type(t, t < 1.5 ? null : { hx: -0.02, face: 'wow', a0x: 0, a1x: 0 })); C.me.do(still({ face: 'smile' }), C.freelancer); }, on: (t, dt, C) => { C.me.go(t, 0, 1.7, [-1.3, -6, 0], [-1.35, 0.4, 0.4]); C.freelancer.look = t < 1.4 ? null : C.me; },
         cam: { at: [0, 1.8, 0.6], az: 0.12, el: 0.05, w: 5.0, v: 4.1, push: 0.08 } },
       { d: 4.8, cast: ['me', 'freelancer'], say: [[0.4, 4.7, 'freelancer', 'Nobody here knows my name either. I\'m just the Freelancer.']],
@@ -27109,7 +27324,7 @@ const SCENES = {
     const bare = Object.assign({}, CHARACTERS.freelancer, { tote: null });
     const cast = { me: K.me(true, ''), mine: K.me(true, 'tote'), freelancer: K.ride('folding', 'freelancer'), her: K.stand('freelancer', bare, true) };
     return { cast, locs: [cutLane(8, 0)], shots: [
-      { d: 4.0, cast: ['me', 'freelancer'], say: [[0.9, 3.9, 'freelancer', 'Okay. That was worth losing for.']],
+      { d: 4.0, music: 'warm', cast: ['me', 'freelancer'], say: [[0.9, 3.9, 'freelancer', 'Okay. That was worth losing for.']],
         set: C => { C.freelancer.at(1.3, 0.3, -0.5).do(t => t < 1.1 ? IDLES.laugh(0.4 + t) : { face: 'win' }, C.me); C.me.at(-1.4, 0.5, 0.5).do(t => t < 1.3 ? { face: 'win' } : { face: 'smile' }, C.freelancer); },
         cam: { at: [0, 1.85, 0.4], az: 0.05, el: 0.04, w: 5.0, v: 4.1, push: 0.08 } },
       { d: 5.0, cast: ['mine', 'her'], say: [[0.9, 4.6, 'her', 'A chair should look like it belongs to somebody.']],
@@ -27118,7 +27333,7 @@ const SCENES = {
       { d: 3.8, cast: ['mine', 'her'], say: [[0.3, 3.7, 'her', 'Next race, I\'m on your side.']],
         set: C => { C.mine.at(-1.1, 0.5, 0.45).do(t => t > 1.6 ? { hx: -0.1, a1x: -0.3, a1z: 2.35, e1: -1.4 + 0.9 * Math.abs(Math.sin(t * 8)), face: 'win' } : { face: 'smile' }, C.her); C.her.at(1.2, 0.6, -0.7).do(t => t < 1.5 ? armR({ face: 'smile' }, 'talkA') : armR({ hx: -0.04, face: 'win' }, 'thumb'), C.mine); },
         cam: { at: [0, 2.1, 0.5], az: 0.0, el: 0.02, w: 4.7, v: 3.9, push: 0.08 } },
-      { d: 5.2, cast: ['mine', 'her'],
+      { d: 5.2, music: 'doubt', cast: ['mine', 'her'],
         set: C => { C.mine.at(-3.2, 3.2, 0.5).do(still({ face: 'smile' }), [-4, 2.6, 14]); C.her.at(0.9, 0.2, 0.25); }, on: (t, dt, C) => {
           const up = t > 0.7 && t < 3.9; C.her.do(up ? () => armR({ hx: 0.34, props: { phone: 1 }, face: t < 1.5 ? 'smile' : 'guilt' }, [-0.42, -0.45, -0.1, -1.75]) : still({ hx: t > 3.9 ? 0.08 : 0, face: t > 3.9 ? 'guilt' : 'smile' }), up ? null : C.mine); if (up) C.her.look = [0.75, 2.0, 1.4]; },
         cam: { at: [0.75, 2.75, 0.4], az: 0.5, el: 0.02, w: 2.9, v: 2.7, push: 0.24 } } ] };
@@ -27128,13 +27343,13 @@ const SCENES = {
   founderIn: K => {
     const cast = { me: K.me(true), founder: K.stand('founder'), rider: K.ride('gaming', 'founder'), chair: K.chair('gaming'), freelancer: K.ride('folding', 'freelancer') };
     return { cast, locs: [cutLane(4, 0)], shots: [
-      { d: 4.4, cast: ['me', 'founder', 'chair', 'freelancer'], say: [[0.7, 4.3, 'founder', 'The intern! Everybody is talking about you.']],
+      { d: 4.4, music: 'pitch', cast: ['me', 'founder', 'chair', 'freelancer'], say: [[0.7, 4.3, 'founder', 'The intern! Everybody is talking about you.']],
         set: C => { C.me.at(-1.5, 0.3, 0.5).do(still({ face: 'smile' }), C.founder); C.freelancer.at(-3.7, -0.6, 0.6).do(still({ face: 'calm' }), C.founder); C.chair.at(3.4, 1.0, -0.6); }, on: (t, dt, C) => C.founder.go(t, 0, 1.3, [4.6, 3.6, -2.2], [1.2, 1.3, -1.15]).do(() => t < 2.4 ? both({ hx: -0.06, face: 'cheer' }, [-0.55, 0, 1.15, -0.35]) : say({ face: 'cheer' })(t), C.me),
         cam: { at: [-0.3, 1.95, 0.8], az: 0.18, el: 0.05, w: 8, v: 4.4, push: 0.06 } },
       { d: 4.6, cast: ['me', 'founder'], say: [[0.2, 4.5, 'founder', 'I love the energy. We should talk about your future.']],
         set: C => { C.founder.at(1.0, 1.5, -1.2).do(t => t < 2.4 ? IDLES.pitch(t) : armR({ hx: 0.04, face: 'win' }, 'thumb'), C.me); C.me.at(-1.5, 0.3, 0.7).do(still({ face: 'win' }), C.founder); },
         cam: { at: [0.95, 2.95, 1.5], az: -0.8, el: 0.0, w: 2.7, v: 2.4, push: 0.1 } },
-      { d: 3.8, cast: ['me', 'rider', 'freelancer'], say: [[0.7, 2.6, 'rider', 'After I win.']],
+      { d: 3.8, music: 'sly', cast: ['me', 'rider', 'freelancer'], say: [[0.7, 2.6, 'rider', 'After I win.']],
         set: C => { C.rider.at(1.5, 0.4, -0.1).do(t => t < 2.4 ? { hy: -0.7, face: 'smug' } : { hy: 0, lean: 0.28, face: 'grit' }); C.me.at(-1.4, 0.3, 0.1).do(t => t < 1.6 ? { face: 'wow' } : { face: 'focus' }, C.rider); C.freelancer.at(-3.6, -0.9, 0.35).do(t => ({ hy: 0.4 + Math.sin(t * 5) * 0.22, hx: 0.12, face: 'boo' })); },
         cam: { at: [0, 1.95, 0.4], az: 0.25, el: 0.03, w: 5.6, v: 3.9, push: 0.1 } } ] };
   },
@@ -27142,10 +27357,10 @@ const SCENES = {
   founderOut: K => {
     const cast = { me: K.me(true), founder: K.ride('gaming', 'founder'), freelancer: K.ride('folding', 'freelancer', null, null, true), consultant: K.stand('consultant'), ai: K.chair('copilot'), ai2: K.chair('copilot'), ai3: K.chair('copilot'), ai4: K.chair('copilot'), ai5: K.chair('copilot') };
     return { cast, locs: [cutLane(8, 0), cutLane(8, 0)], shots: [
-      { d: 4.6, cast: ['me', 'founder'], say: [[1.1, 4.5, 'founder', 'Keep the chair. It won\'t matter who wins.']],
+      { d: 4.6, music: 'doubt', cast: ['me', 'founder'], say: [[1.1, 4.5, 'founder', 'Keep the chair. It won\'t matter who wins.']],
         set: C => { C.founder.at(1.2, 0.4, -0.25).do(t => t < 1 ? slumped()(t) : slumped({ hx: 0.12, lean: 0.16 })(t)); C.me.at(-1.5, 0.5, 0.55).do(t => ({ face: t < 1.8 ? 'smile' : 'worry' }), C.founder); }, on: (t, dt, C) => { C.founder.look = t < 1.1 ? null : C.me; },
         cam: { at: [-0.1, 1.85, 0.4], az: 0.08, el: 0.04, w: 5.0, v: 4.1, push: 0.08 } },
-      { d: 5.0, alone: true, cast: ['me', 'founder'], say: [[0.3, 2.5, 'founder', 'There is no job.'], [2.7, 4.9, 'founder', 'The race is there to keep you busy.']],
+      { d: 5.0, music: 'dread', alone: true, cast: ['me', 'founder'], say: [[0.3, 2.5, 'founder', 'There is no job.'], [2.7, 4.9, 'founder', 'The race is there to keep you busy.']],
         set: C => { C.founder.at(1.2, 0.4, -0.45).do(t => ({ lean: 0.22, hx: -0.02, face: t < 2.6 ? 'calm' : 'worry' }), C.me); C.me.at(-1.5, 0.5, 0.55).do(still({ face: 'worry' }), C.founder); },
         cam: { at: [1.1, 2.6, 0.7], az: -0.7, el: 0.0, w: 2.4, v: 2.2, push: 0.16 } },
       { d: 4.6, alone: true, cast: ['me', 'founder'], say: [[0.4, 4.5, 'founder', 'The Consultant ordered a thousand chairs. They drive themselves.']],
@@ -27153,7 +27368,7 @@ const SCENES = {
         cam: { at: [-1.4, 2.6, 0.7], az: 0.72, el: 0.0, w: 2.4, v: 2.2, push: 0.16 } },
       { d: 5.2, loc: 1, alone: true, cast: ['consultant', 'ai', 'ai2', 'ai3', 'ai4', 'ai5'], set: C => { C.consultant.at(-2.0, -1.2, 0.2).do(t => t < 1.6 ? FIDGETS.consultant.f(2 + t, false) : { hx: -0.03, face: 'smug' }, [0, 2.6, 14]); }, on: (t, dt, C) => { C.ai.go(t, 0.4, 3.6, [0.4, -5, 0], [0.4, 0.6, 0]); C.ai2.go(t, 0.9, 4.2, [2.6, -8, 0], [2.6, -2.2, 0]); C.ai3.go(t, 1.2, 4.6, [-0.6, -9, 0], [-0.4, -3.2, 0]); C.ai4.go(t, 1.4, 4.8, [4.8, -12, 0], [4.8, -5, 0]); C.ai5.go(t, 1.6, 5, [1.6, -13, 0], [1.6, -6.6, 0]); },
         cam: { at: [0.2, 1.9, -1], az: 0.22, el: -0.03, w: 5.8, v: 4.4, far: 18, push: 0.12 } },
-      { d: 5.2, alone: true, cast: ['me', 'freelancer'],
+      { d: 5.2, music: 'doubt', alone: true, cast: ['me', 'freelancer'],
         set: C => { C.freelancer.at(0.9, 0.3, 0.2); C.me.at(-1.9, -0.5, 0.7).do(still({ face: 'worry' })); }, on: (t, dt, C) => {
           C.freelancer.do(t < 2.7 ? () => pose(null, null, -0.1, -0.05, -0.5, -1.3, Object.assign(TW(0, -0.5), { hx: 0.36, props: { phone: 1 }, face: 'guilt' })) : still({ hx: 0.24, hy: -0.5 * Math.min(1, (t - 2.7) * 2), face: 'guilt' }), t < 2.7 ? [0.7, 1.8, 1.6] : null); C.me.look = t < 1.4 ? [0, 2.4, 12] : C.freelancer; },
         cam: { at: [0.5, 2.3, 0.2], az: 0.35, el: 0.02, w: 3.8, v: 3.0, push: 0.22 } } ] };
@@ -27547,7 +27762,7 @@ function pauseGame() {
   Sound.rollOff();
   refreshVibeBtn(); refreshCamBtn(); refreshSound();
   document.getElementById('pauseWhere').textContent = pauseWhere();
-  document.getElementById('menuBtn').lastElementChild.textContent = Story.job ? 'Story' : 'Main menu';
+  Story.wayOut(document.getElementById('menuBtn'));
   closeAbilityCard();
   document.getElementById('pause').classList.remove('hidden');
 }
