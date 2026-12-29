@@ -151,6 +151,7 @@ rules, `Cut` plays the scenes in `SCENES`.
   name on the badge is the one typed on the title screen; without one, the ending waits and asks (`ask`, `named`).
 - **Wide shots need `far`** (18 to 25) or an upright phone cuts people off at the sides. A `live` shot keeps the room
   itself going (the eye in the data centre) and lifts the light on faces a little.
+  Where a face still can't be read, `lit: 0.5` on the shot brings the room's side lamp round to the camera. Never add a light.
 - **An empty chair is a rival too**: `'ai'` in `rivals` is ChairGPT with nobody on it.
 - **The race display gets one short goal** over the order list and, for a stage with its own rule, one meter.
 - The story has its own chair, person and personal touch. It never changes the quick race's picks or the leaderboard.
