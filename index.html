@@ -2913,6 +2913,7 @@ const Sound = (() => {
         else if (k === 'buzz') for (const d of [0, 0.3]) { squeak.triggerAttack(148, t + d, 0.9); squeak.triggerRelease(t + d + 0.2); }
         else if (k === 'squeak') { squeak.triggerAttack(1250, t, 0.45); squeak.frequency.exponentialRampToValueAtTime(1750, t + 0.09); squeak.triggerRelease(t + 0.1); }
         else if (k === 'thud') knock.triggerAttackRelease('A1', '16n', t, 0.7);
+        else if (k === 'pat') noise.triggerAttackRelease('64n', t, 0.5);     // one dry clap
         else if (k === 'step') knock.triggerAttackRelease('D2', '32n', t, 0.28);
         else if (k === 'gasp') api.ooh();
         else if (k === 'cheer') api.cheer();
@@ -5848,7 +5849,10 @@ const TORSO = {
 // The torso narrows from the chest to the waist: how wide it is at height y (in its
 // own frame) as a share of the chest. A tailored jacket is cut in, a casual one hangs.
 const bodyTaper = cfg => (cfg.coat && !cfg.fem ? 0.97 : cfg.trim === 'tailored' ? 0.86 : cfg.cardigan ? 0.94 : cfg.vest ? 0.93 : 0.88) - (cfg.fem ? 0.05 : 0);
-const taperAt = (k, y) => { const t = Math.max(0, Math.min(1, (0.2 - y) / 0.46)); return 1 - (1 - k) * t * t * (3 - 2 * t); };
+// It is widest at the shoulders and draws in right under them, so a hanging arm has room of its own beside
+// the chest; then the waist, and out again a little towards the hem.
+const taperAt = (k, y) => { const s = (a, b) => { const t = Math.max(0, Math.min(1, (a - y) / (a - b))); return t * t * (3 - 2 * t); };
+  return 1 - 0.13 * s(0.4, 0.08) - (1 - k) * 0.75 * s(0.16, -0.16) + 0.05 * s(-0.14, -0.44); };
 // The outermost surface at the chest, in the torso's frame (half sizes).
 function torsoShell(cfg) {
   const shW = cfg.fem ? 0.91 : 1;
@@ -6132,7 +6136,7 @@ function meshSDF(f, lo, hi, c) {
 //          the skin under the arm never belongs to the torso
 const BODY = {
   hipY: 1.68, hipX: 0.2, kneeDrop: 0.78, shinLen: 0.73,
-  shY: 2.56, armLen: 0.886, armR: [0.106, 0.095, 0.083], bindOut: 0.6,
+  shY: 2.535, armLen: 0.886, armR: [0.106, 0.095, 0.083], bindOut: 0.6,
   neckY: 2.65, neckTop: 2.88, headUp: 0.4,
   pelvis: { y: 1.74, hx: 0.345, hy: 0.17, hz: 0.2, r: 0.145 },
   hemY: 1.77,          // where a jacket ends at the hip
@@ -6150,7 +6154,7 @@ const LEG_CUTS = {
 // How high the hem hangs over the floor. Turned-up trousers stop above the ankle.
 const legHem = cfg => cfg.skirt ? 0 : cfg.turnup ? 0.27 : 0.135;
 // Shoulders sit into the rounded top of the torso, not out beside it.
-const bodyShX = cfg => cfg.fem ? 0.43 : 0.475;
+const bodyShX = cfg => cfg.fem ? 0.4 : 0.445;
 const _smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // What changes the shape of a body (everything else is paint), as a cache key.
 function bodyShapeKey(cfg) {
@@ -6201,7 +6205,7 @@ function _collar(cfg, x, y, z, open) {
 function bodyShape(cfg, seated) {
   const B = BODY, shW = cfg.fem ? 0.91 : 1, shX = bodyShX(cfg), legK = cfg.legK || 1, tap = bodyTaper(cfg);
   // a coarse grid loses anything much thinner than its cells, so far limbs have a least thickness
-  const least = cfg.far ? [0, 0.1, 0.122][cfg.far] : 0, AR = B.armR.map(r => Math.max(r, cfg.far === 2 ? 0.13 : 0));
+  const least = cfg.far ? [0, 0.1, 0.122][cfg.far] : 0, AR = B.armR.map(r => Math.max(r, [0, 0.102, 0.13][cfg.far || 0]));
   const LR = LEG_CUTS[cfg.skirt ? 'bare' : cfg.cut || 'straight'].map(p => p.map(r => Math.max(r * legK, least))), hemL = cfg.far ? 0 : legHem(cfg);
   const T = TORSO, top = T.top, worn = !cfg.far;   // worn: the garments are sheets of their own (see garments)
   const L = cfg.vest ? T.top : cfg.cardigan ? T.layer : T.top;
@@ -6237,7 +6241,7 @@ function bodyShape(cfg, seated) {
   const parts = new Float32Array(9);
   // the torso with its top on; the sheets hang from this same surface
   const torso = (x, y, z) => {
-    const ax = Math.abs(x), kx = taperAt(tap, y - ty), drop = ax > 0.12 && y > ty ? 0.45 * (ax - 0.12) * (ax - 0.12) : 0;   // the shoulders slope away from the neck
+    const ax = Math.abs(x), kx = taperAt(tap, y - ty), drop = ax > 0.12 && y > ty ? 1.15 * (ax - 0.12) * (ax - 0.12) : 0;   // the shoulders slope away from the neck
     return SDF.rbox(x / kx, y + drop, z, 0, ty, 0, tx, ty2, tz, tr) * kx;
   };
   const gilet = V ? (x, y, z) => { const kx = taperAt(tap, y - ty); return SDF.rbox(x / kx, y, z, 0, ty + V.dy, 0, V.w / 2 * shW, V.h / 2, V.d / 2, V.r) * kx; } : null;
@@ -6317,7 +6321,8 @@ function bodyShape(cfg, seated) {
   };
   const f = (x, y, z) => eval_(x, y, z, null);
   const zr = sk ? sk.r1 * sk.zs + 0.08 : 0.45;
-  const lo = [-(sh[0] + Math.sin(a) * B.armLen + 0.16), ankle[1] - 0.16, -zr];
+  // the grid it is meshed on is placed by the legs: a coarse one off by a little closes the gap between them
+  const lo = [-((cfg.fem ? 0.43 : 0.475) + Math.sin(a) * B.armLen + 0.16), ankle[1] - 0.16, -zr];
   const hi = [-lo[0], nk1[1] + 0.18, zr];
   if (lap) hi[2] = 0.84;
   return { f, eval: eval_, parts, lo, hi, seated: !!seated, wrapped: !!tails, torso, gilet, legR: LR, joints: { sh, elb, wri, hip, knee, ankle, shX, nk0, nk1 } };
@@ -6371,7 +6376,7 @@ function bodyAO(f, pos, nrm) {
     let occ = 0;
     for (let i = 1; i <= 4; i++) {
       const s = 0.045 * i;
-      occ += (s - f(pos[v * 3] + nrm[v * 3] * s, pos[v * 3 + 1] + nrm[v * 3 + 1] * s, pos[v * 3 + 2] + nrm[v * 3 + 2] * s)) / s / (1 << i);
+      occ += Math.max(0, s - f(pos[v * 3] + nrm[v * 3] * s, pos[v * 3 + 1] + nrm[v * 3 + 1] * s, pos[v * 3 + 2] + nrm[v * 3 + 2] * s)) / s / (1 << i);
     }
     ao[v] = Math.max(0.6, Math.min(1, 1 - occ * 1.1));
   }
@@ -6494,9 +6499,11 @@ function garments(cfg, S, seated) {
       const x = dx * r, z = dz * r - back, free = Math.pow(_smoothstep(0, 1, Math.max(0, (Math.min(yT, 2.2) - y) / (Math.min(yT, 2.2) - Math.max(yH, 1.6)))), 1.3);
       let bones = hemBones(x, z, Math.min(1, free));
       if (coat && !seated) {
-        // tails go with the legs, and trail after them
-        const g = _smoothstep(1.86, 1.4, y), lr = _smoothstep(-0.16, 0.16, x), h = _smoothstep(1.5, 0.6, y) * 0.9;
-        bones = bones.map(q => [q[0], q[1] * (1 - g)]).concat([[BONE.th, g * (1 - lr) * (1 - h)], [BONE.th + 1, g * lr * (1 - h)], [BONE.tail, g * (1 - lr) * h], [BONE.tail + 1, g * lr * h]]);
+        // tails go with the legs, and trail after them; in front each side goes with its own leg
+        const fr = _smoothstep(-0.05, 0.12, z), g = _smoothstep(1.86, 1.4, y + 0.06 * fr), lr = _smoothstep(-0.16 + 0.12 * fr, 0.16 - 0.12 * fr, x), h = _smoothstep(1.5, 0.6, y) * 0.9;
+        // over the hips it turns with them, not with the chest, or a turn of the shoulders brings the trousers through
+        const w = _smoothstep(2.02, 1.8, y);
+        bones = bones.map(q => [q[0], q[1] * (1 - w) * (1 - g)]).concat([[BONE.hips, w * (1 - g)], [BONE.th, g * (1 - lr) * (1 - h)], [BONE.th + 1, g * lr * (1 - h)], [BONE.tail, g * (1 - lr) * h], [BONE.tail + 1, g * lr * h]]);
       }
       // the paint is measured for a hem at hemP: stretch it to where the hem is
       const lift = coat ? 0 : (o.hemP - yH) * _smoothstep(Math.min(yT, 2.12), yH, y);
@@ -6640,7 +6647,10 @@ function bodyGeometry(cfg, lod, seated) {
   const cell = cfg.rough ? 0.07 : !lod && cfg.coat && seated ? 0.036 : [0.05, 0.14, 0.17][lod || 0], key = bodyShapeKey(cfg) + '|' + cell + (seated ? 's' : '');
   if (_bodyGeo[key]) return _bodyGeo[key];
   const S = bodyShape(cfg, seated), m = meshSDF(S.f, S.lo, S.hi, cell);
-  const W = bodyWeights(S, m.pos), ao = bodyAO(S.f, m.pos, m.nrm);
+  // The arms are bound by the sides but don't stay there: a third of their shade is enough, or a dark hollow
+  // is left on the jacket when one is lifted.
+  const q = new Float32Array(9), armless = (x, y, z) => { const d = S.eval(x, y, z, q), e = Math.min(q[0], q[1], q[2], q[3], q[6], q[7], q[8]); return d + 0.67 * Math.max(0, e - d); };
+  const W = bodyWeights(S, m.pos), ao = bodyAO(armless, m.pos, m.nrm);
   const g = new THREE.BufferGeometry(), nb = W.ve.length, mk = lod ? 3 : 4;
   let misc = new Float32Array(nb * mk);
   for (let i = 0; i < nb; i++) { misc[i * mk] = W.ve[i]; misc[i * mk + 1] = ao[i]; if (!lod) misc[i * mk + 2] = 6; }
@@ -7064,7 +7074,7 @@ vec3 bodyPaint() {
   shade = mix(shade, vec3(1.0), limb); gH *= 1.0 - limb;
   vec3 sleeve = cloth(tiles.w, uSleeve);
   // measured along the arm, not up the body: the arms are held out when the cloth is painted
-  float cuff = dot(vec2(ax - 0.452, P.y - ${BODY.shY.toFixed(3)}), vec2(${(-Math.sin(BODY.bindOut)).toFixed(4)}, ${Math.cos(BODY.bindOut).toFixed(4)})) + ${BODY.cuff.toFixed(3)};
+  float cuff = dot(vec2(ax - 0.422, P.y - ${BODY.shY.toFixed(3)}), vec2(${(-Math.sin(BODY.bindOut)).toFixed(4)}, ${Math.cos(BODY.bindOut).toFixed(4)})) + ${BODY.cuff.toFixed(3)};
   if (layer > 0.5 && layer < 1.5) {
     if (rib) { sleeve = mix(sleeve, knit, edge(0.02 - cuff)); sleeve = mix(sleeve, uInk, edge(0.011 - abs(cuff + 0.03))); }
     else if (work || chore) sleeve *= mix(1.0, seam(cuff), step(0.5, arm));
@@ -7598,6 +7608,7 @@ function buildSmoothBody(cfg, seated, lod, live) {
   }
   const ud = g.userData;
   ud.smooth = mesh; ud.arms = arms; ud.head = head; ud.torso = T;
+  { const Q = bodyShape(cfg, seated); ud.clothAt = Q.gilet ? (x, y, z) => Math.min(Q.torso(x, y, z), Q.gilet(x, y, z)) : Q.torso; }      // how far a point (in the arms' own frame) is from the clothes, for swingOut
   ud.legs = legs.map(L => seated ? L.knee : L.hip);
   ud.knees = legs.map(L => L.knee);
   ud.headChain = [headFix, neck]; ud.legRig = legs; ud.joints = { hips, upper, chest, neck, headFix };
@@ -7805,6 +7816,7 @@ function smoothStanding(cfg, pose, lod, live) {
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   tagSkin(g, cfg);
+  swingOut(g);
   if (lod && !live) bakeBody(g, cfg);
   return g;
 }
@@ -7854,6 +7866,7 @@ function buildStanding(cfg, pose, lod, live) {
 function animatePerson(g, T, walk) {
   const ud = g.userData, arms = ud.arms, legs = ud.legs, head = ud.head;
   if (!arms || !legs) return;
+  swingBack(ud);
   const P = ARM_POSES[ud.pose] || ARM_POSES.stand;
   if (g.rotation.order !== 'YXZ') g.rotation.order = 'YXZ';   // lean and sway about the body's own axes
   if (walk) {
@@ -8082,6 +8095,7 @@ function makeSeated(cfg, lod, sit) {
   // Hands forward on the keyboard rather than resting on the armrests.
   if (SITS[sit]) sitDown(r.userData, SITS[sit]);
   else { r.userData.arms[0].rotation.set(-0.5, 0, 0.12); r.userData.arms[1].rotation.set(-0.5, 0, -0.12); for (const a of r.userData.arms) setHand(a, 'type'); }
+  if (SITS[sit]) swingOut(r);
   if (r.userData.smooth && (lod === undefined || lod)) { tagSkin(r, cfg); bakeBody(r, cfg); const hd = r.userData.head; hd.traverse(o => { if (o.isMesh) o.userData.headOf = hd; }); }
   g.add(r);
   return g;
@@ -19018,6 +19032,8 @@ function makePigeonholes(w, h) {
 }
 // Big oak steps to sit on, facing +z, four deep.
 // Timber steps to sit on: boarded treads with a rounded nosing, a strip of light under each.
+// The place on a bench nearest to x, measured from the bench's middle: one every 2.3, each with its cushion.
+const benchAt = (len, x) => { const n = Math.floor(len / 4.6); return 1.15 - 2.3 * n + 2.3 * Math.max(0, Math.min(2 * n - 1, Math.round((x + 2.3 * n - 1.15) / 2.3))); };
 function makeBleachers(len) {
   const g = new THREE.Group();
   g.add(kitWood('steps' + len, H => {
@@ -19033,7 +19049,7 @@ function makeBleachers(len) {
     for (let k = 0; k < 4; k++) {
       const h = 0.95 * (k + 1), z = 3.45 - k * 2.3; H.slab(len - 0.1, 0.86, 0.04, 0, hAt(0, h - 0.53, z + 1.04, H_X), PAL.graphite, 0.1, { open: true, sharp: true });
       H.slab(len - 0.4, 0.045, 0.03, 0, hAt(0, h - 0.15, z + 1.12, H_X), 0xffd49a, 9.2, { open: true, sharp: true });
-      for (let x = -len / 2 + 1.4; x < len / 2 - 1; x += 2.3) if (R() < 0.45) H.slab(1.24, 1.12, 0.17, 0.12, hAt(x, h + 0.085, 3.2 - k * 2.3, 0, (R() - 0.5) * 0.3), PAL[hue[Math.floor(R() * 4)]], 0.05, { b: 0.07, cs: 2, open: true });
+      for (let x = 1.15 - 2.3 * Math.floor(len / 4.6); x < len / 2 - 1; x += 2.3) H.slab(1.24, 1.12, 0.17, 0.12, hAt(x, h + 0.085, 3.98 - k * 2.3, 0, (R() - 0.5) * 0.12), PAL[hue[Math.floor(R() * 4)]], 0.05, { b: 0.07, cs: 2, open: true });
     }
   }));
   g.userData.radius = len / 2; return g;
@@ -20621,7 +20637,7 @@ function buildRooms(batcher, people) {
     people.push([cx + 5, 65, 0.1, 'cheer'], [cx - 6, 65.4, 0.2, 'stand']);
     for (const x of [-148, -115, -82]) { put(makeBleachers(30), x, 0, 112.9, Math.PI, true); solid(x - 15, x + 15, 108.2, 118, true); contactSpots.push({ x, z: 108.4, r: 5 }); }
     // rows of people who came for the cake
-    for (let r = 0; r < 4; r++) for (let x = -160; x < -68; x += 2.3) { const q = (Math.round(x * 7) + r * 5 & 7); if (q > 4 || Math.abs((x + 164) % 33) < 1.6) continue; let c; do c = pickSpectator(); while (c.janitor); const g = makeSeated(c, undefined, sitAs('crowd', x, r * 2.3)); CH = patch('town', x, 110); put(g, x + q * 0.1, 0.95 * (r + 1) - 1.07, 109.8 + r * 2.3, Math.PI + (q - 2) * 0.09); }
+    const taken = new Set(); for (let r = 0; r < 4; r++) for (let x = -160; x < -68; x += 2.3) { const q = (Math.round(x * 7) + r * 5 & 7); if (q > 4 || Math.abs((x + 164) % 33) < 1.6) continue; let c; do c = pickSpectator(); while (c.janitor); const bx = x < -131.5 ? -148 : x < -98.5 ? -115 : -82, sx = bx + benchAt(30, x - bx), id = r + ':' + sx.toFixed(1); if (taken.has(id)) continue; taken.add(id); const g = makeSeated(c, undefined, sitAs('crowd', sx, r * 2.3)); CH = patch('town', sx, 110); put(g, sx, 0.95 * (r + 1) - 0.93, 109.0 + r * 2.3, Math.PI + (q - 2) * 0.05); }
     CH = 'rm:town';
     // chairs down the front, some of them knocked about already
     for (let r = 0; r < 2; r++) for (let x = -134; x < -95; x += 2.6) { const z = 68.6 + r * 3; if (pt(x, z) < TRACK_HALF + 3.4) continue; if ((Math.round(x) + r) % 3) seated(x, z, Math.PI, 'meet'); else chair(x, z, Math.PI + 0.5); ob(x, z, 0.9); }
@@ -24274,6 +24290,7 @@ function animateRider(r, dt) {
     return;
   }
   const ud = r.mesh.userData, arms = ud.arms, head = ud.head, upper = r.upper;
+  if (arms) swingBack(ud);
   const spd = Math.abs(r.speed);
   const k = Math.min(dt * 9, 1);
   const lerp = (a, t) => a + (t - a) * k;
@@ -24626,6 +24643,7 @@ function poseLayer(fig, P, dt, seated, baseE, base0) {
   for (const a of arms) { if (a.userData.y0 === undefined) a.userData.y0 = a.position.y; a.position.y = a.userData.y0 + shrug * 0.12; }
   if (live) keepArmsOut(fig, dt); else if (!seated) for (const a of arms) a.userData.off = null;
   poseHands(fig, w > 0.25 ? P : null, dt, base0);
+  if (!ud.acts) swingOut(fig, dt);
   return w;
 }
 
@@ -24670,6 +24688,52 @@ function _armPen(arm, Tinv, sh, head) {
     }
   }
   return pen;
+}
+// The elbow, and with it the whole sleeve. A shoulder's swing and lift put the hand somewhere, and the
+// elbow wherever that happens to leave it, which with a hand held up in front is inside the jacket. So
+// last of all the arm turns about the line from the shoulder to the wrist, the hand staying where it is,
+// until the sleeve is clear of the clothes: that is what an elbow does. The hand and what it holds are
+// turned back at the wrist. swingBack undoes it before the next pose is worked out.
+const _sw = Array.from({ length: 5 }, () => new THREE.Vector3()), _swQ = new THREE.Quaternion(), _swR = new THREE.Quaternion(), _swP = new THREE.Quaternion(), _swY = new THREE.Vector3(0, 1, 0);
+function swingBack(ud) {
+  for (const a of ud.arms) { const S = a.userData.sv; if (!S) continue; a.userData.sv = null; a.quaternion.copy(S.q); for (const [o, x, q] of S.kids) { o.position.copy(x); o.quaternion.copy(q); } }
+}
+// How deep the sleeve is in the clothes with the elbow turned by f.
+function _sleeve(D, S, u, along, v, w, W, f) {
+  const c = Math.cos(f), s = Math.sin(f), ex = along * u.x + c * v.x + s * w.x, ey = along * u.y + c * v.y + s * w.y, ez = along * u.z + c * v.z + s * w.z; let sum = 0;
+  for (const k of [0.6, 0.8, 1]) { const d = 0.1 - D(S.x + ex * k, S.y + ey * k, S.z + ez * k); if (d > 0) sum += d * d * (k > 0.9 ? 2 : 1); }
+  const x = S.x + ex, y = S.y + ey, z = S.z + ez;
+  for (const k of [0.25, 0.5, 0.75]) { const d = 0.09 - D(x + (W.x - x) * k, y + (W.y - y) * k, z + (W.z - z) * k); if (d > 0) sum += d * d; }
+  const high = Math.max(0, ey + 0.05), back = Math.max(0, -ez - 0.2);      // an elbow over the shoulder, or far behind, is no better
+  return sum + 0.05 * high * high + 0.04 * back * back;
+}
+function swingOut(fig, dt) {
+  const ud = fig.userData, D = ud.clothAt; if (!D || !ud.arms) return;
+  swingBack(ud);
+  for (const arm of ud.arms) {
+    const el = arm.userData.elbow, S = arm.position, H = arm.userData.len / 2, [E, W, u, v, w] = _sw;
+    arm.updateMatrix(); arm.children[0].updateMatrix(); el.updateMatrix();
+    E.copy(el.position).applyMatrix4(arm.children[0].matrix).applyMatrix4(arm.matrix); W.set(0, -H, 0).applyMatrix4(el.matrix).applyMatrix4(arm.children[0].matrix).applyMatrix4(arm.matrix);
+    u.subVectors(W, S); const L = u.length(), was = arm.userData.swing || 0; let to = 0;
+    if (L > 0.05) {
+      u.divideScalar(L); v.subVectors(E, S); const along = v.dot(u); v.addScaledVector(u, -along);
+      if (v.lengthSq() > 0.0012) {
+        w.crossVectors(u, v); const at = f => _sleeve(D, S, u, along, v, w, W, f) + 0.0012 * f * f + 0.0006 * Math.min(1, Math.abs(f - was)), c0 = at(0);
+        if (c0 > 0.0006) {
+          let bc = c0; for (let f = -2.2; f <= 2.21; f += 0.2) { const c = at(f); if (c < bc) { bc = c; to = f; } }
+          for (let h = 0.1; h > 0.02; h /= 2) { const a = at(to - h), b = at(to + h); if (a < bc) { bc = a; to -= h; } else if (b < bc) { bc = b; to += h; } }
+        }
+      }
+    }
+    const f = arm.userData.swing = dt === undefined ? to : was + (to - was) * Math.min(1, dt * 12); if (Math.abs(f) < 1e-3 || L <= 0.05) continue;
+    const sv = { q: arm.quaternion.clone(), kids: el.children.filter(o => !o.isBone).map(o => [o, o.position.clone(), o.quaternion.clone()]) };
+    _swP.copy(arm.quaternion).multiply(arm.children[0].quaternion).multiply(el.quaternion);
+    _swQ.setFromAxisAngle(u, f); arm.quaternion.premultiply(_swQ);
+    // how far the forearm rolled, taken back at the wrist
+    _swR.copy(_swP).premultiply(_swQ).invert().multiply(_swP); _swR.setFromAxisAngle(_swY, normAngle(2 * Math.atan2(_swR.y, _swR.w)));
+    for (const [o] of sv.kids) { o.position.applyQuaternion(_swR); o.quaternion.premultiply(_swR); }
+    arm.userData.sv = sv;
+  }
 }
 // The parts of a chair an arm could go through (armrests, wings, control
 // panels): every chair mesh beside the rider's upper body, as a box in the
@@ -28516,7 +28580,7 @@ const Acting = (() => {
   const heard = (line, t) => { let v = 0; for (const h of speech(line).hits) if (h.end !== undefined) v += wave(t - line[0] - h.end - 0.3, 0.16, 0.3); return v; };
 
   function make(fig, key, seated) {
-    const ud = fig.userData, B = ud.joints; if (!B || !ud.arms) return null;
+    const ud = fig.userData, B = ud.joints; if (!B || !ud.arms) return null; swingBack(ud); ud.acts = true;      // the elbows come last (see after)
     const A = { fig, ud, B, seated, key, coat: ud.coat, M: MANNER[key] || MANNER0, S: {}, g: {}, T: (key.length * 7.3 + key.charCodeAt(0)) % 9, br: 0, pin: [0, 0], reach: [0, 0], turn: [[0, 0, 0], [0, 0, 0]], to: [new THREE.Vector3(), new THREE.Vector3()], free: [1, 1], fresh: true, feet: null, wk: 0, ph: 0, sway: 0 };
     for (const k of ['chest', 'neck', 'headFix']) B[k].userData.r0 = B[k].userData.r0 || B[k].rotation.clone();
     if (seated && ud.rest) {      // where the hands lie on this chair, to keep them there while the body breathes and turns
@@ -28613,7 +28677,10 @@ const Acting = (() => {
     let curl = springTo(S, 'cu', M.curl + (F.curl || 0) + (P.curl || 0) + 0.02 * A.beat, 1.5 * q, 0.75, dt) - br * 0.02 + 0.006 * Math.sin(T * 0.8);
     const chin = springTo(S, 'ch', M.chin + (F.chin || 0) + spin, 1.9 * q, 0.7, dt) + 0.012 * calm * Math.sin(T * 1.1 + 2);
     const tilt = springTo(S, 'ti', (M.tilt + (F.tilt || 0)) * (hy > 0.05 ? -1 : 1) + (P.tilt || 0), 1.6 * q, 0.7, dt) + 0.012 * calm * Math.sin(T * 0.67);
-    const twist = springTo(S, 'tw', cl(hy, -0.9, 0.9) * (A.seated ? 0.16 : A.coat ? 0.06 : 0.24) + (P.twist || 0), 1.3 * q, 0.75, dt);
+    // A hand that reaches over to the other side takes its shoulder along, or the arm goes through the chest.
+    let over = 0; for (const i of [0, 1]) { const R = P['r' + i]; if (!R) continue; const f = B.hips.parent, e = i ? 1 : -1; f.updateWorldMatrix(true, false); f.worldToLocal(g.parent.localToWorld(_a.fromArray(R))); over -= e * cl((0.2 - e * _a.x) * 1.3, 0, A.coat ? 0.6 : 0.7); }
+    if (A.fresh) S.ov = over; const across = springTo(S, 'ov', over, 1.6 * q, 0.85, dt);
+    const twist = across + springTo(S, 'tw', cl(hy, -0.9, 0.9) * (A.seated ? 0.16 : A.coat ? 0.06 : 0.24) + (P.twist || 0), 1.3 * q, 0.75, dt);
     ud.arms.forEach((a, i) => { a.position.y = a.userData.y0 + sh + (P.shrug || 0) * 0.075; });
     let roll = 0;
     if (!A.seated) {
@@ -28661,6 +28728,7 @@ const Acting = (() => {
       for (let c = 0; c < 3; c++) D[c] = cl(D[c], -4.5 * to, 4.5 * to);      // and lets go without a jerk
       arm.rotation.x = x + D[0]; arm.rotation.z = z + D[1]; er.x = cl(e + D[2], -2.5, 0);
     });
+    swingOut(A.fig, A.fresh ? undefined : dt);
     A.fresh = false;
   }
   return { make, before, after, speech };
@@ -29313,64 +29381,139 @@ const SCENES = {
   },
   // She did it. She tells you why, and she has a name on her badge now.
   betrayal: K => {
-    const cast = { me: K.me(true), freelancer: K.ride('folding', 'freelancer', null, null, { badge: ['STAFF', 'Maya'] }), consultant: K.stand('consultant') };
+    const cast = { me: K.me(true, 'tote'), freelancer: K.ride('folding', 'freelancer', null, null, { badge: ['STAFF', 'Maya'] }), consultant: K.stand('consultant') };
+    const M = [-0.02, 2.12, 1.0], lap = [1.15, 1.2, 2.6], show = o => armR(Object.assign({ props: { badge: 1 } }, o), [-0.3, -0.45, -0.05, -1.35]);
+    const shut = o => () => Object.assign(pose(-0.3, 0, -0.3, 0, -1.2, -1.2), { r0: [1.0, 1.6, 0.92], r1: [1.17, 1.6, 0.94] }, o);      // her hands held together, out of reach
     return { cast, locs: [cutLane(8, 0)], shots: [
-      { d: 5.0, music: 'dread', cast: ['me', 'freelancer'], fx: [[0.3, 'squeak']], say: [[1.8, 4.7, 'freelancer', 'You were not meant to win that.']],
-        set: C => { C.freelancer.at(1.4, 0.3, 0.5).do(t => ({ hx: t < 1.5 ? 0.3 : 0.05, face: 'guilt' })); C.me.at(-1.4, 0.5, 0.75).do(still({ face: 'worry' }), C.freelancer); }, on: (t, dt, C) => { C.freelancer.look = t < 1.6 ? [3, 1.2, 4] : C.me; },
-        cam: { at: [0, 1.9, 0.4], az: 0.1, el: 0.04, w: 5.0, v: 4.1, push: 0.1 } },
-      { d: 5.4, cast: ['me', 'freelancer'], say: [[0.4, 2.7, 'freelancer', 'She gave me a contract.'], [2.9, 5.1, 'freelancer', 'It has my name on it.']],
-        set: C => { C.freelancer.at(1.4, 0.3, -0.35); C.me.at(-1.4, 0.5, 0.5).do(still({ face: 'worry' }), C.freelancer); }, on: (t, dt, C) => C.freelancer.do(t < 2.8 ? still({ hx: 0.02, face: 'guilt' }) : () => armR({ hx: 0.26, face: 'guilt', props: { badge: 1 } }, [-0.3, -0.45, -0.05, -1.35]), t < 2.8 ? C.me : null),
-        cam: { at: [1.3, 2.5, 0.5], az: -0.35, el: 0.0, w: 2.6, v: 2.4, push: 0.14 } },
-      { d: 3.4, cast: ['freelancer'], eyes: 'freelancer', set: C => C.freelancer.at(1.4, 0.3, 0.2).do(holding('badge', null, true)), cam: K.close('freelancer', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
-      { d: 4.8, music: 'sly', cast: ['me', 'freelancer', 'consultant'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step']], say: [[1.8, 4.5, 'consultant', 'Good work, Maya. Come with me.']],
-        set: C => { C.freelancer.at(1.2, 0.3, 0.2).do(still({ hx: 0.12, face: 'guilt' })); C.me.at(-1.8, 0.5, 0.75).do(still({ face: 'worry' })); }, on: (t, dt, C) => { C.consultant.go(t, 0, 1.7, [7, -2.6, -1.2], [3.0, -0.5, -0.85]).do(t < 1.7 ? null : t < 3 ? () => armR({ face: 'smug' }, 'talkA') : still({ face: 'smug' }), t < 1.3 ? null : C.freelancer); C.freelancer.look = t > 1.6 ? C.consultant : C.me; C.me.look = t > 1.4 ? C.consultant : C.freelancer; },
-        cam: { at: [0.8, 2.1, 0.1], az: 0.05, el: 0.03, w: 6.4, v: 4.3, far: 20, push: 0.08 } },
-      { d: 5.0, music: 'doubt', cast: ['me', 'freelancer', 'consultant'], fx: [[0.4, 'squeak'], [1.4, 'squeak'], [2.6, 'squeak']], set: C => C.me.at(-1.6, 0.8, -2.5).do(still({ face: 'worry' })), on: (t, dt, C) => { C.freelancer.go(t, 0, 5.4, [1.2, -1.2, Math.PI - 0.15], [2.4, -10, Math.PI - 0.1]).do(t > 1.5 && t < 3.2 ? still({ hy: -0.85, hx: 0.05, face: 'guilt' }) : still({ hx: 0.15, face: 'guilt' })); C.consultant.go(t, 0, 6, [3.6, -1.6, Math.PI - 0.1], [4.6, -9.6, Math.PI - 0.1]).do(null); C.me.look = C.freelancer; },
-        cam: { at: [0.9, 2.1, -2.5], az: 0.06, el: 0.06, w: 6.6, v: 4.7, far: 16, push: 0.06 } },
-      { d: 5.0, cast: ['me'], set: C => C.me.at(0, 0, 0.35).do(t => t < 2.8 ? slumped({ hx: 0.3 })(t) : { hx: 0, lean: 0.1, face: t < 3.6 ? 'calm' : 'focus' }), on: (t, dt, C) => { C.me.look = t < 2.8 ? null : [3, 2.7, 14]; },
-        cam: { at: [0, 2.2, 0], az: 0.3, el: 0.03, w: 7, v: 5, far: 16, to: { at: [0, 2.55, 0.2], w: 2.8, v: 2.5 } } } ] };
+      // You hold out your fist, the way you two do. She leaves it there.
+      { d: 7.6, music: 'dread', cast: ['me', 'freelancer'], fx: [[0.3, 'squeak'], [1.1, 'squeak']],
+        set: C => {
+          C.freelancer.at(1.08, 0.3, -0.12).do(beats([0, { hx: 0.28, curl: 0.05, face: 'sad' }], [2.6, shut({ hx: 0.16, sh: 0.03, face: 'guilt', eye: M })], [4.2, shut({ hx: 0.27, sh: 0.035, curl: 0.05, face: 'sad' })]), sees([0, lap], [1.7, C.me], [2.5, M], [4.1, [2.8, 1.3, 2.6]]));
+          C.me.do(beats([0, { face: 'worry' }], [1.5, { tilt: 0.06, face: 'brave' }], [2.2, () => armR({ lean: 0.1, tilt: 0.06, face: 'brave', h1: 'fist', r1: M }, [-0.7, -0.2, 0.1, -1])], [4.6, () => armR({ lean: 0.08, hx: 0.04, sh: 0.02, face: 'worry', h1: 'fist', r1: [M[0] - 0.03, M[1] - 0.05, M[2]] }, [-0.7, -0.2, 0.1, -1])], [5.8, { hx: 0.13, sh: -0.02, curl: 0.05, face: 'sad' }]), sees([0, C.freelancer], [5.7, M], [6.7, C.freelancer]));
+        }, on: (t, dt, C) => C.me.go(t, 0, 1.6, [-2.9, -3.2, 0.45], [-0.9, 0.42, 0.42]),
+        cam: { at: [0.05, 2.1, 0.5], az: 0.03, el: 0.02, w: 4.0, v: 3.3, push: 0.12 } },
+      { d: 5.0, cast: ['me', 'freelancer'], say: [[1.3, 4.0, 'freelancer', 'You were not meant to win that.']],
+        set: C => {
+          C.me.at(-0.9, 0.42, 0.42).do(still({ face: 'sad' }), C.freelancer);
+          C.freelancer.at(1.08, 0.3, -0.12).do(beats([0, { hx: 0.2, sh: 0.02, curl: 0.05, face: 'sad' }], [2.7, { hx: 0.06, sh: 0.03, face: 'guilt' }], [4.2, { hx: 0.1, sh: 0.02, face: 'guilt' }]), sees([0, [2.2, 1.5, 3.2]], [2.6, C.me], [4.3, lap]));
+        },
+        cam: { at: [1.08, 2.5, 0.5], az: -0.3, el: 0.0, w: 2.6, v: 2.4, push: 0.14 } },
+      // She is proud of it, for as long as she does not look at you.
+      { d: 7.4, cast: ['me', 'freelancer'], say: [[0.5, 2.6, 'freelancer', 'She gave me a contract.'], [3.5, 5.7, 'freelancer', 'It has my name on it.']],
+        set: C => {
+          C.me.at(-0.9, 0.42, 0.42).do(still({ hx: 0.05, face: 'worry' }), C.freelancer);
+          C.freelancer.at(1.08, 0.3, -0.12).do(beats([0, { hx: 0.04, sh: 0.02, face: 'guilt' }], [2.7, show({ hx: 0.1, face: 'soft' })], [3.8, show({ hx: 0.08, tilt: 0.08, face: 'soft' })], [6.0, show({ hx: 0.02, tilt: 0.02, face: 'brave' })], [6.6, show({ hx: 0.05, sh: 0.03, face: 'guilt' })]), sees([0, C.me], [2.6, [1.2, 1.9, 2.4]], [5.9, C.me]));
+        },
+        cam: { at: [1.08, 2.45, 0.5], az: -0.3, el: 0.0, w: 2.6, v: 2.4, push: 0.12 } },
+      { d: 3.2, cast: ['freelancer'], eyes: 'freelancer', set: C => C.freelancer.at(1.4, 0.3, 0.2).do(holding('badge', null, true)), cam: K.close('freelancer', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
+      // So that is her name. For a second you are glad for her.
+      { d: 5.0, music: 'doubt', cast: ['me', 'freelancer'],
+        set: C => {
+          C.freelancer.at(1.08, 0.3, -0.12).do(show({ hx: 0.12, face: 'guilt' }) && (() => show({ hx: 0.12, face: 'guilt' })), C.me);
+          C.me.at(-0.9, 0.42, 0.3).do(beats([0, { hx: 0.07, face: 'worry' }], [0.7, { hx: 0.04, face: 'wow' }], [1.6, { tilt: 0.07, face: 'soft' }], [3.0, { hx: 0.03, sh: 0.02, face: 'worry' }], [3.8, { hx: 0.14, sh: -0.02, curl: 0.05, face: 'sad' }]), sees([0, [0.9, 1.9, 0.9]], [1.5, C.freelancer], [3.7, [-0.7, 1.2, 3]]));
+        },
+        cam: { at: [-0.9, 2.5, 0.5], az: 0.4, el: 0.0, w: 2.5, v: 2.3, push: 0.16 } },
+      // The first person to say it out loud, and she says it the way you call a dog.
+      { d: 7.2, music: 'sly', cast: ['me', 'freelancer', 'consultant'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step'], [1.8, 'step']], say: [[2.7, 4.2, 'consultant', 'Good work, Maya.'], [4.9, 6.3, 'consultant', 'Come with me.']],
+        set: C => {
+          C.freelancer.at(1.08, 0.3, 0.0).do(beats([0, { hx: 0.12, face: 'guilt' }], [1.2, { hx: 0, sh: 0.02, face: 'worry' }], [2.4, { hx: 0.12, sh: 0.055, curl: 0.03, face: 'guilt', eye: [1.5, 2.2, 0.6] }], [4.3, { hx: 0.2, sh: 0.035, curl: 0.05, face: 'sad' }]), sees([0, C.me], [1.1, C.consultant], [2.4, lap], [5.6, C.me], [6.5, lap]));
+          C.me.at(-1.3, 0.45, 0.55).do(beats([0, { hx: 0.1, face: 'sad' }], [1.3, { sh: 0.02, face: 'worry' }], [3.2, { hx: 0.03, face: 'boo' }], [5.2, { hx: 0.02, face: 'worry' }]), sees([0, C.freelancer], [1.2, C.consultant], [5.1, C.freelancer]));
+        }, on: (t, dt, C) => C.consultant.go(t, 0, 2.2, [6.6, -2.4, -1.2], [2.0, -0.42, -0.42]).do(t < 2 ? still({ face: 'smug' }) : () => ({ face: 'smug', tilt: 0.05, hx: t < 4.6 ? 0.08 : -0.04, h0: 'flat', r0: [1.5, 2.36, 0.14 + 0.02 * Math.abs(Math.sin(t * 5)) * _win(t, 2.7, 3.7, 0.2)], grab: 0.9 }), t < 1.4 ? [-3, 3.3, 4] : t < 4.3 ? C.freelancer : t < 5.4 ? [-3.6, 3.2, 3.4] : C.freelancer),
+        cam: { at: [0.45, 2.2, 0.1], az: 0.05, el: 0.02, w: 5.2, v: 3.9, far: 20, push: 0.12 } },
+      // She does look back. You don't see it.
+      { d: 7.0, music: 'doubt', cast: ['me', 'freelancer', 'consultant'], fx: [[0.5, 'squeak'], [1.5, 'squeak'], [4.9, 'squeak'], [5.8, 'squeak']],
+        set: C => C.me.at(-1.0, 1.3, 0.3).do(beats([0, { hx: 0.1, face: 'sad' }], [3.1, { hx: 0.24, sh: -0.02, curl: 0.06, face: 'sad' }]), [-0.7, 1.2, 4.4]),
+        on: (t, dt, C) => {
+          if (t < 2.4) C.freelancer.go(t, 0, 2.3, [1.1, -1.0, Math.PI - 0.12], [1.25, -3.4, Math.PI + 0.5]); else C.freelancer.go(t, 4.6, 7.6, [1.25, -3.4, Math.PI + 0.5], [2.0, -8.4, Math.PI - 0.1]);
+          C.freelancer.do(t < 2.2 ? still({ hx: 0.18, face: 'sad' }) : t < 4.3 ? still({ hy: 1.25, ty: 0.42, hx: 0.02, face: 'sad', eye: [-1, 2.4, 1.3] }) : still({ hx: 0.24, curl: 0.05, face: 'sad' }));
+          C.consultant.go(t, 0, 7, [2.5, -1.5, Math.PI - 0.1], [3.3, -10, Math.PI - 0.1]).do(still({ face: 'smug' }));
+        },
+        cam: { at: [0.05, 2.25, 0.4], az: 0.03, el: 0.04, w: 4.4, v: 3.6, far: 14, push: 0.05 } },
+      // What she left on your chair is still there.
+      { d: 4.2, cast: ['me'], set: C => C.me.at(0, 0, 0.1).do(beats([0, { hx: 0.24, curl: 0.05, face: 'sad' }], [1.2, { hy: 0.85, hx: 0.16, ty: 0.2, face: 'sad' }], [3.4, { hx: 0.3, curl: 0.07, face: 'sad' }])),
+        cam: { at: [0.05, 1.95, 0], az: 2.75, el: 0.07, w: 3.4, v: 3.2, far: 14, push: 0.16 } },
+      { d: 5.6, cast: ['me'], fx: [[3.6, 'squeak']], set: C => C.me.at(0, 0, 0.3).do(beats([0, { hx: 0.34, curl: 0.07, sh: -0.02, face: 'sad' }], [1.6, { hx: 0.3, curl: 0.0, sh: 0.04, face: 'sad' }], [2.6, { hx: 0.02, curl: -0.01, face: 'calm' }], [3.6, { lean: 0.12, hx: 0.02, face: 'focus' }]), sees([0, [0, 1.0, 2.4]], [2.5, [2.4, 2.8, 14]])),
+        cam: { at: [0, 2.4, 0.1], az: 0.3, el: 0.02, w: 3.2, v: 2.9, far: 16, push: 0.22 } } ] };
   },
   // The plan, on paper, and the person whose plan it is.
   consultantIn: K => {
-    const cast = { me: K.me(true, undefined, { page: 1 }), consultant: K.stand('consultant'), rider: K.ride('boardroom', 'consultant') };
+    const cast = { me: K.me(true, undefined, { page: 1 }), consultant: K.stand('consultant', null, { page: 1 }), rider: K.ride('boardroom', 'consultant') };
+    const read = o => armR(Object.assign({ props: { page: 1 } }, o), [-0.02, -0.35, 0.02, -1.0]), past = [-3.4, 3.3, 3.2];      // she talks to somewhere just beside you
     return { cast, locs: [{ x: 0, z: 96, h: Math.PI }, cutLane(4, 0)], shots: [
-      { d: 4.0, music: 'doubt', alone: true, cast: ['me'], set: C => C.me.at(0, 0, 0.25).do(t => armR({ hx: 0.26, face: t < 2.2 ? 'focus' : 'wow', props: { page: 1 } }, [-0.5, -0.3, 0, -1.0])),
+      { d: 5.0, music: 'doubt', alone: true, cast: ['me'], set: C => C.me.at(0, 0, 0.25).do(beats([0, read({ hx: 0.2, tilt: 0.06, face: 'calm' })], [1.4, read({ hx: 0.27, lean: 0.06, face: 'focus' })], [2.9, read({ hx: 0.2, sh: 0.03, face: 'wow' })], [4.0, read({ hx: 0.26, lean: 0.08, sh: 0.03, face: 'worry' })])),
         cam: { at: [0, 2.0, 0.2], az: 0.35, el: 0.04, w: 5, v: 4, to: { at: [0, 2.45, 0.3], w: 2.8, v: 2.5 } } },
       { d: 4.0, alone: true, cast: ['me'], eyes: 'me', set: C => C.me.at(0, 0, 0.25).do(holding('page', null, true)), cam: K.close('me', 'page', { w: 0.56, v: 0.74, push: 0.08 }) },
-      { d: 4.6, music: 'sly', alone: true, cast: ['me', 'consultant'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step']], say: [[1.7, 4.3, 'consultant', 'That belongs in the bin.']],
-        set: C => C.me.at(-1.3, 0, 0.2).do(t => t < 1.1 ? armR({ hx: 0.26, face: 'focus', props: { page: 1 } }, [-0.5, -0.3, 0, -1.0]) : { face: 'worry' }), on: (t, dt, C) => { C.consultant.go(t, 0, 1.6, [5, -2.4, -1.3], [1.3, 0.1, -0.7]).do(t < 1.6 ? null : folded({ face: 'smug' }), t < 1.1 ? null : C.me); C.me.look = t > 1.1 ? C.consultant : null; },
-        cam: { at: [0, 2.0, 0.2], az: 0.1, el: 0.04, w: 5.0, v: 4.2, push: 0.08 } },
-      { d: 6.0, alone: true, cast: ['me', 'consultant'], say: [[0.4, 2.9, 'consultant', 'Chairs cost money once.'], [3.1, 5.7, 'consultant', 'People cost money every month.']],
-        set: C => { C.consultant.at(1.3, 0.1, -0.75).do(t => t < 2.9 ? FIDGETS.consultant.f(1.4 + t * 0.6, false) : { hx: 0.02, face: 'calm' }, C.me); C.me.at(-1.3, 0, 0.6).do(still({ face: 'boo' }), C.consultant); },
-        cam: { at: [1.2, 2.9, 0.2], az: -0.45, el: 0.0, w: 2.7, v: 2.4, push: 0.14 } },
-      { d: 3.2, alone: true, cast: ['me', 'consultant'], fx: [[1.2, 'squeak']], set: C => { C.consultant.at(1.3, 0.1, -0.75).do(folded({ face: 'smug' }), C.me); }, on: (t, dt, C) => C.me.go(t, 1, 1.9, [-1.3, 0, 0.6], [-0.9, 0.35, 0.7]).do(still({ lean: t > 1 ? 0.22 : 0.02, face: t < 0.9 ? 'worry' : 'glare' }), C.consultant),
-        cam: { at: [-1.1, 2.5, 0.2], az: 0.6, el: 0.0, w: 2.6, v: 2.4, push: 0.14 } },
-      { d: 5.2, loc: 1, cast: ['me', 'rider'], fx: [[3.4, 'thud']], say: [[0.5, 3.0, 'rider', 'You like races. Win this one, then.']],
-        set: C => { C.rider.at(1.35, 0.4, -0.15).do(t => t < 3.1 ? { hy: -0.65, face: 'smug' } : { hy: 0, lean: 0.26, face: 'focus' }); C.me.at(-1.35, 0.4, 0.1).do(t => ({ lean: t < 3 ? 0.06 : 0.3, face: t < 3 ? 'glare' : 'grit' })); }, on: (t, dt, C) => { C.rider.look = t < 3.1 ? C.me : [1.3, 2.4, 14]; C.me.look = t < 3 ? C.rider : [-1.3, 2.4, 14]; },
+      // She takes it out of your hand without asking, and without looking at you.
+      { d: 7.0, music: 'sly', alone: true, cast: ['me', 'consultant'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step'], [1.8, 'step']], say: [[3.9, 6.2, 'consultant', 'That belongs in the bin.']],
+        set: C => {
+          C.me.at(-0.95, 0.1, 0.3).do(beats([0, read({ hx: 0.26, face: 'worry' })], [1.3, read({ hx: 0.0, sh: 0.05, face: 'wow' })], [2.75, { sh: 0.03, hx: 0.02, face: 'wow' }], [4.0, { hx: 0.02, sh: 0.02, face: 'worry' }], [5.6, { hx: 0.03, face: 'boo' }]), sees([0, null], [1.2, C.consultant], [2.6, [0.1, 2.4, 0.8]], [3.8, C.consultant]));
+        }, on: (t, dt, C) => {
+          const paper = [-0.32, 2.05, 0.98];
+          C.consultant.go(t, 0, 2.1, [5.4, -2.0, -1.3], [0.92, 0.15, -0.5]).do(t < 1.9 ? still({ face: 'smug' }) : t < 2.75 ? () => armL({ face: 'calm', hx: 0.12, lean: 0.05, h0: 'cup', r0: paper, grab: 1.2 }, [-0.7, -0.2, 0.1, -1]) : t < 4.6 ? () => armR({ hx: 0.12, face: t < 3.6 ? 'calm' : 'smug', props: { page: 1 } }, [-0.45, -0.35, 0.05, -1.2]) : () => armR({ hx: -0.02, tilt: 0.05, face: 'smug', props: { page: 1 } }, [-0.05, 0, 0.3, -0.35]), t < 1.5 ? [-1, 3.2, 7] : t < 2.75 ? paper : t < 4.6 ? [1.2, 2.3, 2.6] : past);
+        },
+        cam: { at: [0, 2.15, 0.2], az: 0.06, el: 0.03, w: 4.4, v: 3.7, push: 0.1 } },
+      // The first line to nobody. The second one to you.
+      { d: 7.4, alone: true, cast: ['me', 'consultant'], say: [[0.5, 2.7, 'consultant', 'Chairs cost money once.'], [3.7, 6.2, 'consultant', 'People cost money every month.']],
+        set: C => {
+          C.me.at(-0.95, 0.1, 0.55).do(still({ face: 'boo' }), C.consultant);
+          C.consultant.at(0.92, 0.15, -0.5).do(beats([0, folded({ hx: -0.02, face: 'calm' })], [2.9, folded({ hx: 0.03, tilt: 0.04, face: 'calm' })], [5.3, folded({ hx: 0.05, tilt: 0.1, face: 'smug' })]), sees([0, past], [3.4, [-0.95, 2.6, 0.1]], [6.7, past]));
+        },
+        cam: { at: [0.92, 2.95, 0.3], az: -0.4, el: 0.0, w: 2.6, v: 2.3, push: 0.18 } },
+      { d: 4.8, alone: true, cast: ['me', 'consultant'], fx: [[2.6, 'squeak']], set: C => { C.consultant.at(1.3, 0.1, -0.75).do(folded({ face: 'smug' }), past);
+          C.me.do(beats([0, { hx: 0.08, sh: 0.02, face: 'worry' }], [1.2, { hx: 0.18, curl: 0.03, face: 'sad' }], [2.3, { lean: 0.2, hx: -0.02, sh: 0.02, face: 'glare' }]), sees([0, C.consultant], [1.1, [-0.7, 1.4, 3]], [2.2, C.consultant])); },
+        on: (t, dt, C) => C.me.go(t, 2.4, 3.3, [-1.3, 0, 0.6], [-0.9, 0.35, 0.7]),
+        cam: { at: [-1.1, 2.5, 0.2], az: 0.6, el: 0.0, w: 2.6, v: 2.4, push: 0.16 } },
+      { d: 6.4, loc: 1, cast: ['me', 'rider'], fx: [[4.6, 'thud']], say: [[0.8, 2.4, 'rider', 'You like races.'], [2.9, 4.3, 'rider', 'Win this one, then.']],
+        set: C => {
+          C.rider.at(1.35, 0.4, -0.15).do(beats([0, { hx: -0.03, face: 'smug' }], [2.7, { hx: 0.03, tilt: 0.09, face: 'smug' }], [4.6, { lean: 0.26, face: 'focus' }]), sees([0, [1.0, 2.7, 14]], [2.6, [-1.35, 2.4, 0.5]], [4.4, [1.3, 2.4, 14]]));
+          C.me.at(-1.35, 0.4, 0.1).do(beats([0, { lean: 0.05, face: 'glare' }], [4.7, { lean: 0.3, face: 'grit' }]), sees([0, C.rider], [4.6, [-1.3, 2.4, 14]]));
+        },
         cam: { at: [0, 1.95, 0.4], az: -0.2, el: 0.0, w: 4.8, v: 3.7, push: 0.1 } } ] };
   },
   // You win the race, and lose the only thing that let you in.
   consultantOut: K => {
     const cast = { me: K.me(true, undefined, { badge: 'INTERN' }), consultant: K.stand('consultant', null, { badge: 'INTERN' }), chair: K.chair('boardroom'), freelancer: K.ride('folding', 'freelancer'), itguy: K.stand('itguy') };
+    const give = [-0.12, 2.12, 1.05], clap = [0.72, 2.42, 1.22], past = [-4, 3.3, 3];
+    // three slow claps, and that is all you get
+    const claps = t => { const g = t > 2.5 ? 0.12 : 0.045 + 0.13 * Math.abs(Math.cos(Math.PI * (t - 0.9) / 0.62 + Math.PI / 2)); return Object.assign(both({ hx: 0.03, face: 'calm', h0: 'flat', h1: 'flat' }, [-0.6, -0.4, 0, -1.3]), { r0: [clap[0] - g * 0.8, clap[1], clap[2] - g * 0.6], r1: [clap[0] + g * 0.8, clap[1] + 0.03, clap[2] + g * 0.6], grab: 1.4 }); };
     return { cast, locs: [cutLane(8, 0), { x: 120, z: -18, h: Math.PI * 1.5 }], shots: [
-      { d: 4.8, music: 'sly', cast: ['me', 'consultant', 'chair'], fx: [[0.2, 'cheer'], [1.2, 'thud']], say: [[1.5, 4.5, 'consultant', 'Fine. A deal is a deal. Keep the chair.']],
-        set: C => { C.me.at(-1.8, 0.6, 0.8).do(t => t < 1.3 ? { hx: -0.2, face: 'win', a1x: -0.3, a1z: 2.35, e1: -1.4 + 0.9 * Math.abs(Math.sin(t * 9)) } : { face: 'smile' }, C.consultant); C.chair.at(2.6, 0.4, -0.7); C.consultant.at(0.95, 0.7, -0.9).do(t => t < 1.2 ? folded({ face: 'boo' })() : t < 3 ? armL({ face: 'calm' }, [-0.5, -0.1, 0.5, -0.4]) : { face: 'calm' }, C.me); },
-        cam: { at: [0.3, 2.0, 0.6], az: 0.08, el: 0.04, w: 6.2, v: 4.3, far: 18, push: 0.08 } },
-      { d: 5.0, music: 'dread', cast: ['me', 'consultant'], say: [[0.5, 2.7, 'consultant', 'But not the badge.'], [3.0, 4.8, 'consultant', 'You are finished here.']],
-        set: C => { C.me.at(-1.5, 0.6, 0.85); C.consultant.at(0.85, 0.7, -0.95).do(t => t < 1.4 ? armR({ face: 'calm' }, [-0.95, -0.1, 0.05, -0.55]) : armR({ hx: 0.02, face: t < 2.9 ? 'calm' : 'smug', props: { badge: 1 } }, [-0.55, -0.35, -0.05, -1.2]), C.me); }, on: (t, dt, C) => C.me.do(t < 1.4 ? () => armR({ face: 'worry', props: { badge: 1 } }, [-0.75, -0.1, 0.05, -0.75]) : still({ face: 'wow' }), C.consultant),
-        cam: { at: [-0.1, 2.45, 0.7], az: 0.02, el: 0.02, w: 3.9, v: 3.1, push: 0.1 } },
-      { d: 3.6, cast: ['me', 'freelancer'], set: C => { C.freelancer.at(3.6, -2.4, -0.7).do(t => ({ hx: t > 1.7 ? 0.3 : 0, face: 'guilt' })); C.me.at(-1.5, 0.6, 1.1).do(still({ face: 'worry' }), C.freelancer); }, on: (t, dt, C) => { C.freelancer.look = t < 1.7 ? C.me : [4, 1.2, 1]; },
-        cam: { at: [3.5, 2.5, -2.4], az: -0.5, el: 0.0, w: 2.8, v: 2.5, push: 0.12 } },
+      { d: 7.6, music: 'sly', cast: ['me', 'consultant', 'chair'], fx: [[0.2, 'cheer'], [0.9, 'pat'], [1.52, 'pat'], [2.14, 'pat']], say: [[3.0, 5.0, 'consultant', 'Fine. A deal is a deal.'], [5.4, 6.9, 'consultant', 'Keep the chair.']],
+        set: C => {
+          C.me.at(-1.4, 0.6, 0.7).do(beats([0, t => ({ hx: -0.18, h1: 'fist', face: 'win', a1x: -0.3, a1z: 2.35, e1: -1.4 + 0.9 * Math.abs(Math.sin(t * 9)) })], [1.3, { face: 'win' }], [2.4, { tilt: 0.05, sh: 0.02, face: 'smile' }], [4.2, { tilt: 0.05, face: 'calm' }], [5.7, { hx: -0.04, sh: 0.03, face: 'win' }]), sees([0, null], [1.2, C.consultant], [5.6, [2.6, 2, 0.4]], [6.8, C.consultant]));
+          C.chair.at(2.7, 0.3, -0.7);
+          C.consultant.at(0.95, 0.6, -0.55).do(beats([0, claps], [2.7, { hx: -0.02, face: 'calm' }], [5.2, armR({ hx: 0, face: 'smug', h1: 'open' }, [-0.35, 0.1, 0.55, -0.7])], [6.9, { face: 'smug' }]), sees([0, past], [4.0, [-1.4, 2.7, 0.5]], [5.1, past]));
+        },
+        cam: { at: [0.35, 2.05, 0.6], az: 0.06, el: 0.03, w: 5.6, v: 4.0, far: 18, push: 0.1 } },
+      // An open hand, and she lets you do it yourself.
+      { d: 9.2, music: 'dread', cast: ['me', 'consultant'], say: [[0.6, 2.4, 'consultant', 'But not the badge.'], [6.4, 8.4, 'consultant', 'You are finished here.']],
+        set: C => {
+          C.me.at(-0.98, 0.6, 0.45); C.consultant.at(0.8, 0.6, -0.5);
+        }, on: (t, dt, C) => {
+          const show = o => armR(Object.assign({ props: { badge: 1 } }, o), [-0.3, -0.45, -0.05, -1.35]), H = [give[0] + 0.12, give[1] - 0.03, give[2]], hurry = 0.035 * Math.abs(Math.sin((t - 3.3) * 9)) * _win(t, 3.3, 4.1, 0.1);
+          C.me.do(t < 1.5 ? still({ face: t < 0.9 ? 'win' : 'wow', sh: 0.02 }) : t < 4.4 ? () => show({ hx: t < 2.4 ? 0.04 : 0.28, sh: 0.02, curl: 0.03, face: t < 2.4 ? 'worry' : 'sad' }) : t < 5.3 ? () => armR({ hx: 0.1, face: 'sad', props: { badge: 1 }, r1: [give[0] - 0.1, give[1], give[2] - 0.03] }, [-0.7, -0.2, 0.1, -1]) : still({ hx: t < 6.9 ? 0.12 : 0.05, sh: -0.02, curl: 0.05, face: t < 6.9 ? 'sad' : t < 7.8 ? 'worry' : 'sad' }), t < 2.3 ? C.consultant : t < 5.3 ? give : t < 7.8 ? C.consultant : [-0.8, 1.2, 3]);
+          C.consultant.do(t < 1.0 ? still({ face: 'smug' }) : t < 5.25 ? () => armL({ hx: 0.02, tilt: 0.05, face: 'calm', h0: 'open', r0: [H[0], H[1] + hurry, H[2]] }, [-0.7, -0.2, 0.1, -1]) : t < 6.6 ? () => armR({ hx: 0.14, face: 'calm', props: { badge: 1 } }, [-0.4, -0.4, -0.05, -1.3]) : () => armR({ hx: 0.02, tilt: 0.09, face: 'smug', props: { badge: t < 8.6 ? 1 : 0 } }, t < 7.9 ? [-0.4, -0.4, -0.05, -1.3] : [0, 0, 0.12, -0.3]), t < 5.2 ? past : t < 6.5 ? [1.0, 2.2, 2.4] : t < 8.2 ? [-0.98, 2.7, 0.5] : past);
+        },
+        cam: { at: [-0.08, 2.4, 0.6], az: 0.02, el: 0.02, w: 3.8, v: 3.1, push: 0.12 } },
+      // She saw it. Her hand comes up, and goes down again.
+      { d: 5.6, cast: ['me', 'freelancer'], set: C => {
+          C.me.at(-1.5, 0.6, 1.1).do(still({ face: 'sad' }), C.freelancer);
+          C.freelancer.at(3.6, -2.4, -0.7).do(beats([0, { sh: 0.02, face: 'guilt' }], [1.3, armR({ hx: 0.02, sh: 0.03, face: 'guilt', h1: 'open' }, [-0.6, -0.35, 0.1, -1.55])], [2.7, armR({ hx: 0.08, face: 'sad', h1: 'relax' }, [-0.3, -0.35, 0.05, -1.1])], [3.4, { hx: 0.28, curl: 0.06, face: 'sad' }]), sees([0, C.me], [3.2, [4, 1.2, 1]]));
+        },
+        cam: { at: [3.5, 2.5, -2.4], az: -0.5, el: 0.0, w: 2.7, v: 2.5, push: 0.14 } },
       // out in the rain
       { d: 5.6, music: 'doubt', loc: 1, alone: true, cast: ['me'], fx: [[0.1, 'thud']], set: C => C.me.at(0, 0, 0.2).do(slumped({ hx: 0.34 })),
         cam: { at: [0, 2.6, 0], az: 0.1, el: 0.07, w: 11, v: 7, far: 24, to: { at: [0, 2.2, 0], w: 5.4, v: 4.2 } } },
-      { d: 4.0, loc: 1, alone: true, cast: ['me'], set: C => C.me.at(0, 0, 0.2).do(t => armR({ hx: t < 2.2 ? 0.3 : 0.05, hy: t < 2.2 ? 0 : 0.5, face: 'lose' }, [-0.3, -0.45, -0.05, -1.2 - 0.05 * Math.sin(t * 2)])),
-        cam: { at: [0, 2.5, 0.2], az: -0.3, el: 0.02, w: 2.6, v: 2.4, push: 0.1 } },
-      { d: 5.4, music: 'hope', loc: 1, alone: true, cast: ['me', 'itguy'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step']], say: [[1.9, 5.1, 'itguy', 'Have you tried turning yourself off and on again?']],
-        set: C => C.me.at(-1.2, 0, 0.25), on: (t, dt, C) => { C.itguy.go(t, 0, 1.6, [5.2, -1.4, -1.3], [1.3, 0.2, -0.8]).do(t < 1.6 ? null : t < 3.4 ? () => FIDGETS.itguy.f(t - 1.2, false) : still({ face: 'smile' }), t < 1.2 ? null : C.me); C.me.do(t < 1.4 ? slumped({ hx: 0.3 }) : still({ face: t < 4 ? 'wow' : 'smile' }), t < 1.4 ? null : C.itguy); },
-        cam: { at: [0, 2.05, 0.1], az: 0.1, el: 0.03, w: 5.2, v: 4.2, push: 0.08 } },
-      { d: 5.4, loc: 1, alone: true, cast: ['me', 'itguy'], say: [[0.4, 2.6, 'itguy', 'I know what she is building.'], [2.8, 5.2, 'itguy', 'And I have the keys. Come tonight.']],
-        set: C => { C.itguy.at(1.3, 0.2, -0.8).do(t => t < 2.7 ? { lean: 0.06, face: 'calm' } : armR({ hx: 0.03, face: 'smug' }, 'talkB'), C.me); C.me.at(-1.2, 0, 0.6).do(t => ({ face: t < 3.4 ? 'worry' : 'focus' }), C.itguy); },
+      // the hand still goes to where the badge was
+      { d: 5.4, loc: 1, alone: true, cast: ['me'], set: C => C.me.at(0, 0, 0.2).do(beats([0, { hx: 0.24, curl: 0.05, face: 'sad' }], [0.9, () => armR({ hx: 0.3, curl: 0.05, face: 'sad', h1: 'flat', r1: [0.3, 2.12, 0.46], grab: 0.8 }, [-0.3, -0.7, -0.2, -1.8])], [3.2, { hx: 0.34, sh: -0.03, curl: 0.08, face: 'lose' }], [4.3, { hx: -0.12, face: 'sad' }]), sees([0, [0.1, 1.2, 2.6]], [4.2, [0.6, 5, 6]])),
+        cam: { at: [0, 2.45, 0.2], az: -0.25, el: 0.02, w: 2.7, v: 2.5, push: 0.12 } },
+      { d: 6.8, music: 'hope', loc: 1, alone: true, cast: ['me', 'itguy'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step'], [1.7, 'step']], say: [[2.3, 5.4, 'itguy', 'Have you tried turning yourself off and on again?']],
+        set: C => C.me.at(-1.1, 0, 0.3).do(beats([0, slumped({ hx: 0.3 })], [1.3, { hx: 0.02, sh: 0.03, face: 'wow' }], [3.6, { hx: 0, tilt: 0.05, face: 'calm' }], [5.3, { hx: 0.06, tilt: 0.09, face: 'soft' }], [6.0, { hx: -0.04, sh: 0.02, face: 'win' }]), sees([0, null], [1.2, C.itguy])), on: (t, dt, C) => C.itguy.go(t, 0, 2.0, [5.2, -1.4, -1.3], [1.2, 0.2, -0.65]).do(beats([0, { hx: 0.08, face: 'calm' }], [2.2, armR({ hx: 0.03, face: 'calm' }, 'talkA')], [4.3, { hx: 0.04, face: 'calm' }], [5.6, { tilt: 0.08, sh: 0.02, face: 'wry' }]), t < 1.3 ? [0, 1.8, 3] : C.me),
+        cam: { at: [0, 2.05, 0.1], az: 0.1, el: 0.03, w: 4.8, v: 4.0, push: 0.1 } },
+      { d: 7.0, loc: 1, alone: true, cast: ['me', 'itguy'], say: [[0.5, 2.7, 'itguy', 'I know what she is building.'], [3.4, 6.0, 'itguy', 'And I have the keys. Come tonight.']],
+        set: C => {
+          C.itguy.at(1.2, 0.2, -0.65).do(beats([0, { lean: 0.05, hx: 0.05, sh: 0.02, face: 'focus' }], [2.8, { hx: 0.02, face: 'calm' }], [3.6, armR({ hx: 0.02, tilt: 0.05, face: 'wry' }, 'talkB')], [5.6, { hx: 0.05, tilt: 0.07, face: 'wry' }]), sees([0, C.me], [2.7, [3.6, 3, 4]], [3.5, C.me]));
+          C.me.at(-1.1, 0, 0.6).do(beats([0, { face: 'worry' }], [3.8, { lean: 0.08, face: 'focus' }]), C.itguy);
+        },
         cam: { at: [1.2, 2.9, 0.2], az: -0.4, el: 0.0, w: 2.8, v: 2.4, push: 0.14 } } ] };
   },
 

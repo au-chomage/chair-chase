@@ -518,6 +518,13 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
 - **A resting arm goes round the body, never through it.** `seatFit` swings the elbow out until the forearm clears the
   jacket, and `up` in `SEAT_FIT` straightens a back that would otherwise slump against the backrest. Look at every chair
   from the front and the side, and check that hands stay still, after changing either.
+- **The chest leaves room for the arms.** `taperAt` is the shape of every top seen from the front: widest at the shoulders, in
+  right under them, a waist, out a little at the hem. Clothes, straps, collars and arms all measure from it, so change it there
+  and look at every outfit. The shoulder joint (`bodyShX`, `shY`) sits inside the slope, never out at the jacket's edge. Look at
+  the light bodies (lod 1 and 2) too: their coarse grid can lose a wrist or close the gap between the legs.
+- **A raised arm goes round the clothes too.** `swingOut` runs last on every pose and turns the arm about the line from
+  shoulder to wrist until the whole sleeve clears the clothes (`ud.clothAt`); the hand stays where it was put. A hand that reaches
+  over to the other side takes its shoulder along (`across` in `Acting`). Don't fix a clipped arm in one scene, fix it there.
 - **No two people sit the same.** Anybody seated who isn't typing gets a pose from `SITS`, picked by where they sit
   (`sitAs('crowd' | 'meet' | 'rest', x, z)`). Only people at a keyboard keep the typing pose.
 - **A hand is one mesh and a pose.** `HANDS` holds the poses (relax, open, talk, flat, rest, lap, fist, point, gun, thumb,
@@ -558,6 +565,9 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
 - **Cloth moves late and settles.** `Cloth` hangs the hems, tails, cuffs and trouser legs on small springs that follow the body:
   they lag, swing past and come to rest. Keep the swing small enough that a leg never shows through, and check it
   walking, turning, stopping and on boost. Folds deepen where a joint bends (`vBend`), so never paint a fixed crease.
+- **A long coat goes with the hips and the legs.** Over the hips it turns with them, not with the chest, and each front follows
+  its own leg. Seen when somebody turns their shoulders or walks off: no trousers through the cloth.
+- **People sit on the seat, not near it.** On the stands everybody is put on a cushion (`benchAt`), legs over the edge.
 - Clothes are painted in `BODY_PAINT_GLSL`. Take every derivative at the top of `bodyPaint` and use
   `textureGrad` below it, or the cloth turns black on some graphics cards.
 - Crowd (lod 1) and desk workers (lod 2) wear the same clothes on a coarser body with `farShoeGeo`; limbs
