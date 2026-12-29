@@ -495,6 +495,11 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   (`bodyTaper`), the shoulders slope, and the head stays big: the face is what people recognise.
 - **Nothing dangles or hovers.** `SEAT_FIT` says where each chair wants the soles and the fists; `poseLegs`
   and `seatFit` work out every joint from that. A new chair needs a row there.
+- **A hand is one mesh and a pose.** `HANDS` holds the poses (relax, open, talk, flat, rest, lap, fist, point, gun, thumb,
+  cup, phone, type). `poseHands` picks one from what the arm is doing; name it with `h0` / `h1` in a pose when that guess is
+  wrong. Never model a second hand. People far off get the light version of the same one.
+- **Things are held, not stuck on.** A cup, phone or badge sits between the fingers and the thumb (`holdInHand`), and the
+  thumb stays off anything the player has to read. Palms lie on armrests and thighs, never above them.
 - **Limbs stay out of the seat.** While racing, heels reach out, dig in and pull back, no further than
   `LEG_BACK`. Never swing a shin back past the seat's front edge.
 - **An outfit is a silhouette first, then cloth, then one detail.** Pick a trouser cut (`LEG_CUTS`: slim, straight,
@@ -545,6 +550,11 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
 - **Every map has a mood.** `PLACES` sets how high people hop, how quickly they turn and what they do when idle.
   The Startup bounces, Headquarters stays composed, the Rooftop dances. A new map needs a row there.
 - New behaviour for the crowd takes its variety from `spotHash`, never `Math.random`, or online worlds differ.
+
+- **Cheering is rare.** Arms in the air mean something just happened. Otherwise people film, point, chat, fold their arms or
+  drink their coffee. `PLACES` sets each map's mix, and its `cheer` list says who takes the place of a cheering person. A new
+  pose needs a row in `ARM_POSES` / `POSE_HANDS`; pick it by position (`spotHash`), never with a new `Math.random`,
+  or online worlds stop matching.
 
 ## Words on the maps
 
