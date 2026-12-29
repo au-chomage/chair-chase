@@ -529,6 +529,11 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
 - **A raised arm goes round the clothes too.** `swingOut` runs last on every pose and turns the arm about the line from
   shoulder to wrist until the whole sleeve clears the clothes (`ud.clothAt`); the hand stays where it was put. A hand that reaches
   over to the other side takes its shoulder along (`across` in `Acting`). Don't fix a clipped arm in one scene, fix it there.
+- **Folded arms are `foldArms(P)`**, never hand-typed angles: right over left, each hand on the other forearm. The
+  numbers in `ARM_AT` are for people standing; a rider's shoulders hang differently, so `cross` swaps in `SIT_FOLD`.
+  One arm never stays folded alone: when a pose moves only one, bring the other down.
+- **The light bodies' arms are a mesh of their own** (`split` in `bodyShape`), finer than the rest. Joined to a long
+  coat, a raised sleeve pulls the coat up like a wing.
 - **No two people sit the same.** Anybody seated who isn't typing gets a pose from `SITS`, picked by where they sit
   (`sitAs('crowd' | 'meet' | 'rest', x, z)`). Only people at a keyboard keep the typing pose.
 - **A hand is one mesh and a pose.** `HANDS` holds the poses (relax, open, talk, flat, rest, lap, fist, point, gun, thumb,
@@ -594,6 +599,11 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   drink their coffee. `PLACES` sets each map's mix, and its `cheer` list says who takes the place of a cheering person. A new
   pose needs a row in `ARM_POSES` / `POSE_HANDS`; pick it by position (`spotHash`), never with a new `Math.random`,
   or online worlds stop matching.
+- **Seven people, seven ways to race.** `RACER` holds how each character sits to it (lean, stride, how far into a bend, their
+  face) and what they do when they pass somebody, are passed, are knocked, crash, or come in behind the winner. A new
+  character needs a row. Friends stay friendly there and the Consultant never looks at you.
+- Anything that repeats faster as they speed up adds up over time (`r._ph`), never `elapsed * speed`: that throws the legs
+  about at every change of pace.
 
 ## Words on the maps
 

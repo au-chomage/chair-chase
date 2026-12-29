@@ -6218,6 +6218,7 @@ function bodyShape(cfg, seated) {
   // arms bound in an A pose
   const a = B.bindOut, sh = [shX, B.shY, 0], dir = [Math.sin(a), -Math.cos(a), 0];
   const elb = sh.map((v, i) => v + dir[i] * B.armLen / 2), wri = sh.map((v, i) => v + dir[i] * (B.armLen - (worn ? 0.07 : 0.05)));
+  const arm0 = sh.map((v, i) => v + dir[i] * 0.05);
   const neckR = cfg.turtle ? [0.165, 0.152] : [0.13, 0.12];
   const nk0 = [0, B.neckY - 0.06, -0.01], nk1 = [0, B.neckTop, 0];
   // skirt: an A-line from the waist to above the knee, a little oval, with soft folds
@@ -6233,12 +6234,12 @@ function bodyShape(cfg, seated) {
   const lap = seated && cfg.skirt, tails = seated && cfg.coat;
   const flare = (S, x, y, z) => {
     const t = Math.max(0, Math.min(1, (S.y0 - y) / (S.y0 - S.y1))), ang = Math.atan2(x, z);
-    const r = S.r0 + (S.r1 - S.r0) * (S.straight ? t : Math.sqrt(t)) + (S.straight ? 0 : 0.014 * t * Math.cos(ang * 7));
+    const r = S.r0 + (S.r1 - S.r0) * (S.straight ? t : Math.pow(t, 0.7)) + (S.straight ? 0 : 0.014 * t * Math.cos(ang * 7));
     const zz = z / S.zs, rad = Math.sqrt(x * x + zz * zz) - r;
     const cap = Math.max(y - S.y0, S.y1 - y);
     return { rad: rad * (0.5 + 0.5 * S.zs), cap, t };
   };
-  const parts = new Float32Array(9);
+  const parts = new Float32Array(9), S = { piece: 0 };
   // the torso with its top on; the sheets hang from this same surface
   const torso = (x, y, z) => {
     const ax = Math.abs(x), kx = taperAt(tap, y - ty), drop = ax > 0.12 && y > ty ? 1.15 * (ax - 0.12) * (ax - 0.12) : 0;   // the shoulders slope away from the neck
@@ -6263,8 +6264,8 @@ function bodyShape(cfg, seated) {
     if (cfg.collar && (!worn || cfg.rough || !(cfg.collar === 'shirt' || COLLAR_OVER[cfg.trim]))) dT = SDF.smin(dT, _collar(cfg, x, y, z, open), cfg.collar === 'hood' ? 0.05 : 0.02);
     let dV = 9;
     if (V) dV = gilet(x, y, z) + (worn ? 0.09 * _smoothstep(0, 0.16, GILET_TOP - 0.03 - y) : 0);
-    const dP = SDF.rbox(x, y, z, 0, P.y, 0, P.hx * (cfg.fem ? 1.03 : 1), P.hy, P.hz, P.r);
-    const dTh = SDF.cap(ax, y, z, hip, knee, LR[0][0], LR[0][1]);
+    let dP = SDF.rbox(x, y, z, 0, P.y, 0, P.hx * (cfg.fem ? 1.03 : 1), P.hy, P.hz, P.r);
+    let dTh = SDF.cap(ax, y, z, hip, knee, LR[0][0], LR[0][1]);
     let dSh = SDF.cap(ax, y, z, knee, ankle, LR[1][0], LR[1][1]);
     if (worn && !cfg.skirt) {
       // below the knee the trouser leg is a tube of its own: in it are the shin and the sock
@@ -6275,7 +6276,7 @@ function bodyShape(cfg, seated) {
       dSh = _smax(dSh, hemL - y, 0.035);
       dSh = Math.min(dSh, SDF.cap(ax, y, z, [hx, hemL + 0.1, 0], ankle, 0.07, 0.068));
     }
-    const dU = SDF.cap(ax, y, z, sh, elb, AR[0], AR[1]);
+    let dU = SDF.cap(ax, y, z, sh, elb, AR[0], AR[1]);
     let dF = SDF.cap(ax, y, z, elb, wri, AR[1], AR[2]);
     if (worn) dF += 0.028 * _smoothstep(0.18, 0.42, SDF._t);   // the wrist, inside the sleeve; the hand carries on from it
     const dN = SDF.cap(x, y, z, nk0, nk1, neckR[0], neckR[1]);
@@ -6287,7 +6288,8 @@ function bodyShape(cfg, seated) {
       const gap = Math.max(0.06 + 0.11 * q.t, ct.straight && open && y > B.waistY ? _openW(open, y) + 0.01 : 0);
       // every edge is truly round (a smooth max leaves the thin hem ragged), so
       // the hem and the front edges read as folded cloth rather than a cut
-      const er = 0.05, ex = Math.abs(q.rad) - ct.th + er, ey = q.cap + er, ez = z > 0 ? gap - ax + er : -9;
+      // (behind the legs it is thicker inwards, where nobody sees it, or the coarse grid leaves holes in the back)
+      const er = 0.05, ex = Math.max(q.rad, -q.rad - 0.13 * _smoothstep(0.05, -0.1, z)) - ct.th + er, ey = q.cap + er, ez = z > 0 ? gap - ax + er : -9;
       dS = Math.min(Math.max(ex, ey, ez), 0) + Math.hypot(Math.max(ex, 0), Math.max(ey, 0), Math.max(ez, 0)) - er;
     }
     if (lap) {
@@ -6306,12 +6308,16 @@ function bodyShape(cfg, seated) {
       const d7 = SDF.smin(SDF.smin(wrap, fall, 0.1), hips, 0.08);
       dS = _smax(_smax(d7, hipY - 0.56 - y, 0.05), (z > -0.1 ? 0.1 : 0.1 + (z + 0.1) * 2) - ax, 0.05);
     }
+    // in two pieces (S.split): the arms on their own know nothing of the coat, and start inside the shoulder, which is all the rest has of them
+    if (S.piece === 2) { dS = dP = dTh = dSh = 9; dU = SDF.cap(ax, y, z, arm0, elb, AR[0], AR[1]); }
+    else if (S.piece === 1) { dF = 9; dU += 2 * _smoothstep(2.46, 2.3, y); }
     if (out) { out[0] = dT; out[1] = dP; out[2] = dTh; out[3] = dSh; out[4] = dU; out[5] = dF; out[6] = dN; out[7] = dS; out[8] = dV; }
+    if (S.piece === 2) return SDF.smin(dU, dF, 0.05);
     let d = SDF.smin(dT, dV, 0.02);
     d = SDF.smin(d, dP, 0.1);
     d = SDF.smin(d, SDF.smin(dTh, dSh, 0.03), 0.09);
     // the coat before the arms: melted together, a raised arm pulls the coat out like a wing
-    if (ct) d = SDF.smin(d, dS, 0.08);
+    if (ct) d = SDF.smin(d, dS, 0.1);
     // shoulders melt in; further down the arm stays its own shape
     d = SDF.smin(d, SDF.smin(dU, dF, 0.05), worn ? 0.15 * _smoothstep(2.38, 2.54, y) : y > 2.42 ? 0.06 : 0.0);
     d = SDF.smin(d, dN, 0.07);
@@ -6325,7 +6331,9 @@ function bodyShape(cfg, seated) {
   const lo = [-((cfg.fem ? 0.43 : 0.475) + Math.sin(a) * B.armLen + 0.16), ankle[1] - 0.16, -zr];
   const hi = [-lo[0], nk1[1] + 0.18, zr];
   if (lap) hi[2] = 0.84;
-  return { f, eval: eval_, parts, lo, hi, seated: !!seated, wrapped: !!tails, torso, gilet, legR: LR, joints: { sh, elb, wri, hip, knee, ankle, shX, nk0, nk1 } };
+  // A far body's grid is too coarse for the arms: a sleeve comes out pinched, and beside a long coat the two are
+  // one sheet, so a raised arm pulls the coat up like a wing. There the arms are a piece of their own, meshed finer.
+  return Object.assign(S, { f, eval: eval_, split: !!cfg.far, parts, lo, hi, seated: !!seated, wrapped: !!tails, torso, gilet, legR: LR, joints: { sh, elb, wri, hip, knee, ankle, shX, nk0, nk1 } });
 }
 // Bones, in the order of the skeleton.
 const BONE = { hips: 0, chest: 1, neck: 2, head: 3, ua: 4, fa: 6, th: 8, sh: 10, hem: 12, tail: 16, cuff: 18, leg: 20 };   // + side (0 left, 1 right)
@@ -6646,16 +6654,23 @@ function bodyGeometry(cfg, lod, seated) {
   // little pictures (LookPics) make do with a rough one, which is quick to build
   const cell = cfg.rough ? 0.07 : !lod && cfg.coat && seated ? 0.036 : [0.05, 0.14, 0.17][lod || 0], key = bodyShapeKey(cfg) + '|' + cell + (seated ? 's' : '');
   if (_bodyGeo[key]) return _bodyGeo[key];
-  const S = bodyShape(cfg, seated), m = meshSDF(S.f, S.lo, S.hi, cell);
+  const add = (a, b) => { const o = new a.constructor(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+  const S = bodyShape(cfg, seated), made = piece => { S.piece = piece; const m = meshSDF(S.f, S.lo, S.hi, piece === 2 ? cell * 0.72 : cell), W = bodyWeights(S, m.pos); S.piece = 0; return { m, W }; };
+  const { m, W } = made(S.split ? 1 : 0);
+  if (S.split) {
+    const A = made(2), n = m.pos.length / 3;
+    m.pos = add(m.pos, A.m.pos); m.nrm = add(m.nrm, A.m.nrm); for (const i of A.m.idx) m.idx.push(i + n);
+    for (const k of ['si', 'sw', 'pw', 've']) W[k] = add(W[k], A.W[k]);
+  }
   // The arms are bound by the sides but don't stay there: a third of their shade is enough, or a dark hollow
   // is left on the jacket when one is lifted.
   const q = new Float32Array(9), armless = (x, y, z) => { const d = S.eval(x, y, z, q), e = Math.min(q[0], q[1], q[2], q[3], q[6], q[7], q[8]); return d + 0.67 * Math.max(0, e - d); };
-  const W = bodyWeights(S, m.pos), ao = bodyAO(armless, m.pos, m.nrm);
+  const ao = bodyAO(armless, m.pos, m.nrm);
   const g = new THREE.BufferGeometry(), nb = W.ve.length, mk = lod ? 3 : 4;
   let misc = new Float32Array(nb * mk);
   for (let i = 0; i < nb; i++) { misc[i * mk] = W.ve[i]; misc[i * mk + 1] = ao[i]; if (!lod) misc[i * mk + 2] = 6; }
   if (!lod) {
-    const G = garments(cfg, S, seated), add = (a, b) => { const o = new a.constructor(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+    const G = garments(cfg, S, seated);
     for (let i = 0; i < nb; i++) misc[i * mk + 1] *= G.shade(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]);
     m.pos = add(m.pos, G.pos); m.nrm = add(m.nrm, G.nrm); W.si = add(W.si, G.si); W.sw = add(W.sw, G.sw); W.pw = add(W.pw, G.pw); misc = add(misc, G.misc);
     for (const i of G.idx) m.idx.push(i + nb);
@@ -8061,7 +8076,7 @@ function sized(g, k, ky) {
 const _sitLap = [0.46, -0.8, 0.2, -0.65];
 const SITS = {
   lap:     { r: _sitLap, l: _sitLap, h: ['lap', 'lap'], up: 0.22, legs: [0.1, -0.1] },
-  fold:    { r: [0.01, -1.08, 0.43, -1.33], l: [0.14, -1.07, 0.42, -1.37], h: ['flat', 'flat'], up: 0.02, hz: 0.06, legs: [0.3, 0.12] },
+  fold:    { r: [0.3, -1.16, 0.6, -1.3], l: [0.83, -1.2, 1.21, -1.3], h: ['flat', 'flat'], up: 0.02, hz: 0.06, legs: [0.3, 0.12] },
   chin:    { r: [-0.72, -0.7, -0.3, -2.05], l: [0.05, -1.05, 0.1, -1.35], h: ['flat', 'fist'], up: 0.34, hx: 0.06, hz: -0.1, legs: [-0.2, 0.05] },
   clasp:   { r: [0.2, -0.95, -0.08, -0.95], l: [0.2, -0.95, -0.08, -0.95], h: ['relax', 'relax'], up: 0.46, hx: -0.1, legs: [-0.15, -0.15] },
   applaud: { r: [-0.6, -0.72, -0.1, -1.5], l: [-0.6, -0.72, -0.1, -1.5], h: ['flat', 'flat'], up: 0.2, hx: -0.06 },
@@ -23445,7 +23460,7 @@ function placeType(type, x, z) { const s = place.swap[type]; return s ? s[spotHa
 // solved on the standing body. The left is the mirror image.
 const ARM_AT = {
   ear: [-1.8, -0.38, 0.14, -2.13], mouth: [-1.45, -0.54, -0.42, -1.57], cup: [-0.09, -0.45, 0.02, -1.49], up: [0, 0.2, 2.6, -0.35],
-  hips: [0.73, -0.7, 0.47, -1.06], behind: [0.39, -0.18, -0.4, -0.12], fold: [0.01, -1.08, 0.43, -1.33],
+  hips: [0.73, -0.7, 0.47, -1.06], behind: [0.39, -0.18, -0.4, -0.12], fold: [-0.81, -1.26, -0.25, -1.3], foldL: [-0.75, -1.49, -0.15, -1.29],
   clapO: [-0.44, -0.69, 0.12, -1.64], clapC: [-0.85, -0.8, -0.32, -1.36], chin: [-1.18, -0.55, -0.55, -1.72], wave: [-2.33, -0.43, 0.49, -0.5],
   stop: [-0.98, -0.28, -0.05, -1.05], stretch: [-2.95, 0, 0.1, -0.3], talkA: [-0.06, -0.25, -0.04, -1.31], talkB: [-0.42, -0.03, 0.11, -1.62],
   point: [-1.25, -0.1, 0.12, -0.12], whoop: [-1.5, -0.62, -0.3, -1.72], head: [-2.2, -0.76, 1.07, -1.59], nape: [-2.3, -0.7, 0.9, -1.75], brow: [-1.75, -0.45, 0.5, -1.75], fistup: [-0.3, 0, 2.35, -1.3],
@@ -23453,13 +23468,17 @@ const ARM_AT = {
   watch: [-0.97, -0.86, -0.59, -1.11], thumb: [-0.38, -0.27, 0, -1.46], hold: [0.02, -0.5, 0.12, -1.3], fist: [-0.3, 0, 2.35, -1.3], side: [0, 0, 0.12, -0.14]
 };
 // What the hand does when it gets there.
-for (const [h, l] of [['phone', 'ear hold film'], ['cup', 'mouth cup up'], ['flat', 'hips fold clapO clapC whoop head nape cold brow'], ['open', 'wave stop stretch'], ['talk', 'talkA talkB'], ['thumb', 'thumb thumbup'], ['fist', 'fist chin fistup'], ['point', 'point'], ['relax', 'cuffs']]) for (const k of l.split(' ')) ARM_AT[k].hand = h;
+for (const [h, l] of [['phone', 'ear hold film'], ['cup', 'mouth cup up'], ['flat', 'hips fold foldL clapO clapC whoop head nape cold brow'], ['open', 'wave stop stretch'], ['talk', 'talkA talkB'], ['thumb', 'thumb thumbup'], ['fist', 'fist chin fistup'], ['point', 'point'], ['relax', 'cuffs']]) for (const k of l.split(' ')) ARM_AT[k].hand = h;
 const _mix = (a, b, k) => { const m = a.map((v, i) => v + (b[i] - v) * k); m.hand = (k < 0.5 ? a : b).hand; return m; };
 const armR = (P, k) => { const a = typeof k === 'string' ? ARM_AT[k] : k; P.a1x = a[0]; P.a1y = a[1]; P.a1z = a[2]; P.e1 = a[3]; if (a.hand && !P.h1) P.h1 = a.hand; return P; };
 const armL = (P, k) => { const a = typeof k === 'string' ? ARM_AT[k] : k; P.a0x = a[0]; P.a0y = -a[1]; P.a0z = -a[2]; P.e0 = a[3]; if (a.hand && !P.h0) P.h0 = a.hand; return P; };
 const both = (P, k) => armL(armR(P, k), k);
+// Arms folded: right over left, each hand on the other forearm. A rider's arms hang from the shoulder at
+// another angle, so the same fold is other numbers in a chair: `cross` tells poseLayer to use those.
+const foldArms = P => Object.assign(armL(armR(P, 'fold'), 'foldL'), { cross: true });
+const SIT_FOLD = armL(armR({}, SITS.fold.r), SITS.fold.l);
 // The poses above that people are frozen in, in the shape ARM_POSES wants.
-for (const [k, l, r] of [['phone', 'side', 'ear'], ['fold', [0.14, -1.07, 0.42, -1.37], 'fold'], ['hips', 'hips', 'hips'], ['behind', 'behind', 'behind'], ['applaud', 'clapO', 'clapO'], ['chin', [-0.2, -1, 0.1, -1.45], 'chin'],
+for (const [k, l, r] of [['phone', 'side', 'ear'], ['fold', 'foldL', 'fold'], ['hips', 'hips', 'hips'], ['behind', 'behind', 'behind'], ['applaud', 'clapO', 'clapO'], ['chin', [-0.2, -1, 0.1, -1.45], 'chin'],
   ['point', 'side', 'point'], ['wave', 'side', 'wave'], ['fistup', 'side', 'fistup'], ['thumbup', 'side', 'thumbup'], ['whoop', 'whoop', 'whoop'], ['wow', 'head', 'head'], ['film', 'film', 'film']]) {
   const L = typeof l === 'string' ? ARM_AT[l] : l, R = ARM_AT[r];
   ARM_POSES[k] = [L[0], -L[2], R[0], R[2], L[3], R[3], -L[1], R[1]];
@@ -23497,7 +23516,7 @@ const PASSES = {
   point: t => armR({ hx: -0.03, lean: 0.03, face: 'wow' }, _mix(ARM_AT.point, ARM_AT.stop, 0.12 * (0.5 + 0.5 * Math.sin(t * 7)))),       // there they go
   whoop: t => both({ hx: -0.14, lean: 0.05 * Math.sin(t * 5), face: 'cheer' }, 'whoop'),                                              // hands round the mouth
   wow: t => both({ hx: -0.06, hy: 0.18 * Math.sin(t * 5), lean: -0.05, face: 'wow' }, 'head'),                                          // hands on the head
-  shake: t => armL(armR({ hx: 0.1, hy: 0.35 * Math.sin(t * 6), face: 'calm' }, 'fold'), [0.14, -1.07, 0.42, -1.37]),                  // arms folded, not impressed
+  shake: t => foldArms({ hx: 0.1, hy: 0.35 * Math.sin(t * 6), face: 'calm' }),                  // arms folded, not impressed
   roll: t => { const a = Math.sin(t * 9), b = Math.cos(t * 9); return armR({ hx: -0.1, hop: 0.06 * Math.abs(a), h1: 'fist', face: 'cheer' }, [-1.75 + 0.35 * a, 0, 0.55 + 0.3 * b, -0.75 + 0.3 * b]); },   // come on, come on
   salute: t => { const w = _win(t, 0, 1.3, 0.2); return w < 0.05 ? null : armR({ hx: -0.03, face: 'smile' }, 'brow'); },
   jump: t => { const b = Math.abs(Math.sin(t * 7)); return both({ hx: -0.2, hop: 0.45 * b, knee: 0.35 * (1 - b), face: 'cheer' }, [-0.35, 0, 2.45, -0.7 + 0.5 * b]); }
@@ -23627,7 +23646,7 @@ const StandIns = (() => {
       else P = armL(armR({ hx: 0.06 * Math.sin(T * 1.7), hz: 0.07, face: Math.sin(T * 0.9) > -0.35 ? 'talk' : 'calm' }, 'ear'), _mix(ARM_AT.side, ARM_AT.talkA, _sm(Math.sin(T * 1.3) * 1.5)));
     } else if (type === 'sign' || type === 'airplane') P = hot ? { hx: -0.1, lean: -0.06, face: 'win' } : null;
     else if (type === 'selfie') P = { hx: 0.03, hz: 0.12 * Math.sin(T * 0.8), face: s.flashT < 0.5 || hot ? 'win' : 'smug' };
-    else if (calm && !s.pal && crowdWatch > 0.5 && R.k % 4) P = R.k % 4 === 1 ? armL(armR({ hx: 0.04, face: 'focus' }, 'fold'), [0.14, -1.07, 0.42, -1.37]) : R.k % 4 === 2 ? { hx: 0.03, face: 'worry' } : null;
+    else if (calm && !s.pal && crowdWatch > 0.5 && R.k % 4) P = R.k % 4 === 1 ? foldArms({ hx: 0.04, face: 'focus' }) : R.k % 4 === 2 ? { hx: 0.03, face: 'worry' } : null;
     else if (calm && !s.pal) { const u = T % 7.5; if (u < 4) P = IDLES[REST_IDLES[(R.k + Math.floor(T / 7.5)) % REST_IDLES.length]](u); }
     else if (type === 'boo') { const k = Math.sin(T * 15) * 0.3; P = hot || after ? armR({ hx: 0.05, lean: 0.05, face: 'glare' }, [-0.35, 0, 2.3, -1.1 + k]) : null; }
     else if (type === 'dance') P = Math.floor(T / 4) % 2 ? IDLES.groove() : (() => { const b = elapsed * 138 / 60, d = 0.5 + 0.5 * Math.cos(b * 6.2832), u = Math.floor(b / 2) % 2; const A = [-0.4, 0, 2.5 - 0.2 * d, -0.5 - 0.7 * d]; return Object.assign(u ? armR(armL({}, 'talkB'), A) : armL(armR({}, 'talkB'), A), { hx: 0.12 * d, knee: 0.3 * d, face: 'cheer' }); })();
@@ -23640,6 +23659,8 @@ const StandIns = (() => {
     else { const u = T % 6.5; if (u < 4) P = IDLES[place.idle[(R.k + Math.floor(T / 6.5)) % place.idle.length]](u); if (!P && type !== 'stand' && !IDLE_HOLD[type]) P = { a0x: 0, a0z: -0.12, a1x: 0, a1z: 0.12, e0: -0.14, e1: -0.14 }; }
     setFace(head, P && P.face || face);
     head.userData.eyes = s.who ? R.eyes = (R.eyes || new THREE.Vector3()).set(s.who.pos.x, 2.6, s.who.pos.z) : s.pal ? R.eyes = (R.eyes || new THREE.Vector3()).set(s.pal.px, 3.05, s.pal.pz) : null;
+    // One arm can't stay folded without the other: when one has something to do, the other comes down.
+    if (P && !calm && (type === 'fold' || type === 'chin')) { if (P.a0x === undefined && P.a1x !== undefined) armL(P, 'side'); else if (P.a1x === undefined && P.a0x !== undefined) armR(P, 'side'); }
     if (P && P.hy !== undefined) P.hy += s.hy * 0.4;
     if (P && P.hx !== undefined) P.hx += s.hx * 0.5;
     g.rotation.set(0, 0, 0);                              // the layer's lean goes on the body, and the root's own on top
@@ -24296,7 +24317,9 @@ function animateRider(r, dt) {
   const spd = Math.abs(r.speed);
   const k = Math.min(dt * 9, 1);
   const lerp = (a, t) => a + (t - a) * k;
-  const T = elapsed + (r.legPhase || 0);
+  const T = elapsed + (r.legPhase || 0), M = r.easy ? RACER0 : racerOf(r);
+  // Where they are in a stride. It adds up as they go: worked out from the clock, every change of speed would throw the legs somewhere else.
+  r._ph = (r._ph === undefined ? r.legPhase || 0 : r._ph) + dt * (5 + spd * 0.6) * M.rate;
 
   // How hard the chair is turning, from its own direction of travel, so local,
   // AI and remote chairs all read it the same way. Positive is a left turn.
@@ -24313,7 +24336,7 @@ function animateRider(r, dt) {
   // Every so often, glance over a shoulder at whoever is closest behind.
   r._glanceCd = (r._glanceCd === undefined ? 2 + Math.random() * 3 : r._glanceCd) - dt;
   if (r._glanceCd <= 0) {
-    r._glanceCd = 3 + Math.random() * 4;
+    r._glanceCd = (3 + Math.random() * 4) / M.look;
     if (!r.finished && spd > 8 && racers) {
       const fx = Math.sin(r.heading), fz = Math.cos(r.heading);
       for (const o of racers) {
@@ -24354,11 +24377,11 @@ function animateRider(r, dt) {
     // Heels reach out in front, dig in and pull back, stopping short of the seat
     // (LEG_BACK): any further and the shin is inside the cushion. The knee lifts as
     // the foot swings out again.
-    const amp = Math.min(0.56, 0.3 + spd * 0.02), ph = elapsed * (5 + spd * 0.6) + r.legPhase;
+    const amp = Math.min(0.6, (0.3 + spd * 0.02) * M.amp), ph = r._ph;
     swing = Math.sin(ph) * amp;
     legA = LEG_BACK - amp + swing; legB = LEG_BACK - amp - swing;
     liftA = Math.max(0, -Math.cos(ph)) * amp * 0.4; liftB = Math.max(0, Math.cos(ph)) * amp * 0.4;
-    upX = Math.min(spd / 45, 1) * 0.08;   // a little hunch into the pace
+    upX = Math.min(spd / 45, 1) * 0.08 + M.lean * Math.min(1, spd / 12);   // a little hunch into the pace, and their own way of sitting to it
   } else {
     // waiting on the grid: idle feet
     legA = Math.sin(T * 2.1) * 0.1; legB = Math.sin(T * 2.1 + 2) * 0.1;
@@ -24371,7 +24394,7 @@ function animateRider(r, dt) {
     // and braking push it back and forward on top of the pose.
     const accLean = Math.max(-0.16, Math.min(0.16, -r._acc * 0.004));
     upper.rotation.x = springTo(S, 'tp', upX + accLean, 2.3, 0.5, dt);
-    upper.rotation.z = springTo(S, 'tr', -r._turn * 0.14 + (dazed ? Math.sin(T * 7) * 0.1 : 0), 2.6, 0.5, dt);
+    upper.rotation.z = springTo(S, 'tr', -r._turn * 0.14 * M.roll + (dazed ? Math.sin(T * 7) * 0.1 : 0), 2.6, 0.5, dt);
     upper.rotation.y = lerp(upper.rotation.y, glance * 0.35);
   }
 
@@ -24386,7 +24409,7 @@ function animateRider(r, dt) {
     if (r.finished) {
       ax0 = az0 = ax1 = az1 = 0;
       if (r.place === 1) { az0 = -2.3 + Math.sin(T * 9) * 0.25; az1 = 2.3 - Math.sin(T * 9 + 1) * 0.25; ax0 = ax1 = -0.6; }
-      else if (lastPlace) { ax0 = ax1 = 0.25; }
+      else if (lastPlace || M.end) { ax0 = ax1 = 0.25; }
       else { az1 = 2.0 + Math.sin(T * 6) * 0.35; ax1 = -0.7; }
     } else if (r.boostT > 0) {
       ax0 = ax1 = -1.4; az0 = -1.0; az1 = 1.0;   // arms out, wheee
@@ -24409,6 +24432,7 @@ function animateRider(r, dt) {
     let hy = r._turn * 0.3 + F.lead * (1 - Math.min(1, Math.abs(glance))) + glance * 1.0, hx = 0, hz = 0;
     if (!r.finished && spd <= 0.4) hy = Math.sin(T * 0.7) * (r.pos ? 0.3 : 0.45) + F.lead;          // looking around on the grid
     if (r.finished) { hx = r.place === 1 ? -0.3 : lastPlace ? 0.4 : 0; hy = r.place === 1 ? 0 : Math.sin(T * 0.8) * 0.3; }
+    if (!r.finished && spd > 0.4 && !dazed) hx = M.hx;
     if (r.easy) hy = hy * (1 - Math.abs(r.gazeK || 0)) + (r.gaze || 0);      // After hours: something to look at (see Hours.feel)
     if (dazed) { hz = Math.sin(T * 9) * 0.3; hx += Math.cos(T * 9) * 0.15; }
     head.rotation.y = lerp(head.rotation.y, Math.max(-1.3, Math.min(1.3, hy)));
@@ -24428,10 +24452,10 @@ function animateRider(r, dt) {
     if (r.finished) expr = r.place === 1 ? 'win' : lastPlace ? 'lose' : 'smile';
     else if (r.easy) expr = r.mood || 'smile';
     else if (dazed || r.crashCd > 0.3) expr = 'ouch';
-    else if (r.boostT > 0 || r.driftBoostT > 0) expr = 'grit';
+    else if (r.boostT > 0 || r.driftBoostT > 0) expr = M.fast || 'grit';
     else if (F.worry > 0.45) expr = 'worry';
     else if (F.relief > 0) expr = F.relief > 0.45 ? 'relief' : 'smile';   // a breath out, then pleased about it
-    else if (spd > 8 && !r.easy) expr = 'focus';
+    else if (spd > 8 && !r.easy) expr = r.plan === 'turned' ? 'guilt' : M.face || 'focus';
     // Overtake reactions (see Webcam): a grin for getting past, a sulk for being
     // passed. A knock still wins, since nobody looks smug while spinning out.
     if (r._reactT > 0) { r._reactT -= dt; if (!r.finished && expr !== 'ouch') expr = r._reactExpr; }
@@ -24553,11 +24577,8 @@ const FIDGETS = {
 
 // The winner's pose, one per character.
 const PODIUM_POSE = {
-  // Arms folded: forearms level across the chest, right over left, each hand
-  // at the other elbow. Solved for those hand and elbow spots on the rig, so
-  // the forearms sit in front of the jacket rather than in it.
-  manager:    () => pose(0.14, -0.42, 0.01, 0.43, -1.37, -1.33, Object.assign(TW(1.07, -1.08), { h0: 'flat', h1: 'flat', hx: -0.18, lean: -0.1, face: 'smug' })),
-  ceo:        () => pose(0.14, -0.42, 0.01, 0.43, -1.37, -1.33, Object.assign(TW(1.07, -1.08), { h0: 'flat', h1: 'flat', hx: -0.3, hy: 0.25, lean: -0.16, face: 'smug' })),  // chin up
+  manager:    () => foldArms({ hx: -0.18, lean: -0.1, face: 'smug' }),
+  ceo:        () => foldArms({ hx: -0.3, hy: 0.25, lean: -0.16, face: 'smug' }),  // chin up
   intern:     t => { const p0 = Math.abs(Math.sin(t * 7)), p1 = Math.abs(Math.sin(t * 7 + 1));
                      return pose(-0.5, -2.3 - 0.3 * p0, -0.5, 2.3 + 0.3 * p1, -0.9 + 0.6 * p0, -0.9 + 0.6 * p1, { hx: -0.3, lean: -0.1, face: 'win', bounce: true }); },
   // Hands behind head: elbows up and out, hands cupping the back of the head.
@@ -24574,13 +24595,21 @@ const READY_POSE = { hx: -0.3, hy: 0, hz: 0, lean: 0.34, ty: 0, face: 'grit' };
 // Short reactions: 'pump' (got past someone), 'glare' (bumped), 'slump'
 // (after a crash). delay holds one back, so a slump comes once the crash has
 // thrown them, not on the same frame.
-const GESTURE_LEN = { pump: 1.4, glare: 1.6, slump: 2.0 };
+const GESTURE_LEN = { pump: 1.7, passed: 1.7, glare: 1.6, slump: 2.2 };
 function startGesture(r, k, opts) {
   const o = opts || {};
   r._gest = { k, t: -(o.delay || 0), d: GESTURE_LEN[k], side: o.side || 1, who: o.who || null };
 }
 function gesturePose(r, g) {
-  const t = g.t;
+  const t = g.t, own = racerOf(r)[REACTION[g.k]];
+  if (own) {
+    // the one it is about, wherever they have got to by now
+    let at = g.side * 1.1;
+    if (g.who && g.who.pos && r.pos) at = normAngle(Math.atan2(g.who.pos.x - r.pos.x, g.who.pos.z - r.pos.z) - r.heading);
+    if (t < 0.05 || !g.near) g.near = at >= 0 ? 1 : -1;       // which hand is not changed half way
+    _q.near = g.near; _q.at = Math.max(-1.25, Math.min(1.25, at)); _q.turned = r.plan === 'turned';
+    return own(t, _q);
+  }
   if (g.k === 'pump') {
     // The outside arm shoots up, fist pumping twice from the elbow.
     const p = Math.abs(Math.sin(t * 10)) * (t < 1.0 ? 1 : 0);
@@ -24602,11 +24631,75 @@ function gesturePose(r, g) {
   return P;
 }
 
+// ---- the same race, seven people ----
+// How each of them sits to it, and what they do when they get past somebody, are passed, are knocked,
+// or have crashed. The Freelancer is glad for you; the Consultant doesn't so much as look.
+//   lean, hx      how far they hang forward over their knees (minus: sat back), and hold their head
+//   amp, rate     how long their strides are and how fast
+//   roll, look    how far they lie into a bend, and how often they check who is behind
+//   face, fast    what their face does while all goes well, and on a boost
+//   pass(t, q), passed, bump, crash   a pose at t seconds; q.near is the side the other one is on (1 where arms[1] is, -1 where arms[0] is),
+//                 q.at the way to turn the head to look at them
+//   end(t, last)  over the line, but not first
+const HEADSHAKE = (t, k, a, b) => Math.sin(t * 8) * k * _win(t, a, b, 0.25);
+const armOn = (s, P, a) => s > 0 ? armR(P, a) : armL(P, a);
+const SIT_CLAP = [[-0.2, -0.69, 0.12, -1.5], [-0.6, -0.8, -0.32, -1.28]];
+SIT_CLAP[0].hand = SIT_CLAP[1].hand = 'flat';
+const RACER = {
+  intern: { face: 'focus', fast: 'cheer', lean: 0.07, hx: -0.04, amp: 1.12, rate: 1.16, roll: 1.2, look: 1.5,           // all legs, and can't believe it
+    pass: (t, q) => { if (t < 0.45) return { hx: -0.1, hy: q.at * 0.8, face: 'wow' }; const p = Math.abs(Math.sin(t * 10)); return pose(-0.3, -2.35, -0.3, 2.35, -1.4 + 0.9 * p, -1.4 + 0.9 * p, { h0: 'fist', h1: 'fist', hx: -0.24, lean: -0.1, face: 'cheer' }); },
+    passed: (t, q) => ({ hx: 0.12, hy: q.at * _win(t, 0, 1.3, 0.3), lean: 0.2, face: t < 0.5 ? 'worry' : 'sad' }),
+    bump: (t, q) => both({ hx: 0.04, hy: q.at, lean: -0.06, face: 'guilt', h0: 'open', h1: 'open' }, [-0.5, -0.1, 0.42, -1.4]),                      // sorry, sorry
+    crash: t => t < 1.3 ? both({ hx: -0.05, hy: Math.sin(t * 4) * 0.25, face: 'wow' }, 'head') : { hx: 0.32, lean: 0.24, face: 'lose' },
+    end: (t, last) => last ? null : both({ hx: -0.05, hy: Math.sin(t) * 0.3, face: 'cheer' }, _mix(SIT_CLAP[0], SIT_CLAP[1], 0.5 + 0.5 * Math.sin(t * 13))) },
+  freelancer: { face: 'calm', fast: 'win', lean: -0.05, hx: 0, amp: 1.05, rate: 0.92, roll: 1.15, look: 1.1,         // loose and easy, and wishes you well
+    pass: (t, q) => q.turned ? { hx: 0.16, hy: -q.at * 0.3, face: 'guilt' } : armOn(q.near, { hx: -0.06, hy: q.at * 0.9, hz: -q.near * 0.1, face: 'win', [q.near > 0 ? 'h1' : 'h0']: 'open' }, [-2.1, -0.3, 0.6 + 0.22 * Math.sin(t * 13), -0.6]),
+    passed: (t, q) => q.turned ? { hx: 0.14, hy: q.at * 0.6, face: 'sad' } : { hx: -0.08 * _win(t, 0.1, 1, 0.2), hy: q.at * 0.7 * _win(t, 0, 1.1, 0.25) + HEADSHAKE(t, 0.14, 0.7, 1.6), face: t < 0.8 ? 'wow' : 'wry' },
+    bump: (t, q) => q.turned ? { hx: 0.12, hy: q.at * 0.6, face: 'guilt' } : armOn(q.near, { hx: 0, hy: q.at, shrug: _win(t, 0.1, 1.1, 0.2), face: t < 0.7 ? 'wow' : 'wry' }, 'talkA'),
+    crash: t => t < 0.9 ? { hx: -0.12, lean: -0.08, face: 'relief' } : armR({ hx: 0.04, hy: HEADSHAKE(t, 0.2, 0.9, 1.8), face: 'brave' }, 'nape'),
+    end: (t, last) => last ? null : both({ hx: 0, hy: 0.35 + Math.sin(t * 0.8) * 0.15, face: 'soft' }, _mix(SIT_CLAP[0], SIT_CLAP[1], 0.5 + 0.5 * Math.sin(t * 10))) },
+  manager: { lean: 0.03, hx: 0.03, amp: 0.92, rate: 1.0, roll: 0.85, look: 1.35,           // on a schedule
+    pass: (t, q) => armR({ hx: -0.14, hy: HEADSHAKE(t, 0.1, 0.4, 1.5), lean: -0.06, h1: 'fist', face: 'smug' }, [-0.8, -0.72, -0.42, -1.62]),             // straightens his tie
+    passed: (t, q) => t < 0.5 ? { hx: 0, hy: q.at, face: 'glare' } : armL({ hx: 0.36, hy: 0.25, face: 'boo' }, 'watch'),
+    bump: (t, q) => armOn(q.near, { hx: 0.02, hy: q.at, face: 'glare', [q.near > 0 ? 'h1' : 'h0']: 'point' }, [-1.2, -0.05, 0.3, -0.75 + 0.3 * Math.sin(t * 15)]),       // a word with you
+    crash: t => armR({ hx: 0.3, hy: HEADSHAKE(t, 0.16, 0.6, 2.2), lean: 0.16, face: 'lose' }, 'brow'),
+    end: (t, last) => last ? null : armL({ hx: 0.3, hy: 0.22, face: 'boo' }, 'watch') },
+  ceo: { face: 'calm', fast: 'calm', lean: -0.09, hx: -0.05, amp: 0.8, rate: 0.84, roll: 0.6, look: 0.35,              // does not hurry
+    pass: (t, q) => armOn(q.near, { hx: -0.1, hy: -q.near * 0.12, lean: -0.1, face: 'smug', [q.near > 0 ? 'h1' : 'h0']: 'flat' }, [-0.75, 0.1, 0.35, t < 0.5 ? -1.6 : -1.6 + 0.9 * _win(t, 0.5, 1.2, 0.2)]),   // waves them away
+    passed: (t, q) => ({ hx: 0.02, hy: q.at * _sm(t / 0.9), lean: -0.08, face: t < 0.8 ? 'calm' : 'glare' }),
+    bump: (t, q) => armOn(-q.near, { hx: 0.16, hy: q.near * 0.45, lean: -0.06, face: 'calm', [q.near > 0 ? 'h0' : 'h1']: 'flat' }, [-0.55 + 0.12 * Math.sin(t * 14), -1.2, -0.35, -1.45]),   // brushes her sleeve off
+    crash: t => both({ hx: 0.06 - 0.12 * _sm(t / 1.4), lean: -0.1, face: t < 1.2 ? 'calm' : 'glare', h0: 'fist', h1: 'fist' }, [-0.42, -0.78, -0.2, -1.45]),       // pulls her coat straight
+    end: (t, last) => last ? foldArms({ hx: 0, hy: 0.3, face: 'glare' }) : both({ hx: -0.06, hy: 0.3, lean: -0.08, face: 'calm' }, _mix(SIT_CLAP[0], SIT_CLAP[1], Math.pow(0.5 + 0.5 * Math.sin(t * 5), 3))) },
+  consultant: { face: 'smug', fast: 'smug', lean: -0.05, hx: -0.06, amp: 0.86, rate: 0.95, roll: 0.75, look: 0.5,       // it was never in doubt
+    pass: (t, q) => armOn(q.near, { hx: -0.12, hy: -q.near * 0.3, hz: -q.near * 0.09, lean: -0.08, face: 'smug', [q.near > 0 ? 'h1' : 'h0']: t * 6 % 2 < 1 ? 'open' : 'relax' }, [-1.45, -0.2, 0.55, -1.35]),      // fingers only, and looks the other way
+    passed: (t, q) => t < 0.8 ? { hx: 0.02, hy: q.at * 0.8, face: 'glare' } : { hx: -0.08, hy: -q.near * 0.15, hz: 0.06, lean: -0.06, face: t < 1.2 ? 'calm' : 'smug' },    // it slips, and is put back on
+    bump: (t, q) => ({ hx: -0.08, hy: q.at * _sm(t / 0.5), hz: -q.near * 0.16, lean: -0.05, face: 'smug' }),
+    crash: t => t < 0.8 ? { hx: 0.12, face: 'glare' } : foldArms({ hx: -0.04, hy: -0.4, face: 'boo' }),
+    end: (t, last) => foldArms({ hx: -0.06, hy: -0.5, hz: 0.05, face: last ? 'boo' : 'glare' }) },
+  founder: { face: 'grit', fast: 'cheer', lean: 0.1, hx: -0.08, amp: 1.2, rate: 1.2, roll: 1.3, look: 0.8,              // everything at once
+    pass: (t, q) => { const k = 0.25 * Math.max(0, Math.sin(t * 9)); return armOn(-q.near, armOn(q.near, { hx: -0.1, hy: q.at * 0.9, lean: 0.04, face: 'win', h0: 'point', h1: 'point' }, [-1.35, 0.3, 0.75, -0.2 - k]), [-0.75, -0.2, 0.1, -1.2 - k]); },     // you! and you!
+    passed: (t, q) => both({ hx: -0.16, hy: q.at * 0.6, lean: -0.06, face: t < 0.5 ? 'wow' : 'boo', h0: 'open', h1: 'open' }, [-0.9, 0.15, 0.85, -0.7 - 0.25 * Math.sin(t * 9)]),
+    bump: (t, q) => armOn(q.near, { hx: 0, hy: q.at, face: 'glare' }, _mix(ARM_AT.talkA, ARM_AT.stop, 0.5 + 0.5 * Math.sin(t * 12))),
+    crash: t => t < 1 ? both({ hx: -0.28, lean: -0.1, face: 'ouch' }, 'head') : armR({ hx: -0.12, lean: 0.06, h1: 'fist', face: 'grit' }, [-0.3, 0, 2.35, -1.4 + 0.9 * Math.abs(Math.sin(t * 9))]),   // and that is how you learn
+    end: (t, last) => last ? null : both({ hx: Math.sin(t * 6) * 0.06, hy: Math.sin(t * 0.9) * 0.4, face: Math.sin(t * 4.1) > 0 ? 'talk' : 'smile' }, _mix(ARM_AT.talkA, ARM_AT.talkB, 0.5 + 0.5 * Math.sin(t * 5.3))) },
+  itguy: { lean: 0.13, hx: -0.1, amp: 0.94, rate: 1.05, roll: 0.9, look: 0.9,               // hunched, as over a keyboard
+    pass: (t, q) => { const g = _win(t, 0.05, 1.05, 0.25); return g > 0.02 ? armR({ hx: -0.08, h1: 'point', face: 'focus' }, [-1.5, -0.62, -0.42, -1.62]) : { hx: 0.12 * Math.max(0, Math.sin((t - 1.05) * 12)), hy: q.at * 0.4, face: 'smug' }; },    // glasses up, one nod
+    passed: (t, q) => ({ hx: t < 0.6 ? -0.14 : 0.2, hy: q.at * 0.4 * _win(t, 0, 0.7, 0.2), lean: t < 0.6 ? 0 : 0.2, face: t < 0.6 ? 'calm' : 'relief' }),   // a long sigh
+    bump: (t, q) => armR({ hx: 0.26, hy: HEADSHAKE(t, 0.14, 0.4, 1.6), lean: 0.12, h1: 'flat', face: 'relief' }, [-1.62, -0.6, -0.42, -1.66]),        // face in his hand
+    crash: t => armR({ hx: 0.28, hz: -0.1, lean: 0.2, face: 'lose' }, 'nape'),
+    end: (t, last) => last ? null : armR({ hx: 0.05 + 0.1 * Math.max(0, Math.sin(t * 5)), face: 'calm' }, 'thumbup') }
+};
+const RACER0 = { lean: 0, hx: 0, amp: 1, rate: 1, roll: 1, look: 1 };
+const racerOf = r => RACER[r.charKey] || RACER0;
+const REACTION = { pump: 'pass', passed: 'passed', glare: 'bump', slump: 'crash' };
+const _q = { near: 1, at: 0, turned: false };
+
 // ---- the layer ----
 const POSE_CH = ['a0x', 'a0y', 'a0z', 'a1x', 'a1y', 'a1z', 'e0', 'e1', 'hx', 'hy', 'hz', 'lean', 'ty'];
 function poseLayer(fig, P, dt, seated, baseE, base0) {
   const ud = fig.userData, arms = ud.arms, head = ud.head;
   if (!arms) return;
+  if (seated && P && P.cross) P = Object.assign({}, P, SIT_FOLD);
   const L = ud._lay || (ud._lay = { w: 0, wV: 0 });
   const upper = seated ? ud.upper : null;
   const e0 = arms[0].userData.elbow, e1 = arms[1].userData.elbow;
@@ -24695,10 +24788,11 @@ function _armPen(arm, Tinv, sh, head) {
 // elbow wherever that happens to leave it, which with a hand held up in front is inside the jacket. So
 // last of all the arm turns about the line from the shoulder to the wrist, the hand staying where it is,
 // until the sleeve is clear of the clothes: that is what an elbow does. The hand and what it holds are
-// turned back at the wrist. swingBack undoes it before the next pose is worked out.
+// turned back at the wrist. swingBack undoes it before the next pose is worked out,
+// and leaves an arm alone that has been given a new pose in the meantime.
 const _sw = Array.from({ length: 5 }, () => new THREE.Vector3()), _swQ = new THREE.Quaternion(), _swR = new THREE.Quaternion(), _swP = new THREE.Quaternion(), _swY = new THREE.Vector3(0, 1, 0);
 function swingBack(ud) {
-  for (const a of ud.arms) { const S = a.userData.sv; if (!S) continue; a.userData.sv = null; a.quaternion.copy(S.q); for (const [o, x, q] of S.kids) { o.position.copy(x); o.quaternion.copy(q); } }
+  for (const a of ud.arms) { const S = a.userData.sv; if (!S) continue; a.userData.sv = null; if (a.quaternion.equals(S.now)) a.quaternion.copy(S.q); for (const [o, x, q] of S.kids) { o.position.copy(x); o.quaternion.copy(q); } }
 }
 // How deep the sleeve is in the clothes with the elbow turned by f.
 function _sleeve(D, S, u, along, v, w, W, f) {
@@ -24730,7 +24824,7 @@ function swingOut(fig, dt) {
     const f = arm.userData.swing = dt === undefined ? to : was + (to - was) * Math.min(1, dt * 12); if (Math.abs(f) < 1e-3 || L <= 0.05) continue;
     const sv = { q: arm.quaternion.clone(), kids: el.children.filter(o => !o.isBone).map(o => [o, o.position.clone(), o.quaternion.clone()]) };
     _swP.copy(arm.quaternion).multiply(arm.children[0].quaternion).multiply(el.quaternion);
-    _swQ.setFromAxisAngle(u, f); arm.quaternion.premultiply(_swQ);
+    _swQ.setFromAxisAngle(u, f); arm.quaternion.premultiply(_swQ); sv.now = arm.quaternion.clone();
     // how far the forearm rolled, taken back at the wrist
     _swR.copy(_swP).premultiply(_swQ).invert().multiply(_swP); _swR.setFromAxisAngle(_swY, normAngle(2 * Math.atan2(_swR.y, _swR.w)));
     for (const [o] of sv.kids) { o.position.applyQuaternion(_swR); o.quaternion.premultiply(_swR); }
@@ -24932,12 +25026,13 @@ function riderPersonality(r, dt, T, spd) {
   if (!ud.arms) return;
   // Elbows when nothing else wants them: soft at rest, pumping a little with
   // the legs when rolling, nearly straight with the arms out on a boost.
-  const pump = spd > 0.4 ? Math.sin(elapsed * (5 + spd * 0.6) + (r.legPhase || 0)) : 0;
+  const pump = spd > 0.4 ? Math.sin(r._ph) : 0;
   const R = r.finished ? null : ud.rest, re = R ? [R[0].e, R[1].e] : [-0.4, -0.4];
   const baseE = r.boostT > 0 ? [-0.15, -0.15] : spd > 0.4 ? [re[0] - 0.12 - 0.25 * pump, re[1] - 0.12 + 0.25 * pump] : re;
   let P = null;
   if (r.act !== undefined) P = r.act;      // waiting in the break room (see Lounge)
   else if (r.finished && r.place === 1 && PODIUM_POSE[r.charKey]) P = PODIUM_POSE[r.charKey](T);
+  else if (r.finished && racerOf(r).end) P = racerOf(r).end(T, racers && r.place === racers.length);
   else if (r.charKey && !r.finished && spd < 0.4 && countdownT > 0 && running) {
     const F = FIDGETS[r.charKey], set = countdownT - 1.75 + (r.gridSlot || 0) % 5 * 0.09;
     // On "1" whatever they were doing is put away: down over the knees, eyes on the line.
@@ -24962,7 +25057,7 @@ function riderPersonality(r, dt, T, spd) {
   // Seated, arms also meet the chair: racing grips and slumps can't sink into it.
   if (!(ud._lay && ud._lay.w > 0.002)) keepArmsOut(r.mesh, dt);
   // Last across the line: shaking it off.
-  if (r.finished && r.place > 1 && racers && r.place === racers.length && ud.head) ud.head.rotation.y = Math.sin(T * 3.2) * 0.35;
+  if (r.finished && r.place > 1 && racers && r.place === racers.length && ud.head && !P) ud.head.rotation.y = Math.sin(T * 3.2) * 0.35;
 }
 // Standing people: the character screen fidgets; everyone's elbows swing with
 // the walk and hang soft at rest.
@@ -24984,7 +25079,7 @@ function standPersonality(g, T, walk, dt) {
   poseLayer(g, P, dt, false, baseE, 'relax');
 }
 
-// Overtakes anywhere in the field: whoever got past, close up, fist-pumps.
+// Overtakes anywhere in the field, close up: both of them react, each in their own way (see RACER).
 let _persOrder = null;
 function reactionsTick(order) {
   if (countdownT > 0 || raceT < 3) { _persOrder = order.slice(); return; }
@@ -24995,12 +25090,15 @@ function reactionsTick(order) {
     const a = order[i], b = order[i + 1];
     if (a.finished || b.finished || prev.indexOf(a) <= prev.indexOf(b)) continue;
     if (!a.pos || !b.pos || a.pos.distanceTo(b.pos) > 14) continue;
-    if (a._gest || elapsed < (a._pumpAt || 0)) continue;
-    a._pumpAt = elapsed + 6;
-    // the arm away from whoever they just passed
-    const fx = Math.sin(a.heading), fz = Math.cos(a.heading);
-    const cross = fz * (b.pos.x - a.pos.x) - fx * (b.pos.z - a.pos.z);
-    startGesture(a, 'pump', { side: cross > 0 ? -1 : 1 });
+    if (!a._gest && elapsed >= (a._pumpAt || 0)) {
+      a._pumpAt = elapsed + 6;
+      // the arm away from whoever they just passed
+      const fx = Math.sin(a.heading), fz = Math.cos(a.heading);
+      const cross = fz * (b.pos.x - a.pos.x) - fx * (b.pos.z - a.pos.z);
+      startGesture(a, 'pump', { side: cross > 0 ? -1 : 1, who: b });
+    }
+    // and whoever they passed has something to say about it, a moment later
+    if (racerOf(b).passed && !b._gest && elapsed >= (b._passedAt || 0)) { b._passedAt = elapsed + 7; startGesture(b, 'passed', { who: a, delay: 0.25 }); }
   }
 }
 // A real knock, not two chairs brushing: both turn and glare.
@@ -27067,7 +27165,7 @@ const Curtain = (() => {
   // Not winning: arms folded and shaking your head, or slumped if it went really badly.
   function sulk(r, T) {
     if (r.place * 2 > cast.length + 1) return pose(-0.25, 0.04, -0.25, -0.04, -0.35, -0.35, { hx: 0.3 + 0.06 * Math.sin(T * 1.3), hy: Math.sin(T * 2.2) * 0.26, lean: 0.24, face: 'lose' });
-    return pose(0.14, -0.42, 0.01, 0.43, -1.37, -1.33, Object.assign(TW(1.07, -1.08), { hx: 0.02, hy: 0.3 + Math.sin(T * 1.1) * 0.22, lean: -0.04, face: 'boo' }));
+    return foldArms({ hx: 0.02, hy: 0.3 + Math.sin(T * 1.1) * 0.22, lean: -0.04, face: 'boo' });
   }
   function show(order, who) {
     cast = [who, ...order.filter(r => r !== who)].filter(r => r && r.mesh).slice(0, SPOTS.length);
