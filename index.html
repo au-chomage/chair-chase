@@ -6484,6 +6484,7 @@ function garments(cfg, S, seated) {
       r += wave(t, H.folds) * down;
       if (cfg.skirt && !seated && y < 1.87) r = Math.max(r, (0.37 + 0.2 * Math.sqrt((1.87 - y) / 0.85)) / Math.hypot(dx, dz / 0.8));
       // never inside the hips, which are wider than the waist
+      if (coat && !seated && y < 1.97) r = Math.max(r, r + (reach(S.f, dx, dz, Math.max(y, 1.5), 0.06, 0.55) - r) * _smoothstep(1.3, 1.5, y));      // room to turn at the waist without the trousers coming through
       if (y < 1.97 && !cfg.coat && !(seated && cfg.skirt)) r = Math.max(r, reach(S.f, dx, dz, y, 0.014, 0.55));
       // the edges turn in a little, so they are round
       const e = o.open ? Math.min(u, 1 - u) * nu : 9; r -= 0.006 * (v > 0.999 ? 1 : 0) + (e < 0.5 ? 0.006 : 0);
@@ -12050,6 +12051,9 @@ let startPending = false;   // guards the deferred scene build
 // the ground. Runs on world time, so it slows with the finish-line slow motion
 // instead of carrying on at normal speed underneath it.
 let crowdHypeT = 0, crowdHypeAmp = 1;
+// While a scene plays there is no race to cheer: people get on with their day, or stand and watch (crowdWatch,
+// 0 to 1), until the scene gives them something: a cheer for a win, a gasp at the news (crowdGaspT).
+let crowdRest = false, crowdWatch = 0, crowdGaspT = 0;
 let crowdSwellCd = 0, crowdOohCd = 0;
 // Anyone standing within reach of a crash rocks back from it, and the crowd
 // goes "ooh". Called from the player's crash paths only.
@@ -23472,7 +23476,7 @@ function noticeRace(s, dt) {
 // The whole figure's part of it, shared by the frozen and the live: turning, leaning, stepping.
 function crowdNotice(s, dt, dc2) {
   const near = dc2 < 900;
-  if (near) noticeRace(s, dt); else { s.who = null; s.heat = 0; }
+  if (near && !crowdRest) noticeRace(s, dt); else { s.who = null; s.heat = 0; }
   let want = 0, hx = 0;
   const w = s.who, p = s.pal;
   if (w) {
@@ -23485,6 +23489,8 @@ function crowdNotice(s, dt, dc2) {
   if (!want && near) {
     if (p) { want = normAngle(Math.atan2(p.px - s.px, p.pz - s.pz) - s.rotY); hx = 0.05 + 0.06 * Math.sin(elapsed * 4 + s.phase); }
     else want = Math.sin(elapsed * 0.5 * place.quick + s.phase) * 0.35;
+    // in a scene, a look over now and then: something is going on there
+    if (crowdRest && (crowdGaspT > 0 || Math.sin(elapsed * 0.31 + s.phase * 5) > (p ? 0.8 : 0.35) - crowdWatch * 1.3)) { const q = racers[playerIdx].pos, a = normAngle(Math.atan2(q.x - s.px, q.z - s.pz) - s.rotY); if (Math.abs(a) < 2.2) want = a; }
   }
   const body = Math.max(-1, Math.min(1, want * place.body)), head = Math.max(-1.15, Math.min(1.15, want - body));
   const kb = Math.min(1, dt * 3.2 * place.quick), kh = Math.min(1, dt * 8 * place.quick);
@@ -23501,11 +23507,14 @@ function crowdNotice(s, dt, dc2) {
 }
 
 // Between times they stay as they stand; anything put on for the race is let down when it isn't there.
+// What somebody can go on doing with nobody racing. All the rest is cheering, and stops.
+const AT_REST = { stand: 1, phone: 1, coffee: 1, selfie: 1, fold: 1, hips: 1, behind: 1, chin: 1, sign: 1, airplane: 1, dance: 1, hat: 1, film: 1 };
+const REST_IDLES = ['nod', 'watch', 'chin', 'rock', 'tidy', 'yawn'];
 const IDLE_HOLD = { fold: 1, hips: 1, behind: 1, chin: 1, sign: 1, airplane: 1, film: 1, selfie: 1 };
 
 // ---- stand-ins ----
 const StandIns = (() => {
-  const MAX = MOBILE_GPU ? 4 : 9, REACH = MOBILE_GPU ? 26 : 36, KEEP = 40;
+  const TOP = MOBILE_GPU ? 4 : 9, REACH = MOBILE_GPU ? 26 : 36, KEEP = 40;
   let on = [], made = [];
   const F = new THREE.Vector3(), near = [];
   function reset() { for (const s of made) drop(s); on = []; made = []; }
@@ -23521,31 +23530,33 @@ const StandIns = (() => {
   }
   function enter(s) {
     if (!s.rig) make(s);
-    s.live = true; on.push(s); s.rig.g.userData._lay = undefined;
+    s.live = true; on.push(s); s.rig.g.userData._lay = undefined; s.rig.fresh = true;
     scene.add(s.rig.g); writeCrowdMatrices(s);
   }
   function leave(s) { s.live = false; on.splice(on.indexOf(s), 1); scene.remove(s.rig.g); writeCrowdMatrices(s); }
   function tick(dt) {
     camera.getWorldDirection(F);
-    const c = camera.position; near.length = 0;
-    const dist = s => { if (s.away) return 1e4; const dx = s.px - c.x, dz = s.pz - c.z; return dx * F.x + dz * F.z < -1.5 ? 1e4 : Math.hypot(dx, dz); };
+    const c = camera.position, MAX = crowdRest ? TOP * 2 : TOP; near.length = 0;
+    const dist = s => { if (s.away) return 1e4; const dx = s.px - c.x, dz = s.pz - c.z; return dx * F.x + dz * F.z < -1.5 ? 1e4 : Math.max(0, Math.hypot(dx, dz) - (crowdRest && !AT_REST[s.type] ? 12 : 0)); };      // whoever still has their arms up from the race comes first
     for (const s of crowd) { if (s.chunk && !s.chunk.visible) continue; if (Math.abs(s.px - c.x) > REACH || Math.abs(s.pz - c.z) > REACH) continue; const d = dist(s); if (d < REACH) { s._d = d; near.push(s); } }
     near.sort((a, b) => a._d - b._d);
     for (let i = on.length - 1; i >= 0; i--) { const s = on[i], d = dist(s); if (d > REACH + 9 || (s.chunk && !s.chunk.visible) || (on.length > MAX && near.indexOf(s) >= MAX)) leave(s); }
-    for (let i = 0; i < Math.min(MAX, near.length); i++) if (!near[i].live && on.length < MAX) { enter(near[i]); break; }   // one a frame
-    for (const s of on) act(s, dt);
+    let room = crowdRest ? 4 : 1;      // one a frame, a few when a scene cuts to another place
+    for (let i = 0; i < Math.min(MAX, near.length) && room; i++) if (!near[i].live && on.length < MAX) { enter(near[i]); room--; }
+    for (const s of on) { act(s, crowdRest && s.rig.fresh ? 1 : dt); s.rig.fresh = false; }
   }
   function act(s, dt) {
     const R = s.rig, g = R.g, ud = g.userData, arms = ud.arms, head = ud.head, T = elapsed + s.phase, type = s.type;
     // back to the pose they were frozen in; everything else is laid over it
-    const B = ARM_POSES[type] || ARM_POSES.stand;
+    const calm = crowdRest && !AT_REST[type], B = calm ? ARM_POSES.stand : ARM_POSES[type] || ARM_POSES.stand;
     arms[0].rotation.set(B[0], B[6] || 0, B[1]); arms[1].rotation.set(B[2], B[7] || 0, B[3]); ud.baseY = [B[6] || 0, B[7] || 0];
     head.rotation.set(s.hx, s.hy, 0);
-    let P = null, face = CROWD_FACE[type] || (place.calm ? 'calm' : 'smile'), fast = 1;
+    let P = null, face = calm ? (R.k % 3 ? 'calm' : 'smile') : CROWD_FACE[type] || (place.calm ? 'calm' : 'smile'), fast = 1;
     const since = elapsed - s.close, hot = s.heat > 0.35, after = since < 1.9;
     if (hot && !R.hot) R.seen++; R.hot = hot || after;          // something different each time
     if (s.flinchT > 0) P = { fast: 2, a0x: -0.6, a0z: -0.9, e0: -1.2, a1x: -0.6, a1z: 0.9, e1: -1.2, hx: -0.1, face: 'ouch' };
     else if (crowdHypeT > 0 && type !== 'sign' && !(place.calm && type === 'applaud')) P = PASSES[place.calm ? 'clap' : ['jump', 'clap', 'fist', 'whoop', 'roll', 'wow'][R.k % 6]](T);
+    else if (crowdRest && crowdGaspT > 0 && crowdGaspT < 2.4 - R.k % 5 * 0.09 && type !== 'sign' && type !== 'coffee' && type !== 'phone') P = R.k % 3 ? PASSES.wow(0.6) : { lean: -0.06, hx: -0.04, face: 'wow' };      // one after another
     else if (type === 'coffee') {
       // the cup goes up and out of the way first; the rest of them follows
       if (hot) P = armL(armR({ fast: 2.2, hx: -0.05, lean: -0.06, face: 'wow' }, 'up'), [-0.5, -0.2, 0.5, -1.2]);
@@ -23558,6 +23569,8 @@ const StandIns = (() => {
       else P = armL(armR({ hx: 0.06 * Math.sin(T * 1.7), hz: 0.07, face: Math.sin(T * 0.9) > -0.35 ? 'talk' : 'calm' }, 'ear'), _mix(ARM_AT.side, ARM_AT.talkA, _sm(Math.sin(T * 1.3) * 1.5)));
     } else if (type === 'sign' || type === 'airplane') P = hot ? { hx: -0.1, lean: -0.06, face: 'win' } : null;
     else if (type === 'selfie') P = { hx: 0.03, hz: 0.12 * Math.sin(T * 0.8), face: s.flashT < 0.5 || hot ? 'win' : 'smug' };
+    else if (calm && !s.pal && crowdWatch > 0.5 && R.k % 4) P = R.k % 4 === 1 ? armL(armR({ hx: 0.04, face: 'focus' }, 'fold'), [0.14, -1.07, 0.42, -1.37]) : R.k % 4 === 2 ? { hx: 0.03, face: 'worry' } : null;
+    else if (calm && !s.pal) { const u = T % 7.5; if (u < 4) P = IDLES[REST_IDLES[(R.k + Math.floor(T / 7.5)) % REST_IDLES.length]](u); }
     else if (type === 'boo') { const k = Math.sin(T * 15) * 0.3; P = hot || after ? armR({ hx: 0.05, lean: 0.05, face: 'glare' }, [-0.35, 0, 2.3, -1.1 + k]) : null; }
     else if (type === 'dance') P = Math.floor(T / 4) % 2 ? IDLES.groove() : (() => { const b = elapsed * 138 / 60, d = 0.5 + 0.5 * Math.cos(b * 6.2832), u = Math.floor(b / 2) % 2; const A = [-0.4, 0, 2.5 - 0.2 * d, -0.5 - 0.7 * d]; return Object.assign(u ? armR(armL({}, 'talkB'), A) : armL(armR({}, 'talkB'), A), { hx: 0.12 * d, knee: 0.3 * d, face: 'cheer' }); })();
     else if (hot && !place.calm && since < 0.5 && s.heat > 0.88 && R.k % 3 === 0) P = { fast: 2, a0x: -0.5, a0z: -0.8, e0: -1.1, a1x: -0.5, a1z: 0.8, e1: -1.1, lean: -0.08, face: 'wow' };   // that was close
@@ -27883,6 +27896,7 @@ const Pace = (() => {
 
 // Everyone along the lane: jumping, booing, waving, turning to watch you go by.
 function crowdTick(dt, active) {
+  crowdRest = Cut.on; if (crowdGaspT > 0) crowdGaspT -= dt;
   const camP = racers[playerIdx].pos;
   // A pass at speed gets a cheer (a bigger one mid-drift or on boost),
   // and boo-ers boo harder.
@@ -27911,6 +27925,8 @@ function crowdTick(dt, active) {
       const k = Math.min(1, crowdHypeT / 2.0) * crowdHypeAmp;
       s.bob = Math.abs(Math.sin(elapsed * (s.spd + 5.5) + s.phase)) * 0.88 * k * hop;
       s.lean = Math.sin(elapsed * 7.5 + s.phase * 1.7) * 0.18 * k;
+    } else if (crowdRest && !AT_REST[s.type]) {
+      const k = Math.min(1, dt * 5); s.bob -= s.bob * k; s.lean -= s.lean * k; if (Math.abs(s.bob) + Math.abs(s.lean) < 0.002) s.bob = s.lean = 0;
     } else if (s.type === 'cheer') {
       s.bob = Math.abs(Math.sin(elapsed * s.spd + s.phase)) * 0.28 * hop;
     } else if (s.type === 'dance') {   // on the beat, side to side
@@ -28451,7 +28467,7 @@ const Acting = (() => {
 
   function make(fig, key, seated) {
     const ud = fig.userData, B = ud.joints; if (!B || !ud.arms) return null;
-    const A = { fig, ud, B, seated, key, M: MANNER[key] || MANNER0, S: {}, g: {}, T: (key.length * 7.3 + key.charCodeAt(0)) % 9, br: 0, pin: [0, 0], reach: [0, 0], turn: [[0, 0, 0], [0, 0, 0]], to: [new THREE.Vector3(), new THREE.Vector3()], free: [1, 1], fresh: true, feet: null, wk: 0, ph: 0, sway: 0 };
+    const A = { fig, ud, B, seated, key, coat: ud.coat, M: MANNER[key] || MANNER0, S: {}, g: {}, T: (key.length * 7.3 + key.charCodeAt(0)) % 9, br: 0, pin: [0, 0], reach: [0, 0], turn: [[0, 0, 0], [0, 0, 0]], to: [new THREE.Vector3(), new THREE.Vector3()], free: [1, 1], fresh: true, feet: null, wk: 0, ph: 0, sway: 0 };
     for (const k of ['chest', 'neck', 'headFix']) B[k].userData.r0 = B[k].userData.r0 || B[k].rotation.clone();
     if (seated && ud.rest) {      // where the hands lie on this chair, to keep them there while the body breathes and turns
       const f = B.hips.parent; f.updateWorldMatrix(true, true);
@@ -28522,13 +28538,14 @@ const Acting = (() => {
   function legs(A, g) {
     const B = A.B, a = BODY.kneeDrop, b = BODY.shinLen, up0 = BODY.hipY - a - b; B.hips.updateMatrix(); const inv = _m.copy(B.hips.matrix).invert(), c = Math.cos(g.rotation.y), n = Math.sin(g.rotation.y);
     A.ud.legRig.forEach((L, i) => {
-      const f = A.feet[i], dx = f.p.x - g.position.x, dz = f.p.z - g.position.z, ry = normAngle(f.ry - g.rotation.y) + (i ? 1 : -1) * 0.1, lx = dx * c - dz * n, lz = dx * n + dz * c;
+      const f = A.feet[i], dx = f.p.x - g.position.x, dz = f.p.z - g.position.z, ry = normAngle(f.ry - g.rotation.y) + (i ? 1 : -1) * (A.coat ? 0 : 0.1), lx = dx * c - dz * n, lz = dx * n + dz * c;
       // the heel comes up behind before the foot does
       const back = cl((-lz - 0.22) * 1.5, 0, 0.75) * (A.wk > 0.2 ? 1 : 0); f.tilt += (back - f.tilt) * 0.5;
       _a.set(lx + Math.sin(ry) * 0.12 * f.tilt, up0 + f.y + 0.17 * Math.sin(f.tilt), lz + Math.cos(ry) * 0.12 * f.tilt).applyMatrix4(inv);
       const H = _b.copy(L.hip.position), D = cl(_a.distanceTo(H), 0.3, a + b - 0.004);
       _Y.subVectors(H, _a).normalize(); _X.set(Math.cos(ry), 0, -Math.sin(ry)); _X.addScaledVector(_Y, -_X.dot(_Y)).normalize(); _Z.crossVectors(_X, _Y);
-      const th = Math.acos(cl((a * a + D * D - b * b) / (2 * a * D), -1, 1)), kn = Math.PI - Math.acos(cl((a * a + b * b - D * D) / (2 * a * b), -1, 1));
+      const ease = A.coat ? 0.2 + 0.8 * A.wk : 1;      // no knee through the front of a long coat while they stand
+      const th = ease * Math.acos(cl((a * a + D * D - b * b) / (2 * a * D), -1, 1)), kn = ease * (Math.PI - Math.acos(cl((a * a + b * b - D * D) / (2 * a * b), -1, 1)));
       L.hip.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(_X, _Y, _Z)); L.thigh.rotation.set(-th, 0, 0); L.knee.rotation.set(kn, 0, 0); L.shin.rotation.set(0, 0, 0);
       // the sole flat on the floor, or rolling off it
       _q.copy(B.hips.quaternion).multiply(L.hip.quaternion).multiply(_r.setFromEuler(_e.set(kn - th, 0, 0))).invert().multiply(_r.setFromEuler(_e.set(f.tilt, ry, 0, 'YXZ'))); _e.order = 'XYZ';
@@ -28546,14 +28563,16 @@ const Acting = (() => {
     let curl = springTo(S, 'cu', M.curl + (F.curl || 0) + (P.curl || 0) + 0.02 * A.beat, 1.5 * q, 0.75, dt) - br * 0.02 + 0.006 * Math.sin(T * 0.8);
     const chin = springTo(S, 'ch', M.chin + (F.chin || 0) + spin, 1.9 * q, 0.7, dt) + 0.012 * calm * Math.sin(T * 1.1 + 2);
     const tilt = springTo(S, 'ti', (M.tilt + (F.tilt || 0)) * (hy > 0.05 ? -1 : 1) + (P.tilt || 0), 1.6 * q, 0.7, dt) + 0.012 * calm * Math.sin(T * 0.67);
-    const twist = springTo(S, 'tw', cl(hy, -0.9, 0.9) * (A.seated ? 0.16 : 0.24) + (P.twist || 0), 1.3 * q, 0.75, dt);
+    const twist = springTo(S, 'tw', cl(hy, -0.9, 0.9) * (A.seated ? 0.16 : A.coat ? 0.06 : 0.24) + (P.twist || 0), 1.3 * q, 0.75, dt);
     ud.arms.forEach((a, i) => { a.position.y = a.userData.y0 + sh + (P.shrug || 0) * 0.075; });
     let roll = 0;
     if (!A.seated) {
       // Standing: weight on one leg and then the other, over feet that stay put.
       const lean = A.fig.rotation.x; A.fig.rotation.x = A.fig.rotation.z = 0; A.fig.position.y = 0; A.wk += (Math.min(1, v / 0.9) - A.wk) * Math.min(1, dt * 9);
       feet(A, g, dt, vx, vz);
-      const w = A.wk, sw = Math.sin(A.ph) * w, sway = springTo(S, 'sw', (1 - w) * (P.sway !== undefined ? P.sway : 0.045 * M.fid * calm * Math.tanh(2.5 * Math.sin(T * 0.5))), 0.75, 0.9, dt) + 0.03 * Math.cos(A.ph) * w;
+      // when the same foot steps twice the arms don't snap over to the other side with it
+      const sn = Math.sin(A.ph), cs = Math.cos(A.ph), m = 11 * dt; if (A.fresh || A.sn === undefined) { A.sn = sn; A.cs = cs; } else { A.sn += cl(sn - A.sn, -m, m); A.cs += cl(cs - A.cs, -m, m); }
+      const w = A.wk, sw = A.sn * w, sway = springTo(S, 'sw', (1 - w) * (P.sway !== undefined ? P.sway : 0.045 * M.fid * calm * Math.tanh(2.5 * Math.sin(T * 0.5))), 0.75, 0.9, dt) + 0.03 * A.cs * w;
       up.rotation.x = lean + 0.05 * w; curl += 0.02 * w;
       let low = 0; const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y);
       A.feet.forEach((f, i) => { const dx = f.p.x - g.position.x, dz = f.p.z - g.position.z, lx = dx * c - dz * s - sway - (i ? 1 : -1) * BODY.hipX, lz = dx * s + dz * c, r = BODY.kneeDrop + BODY.shinLen - 0.004, back = 0.1 * _smoothstep(0.15, 0.45, -lz); low = Math.max(low, r - Math.sqrt(Math.max(0.6, r * r - lx * lx - lz * lz)) - f.y - back); });
@@ -28589,7 +28608,7 @@ const Acting = (() => {
       const x = arm.rotation.x, z = arm.rotation.z, e = er.x, f = was > 0 ? Math.min(1, to / was) : 0, k = A.fresh ? 1 : 1 - Math.exp(-dt * 30);
       arm.rotation.x += D[0] * f; arm.rotation.z += D[1] * f; er.x = cl(e + D[2] * f, -2.5, -0.02); solve(arm, _a, 6);
       D[0] += (arm.rotation.x - x - D[0]) * k; D[1] += (arm.rotation.z - z - D[1]) * k; D[2] += (er.x - e - D[2]) * k;
-      if (to < 0.4) for (let c = 0; c < 3; c++) D[c] = cl(D[c], -4.5 * to, 4.5 * to);      // and lets go without a jerk
+      for (let c = 0; c < 3; c++) D[c] = cl(D[c], -4.5 * to, 4.5 * to);      // and lets go without a jerk
       arm.rotation.x = x + D[0]; arm.rotation.z = z + D[1]; er.x = cl(e + D[2], -2.5, 0);
     });
     A.fresh = false;
@@ -28631,7 +28650,7 @@ const Cut = (() => {
   }
   const K = {
     stand(key, cfg, held) {
-      const f = buildStanding(cfg || CHARACTERS[key]); f.userData.charKey = key; fidgetProps(f, key, false); hold(f, held);
+      const f = buildStanding(cfg || CHARACTERS[key]); f.userData.charKey = key; f.userData.coat = !!(cfg || CHARACTERS[key]).coat; fidgetProps(f, key, false); hold(f, held);
       return actor(key, f, false);
     },
     ride(chair, key, cfg, touch, held) {
@@ -28703,13 +28722,17 @@ const Cut = (() => {
     for (const r of racers) { if (r.rig) { r.abilityT = 0; updateRig(r, r.rig, 1); } hid.push([r.mesh, r.mesh.visible]); r.mesh.visible = false; }
     for (const m of [...crossers.map(c => c.mesh), ...pickups.map(c => c.mesh)]) if (m) { hid.push([m, m.visible]); m.visible = false; }
     cur = { key, S: q.S, grp: q.grp, i: -1, t: 0, wait: 0.45, done, hid, home: p.pos.clone(), p, line: null };
+    crowdHypeT = Math.min(crowdHypeT, 1.2);      // the cheer for the finish dies down as the scene opens
     running = false; q.grp.visible = true; document.body.classList.add('inCut'); box.classList.remove('hidden'); box.classList.add('dark');
     Sound.rollOff(); clearInput(); SpeedLines.update(1, 0, camLook);
     checkOrientation();   // a scene plays upright too
     shot(0); return true;
   }
+  // What is heard is what the people around are doing; and when it gets serious between two of them, everybody watches.
+  function crowdHears(k) { if (k === 'cheer') { crowdHypeT = 2.6; crowdHypeAmp = 0.8; } else if (k === 'gasp') crowdGaspT = 2.4; }
+  const TENSE = { dread: 1, sly: 0.6, doubt: 0.8, stage: 1, warm: 0.3, hope: 0.3 };
   function shot(i) {
-    const s = cur.S.shots[i], L = cur.S.locs[s.loc || 0]; cur.i = i; cur.t = 0; hush(); box.classList.remove('dip'); if (s.music) Sound.score(s.music);
+    const s = cur.S.shots[i], L = cur.S.locs[s.loc || 0]; cur.i = i; cur.t = 0; hush(); box.classList.remove('dip'); if (s.music) { Sound.score(s.music); crowdWatch = TENSE[s.music] || 0; }
     cur.grp.position.set(L.x, 0, L.z); cur.grp.rotation.y = L.h; cur.grp.updateMatrixWorld(true);
     const C = cur.S.cast; for (const k in C) { C[k].g.visible = s.cast.includes(k); if (C[k].ud.head) C[k].ud.head.visible = k !== s.eyes; }
     cur.p.pos.set(L.x, 0, L.z);
@@ -28737,7 +28760,7 @@ const Cut = (() => {
     if (s.on) s.on(t, dt, C);
     let line = null; for (const l of s.say || []) if (t >= l[0] && t < l[1]) line = l;
     for (const k of s.cast) act(C[k], t, dt, line && t < line[0] + Acting.speech(line).d + 0.8 ? line : null);
-    if (s.fx) for (const q of s.fx) if (t >= q[0] && t - dt < q[0] && dt > 0) typeof q[1] === 'function' ? q[1](C) : Sound.foley(q[1]);
+    if (s.fx) for (const q of s.fx) if (t >= q[0] && t - dt < q[0] && dt > 0) typeof q[1] === 'function' ? q[1](C) : (crowdHears(q[1]), Sound.foley(q[1]));
     if (s.live && ROOMS && ROOMS.building.mood) {          // a room with something awake in it, and faces you can still read
       ROOMS.building.mood(dt); const h = scene.children.find(o => o.isHemisphereLight); if (h) h.intensity *= 2.4;
     }
@@ -28858,108 +28881,160 @@ const SCENES = {
   opening: K => {
     const cast = { me0: K.stand('intern', dressed('intern', lookOf('intern')), { badge: 'INTERN' }), me: K.ride('folding', 'intern', dressed('intern', lookOf('intern')), '', { badge: 'INTERN' }), boss: K.stand('manager', null, { badge: 'INTERN' }), ceo: K.stand('ceo'), throne: K.chair('throne'), seat: K.chair('folding'),
       founder: K.ride('gaming', 'founder'), consultant: K.ride('boardroom', 'consultant'), manager: K.ride('ergo', 'manager') };
-    const seats = C => { C.manager.at(-2.5, 0, 0).do(folded({ face: 'smug' }), [2, 4, 12]); C.consultant.at(0, 0.5, 0).do(FIDGETS.consultant.f.bind(null, 2.2, true), [2, 4, 12]); C.founder.at(2.5, 0, 0).do(still({ face: 'cheer' }), [2, 4, 12]); C.me.at(-5.2, -0.5, 0).do(() => cupUp(0, { face: 'wow' }), [2, 4, 12]); };
+    const stage = [2, 4, 12], seats = C => { C.manager.at(-2.5, 0, 0); C.consultant.at(0, 0.5, 0); C.founder.at(2.5, 0, 0); C.me.at(-5.2, -0.5, 0); };
+    const M = [0.12, 2.16, 4.98], show = o => armR(Object.assign({ props: { badge: 1 } }, o), [-0.35, -0.45, -0.05, -1.35]);      // where the badge changes hands
     return { cast, locs: [{ x: -20.8, z: 73.2, h: 0 }, { x: -206, z: -58, h: 0 }, { x: -113, z: 59.4, h: 0 }, { x: -113, z: 85.5, h: Math.PI }], shots: [
-      // out of the lift
-      { d: 5.2, music: 'hope', alone: true, cast: ['me0'], fx: [[0.2, 'ding'], [1.1, 'step'], [1.5, 'step'], [1.9, 'step'], [2.3, 'step'], [2.8, 'step']], set: C => C.me0.do(t => ({ hy: t < 2.6 ? Math.sin(t * 1.7) * 0.5 : t < 3.9 ? 0.55 : 0, hx: -0.12, face: t < 3 ? 'wow' : 'win' })), on: (t, dt, C) => C.me0.go(t, 0.6, 3.3, [0, 0.5, 0], [0.2, 4.4, 0]),
+      // out of the lift: one deep breath, and in
+      { d: 6.4, music: 'hope', alone: true, cast: ['me0'], fx: [[0.2, 'ding'], [2.0, 'step'], [2.4, 'step'], [2.8, 'step'], [3.2, 'step'], [3.7, 'step']],
+        set: C => C.me0.do(beats([0, { hx: 0.1, face: 'worry' }], [0.6, { hx: -0.06, sh: 0.055, curl: -0.06, face: 'calm' }], [1.3, { hx: 0.03, sh: -0.02, curl: 0.03, face: 'relief' }], [1.8, { hx: -0.12, face: 'wow' }], [4.3, { hx: -0.08, sh: 0.02, face: 'win' }]), sees([0, null], [1.8, [-4, 4, 6]], [2.9, [5, 3.6, 7]], [4.2, [-1.5, 3.1, 11]])), on: (t, dt, C) => C.me0.go(t, 1.7, 4.3, [0, 0.5, 0], [0.2, 4.4, 0]),
         cam: { at: [0.1, 2.1, 1.4], az: 0.5, el: 0.03, w: 4.4, v: 4.6, to: { at: [0.2, 2.35, 4.2], az: 0.22, w: 3.4, v: 3.2 } } },
-      { d: 4.4, alone: true, cast: ['me0', 'boss'], say: [[0.5, 4.2, 'boss', 'You\'re the new intern. Here\'s your badge.']],
-        set: C => { C.boss.at(-1.25, 4.6, 1.35).do(t => t < 1.6 ? still({ face: 'calm' })() : armR({ face: 'calm', props: { badge: t < 3.3 ? 1 : 0 } }, [-0.75, -0.1, 0.05, -0.75]), C.me0); C.me0.at(1.35, 4.6, -1.25).do(t => t < 2.5 ? { face: 'smile' } : armR({ face: 'win', props: { badge: t < 3.3 ? 0 : 1 } }, [-0.75, -0.1, 0.05, -0.75]), C.boss); },
-        cam: { at: [0, 2.0, 4.6], az: 0.12, el: 0.03, w: 5.2, v: 4.1, push: 0.08 } },
+      // You hold out a hand. He puts a badge in it.
+      { d: 6.8, alone: true, cast: ['me0', 'boss'], say: [[0.5, 2.3, 'boss', 'You\'re the new intern.'], [3.5, 5.2, 'boss', 'Here\'s your badge.']],
+        set: C => {
+          C.boss.at(-0.78, 4.6, 0.95).do(beats([0, { hx: 0.03, face: 'calm' }], [2.2, { hx: 0.1, lean: -0.03, face: 'boo' }], [3.1, () => armR({ hx: 0.08, face: 'calm', props: { badge: 1 }, r1: [M[0] - 0.09, M[1] + 0.02, M[2] - 0.02] }, [-0.75, -0.1, 0.05, -0.75])], [4.1, { hx: 0, face: 'calm' }], [5.3, { hx: -0.03, tilt: 0.04, face: 'smug' }]), sees([0, C.me0], [2.1, M], [4.0, C.me0], [5.2, [-3, 3.2, 9]]));
+          C.me0.at(0.78, 4.6, -0.9).do(beats([0, { hx: -0.02, sh: 0.02, face: 'win' }], [1.1, () => armR({ lean: 0.07, tilt: 0.05, face: 'win', h1: 'open', r1: M }, [-0.7, -0.2, 0.1, -1])], [3.0, () => armR({ lean: 0.05, hx: 0.05, face: 'wow', h1: 'open', r1: M }, [-0.7, -0.2, 0.1, -1])], [4.0, () => armR({ hx: 0.2, face: 'wow', props: { badge: 1 }, r1: M }, [-0.7, -0.2, 0.1, -1])], [4.7, show({ hx: 0.3, sh: 0.02, face: 'win' })]), sees([0, C.boss], [2.9, M], [6.0, C.boss]));
+        },
+        cam: { at: [0, 2.25, 4.8], az: 0.06, el: 0.03, w: 4.2, v: 3.6, push: 0.1 } },
       { d: 3.4, alone: true, cast: ['me0'], eyes: 'me0', set: C => C.me0.at(1.35, 4.6, -0.6).do(holding('badge', { face: 'calm' })), cam: K.close('me0', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
-      { d: 4.6, music: 'doubt', alone: true, cast: ['me0', 'boss'], say: [[0.6, 3.6, 'boss', 'Names are for people who stay.']],
-        set: C => { C.boss.at(-1.25, 4.6, 1.1).do(t => t < 3.4 ? { face: 'calm', hx: -0.04 } : { face: 'smug' }, C.me0); C.me0.at(1.35, 4.6, -1.0).do(t => armR({ hx: t < 1.5 ? 0.3 : t < 3.5 ? 0 : 0.36, face: t < 1.8 ? 'smile' : 'lose', props: { badge: 1 } }, [-0.35, -0.45, -0.05, -1.35]), C.boss); }, on: (t, dt, C) => { C.me0.look = t > 1.3 && t < 3.4 ? C.boss : null; },
-        cam: { at: [0.1, 2.5, 4.6], az: -0.08, el: 0.02, w: 4.5, v: 3.0, push: 0.1 } },
+      // Something is missing on it, surely.
+      { d: 7.0, music: 'doubt', alone: true, cast: ['me0', 'boss'], say: [[1.9, 4.4, 'boss', 'Names are for people who stay.']],
+        set: C => {
+          C.boss.at(-0.95, 4.6, 0.95).do(beats([0, { hx: -0.03, face: 'calm' }], [1.2, { hx: 0.07, face: 'calm' }], [2.7, { hx: -0.03, face: 'calm' }], [4.7, armL({ hx: 0.03, tilt: 0.05, face: 'smug' }, 'cuffs')]), sees([0, [-3, 3.2, 9]], [1.1, [0.5, 2.3, 5.1]], [1.8, C.me0], [4.6, [-3, 3.2, 9]]));
+          C.me0.at(0.9, 4.6, -0.9).do(beats([0, show({ hx: 0.3, face: 'calm' })], [0.7, armR({ hx: 0.02, tilt: 0.09, sh: 0.025, face: 'smile', brow: 1, props: { badge: 1 } }, [-0.6, -0.4, 0.08, -1.1])], [3.3, show({ hx: 0.04, face: 'smile' })], [4.2, show({ hx: 0.06, tilt: 0.05, face: 'brave' })], [5.2, show({ hx: 0.34, sh: -0.02, curl: 0.05, face: 'sad' })]), sees([0, null], [0.6, C.boss], [5.1, null]));
+        },
+        cam: { at: [0.05, 2.5, 4.6], az: -0.06, el: 0.02, w: 4.0, v: 2.9, push: 0.14 } },
       // the only chair left
-      { d: 3.9, music: 'hope', loc: 1, cast: ['me0', 'boss', 'seat'], fx: [[2.6, 'squeak']], say: [[0.4, 3.0, 'boss', 'And that\'s the only chair left.']],
-        set: C => { C.seat.at(0.5, 0.7, 0.35); C.boss.at(-1.6, 0.1, 0.9).do(t => t < 2.8 ? armR({ face: 'calm' }, [-0.85, -0.1, 0.1, -0.3]) : { face: 'smug' }, C.seat); C.me0.at(2.5, 0.1, -0.7).do(t => ({ hx: 0.16, face: t < 1.6 ? 'calm' : 'worry' }), C.seat); },
-        cam: { at: [0.4, 1.8, 0.4], az: 0.1, el: 0.06, w: 6.4, v: 4.3, far: 18, push: 0.08 } },
-      { d: 3.4, loc: 1, cast: ['me'], fx: [[0.3, 'squeak'], [0.9, 'squeak'], [1.5, 'squeak'], [2.2, 'squeak']], set: C => C.me.do(t => t < 2.3 ? { hx: -0.2, face: 'win', a1x: -0.3, a1z: 2.2, e1: -0.5, a0x: -0.3, a0z: -2.2, e0: -0.5 } : { face: 'win' }), on: (t, dt, C) => C.me.go(t, 0, 2.4, [-3.4, -1.6, -6.1], [0.3, 0.9, 0.15]),
-        cam: { at: [-0.8, 1.9, 0], az: 0.15, el: 0.05, w: 5.4, v: 4.3, to: { at: [0.3, 2.2, 0.9], w: 3.6, v: 3.4 } } },
+      { d: 5.4, music: 'hope', loc: 1, cast: ['me0', 'boss', 'seat'], fx: [[3.4, 'squeak']], say: [[0.5, 3.1, 'boss', 'And that\'s the only chair left.']],
+        set: C => {
+          C.seat.at(0.5, 0.7, 0.35);
+          C.boss.at(-1.5, 0.1, 0.9).do(beats([0, armR({ face: 'calm' }, 'point')], [2.6, armR({ hx: 0.05, face: 'boo' }, [-0.35, -0.6, -0.05, -1.2])], [3.8, { hx: -0.03, tilt: 0.04, face: 'smug' }]), sees([0, C.seat], [1.8, C.me0], [2.6, C.seat], [3.7, [-4, 3.1, 8]]));
+          C.me0.at(2.3, 0.1, -0.7).do(beats([0, { hx: 0.1, face: 'calm' }], [1.4, { hx: 0.18, sh: 0.02, face: 'worry' }], [2.8, { hx: 0.12, tilt: 0.1, sh: 0.02, face: 'worry' }], [4.0, { hx: 0.12, tilt: 0.06, face: 'soft' }]), sees([0, [0.5, 1.6, 0.7]], [2.1, C.boss], [2.8, [0.5, 1.4, 0.7]]));
+        },
+        cam: { at: [0.4, 1.8, 0.4], az: 0.1, el: 0.06, w: 6.0, v: 4.2, far: 18, push: 0.1 } },
+      // It is a chair, and it rolls.
+      { d: 5.0, loc: 1, cast: ['me'], fx: [[0.3, 'squeak'], [0.9, 'squeak'], [1.5, 'squeak'], [2.5, 'squeak']], set: C => C.me.do(beats([0, t => ({ hx: -0.22, face: 'win', a1x: -0.3, a1z: 2.2 + 0.12 * Math.sin(t * 6), e1: -0.5, a0x: -0.3, a0z: -2.2 + 0.12 * Math.sin(t * 6 + 1), e0: -0.5 })], [2.2, { lean: 0.32, hx: -0.1, sh: 0.05, face: 'wow' }], [3.0, { lean: -0.05, hx: -0.14, face: 'win' }], [3.9, { hx: 0.1, tilt: 0.08, face: 'soft' }]), sees([0, null], [3.8, [1.4, 1.4, 1.6]])), on: (t, dt, C) => C.me.go(t, 0, 2.6, [-3.4, -1.6, -6.1], [0.3, 0.9, 0.15]),
+        cam: { at: [-0.8, 1.9, 0], az: 0.15, el: 0.05, w: 5.4, v: 4.3, to: { at: [0.3, 2.2, 0.9], w: 3.4, v: 3.2 } } },
       // she knows that chair
-      { d: 5.4, music: 'doubt', loc: 1, cast: ['me', 'ceo'], fx: [[0.4, 'step'], [0.9, 'step'], [1.4, 'step'], [1.9, 'step']], say: [[2.7, 5.2, 'ceo', 'Where did you find that chair?']],
-        set: C => C.me.at(-0.6, 0.9, 0.35).do(t => ({ face: t < 1.9 ? 'smile' : 'wow' })), on: (t, dt, C) => { C.ceo.go(t, 0, 2.2, [7.5, -0.4, -1.5], [1.75, 0.5, -1.25]).do(t < 2.1 ? null : still({ hx: 0.2, face: 'calm' }), t < 1.4 ? null : [-0.6, 1.3, 0.4]); C.me.look = t > 1.7 ? C.ceo : null; },
-        cam: { at: [0.5, 2.0, 0.7], az: 0.08, el: 0.04, w: 5.8, v: 4.2, push: 0.14 } },
-      { d: 5.0, loc: 1, cast: ['me', 'ceo'], fx: [[3.4, 'step'], [3.9, 'step'], [4.4, 'step']], set: C => C.me.at(-0.6, 0.9, 0.35).do(t => t > 0.5 && t < 1.9 ? { shrug: 1, hz: 0.1, face: 'smile' } : { face: t < 3.4 ? 'smile' : 'worry' }, C.ceo), on: (t, dt, C) => {
-          if (t < 3) C.ceo.at(1.05, 0.35, -1.35).do(t < 2.7 ? () => armR({ hx: 0.24, face: 'smile' }, [-1.0, -0.15, 0.1, -0.35]) : still({ hx: 0.1, face: 'calm' }), [-0.6, 1.7, 0.4]); else C.ceo.go(t, 3, 5.6, [1.05, 0.35, 0.8], [6.5, 3.6, 1.05]).do(null); },
-        cam: { at: [0.25, 2.45, 0.6], az: 0.16, el: 0.03, w: 3.7, v: 3.0, push: 0.08 } },
+      { d: 6.6, music: 'doubt', loc: 1, cast: ['me', 'ceo'], fx: [[0.4, 'step'], [0.9, 'step'], [1.4, 'step'], [1.9, 'step']], say: [[3.8, 6.2, 'ceo', 'Where did you find that chair?']],
+        set: C => C.me.at(-0.6, 0.9, 0.35).do(beats([0, { hx: 0.04, face: 'win' }], [1.5, { sh: 0.05, curl: -0.05, hx: -0.02, face: 'wow' }], [3.0, { hx: 0.12, sh: 0.03, face: 'worry' }], [3.9, { sh: 0.03, hx: -0.02, face: 'worry' }]), sees([0, [0.4, 1.8, 4]], [1.4, C.ceo], [2.9, [-0.3, 1.3, 1.6]], [3.8, C.ceo])),
+        on: (t, dt, C) => C.ceo.go(t, 0, 2.3, [7.5, -0.4, -1.5], [1.6, 0.55, -1.0]).do(beats([0, { hx: -0.02, face: 'calm' }], [1.6, { hx: 0.1, face: 'calm' }], [2.4, { hx: 0.18, sh: 0.02, face: 'wow' }], [3.5, { hx: 0.18, tilt: 0.05, face: 'soft' }]), t < 1.5 ? [-4, 3.2, 6] : [-0.6, 1.5, 0.6]),
+        cam: { at: [0.45, 2.05, 0.7], az: 0.08, el: 0.04, w: 5.0, v: 4.0, push: 0.16 } },
+      { d: 7.0, loc: 1, cast: ['me', 'ceo'], fx: [[5.0, 'step'], [5.5, 'step'], [6.0, 'step'], [6.5, 'step']],
+        set: C => C.me.at(-0.6, 0.9, 0.35).do(beats([0, { sh: 0.02, face: 'worry' }], [0.7, () => pose(null, null, null, null, null, null, { shrug: 1.1, tilt: 0.1, face: 'smile' })], [2.0, { hy: 0.7, hx: 0.02, sh: 0.03, face: 'calm' }], [3.9, { tilt: 0.05, face: 'soft' }], [5.3, { hx: 0.05, face: 'wow' }]), sees([0, C.ceo], [1.9, null], [3.8, C.ceo])),
+        on: (t, dt, C) => {
+          const k = _sm((t - 2.0) / 1.6), T = [-0.52 + 0.2 * k, 2.5, 0.05 - 0.07 * k];      // along the top of its back
+          if (t < 4.6) C.ceo.at(0.24, -0.08, -0.9).do(t < 1.2 ? still({ hx: 0.2, face: 'soft' }) : t < 3.9 ? () => armR({ hx: 0.22, lean: 0.06, tilt: 0.04, face: 'soft', h1: 'cup', r1: T, grab: 0.8 }, [-0.7, -0.2, 0.1, -1]) : still({ hx: 0.02, face: 'calm' }), t < 3.9 ? [-0.7, 1.7, 0.5] : [3, 3.2, 6]); else C.ceo.go(t, 4.6, 7.4, [0.24, -0.08, 0.9], [6.5, 3.2, 1.05]).do(still({ hx: 0.02, face: 'calm' })); },
+        cam: { at: [0.05, 2.35, 0.6], az: 0.16, el: 0.03, w: 3.7, v: 3.1, push: 0.08 } },
       // her news
-      { d: 4.2, music: 'stage', loc: 2, cast: ['ceo', 'throne'], fx: [[2.3, 'gasp']], say: [[0.7, 4.0, 'ceo', 'This is my last quarter.']],
-        set: C => { C.ceo.at(-1.1, 1.6, 0.1).do(t => t < 0.7 ? { face: 'calm' } : both({ hx: -0.04, face: 'calm' }, 'hold'), [0, 2.8, 20]); C.ceo.g.position.y = 1.03; C.throne.at(1.9, 0.6, -0.25); C.throne.g.position.y = 1.03; },
-        cam: { at: [0.3, 3.3, 1.2], az: 0.28, el: -0.02, w: 6.2, v: 5.4, push: 0.1 } },
-      { d: 5.4, loc: 2, cast: ['ceo', 'throne'], fx: [[4.6, 'cheer']], say: [[0.2, 3.2, 'ceo', 'Whoever wins the company race gets my job.'], [3.4, 5.2, 'ceo', 'And my chair.']],
-        set: C => { C.ceo.at(-1.1, 1.6, 0.25).do(t => t < 3.3 ? say({ face: 'smug' })(t) : armR({ hx: 0.02, hy: 0.7, face: 'smug' }, [-0.45, -0.1, 0.8, -0.25]), [0, 2.8, 20]); C.throne.at(1.35, 0.9, -0.3); C.ceo.g.position.y = C.throne.g.position.y = 1.03; },
+      { d: 5.2, music: 'stage', loc: 2, cast: ['ceo', 'throne'], fx: [[3.7, 'gasp']], say: [[1.5, 3.6, 'ceo', 'This is my last quarter.']],
+        set: C => { C.ceo.at(-1.1, 1.6, 0.1).do(beats([0, { hx: 0.08, face: 'calm' }], [0.7, both({ hx: -0.02, sh: 0.02, curl: -0.03, face: 'calm' }, 'hold')], [3.9, both({ hx: 0.02, tilt: 0.03, face: 'calm' }, 'hold')]), sees([0, [-1, 2.2, 8]], [0.7, [0, 2.8, 20]], [2.6, [5, 2.8, 20]], [3.9, [-5, 2.8, 20]])); C.ceo.g.position.y = 1.03; C.throne.at(1.9, 0.6, -0.25); C.throne.g.position.y = 1.03; },
+        cam: { at: [0.3, 3.3, 1.2], az: 0.28, el: -0.02, w: 6.2, v: 5.4, push: 0.12 } },
+      { d: 7.0, loc: 2, cast: ['ceo', 'throne'], fx: [[5.9, 'cheer']], say: [[0.3, 3.5, 'ceo', 'Whoever wins the company race gets my job.'], [4.3, 5.8, 'ceo', 'And my chair.']],
+        set: C => { C.ceo.at(-1.1, 1.6, 0.25).do(beats([0, armL({ face: 'calm' }, 'talkA')], [1.9, both({ lean: 0.03, face: 'smug' }, 'talkB')], [3.6, { hx: 0.02, face: 'calm' }], [4.2, armR({ hx: 0.02, face: 'smug', h1: 'open' }, [-0.45, -0.1, 0.8, -0.25])], [5.9, armR({ hx: 0.08, face: 'soft', h1: 'open' }, [-0.35, -0.1, 0.6, -0.35])]), sees([0, [-4, 2.8, 20]], [1.8, [5, 2.8, 20]], [3.6, [1.35, 3.3, 0.9]], [4.7, [0, 2.8, 20]], [5.8, [1.35, 3.2, 0.9]])); C.throne.at(1.35, 0.9, -0.3); C.ceo.g.position.y = C.throne.g.position.y = 1.03; },
         cam: { at: [-0.7, 3.75, 1.5], az: -0.3, el: 0.0, w: 3.0, v: 2.6, to: { at: [0.15, 3.35, 1.3], w: 4.6, v: 3.9 } } },
-      { d: 3.6, music: 'sly', loc: 3, cast: ['manager', 'consultant', 'founder', 'me'], set: seats, on: (t, dt, C) => { if (t > 1.7) { C.founder.look = C.manager; C.manager.look = C.founder; C.founder.pose = still({ face: 'smug' }); } if (t > 1.2) C.me.pose = () => cupUp(0, { face: 'win' }); },
+      // four people do the same sum
+      { d: 5.4, music: 'sly', loc: 3, cast: ['manager', 'consultant', 'founder', 'me'], set: C => { seats(C);
+          C.founder.do(beats([0, { face: 'wow' }], [0.6, t => ({ hx: -0.12, a1x: -0.3, a1z: 2.3, e1: -1.3 + 0.7 * Math.abs(Math.sin(t * 8)), h1: 'fist', face: 'win' })], [2.2, { tilt: 0.05, face: 'smug' }]), sees([0, stage], [2.0, C.manager]));
+          C.manager.do(beats([0, { sh: 0.02, face: 'wow' }], [1.0, both({ hx: -0.05, curl: -0.04, face: 'smug' }, 'cuffs')], [2.5, folded({ hx: -0.03, face: 'smug' })]), sees([0, stage], [2.7, C.founder], [4.2, stage]));
+          C.consultant.do(beats([0, folded({ face: 'calm' })], [2.9, folded({ hx: 0.03, tilt: 0.08, face: 'smug' })]), sees([0, stage], [3.0, [-2.5, 2.7, 0.6]], [3.9, [2.5, 2.7, 0.6]], [4.7, stage]));
+          C.me.do(beats([0, () => cupUp(0, { face: 'wow' })], [1.5, () => cupUp(0, { sh: 0.04, hx: -0.06, face: 'win' })]), stage); },
         cam: { at: [-1.2, 1.9, 0], az: 0.12, el: 0.08, w: 8.6, v: 4.4, far: 15, to: { at: [-0.4, 1.9, 0] } } },
-      { d: 3.8, loc: 3, cast: ['manager', 'me', 'consultant'], say: [[0.3, 3.7, 'manager', 'Not you. You get the coffee.']],
-        set: C => { seats(C); C.manager.at(-2.5, 0, -0.75).do(t => t < 1.7 ? armR({ face: 'smug' }, [-0.5, -0.1, 0.3, -0.95]) : folded({ face: 'smug' })(), C.me); C.me.at(-5.2, 0.4, 0.75).do(t => cupUp(0, { face: t < 1.2 ? 'wow' : 'worry' }), C.manager); },
-        cam: { at: [-3.7, 2.1, 0.2], az: 0.2, el: 0.04, w: 4.9, v: 3.7, push: 0.1 } },
+      // He does not even turn his chair.
+      { d: 5.4, loc: 3, cast: ['manager', 'me', 'consultant'], say: [[1.0, 1.9, 'manager', 'Not you.'], [2.5, 4.2, 'manager', 'You get the coffee.']],
+        set: C => { seats(C); C.consultant.do(folded({ face: 'smug' }), stage);
+          C.manager.at(-2.5, 0, -0.45).do(beats([0, folded({ face: 'smug' })], [0.8, folded({ hx: 0.03, face: 'boo' })], [2.4, armR({ hx: 0, face: 'smug', h1: 'point' }, [-0.6, -0.2, 0.1, -0.95])], [4.3, folded({ hx: -0.03, face: 'smug' })]), sees([0, stage], [0.7, C.me], [2.3, [-4.6, 1.9, 0.9]], [4.2, stage]));
+          C.me.at(-5.2, 0.4, 0.65).do(beats([0, t => armL(cupUp(0, { hx: -0.08, sh: 0.03, face: 'win' }), [-0.3, 0, 2.3, -0.7])], [1.5, () => armL(cupUp(0, { sh: 0.02, face: 'wow' }), [-0.3, 0, 1.5, -1.5])], [2.5, () => cupUp(0, { sh: 0.02, face: 'worry' })], [3.6, () => cupUp(0, { hx: 0.24, curl: 0.05, face: 'sad' })]), sees([0, stage], [1.4, C.manager], [3.5, [-5, 1.7, 1.5]])); },
+        cam: { at: [-3.75, 2.1, 0.2], az: 0.32, el: 0.04, w: 4.7, v: 3.7, push: 0.1 } },
       // the empty line on the badge, and a decision
-      { d: 5.4, music: 'hope', loc: 3, cast: ['me', 'manager'], set: C => { C.me.at(-5.2, 0.4, 0.2).do(t => armR({ hx: t < 2.4 ? 0.36 : -0.05, face: t < 1.7 ? 'lose' : t < 3 ? 'calm' : 'focus', props: { badge: 1 } }, t < 3.2 ? [-0.3, -0.45, -0.05, -1.35] : [-0.1, -0.4, 0, -1.15])); C.manager.at(-2.5, 0, 0).do(folded(), [2, 4, 12]); }, on: (t, dt, C) => { C.me.look = t < 2.4 ? null : [2, 4, 12]; },
-        cam: { at: [-5.2, 2.35, 0.4], az: 0.3, el: 0.0, w: 2.6, v: 2.6, to: { w: 1.6, v: 1.6, at: [-5.2, 2.7, 0.4] } } } ] };
+      { d: 7.4, music: 'hope', loc: 3, cast: ['me', 'manager'], set: C => { C.manager.at(-2.5, 0, 0).do(folded({ face: 'smug' }), stage);
+          C.me.at(-5.2, 0.4, 0.2).do(beats([0, show({ hx: 0.36, sh: -0.02, curl: 0.06, face: 'sad' })], [2.2, show({ hx: 0.34, sh: 0.03, curl: 0, face: 'calm' })], [3.3, show({ hx: 0.0, face: 'calm' })], [4.6, armR({ hx: -0.02, lean: 0.06, face: 'focus', props: { badge: 1 } }, [-0.1, -0.4, 0, -1.15])], [6.0, armR({ hx: -0.04, lean: 0.07, tilt: 0.03, face: 'wry', props: { badge: 1 } }, [-0.1, -0.4, 0, -1.15])]), sees([0, null], [3.2, stage])); },
+        cam: { at: [-5.2, 2.35, 0.4], az: 0.3, el: 0.0, w: 2.6, v: 2.6, to: { w: 1.7, v: 1.7, at: [-5.2, 2.68, 0.4] } } } ] };
   },
 
   // The Manager will not have it.
   managerIn: K => {
     const cast = { me: K.me(true), manager: K.ride('ergo', 'manager') };
-    const place = C => { C.manager.at(0.2, 3.6, Math.PI - 0.5); C.me.at(0, 0, 0.05); };
+    const place = C => { C.manager.at(0.2, 3.6, -Math.PI / 2 - 0.9); C.me.at(0, 0, 0.05); };
     return { cast, locs: [cutLane(3, 0)], shots: [
-      { d: 5.0, music: 'sly', cast: ['me', 'manager'], fx: [[1.0, 'thud']], say: [[1.3, 4.9, 'manager', 'The race is for staff. Back to your desk.']],
-        set: C => { place(C); C.me.do(still({ face: 'calm' }), C.manager); C.manager.do(t => t < 1.6 ? null : t < 3.9 ? FIDGETS.manager.f(2.6 + (t - 1.6) * 0.7, true) : folded({ face: 'boo' })(), C.me); }, on: (t, dt, C) => C.manager.go(t, 0, 1.1, [5.5, 4.4, -1.4], [0.2, 3.6, -Math.PI / 2 - 0.9]),
-        cam: { at: [0.1, 2.0, 2.2], az: 2.55, el: 0.12, w: 4.6, v: 4.0, push: 0.06 } },
-      { d: 3.4, cast: ['me', 'manager'], set: C => { place(C); C.manager.do(folded({ face: 'boo' }), C.me); C.me.do(t => { const k = _win(t, 0.7, 2.9, 0.6); return cupUp(k, { hx: -0.2 * k, face: k > 0.6 ? 'smug' : 'calm' }); }, C.manager); },
+      { d: 6.4, music: 'sly', cast: ['me', 'manager'], fx: [[0.4, 'squeak'], [1.1, 'thud']], say: [[1.7, 3.6, 'manager', 'The race is for staff.'], [4.2, 5.9, 'manager', 'Back to your desk.']],
+        set: C => { place(C); C.me.do(beats([0, { face: 'calm' }], [0.8, { lean: -0.05, sh: 0.05, face: 'wow' }], [2.0, { face: 'calm' }]), C.manager);
+          C.manager.do(beats([0, { lean: 0.12, face: 'boo' }], [1.5, folded({ hx: -0.02, face: 'boo' })], [4.0, armR({ lean: 0.05, hx: 0.02, face: 'boo', h1: 'point' }, [-1.1, -0.1, 0.35, -0.5])], [5.9, folded({ hx: -0.03, face: 'smug' })]), C.me); }, on: (t, dt, C) => C.manager.go(t, 0, 1.2, [5.5, 4.4, -1.4], [0.2, 3.6, -Math.PI / 2 - 0.9]),
+        cam: { at: [0.1, 2.0, 2.2], az: 2.55, el: 0.12, w: 4.6, v: 4.0, push: 0.08 } },
+      // the longest sip of coffee in the company
+      { d: 5.0, cast: ['me', 'manager'], set: C => { place(C); C.manager.at(-1.15, 3.3, 2.75).do(folded({ face: 'boo' }), C.me); C.me.do(t => { const k = _win(t, 0.9, 3.6, 0.7); return cupUp(k, { hx: -0.2 * k, tilt: t > 3.7 ? 0.08 : 0, face: t < 0.8 ? 'calm' : k > 0.6 ? 'smug' : 'wry' }); }, C.manager); },
         cam: { at: [0.05, 2.55, 0.2], az: 0.38, el: 0.02, w: 2.4, v: 2.3, push: 0.18 } },
-      { d: 5.6, cast: ['me', 'manager'], say: [[0.5, 2.9, 'manager', 'Eleven years on this floor.'], [3.1, 5.4, 'manager', 'Nobody gets past me.']],
-        set: C => { place(C); C.manager.at(0.2, 3.6, -Math.PI / 2 - 0.9).do(t => t < 3 ? folded({ face: 'calm' })() : { lean: 0.22, hx: 0.02, face: 'glare' }, C.me); C.me.do(still({ face: 'calm' }), C.manager); },
-        cam: { at: [0.2, 2.45, 3.6], az: Math.PI + 0.35, el: 0.03, w: 3.0, v: 2.8, push: 0.24 } },
-      { d: 3.4, cast: ['me', 'manager'], fx: [[0.6, 'squeak'], [1.0, 'squeak']], set: C => { C.manager.at(0.2, 3.9, Math.PI).do(folded({ face: 'boo' }), C.me); C.me.do(t => ({ hx: 0, lean: t > 1 ? 0.2 : 0, face: t < 0.8 ? 'smile' : 'focus' }), C.manager); }, on: (t, dt, C) => C.me.go(t, 0.4, 1.5, [0, 0, 0.05], [-0.1, 1.0, 0.05]),
-        cam: { at: [0, 2.0, 2.2], az: 1.35, el: 0.03, w: 5.0, v: 3.9, push: 0.1 } },
-      { d: 4.4, cast: ['me', 'manager'], say: [[0.6, 3.8, 'manager', 'Fine. Get used to the view of my back.']],
-        set: C => { C.me.at(-1.35, -0.6, 0).do(t => ({ lean: t > 1.6 ? 0.3 : 0.05, face: t < 1.6 ? 'calm' : 'grit' })); C.manager.at(1.25, 0.7, 0).do(t => t < 2.9 ? { hy: -0.75, face: 'smug' } : { hy: 0, lean: 0.3, face: 'grit' }); }, on: (t, dt, C) => { C.manager.look = t < 2.8 ? C.me : [1.2, 2.4, 14]; C.me.look = t < 1.6 ? C.manager : [-1.3, 2.4, 14]; },
+      // proud of it, and it is all he has
+      { d: 7.4, cast: ['me', 'manager'], say: [[0.6, 2.8, 'manager', 'Eleven years on this floor.'], [4.0, 6.0, 'manager', 'Nobody gets past me.']],
+        set: C => { place(C); C.me.do(still({ face: 'calm' }), C.me && C.manager);
+          C.manager.do(beats([0, folded({ hx: -0.03, face: 'calm' })], [1.4, folded({ hx: -0.06, curl: -0.03, face: 'soft' })], [3.0, { hx: 0.03, face: 'calm' }], [3.8, { lean: 0.22, hx: 0.02, sh: 0.02, face: 'glare' }]), sees([0, C.me], [1.1, [-6, 3.4, 1]], [2.9, C.me])); },
+        cam: { at: [0.2, 2.45, 3.6], az: Math.PI + 0.35, el: 0.03, w: 3.0, v: 2.8, push: 0.26 } },
+      // so you come closer
+      { d: 5.2, cast: ['me', 'manager'], fx: [[0.7, 'squeak'], [1.1, 'squeak'], [2.4, 'squeak']], set: C => { C.manager.at(0.2, 3.7, Math.PI).do(beats([0, folded({ hx: -0.02, face: 'boo' })], [1.3, folded({ lean: -0.07, sh: 0.05, hx: -0.02, face: 'wow' })], [2.9, folded({ lean: 0.02, hx: 0.04, face: 'boo' })]), sees([0, C.me], [2.1, [-2.5, 2.8, 2]], [2.8, C.me]));
+          C.me.do(beats([0, { face: 'smile' }], [0.6, { lean: 0.12, face: 'calm' }], [1.8, { lean: 0.24, hx: -0.02, face: 'focus' }], [3.6, { lean: 0.22, tilt: 0.06, face: 'wry' }]), C.manager); }, on: (t, dt, C) => C.me.go(t, 0.5, 1.8, [0, 0, 0.05], [-0.1, 1.55, 0.05]),
+        cam: { at: [0.05, 2.05, 2.5], az: 1.75, el: 0.05, w: 5.0, v: 3.6, push: 0.14 } },
+      { d: 6.0, cast: ['me', 'manager'], fx: [[4.6, 'squeak']], say: [[0.5, 1.2, 'manager', 'Fine.'], [1.9, 4.2, 'manager', 'Get used to the view of my back.']],
+        set: C => { C.me.at(-1.35, -0.6, 0).do(beats([0, { lean: 0.05, face: 'calm' }], [3.4, { lean: 0.07, tilt: 0.06, face: 'wry' }], [4.4, { lean: 0.3, face: 'grit' }]), sees([0, C.manager], [4.3, [-1.3, 2.4, 14]]));
+          C.manager.at(1.25, 0.7, 0).do(beats([0, { hx: 0.02, face: 'boo' }], [1.7, { hy: -0.75, tilt: 0.05, face: 'smug' }], [4.4, { hy: 0, lean: 0.3, face: 'grit' }]), sees([0, [1.2, 2.4, 14]], [1.6, C.me], [4.3, [1.2, 2.4, 14]])); },
         cam: { at: [0, 1.95, 0.4], az: -0.22, el: -0.04, w: 4.8, v: 3.7, push: 0.12 } } ] };
   },
   // He gives up his chair, and nearly asks your name. And somebody comes back for the old one.
   managerOut: K => {
     const cast = { me: K.me(true), manager: K.ride('ergo', 'manager'), him: K.stand('manager'), chair: K.chair('ergo'), seat: K.chair('folding'), ceo: K.stand('ceo') };
+    const M = [-0.06, 2.1, 1.12], shake = t => 0.07 * _win(t, 4.8, 6.3, 0.25) * Math.sin((t - 4.8) * 11);      // where their hands meet, and two good shakes
     return { cast, locs: [cutLane(8, 0), { x: -20.8, z: 73.2, h: 0 }], shots: [
-      { d: 4.8, music: 'doubt', cast: ['me', 'manager'], fx: [[0.2, 'cheer']], say: [[1.4, 4.6, 'manager', 'Eleven years. Nobody ever got past me.']],
-        set: C => { C.manager.at(0.9, 0.4, 0.15).do(slumped({ hy: 0 })); C.me.at(-1.9, 0.9, 0.9).do(t => t < 1.5 ? { hx: -0.2, face: 'win', a1x: -0.3, a1z: 2.35, e1: -1.4 + 0.9 * Math.abs(Math.sin(t * 9)) } : { face: 'calm' }, C.manager); }, on: (t, dt, C) => { C.manager.pose = slumped({ hy: Math.sin(t * 2.4) * 0.28 }); },
-        cam: { at: [-0.4, 1.8, 0.6], az: 0.1, el: 0.05, w: 4.9, v: 4.1, push: 0.1 } },
-      { d: 3.8, cast: ['me', 'manager'], fx: [[0.6, 'squeak'], [1.1, 'squeak']], set: C => { C.manager.at(0.9, 0.4, -0.35).do(t => t < 2.1 ? slumped()(t) : { lean: 0.12, hx: 0.05, face: 'calm' }); }, on: (t, dt, C) => { C.me.go(t, 0.3, 1.5, [-1.9, 0.9, 0.95], [-1.15, 0.8, 0.85]).do(t > 1.3 ? () => armR({ hx: 0.08, face: 'smile' }, [-0.8, -0.1, 0.05, -0.7]) : still({ face: 'calm' }), C.manager); C.manager.look = t > 2.1 ? C.me : null; },
-        cam: { at: [0, 2.2, 0.6], az: 0.05, el: 0.03, w: 3.9, v: 3.2, push: 0.12 } },
-      { d: 4.6, music: 'hope', cast: ['me', 'him', 'chair'], fx: [[0.3, 'step'], [0.8, 'step'], [1.4, 'thud']], say: [[1.5, 4.5, 'him', 'Take it. It\'s a proper chair.']],
-        set: C => { C.me.at(-2.0, 0.9, 1.35).do(t => ({ face: t < 1.6 ? 'calm' : 'wow' }), C.him); C.chair.at(2.4, 0.9, -1.4); }, on: (t, dt, C) => {
-          const push = t < 1.7; C.him.go(t, 0, 1.5, [4.2, 1.1, -Math.PI / 2 - 0.05], [1.75, 1.1, -Math.PI / 2 - 0.05]); C.chair.go(t, 0, 1.5, [2.75, 1.05, Math.PI / 2], [0.3, 1.05, Math.PI / 2]);
-          C.him.do(push ? () => both({ hx: 0.1, lean: 0.08, face: 'lose' }, [-0.95, -0.1, 0.05, -0.35]) : t < 3 ? () => armR({ hx: 0.12, face: 'lose' }, 'talkA') : still({ hx: 0.2, face: 'lose' }), C.me); },
-        cam: { at: [0, 1.85, 1.0], az: 0.0, el: 0.05, w: 5.6, v: 4.3, push: 0.06 } },
-      { d: 3.4, cast: ['me', 'him', 'chair'], say: [[0.9, 3.3, 'him', 'What was your name again?']],
-        set: C => { C.chair.at(0.3, 1.05, Math.PI / 2); C.me.at(-2.0, 0.9, 1.2).do(still({ face: 'wow' }), C.him); C.him.at(2.6, 1.4, 0.25).do(t => t < 0.6 ? { face: 'calm' } : armR({ face: 'calm', hx: -0.03 }, 'talkA'), C.me); },
-        cam: { at: [2.4, 2.9, 1.4], az: -0.45, el: 0.0, w: 2.6, v: 2.4, push: 0.08 } },
-      { d: 4.8, cast: ['me', 'him', 'chair'], fx: [[0.5, 'step'], [1, 'step'], [1.5, 'step'], [2, 'step']],
-        set: C => { C.chair.at(0.3, 1.05, Math.PI / 2); C.me.at(-1.9, 0.9, 1.1); }, on: (t, dt, C) => {
-          C.him.go(t, 0, 5.5, [2.3, 1.2, 1.9], [9.5, -3.4, 2.05]).do(null); C.me.do(t < 1.1 ? () => armR({ hx: -0.08, face: 'talk' }, 'wave') : t < 2.4 ? still({ face: 'worry' }) : still({ hx: 0.12, face: t < 3.3 ? 'relief' : 'smile' }), t < 2.5 ? C.him : C.chair); },
-        cam: { at: [0.7, 2.0, 0.9], az: 0.12, el: 0.04, w: 6.8, v: 4.3, to: { at: [-1.0, 2.1, 0.9], w: 4, v: 3.2 } } },
+      // You win, and then you see his face.
+      { d: 7.6, music: 'doubt', cast: ['me', 'manager'], fx: [[0.2, 'cheer']], say: [[2.2, 3.5, 'manager', 'Eleven years.'], [4.6, 6.8, 'manager', 'Nobody ever got past me.']],
+        set: C => {
+          C.manager.at(0.95, 0.4, 0.0).do(beats([0, slumped()], [1.6, t => pose(-0.25, 0.04, -0.25, -0.04, -0.35, -0.35, { hx: 0.24, hy: Math.sin(t * 1.9) * 0.14, lean: 0.2, face: 'sad' })], [4.2, { hx: 0.02, lean: 0.1, sh: 0.02, face: 'worry' }], [6.8, slumped({ hx: 0.3, lean: 0.2 })]), sees([0, null], [4.1, [2.4, 3.0, 9]], [6.7, null]));
+          C.me.at(-1.5, 0.8, 0.6).do(beats([0, t => ({ hx: -0.2, face: 'win', h1: 'fist', a1x: -0.3, a1z: 2.35, e1: -1.4 + 0.9 * Math.abs(Math.sin(t * 9)) })], [1.5, () => armR({ hx: 0, face: 'win', h1: 'fist' }, [-0.3, 0, 1.6, -1.8])], [2.3, { sh: 0.02, face: 'worry' }], [5.0, { hx: 0.06, tilt: 0.05, face: 'sad' }]), sees([0, null], [1.4, C.manager]));
+        },
+        cam: { at: [-0.2, 1.95, 0.6], az: 0.08, el: 0.05, w: 4.4, v: 3.8, push: 0.14 } },
+      // The hand he did not shake on your first morning.
+      { d: 8.2, cast: ['me', 'manager'], fx: [[0.4, 'squeak'], [0.9, 'squeak']],
+        set: C => C.manager.at(0.74, 0.45, -0.4).do(beats([0, slumped({ hx: 0.3, lean: 0.2, face: 'sad' })], [2.2, { hx: 0.14, face: 'worry' }], [3.3, { hx: 0.0, sh: 0.02, face: 'calm' }], [4.1, t => armL({ lean: 0.1, hx: 0.05, face: t < 1.1 ? 'calm' : 'soft', h0: 'cup', r0: [M[0] - 0.045, M[1] + shake(t + 4.1), M[2] - 0.035], grab: 1.1 }, [-0.7, -0.2, 0.1, -1])], [6.9, { hx: 0.05, tilt: 0.03, face: 'soft' }]), sees([0, null], [2.1, M], [3.2, C.me], [4.0, M], [5.2, C.me])),
+        on: (t, dt, C) => C.me.go(t, 0.3, 1.5, [-1.7, 0.6, 0.6], [-0.78, 0.5, 0.42]).do(t < 1.4 ? still({ hx: 0.05, face: 'sad' }) : t < 6.8 ? () => armR({ lean: 0.1, tilt: 0.05, face: t < 4.7 ? 'soft' : 'win', h1: t < 4.5 ? 'open' : 'cup', r1: [M[0] + (t < 4.5 ? -0.05 : 0.045), M[1] + shake(t), M[2] + 0.035] }, [-0.7, -0.2, 0.1, -1]) : still({ tilt: 0.05, face: 'win' }), C.manager),
+        cam: { at: [0, 2.2, 0.6], az: 0.0, el: 0.03, w: 3.8, v: 3.1, push: 0.14 } },
+      { d: 7.4, music: 'hope', cast: ['me', 'him', 'chair'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step'], [1.7, 'thud']], say: [[2.2, 3.1, 'him', 'Take it.'], [3.8, 5.8, 'him', 'It\'s a proper chair.']],
+        set: C => C.me.at(-1.9, 0.9, 1.2).do(beats([0, { face: 'calm' }], [1.6, { hx: 0.04, sh: 0.02, face: 'wow' }], [3.2, { hx: -0.02, sh: 0.02, face: 'worry' }], [5.4, { tilt: 0.06, face: 'soft' }]), sees([0, C.him], [1.7, C.chair], [3.0, C.him])), on: (t, dt, C) => {
+          C.him.go(t, 0, 1.8, [4.43, 1.05, -Math.PI / 2 + 0.1], [1.65, 1.05, -Math.PI / 2 + 0.1]); C.chair.go(t, 0, 1.8, [3.08, 1.05, -Math.PI / 2], [0.3, 1.05, -Math.PI / 2]);
+          const x = C.chair.g.position.x + 0.76, pat = 0.09 * _win(t, 4.0, 5.0, 0.15) * Math.abs(Math.sin((t - 4) * 7));
+          C.him.do(() => Object.assign(both({}, [-0.7, -0.2, 0.05, -0.9]), { h0: 'cup', h1: 'cup', r0: t < 3.4 ? [x, 2.12, 0.46] : null, r1: t < 6.0 ? [x, 2.12 + pat, 1.66] : null }, t < 1.9 ? { hx: 0.12, lean: 0.06, face: 'sad' } : t < 3.6 ? { hx: 0.06, face: 'brave' } : t < 5.9 ? { hx: 0.14, tilt: 0.05, face: 'soft' } : { a0x: null, a0y: null, a0z: null, e0: null, a1x: null, a1y: null, a1z: null, e1: null, hx: 0.05, face: 'sad' }), t < 2 ? C.chair : t < 3.6 ? C.me : t < 5.9 ? C.chair : C.me); },
+        cam: { at: [-0.25, 2.0, 1.0], az: 0.0, el: 0.05, w: 6.6, v: 4.0, push: 0.06 } },
+      { d: 5.2, cast: ['me', 'him', 'chair'], say: [[1.5, 3.9, 'him', 'What was your name again?']],
+        set: C => { C.chair.at(0.3, 1.05, -Math.PI / 2); C.me.at(-2.0, 0.9, 1.2).do(still({ face: 'wow' }), C.him);
+          C.him.at(2.6, 1.4, 0.0).do(beats([0, { hx: 0.03, face: 'calm' }], [0.9, armR({ hx: 0, tilt: 0.07, face: 'calm' }, 'talkA')], [3.8, { hx: 0.02, tilt: 0.05, face: 'soft' }]), sees([0, [5, 3, 5]], [0.8, C.me])); },
+        cam: { at: [2.4, 2.9, 1.4], az: -0.45, el: 0.0, w: 2.6, v: 2.4, push: 0.12 } },
+      // He does not wait for the answer.
+      { d: 7.6, cast: ['me', 'him', 'chair'], fx: [[0.9, 'step'], [1.4, 'step'], [1.9, 'step'], [2.4, 'step']],
+        set: C => { C.chair.at(0.3, 1.05, -Math.PI / 2);
+          C.me.at(-1.9, 0.9, 1.0).do(beats([0, { hx: -0.03, sh: 0.05, curl: -0.05, face: 'win' }], [1.1, () => armR({ hx: -0.05, sh: 0.05, face: 'wow', h1: 'open' }, [-0.9, -0.2, 0.3, -1.3])], [2.4, { sh: 0.02, face: 'worry' }], [3.2, { hx: 0.16, sh: -0.03, curl: 0.05, face: 'sad' }], [4.6, { hx: 0.08, face: 'calm' }], [5.6, { hx: 0.05, tilt: 0.07, face: 'soft' }]), sees([0, C.him], [3.1, [-1.2, 1.3, 3]], [4.5, C.chair])); },
+        on: (t, dt, C) => C.him.go(t, 0.5, 6, [2.3, 1.2, 1.9], [9.5, -3.4, 2.05]).do(still({ hx: 0.08, face: 'calm' })),
+        cam: { at: [0.7, 2.0, 0.9], az: 0.12, el: 0.04, w: 6.4, v: 4.2, to: { at: [-0.9, 2.15, 0.9], w: 3.9, v: 3.2 } } },
       // later, by the lifts
-      { d: 5.6, music: 'doubt', loc: 1, alone: true, cast: ['seat', 'ceo'], fx: [[0.3, 'ding'], [1.4, 'step'], [1.9, 'step'], [2.4, 'step'], [2.9, 'step']], set: C => C.seat.at(1.2, 4.4, 0.45), on: (t, dt, C) => C.ceo.go(t, 0.9, 3.4, [-0.2, 0.5, 0.1], [-0.5, 3.6, 0.75]).do(t < 3.2 ? null : still({ hx: 0.22, face: 'calm' }), t < 1.8 ? null : [1.2, 1.4, 4.4]),
+      { d: 6.2, music: 'doubt', loc: 1, alone: true, cast: ['seat', 'ceo'], fx: [[0.3, 'ding'], [1.4, 'step'], [1.9, 'step'], [2.4, 'step'], [2.9, 'step']], set: C => C.seat.at(1.2, 4.4, 0.45), on: (t, dt, C) => C.ceo.go(t, 0.9, 3.4, [-0.2, 0.5, 0.1], [-0.5, 3.6, 0.75]).do(beats([0, { face: 'calm' }], [2.4, { hx: 0.14, face: 'calm' }], [3.5, { hx: 0.24, curl: 0.03, face: 'soft' }], [4.9, { hy: -0.8, hx: 0, face: 'calm' }]), t < 1.8 ? null : [1.2, 1.4, 4.4]),
         cam: { at: [0.5, 1.9, 3.2], az: 0.32, el: 0.05, w: 5.4, v: 4.5, push: 0.12 } },
-      { d: 5.2, loc: 1, alone: true, cast: ['seat', 'ceo'], fx: [[1.0, 'squeak']], set: C => { C.seat.at(1.2, 4.4, 0.45); C.ceo.at(-0.05, 3.75, 0.95).do(t => t < 0.7 ? { hx: 0.2, face: 'calm' } : armR({ hx: t < 3 ? 0.24 : -0.02, face: t < 1.8 ? 'calm' : 'smile' }, [-0.95, -0.15, 0.1, -0.3])); }, on: (t, dt, C) => { C.ceo.look = t < 3 ? [1.2, 1.9, 4.4] : [2.4, 3.4, 14]; },
-        cam: { at: [0.4, 2.5, 4.0], az: 0.24, el: 0.02, w: 3.4, v: 2.9, push: 0.2 } } ] };
+      { d: 7.0, loc: 1, alone: true, cast: ['seat', 'ceo'], fx: [[1.5, 'squeak']], set: C => { C.seat.at(1.2, 4.4, 0.45); C.ceo.at(-0.12, 3.75, 0.95); }, on: (t, dt, C) => C.ceo.do(t < 0.7 ? still({ hx: 0.2, face: 'calm' }) : t < 5.0 ? () => armR({ hx: 0.22, lean: 0.05, tilt: t > 2 ? 0.07 : 0, face: t < 1.6 ? 'calm' : 'soft', h1: 'cup', r1: [0.48 + 0.32 * _sm((t - 1.8) / 1.8), 2.49, 3.88 - 0.16 * _sm((t - 1.8) / 1.8)], grab: 0.8 }, [-0.7, -0.2, 0.1, -1]) : still({ hx: -0.02, face: t < 5.9 ? 'soft' : 'calm' }), t < 4.9 ? [1.2, 1.7, 4.4] : [2.4, 3.4, 14]),
+        cam: { at: [0.5, 2.4, 4.0], az: 0.24, el: 0.02, w: 3.4, v: 3.0, push: 0.2 } } ] };
   },
 
   // Chapter 2. The Manager is on your old chair, and somebody has been watching.
   warehouseIn: K => {
     const cast = { me: K.me(true), manager: K.ride('folding', 'manager'), freelancer: K.ride('folding', 'freelancer') };
     return { cast, locs: [cutLane(4, 0), { x: -152, z: 11, h: Math.PI }], shots: [
-      { d: 4.8, music: 'hope', cast: ['me'], set: C => C.me.do(t => ({ hx: -0.16, hy: Math.sin(t * 1.5) * 0.65, face: t < 3 ? 'wow' : 'smile' })), on: (t, dt, C) => C.me.go(t, 0, 3.9, [0.4, -9, 0], [0, 1, 0]),
+      { d: 6.0, music: 'hope', cast: ['me'], set: C => C.me.do(beats([0, { hx: -0.12, face: 'smile' }], [0.9, { hx: -0.2, sh: 0.03, face: 'wow' }], [4.5, { hx: -0.05, tilt: 0.05, face: 'win' }]), sees([0, null], [0.9, [-6, 5, 0]], [2.6, [7, 5.5, 5]], [4.4, [0.5, 2.8, 14]])), on: (t, dt, C) => C.me.go(t, 0, 4.4, [0.4, -9, 0], [0, 1, 0]),
         cam: { at: [0.3, 2.6, -4], az: 0.45, el: 0.0, w: 6, v: 5.6, to: { at: [0, 2.1, 0.8], az: 0.3, w: 4, v: 4 } } },
-      { d: 4.8, music: 'sly', cast: ['me', 'manager'], fx: [[0.2, 'squeak'], [0.6, 'squeak'], [1.0, 'squeak'], [3.9, 'squeak']], say: [[1.4, 4.6, 'manager', 'They gave me your old chair. It squeaks.']],
-        set: C => { C.me.at(-1.4, 0.4, 0.5); C.manager.do(t => t < 1.2 ? { face: 'boo' } : { hx: 0.03, face: 'boo' }, C.me); }, on: (t, dt, C) => { C.manager.go(t, 0, 1.2, [4.6, -1.5, -0.6], [1.35, 0.5, -0.5]); C.me.do(still({ hx: t > 3.2 ? 0.12 : 0, face: t < 2.8 ? 'smile' : 'win' }), C.manager); },
-        cam: { at: [0, 1.85, 0.5], az: 0.08, el: 0.04, w: 5.2, v: 4.1, push: 0.1 } },
-      { d: 3.4, cast: ['me', 'manager'], fx: [[2.6, 'squeak']], say: [[0.4, 2.8, 'manager', 'I want mine back.']],
-        set: C => { C.me.at(-1.4, 0.4, 0.5).do(still({ face: 'calm' }), C.manager); C.manager.at(1.35, 0.5, -0.5).do(t => ({ lean: 0.12 + 0.05 * t, hx: 0.02, face: 'glare' }), C.me); },
-        cam: { at: [1.3, 2.55, 0.6], az: -0.6, el: 0.0, w: 2.6, v: 2.4, push: 0.2 } },
-      { d: 5.4, music: 'warm', loc: 1, cast: ['freelancer'], set: C => C.freelancer.at(0, 0, 0.1).do(t => t < 2.2 ? FIDGETS.freelancer.f(0.6 + t * 0.6, true) : { hx: -0.02, hy: 0.35, face: 'smile' }), on: (t, dt, C) => { C.freelancer.look = t < 2 ? null : [5, 3, 14]; },
+      // It squeaks. He would like you not to have heard it.
+      { d: 8.0, music: 'sly', cast: ['me', 'manager'], fx: [[0.2, 'squeak'], [0.6, 'squeak'], [1.0, 'squeak'], [2.0, 'squeak'], [6.9, 'squeak']], say: [[3.0, 4.9, 'manager', 'They gave me your old chair.'], [5.4, 6.5, 'manager', 'It squeaks.']],
+        set: C => {
+          C.me.at(-1.3, 0.4, 0.42).do(beats([0, { face: 'smile' }], [1.2, { face: 'calm' }], [2.2, { hx: 0.03, sh: 0.02, face: 'wow' }], [3.5, { tilt: 0.06, face: 'soft' }], [7.0, t => ({ hx: 0.16, sh: 0.03 * Math.abs(Math.sin(t * 13)), curl: 0.03, face: 'win' })]), sees([0, C.manager], [2.1, [1.3, 1.3, 0.8]], [3.0, C.manager], [6.9, [-0.9, 1.3, 3]]));
+          C.manager.do(beats([0, { lean: 0.05, face: 'boo' }], [1.7, { lean: -0.05, hx: -0.02, sh: 0.02, face: 'smug' }], [2.05, { sh: 0.055, hx: 0.02, face: 'wince' }], [2.8, { hx: 0.04, face: 'boo' }], [5.2, { hx: 0.14, curl: 0.03, face: 'lose' }], [6.6, { lean: 0.09, hx: 0.05, face: 'boo' }], [6.95, { lean: 0.09, sh: 0.055, hx: 0.05, face: 'wince' }]), sees([0, C.me], [1.9, [2.8, 2.6, 6]], [2.8, C.me], [5.1, [1.3, 1.3, 3]], [6.4, C.me]));
+        }, on: (t, dt, C) => C.manager.go(t, 0, 1.3, [4.6, -1.5, -0.6], [1.25, 0.5, -0.42]),
+        cam: { at: [0, 1.95, 0.5], az: 0.06, el: 0.04, w: 4.7, v: 3.9, push: 0.12 } },
+      { d: 5.0, cast: ['me', 'manager'], fx: [[3.3, 'squeak']], say: [[0.6, 2.4, 'manager', 'I want mine back.']],
+        set: C => { C.me.at(-1.3, 0.4, 0.42).do(still({ face: 'calm' }), C.manager); C.manager.at(1.25, 0.5, -0.42).do(beats([0, { hx: 0.04, face: 'boo' }], [0.5, { lean: 0.14, hx: 0.0, face: 'glare' }], [2.5, { lean: 0.24, hx: 0.0, face: 'glare' }], [3.35, { lean: 0.24, sh: 0.04, face: 'wince' }], [4.1, { lean: 0.2, hx: 0.02, face: 'boo' }]), C.me); },
+        cam: { at: [1.2, 2.5, 0.6], az: -0.5, el: 0.0, w: 2.6, v: 2.4, push: 0.2 } },
+      // somebody has heard all of it
+      { d: 7.0, music: 'warm', loc: 1, cast: ['freelancer'], set: C => C.freelancer.at(0, 0, 0.1).do(beats([0, t => FIDGETS.freelancer.f(0.6 + t * 0.6, true)], [2.4, { hx: 0.16, face: 'calm', props: { laptop: 1 } }], [3.0, { hx: -0.04, sh: 0.02, face: 'wow', props: { laptop: 1 } }], [4.0, { tilt: 0.08, face: 'wry', props: { laptop: 1 } }], [5.8, { hx: 0.12, tilt: 0.05, face: 'soft', props: { laptop: 1 } }]), sees([0, null], [2.8, [6, 3, 12]], [5.7, [0.1, 1.7, 1.2]])),
         cam: { at: [0.3, 2.1, 0], az: 0.3, el: 0.04, w: 5.6, v: 4.2, to: { at: [0, 2.45, 0.1], az: 0.2, w: 3, v: 2.8 } } } ] };
   },
   // Somebody else on a chair nobody wanted, with more to lose than you.

@@ -129,6 +129,8 @@ rules, `Cut` plays the scenes in `SCENES`.
   eyes before the head before the body, weight on one leg, planted feet, breathing, lips that follow the letters.
   `MANNER` says how a person carries themselves (the Freelancer loose and quick, the Manager upright), `FEEL` where a
   feeling sits in the body. A new character needs a row in `MANNER`; a new face that changes the posture, one in `FEEL`.
+- **The people around follow the story.** In a scene nobody notices racers. They cheer on the fx `cheer`, gasp on the fx
+  `gasp`, stop and watch when the music is tense (`TENSE`), and otherwise get on with their day. Arms up is for a win.
 - **Give each line its own beats.** `beats([t, pose], ...)` and `sees([t, target], ...)` change the pose and the look with the
   thought, not with the shot. Let a face drop when nobody is looking: what somebody hides is what makes them real.
 - **Hands really touch things.** A hand that meets a chair, a bag or another hand gets a point to reach (`r0` left, `r1`
