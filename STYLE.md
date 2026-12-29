@@ -125,6 +125,16 @@ rules, `Cut` plays the scenes in `SCENES`.
 - **Watch scene is offered only for a scene already seen** (`S.seen`). Never hint at one that has not been.
 - **People keep their feeling while they talk** (`talk-` faces), listeners react, and hands and chairs make their
   sounds (`fx`, `Sound.foley`).
+- **Everybody moves like themselves.** `Acting` (above `Cut`) turns a pose into a performance: a small wind-up, the
+  eyes before the head before the body, weight on one leg, planted feet, breathing, lips that follow the letters.
+  `MANNER` says how a person carries themselves (the Freelancer loose and quick, the Manager upright), `FEEL` where a
+  feeling sits in the body. A new character needs a row in `MANNER`; a new face that changes the posture, one in `FEEL`.
+- **Give each line its own beats.** `beats([t, pose], ...)` and `sees([t, target], ...)` change the pose and the look with the
+  thought, not with the shot. Let a face drop when nobody is looking: what somebody hides is what makes them real.
+- **Hands really touch things.** A hand that meets a chair, a bag or another hand gets a point to reach (`r0` left, `r1`
+  right, in the scene's own coordinates). Never aim a fist bump by eye.
+- **People should be loved or hated for what they do.** The Freelancer is the friend (the fist bump, the bag left on your
+  chair), so that what she does later hurts. The Consultant smiles a little and never quite looks at you.
 - **Words go in a speech bubble** beside the head of whoever says them (`speak` in `Cut` finds the place: near, off
   every face, clear of Skip), word by word while the mouth moves. The shot leaves room over the heads for it.
 - **Every scene has music** from `SCORES` in `Sound`, never the race's: a shot names its cue (`music`) and the cue
