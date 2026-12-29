@@ -160,6 +160,8 @@ hands the last back and sets it down again far ahead, so nothing loads during th
 - **Nothing appears or goes while it can be seen**, and the call looks behind you. The doors (`makeSlidingDoor`) wait in
   the wall, slide shut in about three seconds once you are well through, and only then is the last room taken away. They
   open again if you come back first. Nothing on them may stand out past the wall's face.
+  Lamps go the same way: `rideLights` turns each one down before its light is lent to another. Pictures keep clear of the
+  door frame by themselves (`art` in `buildHours`); anything else on a doorway wall has to be placed clear of it.
 - **A room is a box you enter at `x` 0 on the south side** and leave through `out`; the lane between is made from
   `via`. Keep 2 units clear of the lane, and lamps off it. Every room has the things that are always there (`b`) and
   two dressings (`v0`, `v1`) that take turns. Give each something to roll through, somebody asleep, or a different corner.
