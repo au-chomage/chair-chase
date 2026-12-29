@@ -2485,13 +2485,14 @@ const Sound = (() => {
     const make = (len, fn) => { const n = Math.ceil(len * sr), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0); let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i] = fn(i / sr, i))); for (let i = 0; i < n; i++) d[i] *= 0.9 / (m || 1) * Math.min(1, (n - i) / (0.004 * sr)); return b; };
     const lp = k => { let v = 0; return x => v += (x - v) * k; }, ring = (t, f, q) => Math.sin(2 * Math.PI * f * t) * Math.exp(-t * q);
     const grains = (len, n, q, f) => { const a = lp(f), T = [...Array(n)].map(() => [R() * len * 0.8, 0.3 + R() * 0.7]).sort((x, y) => x[0] - y[0]); return make(len, t => { let e = 0; for (const [s, v] of T) if (t >= s) e += v * Math.exp(-(t - s) * q); return a(white()) * e; }); };
-    const p1 = lp(0.5), p2 = lp(0.12), p3 = lp(0.25), p4 = lp(0.2), p5 = lp(0.04), p6 = lp(0.3), p7 = lp(0.09);
+    const p1 = lp(0.5), p2 = lp(0.12), p3 = lp(0.25), p4 = lp(0.2), p5 = lp(0.04), p6 = lp(0.3), p7 = lp(0.09), p8 = lp(0.06);
     rideKit = {
       pop: make(0.07, t => Math.sin(2 * Math.PI * (620 * t + 9 * (1 - Math.exp(-t * 260)))) * Math.exp(-t * 95) + p1(white()) * Math.exp(-t * 900) * 0.9),
       crunch: grains(0.2, 11, 340, 0.55), rustle: grains(0.6, 26, 60, 0.4),
       splash: make(0.5, t => p6(white()) * Math.exp(-t * 11) * (1 - Math.exp(-t * 120)) + 0.35 * ring(Math.max(0, t - 0.06), 780 + 900 * t, 26) + 0.25 * ring(Math.max(0, t - 0.15), 1150 + 700 * t, 30)),
       wood: make(0.16, t => ring(t, 176, 42) + 0.5 * ring(t, 411, 70) + p3(white()) * Math.exp(-t * 420) * 0.6),
       tile: make(0.1, t => 0.6 * ring(t, 1240, 110) + 0.4 * ring(t, 2380, 160) + 0.6 * ring(t, 320, 80) + p4(white()) * Math.exp(-t * 700)),
+      glide: make(3.4, t => { const u = t / 3.4; return (p8(p5(white())) * 5 + p2(white()) * 0.1 * (0.6 + 0.4 * Math.sin(t * 21))) * Math.sin(Math.PI * Math.pow(u, 0.8)) ** 1.4; }),      // felt wheels in a long track
       door: make(0.3, t => ring(t, 82, 20) + 0.4 * ring(t, 190, 40) + p2(white()) * Math.exp(-t * 90)),
       soft: make(0.3, t => ring(t, 96, 22) + p5(white()) * Math.exp(-t * 26) * 2.4),
       creak: make(0.55, t => { const u = t / 0.55, f = 150 + 70 * Math.sin(u * 3.1), g = Math.pow(Math.max(0, Math.sin(2 * Math.PI * f * 0.33 * t + 2 * Math.sin(t * 40))), 14); return p7(white() * 0.4 + g) * Math.sin(Math.PI * u) ** 1.5; }),
@@ -3102,6 +3103,8 @@ const Sound = (() => {
       else if (kind === 'rustle') rideHit('rustle', Math.min(0.26, 0.1 + a * 0.05), rnd(0.8, 1.25), rnd(-0.6, 0.6), 0.15);
       else if (kind === 'splash') rideHit('splash', rnd(0.13, 0.2), rnd(0.85, 1.25), rnd(-0.4, 0.4), 0.35);
       else if (kind === 'door') { rideHit('door', 0.4, 1, 0, 0.4); rideHit('door', 0.32, 1.08, 0, 0.4, 0.17); }
+      else if (kind === 'glide') rideHit('glide', 0.3 * a, rnd(0.94, 1.06), 0, 0.5);
+      else if (kind === 'meet') { rideHit('soft', 0.16 * a, 0.62, 0, 0.7); rideHit('soft', 0.08 * a, 0.8, 0, 0.7, 0.12); }
       else if (kind === 'bump') rideHit('soft', 0.24 + 0.4 * a, rnd(0.9, 1.1), 0, 0.25);
       else if (kind === 'tap' && c !== 'copilot') { const w = b === 'wood', k = Math.min(1, a / 8) * (c === 'throne' ? 1.3 : 1), r = (c === 'throne' ? 0.7 : c === 'wheelchair' ? 0.85 : 1) * rnd(0.94, 1.06); rideHit(w ? 'wood' : 'tile', (w ? 0.24 : 0.1) * k, r, -0.12, 0.3); rideHit(w ? 'wood' : 'tile', (w ? 0.17 : 0.075) * k, r * 1.05, 0.12, 0.3, Math.min(0.3, 1.5 / Math.max(2, a))); }
       else if (kind === 'voice') { const [n, v] = { gaming: ['squeak', 0.022], ergo: ['whirr', 0.09], folding: ['rattle', 0.055], wheelchair: ['whirr', 0.07], boardroom: ['creak', 0.16], copilot: ['chime', 0.035], throne: ['iron', 0.13] }[b] || ['creak', 0.12]; rideHit(n, v * rnd(0.7, 1.1), rnd(0.88, 1.12), rnd(-0.15, 0.15), 0.4); }
@@ -4211,7 +4214,7 @@ function styleProp(root) {
 // The props that styleProp runs on: every world prop. Wrapping the builders here
 // (function declarations are hoisted, so this runs before anything is built)
 // means callers need no change and a new prop only needs adding to this list.
-const STYLED_PROPS = ['makeSeatChair', 'makeFireDoors', 'makeReadingLamp', 'makeStaffBadge', 'makeLoosePage', 'makeSleepingDog', 'makeOfficeColumn', 'makeCoffeeTray', 'makeLaunchRamp', 'makeCopierClutter', 'makePlaneTree', 'makeMorrisColumn', 'makeWallaceFountain', 'makeMetroEntrance', 'makeNewsKiosk', 'makeBistroChair', 'makeBistroTable', 'makeParisLamp', 'makeParisBench', 'makeCityCar', 'makeFlowerStand', 'makeSeatScreen', 'makePartyArch', 'makeDJStage', 'makePartyBar', 'makeHighTable', 'makePicnicTable', 'makeGazebo', 'makePartyGrill', 'makeGiantJenga', 'makeCornhole', 'makeDeckChair', 'makeHotTub', 'makeRoofPool', 'makeFlamingo', 'makeAwardPodium', 'makeIceCreamCart', 'makeTelescope', 'makeHelipad', 'makeHelicopter', 'makePenthouseBay', 'makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeDeckRail', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeCarton', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
+const STYLED_PROPS = ['makeSeatChair', 'makeFireDoors', 'makeSlidingDoor', 'makeReadingLamp', 'makeStaffBadge', 'makeLoosePage', 'makeSleepingDog', 'makeOfficeColumn', 'makeCoffeeTray', 'makeLaunchRamp', 'makeCopierClutter', 'makePlaneTree', 'makeMorrisColumn', 'makeWallaceFountain', 'makeMetroEntrance', 'makeNewsKiosk', 'makeBistroChair', 'makeBistroTable', 'makeParisLamp', 'makeParisBench', 'makeCityCar', 'makeFlowerStand', 'makeSeatScreen', 'makePartyArch', 'makeDJStage', 'makePartyBar', 'makeHighTable', 'makePicnicTable', 'makeGazebo', 'makePartyGrill', 'makeGiantJenga', 'makeCornhole', 'makeDeckChair', 'makeHotTub', 'makeRoofPool', 'makeFlamingo', 'makeAwardPodium', 'makeIceCreamCart', 'makeTelescope', 'makeHelipad', 'makeHelicopter', 'makePenthouseBay', 'makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeDeckRail', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeTombstone', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeCarton', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
 for (const n of STYLED_PROPS) {
   const f = window[n];
   window[n] = function () { return styleProp(f.apply(this, arguments)); };
@@ -18490,6 +18493,23 @@ function makeFireDoors(n = 4) {   // how many leaves
   }));
   return g;
 }
+// Half of the big sliding door that follows you through After hours. It hides inside the wall, so nothing on it may
+// stand further out than the wall's own face (0.3): flush pulls and plates, no bars. `s` is the side it comes from.
+function makeSlidingDoor(s = 1) {
+  const g = new THREE.Group();
+  g.add(kitMesh('slideDoor' + s, H => {
+    const at = (x, y, z) => hAt(s * x, y, z, H_X);
+    H.slab(5.4, 5.72, 0.16, 0.01, at(2.7, 2.9, 0), palStep('forest-22'), 0.35, { b: 0.016 });
+    H.slab(0.07, 5.66, 0.2, 0.02, at(0.03, 2.9, 0), ...HW.rubber, { b: 0.02 });                                    // the soft edge the two halves meet on
+    for (const x of [1.55, 3.75]) {                                                                               // two raised fields, each with its slit of wired glass
+      H.slab(1.9, 4.3, 0.04, 0.03, at(x, 3.15, 0.09), palStep('forest-15'), 0.35, { b: 0.014 });
+      H.slab(0.54, 2.3, 0.04, 0.04, at(x, 3.75, 0.115), ...HW.dark, { b: 0.012 }); H.slab(0.38, 2.14, 0.02, 0.03, at(x, 3.75, 0.137), palStep('denim-45'), 1.0, { open: true });
+    }
+    H.slab(5.0, 0.6, 0.02, 0.01, at(2.75, 0.42, 0.09), ...HW.steel, { open: true });
+    H.slab(0.2, 1.3, 0.03, 0.09, at(0.34, 2.35, 0.09), ...HW.steel, { b: 0.012 }); H.slab(0.1, 1.14, 0.02, 0.05, at(0.34, 2.35, 0.108), ...HW.dark, { open: true });      // a pull let into the face
+  }));
+  return g;
+}
 function makeLiftDoors() {
   const g = new THREE.Group();
   g.add(kitMesh('lift', H => {
@@ -29160,7 +29180,7 @@ addEventListener('blur', () => clearInput());
 const Hours = (() => {
   const AHEAD = 3, FAST = 9.6, BACK = 3.6, DAY = 1260, DAWN = 660;     // units a second, forwards and in reverse; seconds from one night to the next, and to the sun being up
   const api = { on: false, t: 0, live: [], rooms: null };
-  let rooms = {}, chain = [], recent = [], me = null, li = 0, free_ = 9, gone = 0, sinceTap = 0, voiceAt = 0, hemi, amb, fill, cap, back, guests, guestAt = 0, R = Math.random, wasIn = '', nearWin = 0;
+  let rooms = {}, chain = [], recent = [], me = null, li = 0, free_ = 9, gone = 0, sinceTap = 0, voiceAt = 0, hemi, amb, fill, cap, back, front, guests, guestAt = 0, R = Math.random, wasIn = '', nearWin = 0;
   const V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Eu = new THREE.Euler();
   const C = Math.cos, N = Math.sin;
   const ease = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
@@ -29229,10 +29249,26 @@ const Hours = (() => {
     ROOMS.loose = {};
     chain.forEach((m, i) => { AREAS[m.k] = m.box; ROOMS.loose[m.k] = m.loose; const n = chain[i + 1]; if (!n) return; const alongX = Math.abs(N(m.exitTurn)) < 0.5, [x, z] = m.exit; DOORS.push([m.k, n.k, alongX ? 'x' : 'z', alongX ? z : x, (alongX ? x : z) - HOURS_DOOR.w, (alongX ? x : z) + HOURS_DOOR.w, HOURS_DOOR.h]); });
     const e = chain[chain.length - 1]; cap.position.set(e.exit[0] + N(e.exitTurn) * 0.4, HOURS_DOOR.h / 2, e.exit[1] + C(e.exitTurn) * 0.4); cap.rotation.y = e.exitTurn;
-    const b = chain[0]; back.position.set(b.x - b.s * 0.25, 0, b.z - b.c * 0.25); back.rotation.y = b.turn;
+    // The doors behind you, shut, with a lining of their own now that the room it belonged to has gone; and the next pair, waiting in the wall.
+    [back, front].forEach((d, i) => { const q = chain[i], u = [-5.4, -4.9, 4.9, 5.4]; d.g.position.set(q.x, 0, q.z); d.g.rotation.y = q.turn; d.lining.visible = !i; if (!i) for (const j of [0, 2]) { const w = rect(q, u[j], u[j + 1], -1, 1); ROOMS.walls.push({ x0: w[0], x1: w[1], z0: w[2], z1: w[3], low: false }); } slide(d, i ? d.k : 1); });
   }
   function advance() {
-    const old = chain.shift(); lift(old); grow(); publish();
+    const old = chain.shift(); lift(old); grow(); [back, front] = [front, back]; front.k = 0; publish();
+  }
+
+  // ---- the doors behind you ----
+  // They wait inside the wall. Once you are well through, the two halves come out of it, meet softly, and only then does
+  // the room behind them go. Come back while they stand there and they open again, like any door that has seen you.
+  function doorPair() {
+    const g = new THREE.Group(), oak = wood(PAL.oak), lining = new THREE.Group(), T = HOURS_DOOR.h; for (const [w, h, x, y] of [[0.5, T + 0.5, -5.15, (T + 0.5) / 2], [0.5, T + 0.5, 5.15, (T + 0.5) / 2], [10.8, 0.59, 0, T + 0.255]]) { const m = part.box(w, h, 2, oak); m.receiveShadow = true; m.position.set(x, y, 0); lining.add(m); }
+    const L = makeSlidingDoor(-1), R_ = makeSlidingDoor(1); g.add(lining, L, R_); g.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); return { g, lining, L, R: R_, k: 0, to: 0 };
+  }
+  function slide(d, k) { d.k = k; const e = k * k * k * (k * (k * 6 - 15) + 10), x = 5.5 * (1 - e); d.L.position.x = -x; d.R.position.x = x; d.L.visible = d.R.visible = k > 0; }
+  function doors(dt) {
+    const d = front, m = chain[1], [x, z] = into(m, me.pos.x, me.pos.z), far = z > 0 && x > m.p.x0 && x < m.p.x1 ? z : -1, past = li - chain[0].lane.length + 1, was = d.to, near = Math.max(0.35, 1 - Math.max(0, far) / 60);
+    if (far > 7) d.to = 1; else if (far < 5.5) d.to = 0; if (d.to !== was && (d.to ? d.k < 0.7 : d.k > 0.3)) Sound.ride('glide', d.to ? near : 0.7);
+    const k = Math.max(0, Math.min(1, d.k + (d.to ? dt / 3.4 : -dt / 2))); if (k !== d.k) { if (k === 1) Sound.ride('meet', near); slide(d, k); }
+    if (past >= 14 && (k === 1 || past > m.lane.length - 10)) { li -= chain[0].lane.length - 1; advance(); }
   }
 
   // ---- who is still about ----
@@ -29360,8 +29396,6 @@ const Hours = (() => {
     let hit = 0; for (let g = 0; g < 12; g++) { const h = bumpers(dt, g); if (h < 0) break; hit = Math.max(hit, h); if (g === 11) { p.x = x0; p.z = z0; r.speed *= 0.5; } }
     r.speed = Math.sign(r.speed) * Math.min(Math.abs(r.speed), Math.hypot(p.x - x0, p.z - z0) / dt + 0.3);      // pushing at a table is not rolling
     if (hit > 2.2 && !(r.touchCd > 0)) { r.touchCd = 0.7; Sound.ride('bump', Math.min(1, hit / 9)); felt('bump'); Haptics.tick(); } r.touchCd = Math.max(0, (r.touchCd || 0) - dt);
-    // The room behind goes once you are well clear of it, and not while you are looking back at it.
-    const past = li - chain[0].lane.length + 1; if (past >= 14 && (past > 40 || N(r.dir) * chain[1].s + C(r.dir) * chain[1].c > 0.2)) { li -= chain[0].lane.length - 1; advance(); }
   }
   // Nothing here knocks you about: brush something and you slide along it, meet it head on and you stop. Says how hard, or -1 for nothing touched.
   function bumpers(dt, again) {
@@ -29372,6 +29406,7 @@ const Hours = (() => {
       r.speed *= Math.max(0, 1 - into_ * into_ * Math.min(1, dt * 16));
     };
     const m0 = chain[0], bz = into(m0, p.x, p.z)[1]; if (bz < q) push(m0.s, m0.c, q - bz);      // the door behind you has shut
+    if (front.k > 0.02) { const m1 = chain[1], [bx, b1] = into(m1, p.x, p.z), u = b1 < 0 ? -1 : 1; if (Math.abs(bx) < 5.4 && Math.abs(b1) < q) push(m1.s * u, m1.c * u, q - Math.abs(b1)); }      // and the next one is on its way
     for (const w of ROOMS.walls) { if (p.x < w.x0 - q || p.x > w.x1 + q || p.z < w.z0 - q || p.z > w.z1 + q) continue; const cx = Math.max(w.x0, Math.min(w.x1, p.x)), cz = Math.max(w.z0, Math.min(w.z1, p.z)), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz); if (d >= q) continue;
       if (d < 1e-4) { const s = [[p.x - w.x0, -1, 0], [w.x1 - p.x, 1, 0], [p.z - w.z0, 0, -1], [w.z1 - p.z, 0, 1]].sort((a, b) => a[0] - b[0])[0]; push(s[1], s[2], s[0] + q); } else push(dx / d, dz / d, q - d); }
     for (const o of obstacles) { const dx = p.x - o.position.x, dz = p.z - o.position.z, m = o.userData.radius + 0.85, d2 = dx * dx + dz * dz; if (d2 >= m * m) continue; const d = Math.sqrt(d2) || 0.01; push(dx / d, dz / d, m - d); }
@@ -29406,12 +29441,12 @@ const Hours = (() => {
     }
     contactSpots = []; const cleaner = buildStanding(JANITOR_CFGS[0], 'stand'), dog = makeSleepingDog(), vacuum = makeRobotVacuum(); guests = { cleaner: { o: cleaner }, dog: { o: dog }, vacuum: { o: vacuum } };
     for (const w in guests) { guests[w].o.traverse(o => { if (o.isMesh) o.castShadow = true; }); const s = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contactMaterial(0.7)); s.rotation.x = -Math.PI / 2; s.position.y = CONTACT_Y - (w === 'dog' ? 0.05 : 0); s.scale.setScalar(w === 'dog' ? 4.4 : 2.4); guests[w].o.add(s); scene.add(guests[w].o); }
-    cap = new THREE.Mesh(PlaneG(HOURS_DOOR.w * 2 + 3, HOURS_DOOR.h), new THREE.MeshBasicMaterial({ color: PAL.soot, side: THREE.DoubleSide })); back = makeFireDoors(); scene.add(cap, back); makeMotes(L); RayLook.none();
+    cap = new THREE.Mesh(PlaneG(HOURS_DOOR.w * 2 + 3, HOURS_DOOR.h), new THREE.MeshBasicMaterial({ color: PAL.soot, side: THREE.DoubleSide })); back = doorPair(); front = doorPair(); scene.add(cap, back.g, front.g); makeMotes(L); RayLook.none();
     api.rooms = rooms; api.guests = guests;
   }
   function begin(at = 'gallery', v = 1) {
     chain = []; recent = []; api.count = 0; guestAt = 0; li = 8; gone = 0; free_ = 9; wasIn = ''; api.t = 0; run.secs = run.dist = run.rise = run.part = 0; for (const k in rooms) { rooms[k].next = undefined; rooms[k].held = []; } for (const w in guests) { guests[w].room = null; scene.remove(guests[w].o); }
-    const first = rooms[at]; set(at, 0, -54, 0, v); chain.push(first); recent.push(at); visit(first); while (chain.length < 5) grow(); publish(); clockTo(0);
+    const first = rooms[at]; set(at, 0, -54, 0, v); chain.push(first); recent.push(at); visit(first); while (chain.length < 5) grow(); front.k = front.to = 0; publish(); clockTo(0);
     const a = first.lane[8]; Object.assign(me, { easy: true, speed: 0, turnV: 0, push: 0.3 }); me.pos.set(a[0], 0, a[1]); me.dir = me.heading = 0; me.lastDir = undefined; camInit = false; Object.assign(mind, { t: 0, cd: 0, look: 0, next: 6, up: false });
   }
 
@@ -29448,7 +29483,7 @@ const Hours = (() => {
       const was = dawns(api.t); api.t += dt; run.rise += dawns(api.t) - was; run.secs += dt; run.dist += Math.abs(me.speed) * dt; if (run.secs > 600) bank(); const n = Math.max(1, Math.ceil(dt / 0.03)); for (let i = 0; i < n; i++) drive(dt / n);
       const r = me, way = r.speed < 0 ? -1 : 1, fx = N(r.dir) * way, fz = C(r.dir) * way; r.mesh.position.copy(r.pos); feel(dt); animateRider(r, dt); if (r.mesh.userData.head) r.mesh.userData.head.userData.eyes = r.eyesAt; r.mesh.rotation.y = r.heading; r.roll = (r.roll || 0) + (-(r.turnV || 0) * 0.05 - (r.roll || 0)) * Math.min(1, dt * 4); r.mesh.rotation.z = r.roll; chairFeel(r, dt);
       for (const m of [chain[0], chain[1]]) { const [x, z] = into(m, r.pos.x, r.pos.z), a = fx * m.c - fz * m.s, b = fx * m.s + fz * m.c; for (const l of m.litter) if (l.mesh.visible || l.v === 'b' || l.v === 'v' + m.v) { l.tick(x, z, Math.min(dt, 0.05), Math.abs(r.speed), a, b); } }
-      guestTick(dt); clockTo(api.t); hear(dt); updateParticles(dt); Webcam.update(racers, dt); if (!unseen) updateCamera(dt);
+      doors(dt); guestTick(dt); clockTo(api.t); hear(dt); updateParticles(dt); Webcam.update(racers, dt); if (!unseen) updateCamera(dt);
     }
     if (unseen) return;
     pauseView(rdt); draw(); Webcam.draw(rdt);
@@ -29463,7 +29498,7 @@ const Hours = (() => {
     updateSunShadow(); look(camera);
     RayLook.before(scene, camera); Post.render(scene, camera);
   }
-  return Object.assign(api, { bank, run, start, buildNow, end, frame, draw, look, mind, clockTo, choose, rect, out, into, set, begin, room: () => wasIn, progress: () => gone, lane: () => spotAt(li), laneAt: spotAt });
+  return Object.assign(api, { bank, run, start, buildNow, end, frame, draw, look, mind, doors: () => [back, front], clockTo, choose, rect, out, into, set, begin, room: () => wasIn, progress: () => gone, lane: () => spotAt(li), laneAt: spotAt });
 })();
 
 // Online the clock is everybody's, so a machine that stutters has to catch up
