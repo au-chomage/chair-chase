@@ -571,9 +571,14 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   folded collars (`collarGeo`, `COLLAR_OVER` says which jackets fold over); straps and lanyards go in under them. Glasses are frames with
   arms over the ears (`specsGeo`), shoes have a welt, seams, laces and a heel, boots an elastic side (`soleGeo`, `shoeMat`).
   Never paint one of these on a near figure. All of it is lod 0 only; give new geometry a `userData.lowPoly` so shadows stay cheap.
-- **Cloth moves late and settles.** `Cloth` hangs the hems, tails, cuffs and trouser legs on small springs that follow the body:
-  they lag, swing past and come to rest. Keep the swing small enough that a leg never shows through, and check it
-  walking, turning, stopping and on boost. Folds deepen where a joint bends (`vBend`), so never paint a fixed crease.
+- **Every cloth is itself.** `FABRIC` says what each one is like: its weight, how fast it swings back, how it settles, how thick
+  it is, how it creases. Denim hardly moves and stops dead, a wool coat makes one long slow swing, knitwear stretches and
+  follows late, a gilet is quilted and bobs all at once, a tracksuit shivers in the wind. `fabricsOf` reads the cloth off an outfit's
+  pattern and finish; set `outerCloth`, `topCloth` or `pantsCloth` where that guesses wrong. Tune the cloth in that table, never
+  one garment or one scene, and never give two cloths the same numbers.
+- **Cloth moves late and settles.** `Cloth` hangs the hems, tails, cuffs and trouser legs on small springs that follow the body.
+  Keep `far` small enough that a leg never shows through, and check it walking, turning, stopping and on boost. Folds deepen
+  where a joint bends (`vBend`), so never paint a fixed crease.
 - **A long coat goes with the hips and the legs.** Over the hips it turns with them, not with the chest, and each front follows
   its own leg. Seen when somebody turns their shoulders or walks off: no trousers through the cloth.
 - **People sit on the seat, not near it.** On the stands everybody is put on a cushion (`benchAt`), legs over the edge.
