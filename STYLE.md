@@ -16,7 +16,7 @@ and `tools/style-check.js` checks them.
 | Detail | Detail where the camera is. Beside the lane a prop has its real parts, joints and seams; far off the same piece keeps its outline and colours with fewer sides. | Three levels, see "The furniture kit" |
 | Materials | Matte (Lambert with grit). Gloss only on racers' chairs, and on the real metal parts of furniture-kit pieces. Textures soft and large-scale, never photo-like. | Use the SURFACE-based `wood`, `metal`, `felt`, `cloth`, `clay` |
 | Palette | Wardrobe neutrals and autumn accents, terracotta as the signature colour. | Every colour is a `PAL` name. No raw hex in props |
-| Glow | Self-lit colour only for screens, lamps, pickups and ability effects. Teal and cyan belong to AI things (ChairGPT, Data Centre, robots). Neon signs, coves and other abilities use warm glows; IT Support's reboot is terminal green. | `glowMat` |
+| Glow | Self-lit colour only for screens, lamps, pickups and ability effects. Teal and cyan belong to AI things (ChairGPT, Data Centre, robots). Neon signs, coves and other abilities use warm glows; the Applied AI Engineer's reboot is terminal green. | `glowMat` |
 | Light | Each map has its own hour, all warm-leaning and soft. Cool light is a fill, never a map's main colour. The Open Office keeps its PR 5 lighting. | `LIGHTING` |
 
 ### Sizes
@@ -545,7 +545,7 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   `LEG_BACK`. Never swing a shin back past the seat's front edge.
 - **An outfit is a silhouette first, then cloth, then one detail.** Pick a trouser cut (`LEG_CUTS`: slim, straight,
   wide), a trim (`BODY_TRIMS`: rib, tailored, work, hoodie) and shoes that go with it, then one accent
-  colour. Keep what marks a character out: the intern's cap, IT's glasses, the CEO's coat and shades.
+  colour. Keep what marks a character out: the intern's cap, the AI engineer's glasses, the CEO's coat and shades.
 - **Labels come from this world.** `MARKS` holds them: au chômage studios (always lower case), swivel,
   roulette, Atelier Flâner, and the shops on Level -3's street. Small on the chest, large on the back, never both loud. No real brands.
 - **Players dress from `LOOKS`.** Each is a complete outfit from one brand that any character can wear; `dressed`
@@ -664,7 +664,7 @@ The After hours windows and the Rooftop look out on the same town: Paris, painte
 ## The Rooftop party
 
 The Rooftop is one open space, so `themeRooftop` splits it into places to be instead of rooms:
-arrivals, the dance floor, the bar, IT Support's barbecue, garden games, the pool and hot tub,
+arrivals, the dance floor, the bar, the Applied AI Engineer's barbecue, garden games, the pool and hot tub,
 the view at the tip, the awards and the helipad.
 
 - The lap is a figure of eight, and no other circuit may be one. Bends stay at a radius of 16 or

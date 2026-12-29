@@ -3316,13 +3316,13 @@ const W_ = Object.assign({}, WARDROBE, ATELIER);
 const TIGHTS = 0x2b2a33;   // dark tights under a skirt
 // The racers are office tribes. Each keeps the one thing that marks
 // out who has which ability at a glance (the manager's tie, the intern's cap,
-// IT's glasses, the founder's gilet and AirPods).
+// the AI engineer's glasses, the founder's gilet and AirPods).
 // How a garment is finished (trim, collar, cut, turnup) and the labels on it (chest,
 // back, print) are listed at BODY_TRIMS and MARKS.
 const CHARACTERS = {
   manager: { name:'The Manager',   desc:'Pinstripes and big deadlines',        shirt:W_.sky, cardigan:W_.navy, outerPat:'pin', trim:'tailored', collar:'shirt', trimCol:W_.white, pants:W_.navy, pantsPat:'pin', cut:'slim', tie:W_.burgundy, socks:W_.burgundy, shoes:W_.brown, hair:0x6b4a2f },
   intern:  { name:'The Intern',    desc:'Studio jacket, runs on free coffee',  shirt:W_.white, cardigan:W_.forest, outerSleeves:W_.ecru, trim:'rib', collar:'stand', trimCol:W_.forest, ink:W_.ecru, chest:'studioSmall', back:'studio', pants:W_.lightDenim, cut:'wide', turnup:true, socks:W_.white, cap:W_.brick, shoes:W_.sneaker, sole:W_.forest, hair:0x2a2a2a },
-  itguy:   { name:'IT Support',    desc:'Flannel on, chair off and on again',  shirt:W_.charcoal, cardigan:W_.brick, outerPat:'plaid', trim:'work', trimCol:W_.ecru, collar:'stand', print:'prompt', pants:W_.denim, turnup:true, socks:W_.mustard, shoes:W_.brown, shoeKind:'boot', hair:0x1d1d1d, glasses:true },
+  itguy:   { name:'Applied AI Engineer', short:'AI Engineer', desc:'Flannel, glasses, teaches chairs to think',  shirt:W_.charcoal, cardigan:W_.brick, outerPat:'plaid', trim:'work', trimCol:W_.ecru, collar:'stand', print:'prompt', pants:W_.denim, turnup:true, socks:W_.mustard, shoes:W_.brown, shoeKind:'boot', hair:0x1d1d1d, glasses:true },
   founder: { name:'The Co-Founder', desc:'Hoodie, gilet, disrupting chairs',   shirt:W_.heather, vest:W_.navy, outerPat:'quilt', trim:'hoodie', collar:'hood', trimCol:W_.white, chest:'swivelSmall', back:'swivel', pants:W_.ink, cut:'slim', socks:W_.white, shoes:W_.sneaker, sole:W_.rust, airpods:true, hair:0x3a2a1a },
   // Three women, each with her own marker: the CEO's long coat and shades, the
   // freelancer's beanie and tote, the consultant's lanyard and tablet.
@@ -3672,7 +3672,7 @@ function pickSpectator() {
 }
 
 // How a rival who is a woman looks in each character's kit. The colours and the
-// one thing that marks the character out (the intern's cap, IT's glasses, the
+// one thing that marks the character out (the intern's cap, the AI engineer's glasses, the
 // founder's vest and AirPods) stay, so you can still
 // tell who has which ability at a glance.
 const RIVAL_WOMEN = {
@@ -27114,8 +27114,11 @@ function giveRivalColours() {
     taken.add(r.hudCol);
   }
 }
+// A story rival goes by their job, which is cut to fit where there is little room:
+// "The Co-Founder" is Co-Founder, "Applied AI Engineer" is AI Engineer.
+const tightName = r => { const c = CHARACTERS[r.charKey]; return c && r.name === c.name ? c.short || c.name.replace(/^The /, '') : r.name || ''; };
 // "Riku from Design" is just Riku at racing speed.
-const hudName = r => r.isPlayer ? 'You' : AI_DEPTS.reduce((n, d) => n.endsWith(' from ' + d) ? n.slice(0, -(6 + d.length)) : n, r.name || '');
+const hudName = r => r.isPlayer ? 'You' : AI_DEPTS.reduce((n, d) => n.endsWith(' from ' + d) ? n.slice(0, -(6 + d.length)) : n, tightName(r));
 function buildLiveOrder() {
   giveRivalColours();
   loT = loGapT = 0;
@@ -27522,7 +27525,8 @@ const Webcam = (() => {
     const wantShow = !!rival.who && !raceOver;
     if (wantShow && !rival.joined) {
       rival.joined = true;
-      if (rivalName.textContent !== rival.who.name) rivalName.textContent = rival.who.name || 'Rival';
+      const nm = (isTouch ? tightName(rival.who) : rival.who.name) || 'Rival';   // the phone tile is narrow
+      if (rivalName.textContent !== nm) rivalName.textContent = nm;
       const col = CHAIRS[rival.who.chairKey] ? '#' + CHAIRS[rival.who.chairKey].color.toString(16).padStart(6, '0') : UI.clay;
       elRival.style.setProperty('--who', col);
       if (!rival.show) Sound.callJoin();
@@ -28402,7 +28406,7 @@ const STORY = [
     { kind: 'duel', name: 'The Consultant', goal: 'Beat the Consultant. She never misses a corner.', hud: 'Beat the Consultant', laps: 2, need: 1, rivals: ['consultant'], skill: [0.85, 0.87], pre: 'consultantIn', post: 'consultantOut' } ] },
   { key: 'servers', boss: 'itguy', title: 'After everybody has gone home', line: 'You are not supposed to be here.', prize: { chair: 'copilot' }, stages: [
     { kind: 'race', name: 'Nobody on board', goal: 'Finish first. The chairs drive themselves.', hud: 'Finish first', laps: 3, need: 1, rivals: ['ai', 'ai', 'ai', 'ai'], skill: [0.76, 0.83], pre: 'serversIn' },
-    { kind: 'signal', name: 'Copying', goal: 'IT Support is copying the plan. Stay close to him or the signal drops.', hud: 'Stay close to IT Support', meter: 'Signal', laps: 3, guide: 'itguy', rivals: ['itguy', 'ai', 'ai'], skill: [0.74, 0.80], post: 'planOut' },
+    { kind: 'signal', name: 'Copying', goal: 'The Applied AI Engineer is copying the plan. Stay close to him or the signal drops.', hud: 'Stay close to the engineer', meter: 'Signal', laps: 3, guide: 'itguy', rivals: ['itguy', 'ai', 'ai'], skill: [0.74, 0.80], post: 'planOut' },
     { kind: 'duel', name: 'ChairGPT', goal: 'Beat ChairGPT. It is perfect, until it makes something up.', hud: 'Beat ChairGPT', laps: 3, need: 1, rivals: ['ai'], skill: [0.92, 0.93], pre: 'copilotIn', post: 'copilotOut' } ] },
   { key: 'hq', boss: 'freelancer', title: 'Whose side are you on', line: 'Everybody wants the same chair.', prize: { final: true }, stages: [
     { kind: 'race', name: 'Guest list', goal: 'Finish in the top 2, against all of them.', hud: 'Finish in the top 2', laps: 2, need: 2, rivals: ['manager', 'founder', 'itguy', 'consultant'], skill: [0.78, 0.85], pre: 'campusIn' },
@@ -29775,7 +29779,7 @@ const SCENES = {
       // the hand still goes to where the badge was
       { d: 5.4, loc: 1, alone: true, cast: ['me'], set: C => C.me.at(0, 0, 0.2).do(beats([0, { hx: 0.24, curl: 0.05, face: 'sad' }], [0.9, () => armR({ hx: 0.3, curl: 0.05, face: 'sad', h1: 'flat', r1: [0.3, 2.12, 0.46], grab: 0.8 }, [-0.3, -0.7, -0.2, -1.8])], [3.2, { hx: 0.34, sh: -0.03, curl: 0.08, face: 'lose' }], [4.3, { hx: -0.12, face: 'sad' }]), sees([0, [0.1, 1.2, 2.6]], [4.2, [0.6, 5, 6]])),
         cam: { at: [0, 2.45, 0.2], az: -0.25, el: 0.02, w: 2.7, v: 2.5, push: 0.12 } },
-      { d: 6.8, music: 'hope', loc: 1, alone: true, cast: ['me', 'itguy'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step'], [1.7, 'step']], say: [[2.3, 5.4, 'itguy', 'Have you tried turning yourself off and on again?']],
+      { d: 6.8, music: 'hope', loc: 1, alone: true, cast: ['me', 'itguy'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step'], [1.7, 'step']], say: [[2.3, 5.4, 'itguy', 'So they took the human out of the loop.']],
         set: C => C.me.at(-1.1, 0, 0.3).do(beats([0, slumped({ hx: 0.3 })], [1.3, { hx: 0.02, sh: 0.03, face: 'wow' }], [3.6, { hx: 0, tilt: 0.05, face: 'calm' }], [5.3, { hx: 0.06, tilt: 0.09, face: 'soft' }], [6.0, { hx: -0.04, sh: 0.02, face: 'win' }]), sees([0, null], [1.2, C.itguy])), on: (t, dt, C) => C.itguy.go(t, 0, 2.0, [5.2, -1.4, -1.3], [1.2, 0.2, -0.65]).do(beats([0, { hx: 0.08, face: 'calm' }], [2.2, armR({ hx: 0.03, face: 'calm' }, 'talkA')], [4.3, { hx: 0.04, face: 'calm' }], [5.6, { tilt: 0.08, sh: 0.02, face: 'wry' }]), t < 1.3 ? [0, 1.8, 3] : C.me),
         cam: { at: [0, 2.05, 0.1], az: 0.1, el: 0.03, w: 4.8, v: 4.0, push: 0.1 } },
       { d: 7.0, loc: 1, alone: true, cast: ['me', 'itguy'], say: [[0.5, 2.7, 'itguy', 'I know what she is building.'], [3.4, 6.0, 'itguy', 'And I have the keys. Come tonight.']],
