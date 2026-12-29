@@ -5733,7 +5733,7 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
       ear.position.set(s * 0.32, headY, headZ); g.add(ear);
     }
   }
-  if (!lod && (cfg.glasses || cfg.shades)) {
+  if ((!lod || opts && opts.live) && (cfg.glasses || cfg.shades)) {
     const m = new THREE.Mesh(specsGeo(cfg.shades), _sharedMat('specs' + (cfg.shades ? 1 : 0), () => { const q = new THREE.MeshPhongMaterial({ color: cfg.shades ? 0x17171c : 0x222228, specular: 0x9a9aa0, shininess: 70 }); q.userData.rlao = true; return q; }));
     m.position.set(0, headY, headZ); m.scale.setScalar(sc); g.add(m);
   }
@@ -5798,7 +5798,7 @@ function personHead(parent, cfg, y, z, lod, live) {
   const face = !lod || live ? liveFace(cfg, geo, head) : new THREE.Mesh(geo, faceMat(cfg));
   head.add(face);
   head.userData.face = face;   // for setFace
-  addHeadgear(head, cfg, 0, 0, 0.31, { lod });
+  addHeadgear(head, cfg, 0, 0, 0.31, { lod, live });
   // Long hair falls onto the back, so it hangs from the body rather than
   // turning with the head.
   const pn = head.children.find(o => o.userData.panel);
@@ -7731,8 +7731,8 @@ function skinnedPositions(mesh, keep) {
 
 // The racer and the standing figure at full detail: the smooth body plus
 // what each character carries.
-function smoothRider(cfg, lod) {
-  const g = buildSmoothBody(cfg, true, lod), ud = g.userData;
+function smoothRider(cfg, lod, live) {
+  const g = buildSmoothBody(cfg, true, lod, live), ud = g.userData;
   if (cfg.tote) {
     // the bag lies on the right thigh, where the strap leaves the hip
     const tm = clothP(cfg.tote);
@@ -7836,9 +7836,9 @@ function smoothStanding(cfg, pose, lod, live) {
   return g;
 }
 // Seated: the racer, and (at lod 2) the people at their desks.
-function buildRider(cfg, lod) {
+function buildRider(cfg, lod, live) {
   lod = lod || 0;
-  return smoothRider(cfg, lod);
+  return smoothRider(cfg, lod, live);
 }
 
 // Arm poses, as the outer-group rotations the racer's own animation writes.
@@ -8103,15 +8103,19 @@ function sitDown(ud, S) {
   ud.head.rotation.set(S.hx || 0, S.hy || 0, S.hz || 0);
   if (S.legs && ud.legRig) S.legs.forEach((k, i) => { ud.legRig[i].shin.rotation.x -= k; });
 }
-function makeSeated(cfg, lod, sit) {
+// live keeps them jointed instead of baking them (see SitIns).
+function makeSeated(cfg, lod, sit, live) {
   const g = new THREE.Group();
-  const r = buildRider(cfg, lod === undefined ? 2 : lod);
+  const r = buildRider(cfg, lod === undefined ? 2 : lod, live);
   r.scale.setScalar(CUBE_SCALE);
   // Hands forward on the keyboard rather than resting on the armrests.
   if (SITS[sit]) sitDown(r.userData, SITS[sit]);
   else { r.userData.arms[0].rotation.set(-0.5, 0, 0.12); r.userData.arms[1].rotation.set(-0.5, 0, -0.12); for (const a of r.userData.arms) setHand(a, 'type'); }
-  if (SITS[sit]) swingOut(r);
-  if (r.userData.smooth && (lod === undefined || lod)) { tagSkin(r, cfg); bakeBody(r, cfg); const hd = r.userData.head; hd.traverse(o => { if (o.isMesh) o.userData.headOf = hd; }); }
+  if (live) { tagSkin(r, cfg); g.userData.rider = r; }
+  else {
+    if (SITS[sit]) swingOut(r);
+    if (r.userData.smooth && (lod === undefined || lod)) { tagSkin(r, cfg); bakeBody(r, cfg); const hd = r.userData.head; hd.traverse(o => { if (o.isMesh) o.userData.headOf = hd; }); r.userData.sitter = { cfg, sit }; r.traverse(o => { if (o.isMesh) o.userData.sitOf = r; }); }
+  }
   g.add(r);
   return g;
 }
@@ -12130,7 +12134,7 @@ function crowdFlinch(x, z) {
   let n = 0;
   for (const s of crowd) {
     const dx = s.px - x, dz = s.pz - z;
-    if (dx * dx + dz * dz < 256 && s.flinchT <= 0) { s.flinchT = 1.1; n++; }
+    if (dx * dx + dz * dz < 256 && s.flinchT <= 0) { s.flinchT = 1.1; s.crashAt = elapsed; n++; }
   }
   if (n && elapsed > crowdOohCd) { crowdOohCd = elapsed + 1.2; Sound.ooh(); }
 }
@@ -12235,6 +12239,7 @@ function makeBatcher() {
         let b = c.get(key);
         if (!b) { b = { geo: o.geometry, mat, cast: o.castShadow, recv: o.receiveShadow, mats: [], cols: [] }; c.set(key, b); }
         const hd = o.userData.headOf; if (hd) (b.heads || (b.heads = [])).push([b.mats.length, hd]);
+        if (o.userData.sitOf) (b.sits || (b.sits = [])).push([b.mats.length, o.userData.sitOf]);
         b.mats.push(o.matrixWorld.clone());
         b.cols.push(tint ? tint.color : null);
       });
@@ -12267,8 +12272,10 @@ function makeBatcher() {
             if (!h) { const e = hd.matrixWorld.elements; heads.set(hd, h = { x: e[12], z: e[14], yaw: Math.atan2(e[8], e[10]), at: hd.matrixWorld.clone(), hy: 0, hx: 0, parts: [] }); deskHeads.push(h); }
             h.parts.push({ im, i, rel: h.at.clone().invert().multiply(b.mats[i]) });
           }
+          if (b.sits) for (const [i, r] of b.sits) SitIns.add(r, im, i, b.mats[i]);
           target.add(im); made.push(im);
         }
+        SitIns.heads(heads);
         if (made.length && !box.isEmpty()) {
           // pad by the tallest thing we batch so a chunk is never culled while a
           // prop's upper half is still on screen
@@ -22443,7 +22450,7 @@ function buildScene(mapKey) {
   setTrack(mapKey);
   ROOMS = M.rooms ? { walls: [], loose: {}, lamps: [], clear: [], building: enterBuilding(mapKey) } : null;
   resetStartupSystems();
-  warmHands(); StandIns.reset(); deskHeads = []; place = PLACES[mapKey] || PLACES.office;
+  warmHands(); StandIns.reset(); SitIns.reset(); deskHeads = []; place = PLACES[mapKey] || PLACES.office;
   ambSpots = [];
   scene = new THREE.Scene();
   const L = LIGHTING[mapKey] || LIGHTING.office;
@@ -23454,7 +23461,12 @@ const PLACES = {
 };
 let place = PLACES.office;
 const spotHash = (x, z) => Math.abs(Math.round(x * 7.3) * 31 + Math.round(z * 5.1) * 17);   // by where they stand: nothing taken from the seeded numbers
-function placeType(type, x, z) { const s = place.swap[type]; return s ? s[spotHash(x, z) % s.length] : type; }
+// Only the warm and the excitable stand there with their arms up: see TEMPERS.
+const QUIET = { shy: ['applaud', 'thumbup'], grump: ['fold', 'hips'], cool: ['film', 'chin'] };
+function placeType(type, x, z) {
+  const s = place.swap[type], n = spotHash(x, z), t = s ? s[n % s.length] : type, q = (t === 'cheer' || t === 'fistup') && QUIET[TEMPERS[temperAt(x, z)].key];
+  return q ? q[n % 2] : t;
+}
 
 // Where an arm goes to put its hand somewhere, as [shoulder x, y, z, elbow] for the right arm;
 // solved on the standing body. The left is the mirror image.
@@ -23516,13 +23528,48 @@ const PASSES = {
   point: t => armR({ hx: -0.03, lean: 0.03, face: 'wow' }, _mix(ARM_AT.point, ARM_AT.stop, 0.12 * (0.5 + 0.5 * Math.sin(t * 7)))),       // there they go
   whoop: t => both({ hx: -0.14, lean: 0.05 * Math.sin(t * 5), face: 'cheer' }, 'whoop'),                                              // hands round the mouth
   wow: t => both({ hx: -0.06, hy: 0.18 * Math.sin(t * 5), lean: -0.05, face: 'wow' }, 'head'),                                          // hands on the head
+  mind: t => armR({ hx: 0.06, hy: 0.12 * Math.sin(t * 7), lean: 0.05, h1: 'point', face: 'glare' }, _mix(ARM_AT.point, ARM_AT.stop, 0.5 + 0.5 * Math.sin(t * 12))),          // watch where you're going
   shake: t => foldArms({ hx: 0.1, hy: 0.35 * Math.sin(t * 6), face: 'calm' }),                  // arms folded, not impressed
   roll: t => { const a = Math.sin(t * 9), b = Math.cos(t * 9); return armR({ hx: -0.1, hop: 0.06 * Math.abs(a), h1: 'fist', face: 'cheer' }, [-1.75 + 0.35 * a, 0, 0.55 + 0.3 * b, -0.75 + 0.3 * b]); },   // come on, come on
   salute: t => { const w = _win(t, 0, 1.3, 0.2); return w < 0.05 ? null : armR({ hx: -0.03, face: 'smile' }, 'brow'); },
   jump: t => { const b = Math.abs(Math.sin(t * 7)); return both({ hx: -0.2, hop: 0.45 * b, knee: 0.35 * (1 - b), face: 'cheer' }, [-0.35, 0, 2.45, -0.7 + 0.5 * b]); }
 };
+// Everybody out there has a temper of their own, by where they stand, and remembers you. Ride well past
+// somebody and they warm to you, some sooner than others; knock into them and they don't forget it, not
+// even next lap. s.like runs from -1 to 1. A fan sees you coming from afar; somebody you hit steps back
+// early and tells you what they think.
+//   like, gain   how they feel about you to begin with, and what a good pass is worth to them
+//   pass, idle   what they do as somebody goes by, and between times (the place adds its own)
+//   hop, all     how much they leave the floor, and what they do when the whole room cheers
+//   face, hx     how they look when nothing is going on, and how they hold their head
+const TEMPERS = [
+  { key: 'warm',  like: 0.2,  gain: 0.2,   hop: 0.45, all: ['clap', 'whoop', 'fist'], pass: ['wave', 'clap', 'thumb'],                idle: ['rock', 'laugh', 'nod'],     face: 'smile', hx: 0 },
+  { key: 'buzz',  like: 0.3,  gain: 0.3,   hop: 1.1, all: ['jump', 'roll', 'whoop'], pass: ['jump', 'whoop', 'roll', 'fist', 'wave'], idle: ['bounce', 'pitch', 'fist'], face: 'cheer', hx: -0.04 },
+  { key: 'shy',   like: 0,    gain: 0.18,  hop: 0.12, all: ['clap', 'clap', 'thumb'], pass: ['nod', 'thumb', 'clap'],                 idle: ['tidy', 'scratch', 'nod'],   face: 'calm',  hx: 0.08 },
+  { key: 'grump', like: -0.3, gain: 0.08,  hop: 0, all: ['nod', 'clap'], pass: ['shake', 'nod', 'shake'],                idle: ['watch', 'crick', 'chin'],   face: 'focus', hx: 0.05 },
+  { key: 'cool',  like: 0,    gain: 0.1,   hop: 0.1, all: ['fist', 'salute', 'clap'], pass: ['nod', 'salute', 'thumb', 'point'],      idle: ['nod', 'chin', 'watch'],     face: 'calm',  hx: -0.06 }
+];
+const temperAt = (x, z) => (spotHash(x, z) >> 2) % 5;
+const ONE_ARMED = { fold: 1, chin: 1, cheer: 1, fistup: 1, applaud: 1 };
+const LOUD_FACE = { cheer: 1, boo: 1 };
+const LOUD = { jump: 1, whoop: 1, roll: 1, fist: 1, bounce: 1, pitch: 1, laugh: 1 };
+const temperOf = s => s.temper || (s.temper = TEMPERS[temperAt(s.px, s.pz)], s.like === undefined && (s.like = s.temper.like), s.temper);
+const hopOf = s => { const M = temperOf(s); return s.like < -0.35 ? 0 : s.like > 0.7 ? Math.max(0.5, M.hop) : M.hop; };
+const likes = (s, d) => { temperOf(s); s.like = Math.max(-1, Math.min(1, s.like + d)); };
+const pickOf = (L, n) => { const Q = place.calm ? L.filter(k => !LOUD[k]) : L; return Q.length ? Q[n % Q.length] : 'nod'; };
+const mine = s => s.who && racers && s.who === racers[playerIdx] || !s.who && elapsed - (s.passAt || -9) < 2.5;
+// What they do as somebody goes by: for you it depends on what is between you.
+function passFor(s, n) {
+  const M = temperOf(s), me = mine(s);
+  if (me && s.like < -0.35 && M.key !== 'grump') return ['shake', 'mind'][n % 2];
+  if (me && s.like < -0.55) return 'mind';
+  if (me && s.like > 0.75) return pickOf(['jump', 'whoop', 'wave', 'roll', 'clap'], n);
+  return n % 3 === 2 ? pickOf(place.pass, n) : pickOf(M.pass, n);
+}
+
 // Talking to whoever is opposite, with their hands; or listening.
-function chatPose(t, turn, k) {
+function chatPose(t, turn, k, both_) {
+  if (both_ > 0.05) return IDLES.laugh(1.4);
   if (!turn) return { hx: 0.05 + Math.max(0, Math.sin(t * 4.2)) * 0.14, face: k % 3 ? 'smile' : 'calm' };
   const a = 0.5 + 0.5 * Math.sin(t * 5.2), b = _sm((Math.sin(t * 2.1) - 0.1) / 0.4);
   return armL(armR({ hx: Math.sin(t * 6) * 0.05, face: 'talk' }, _mix(ARM_AT.talkA, ARM_AT.talkB, a)), _mix(ARM_AT.side, ARM_AT.talkB, b));
@@ -23575,7 +23622,7 @@ function crowdNotice(s, dt, dc2) {
   s.hy += (head - s.hy) * kh; if (Math.abs(s.hy - head) < 0.003) s.hy = head;
   s.hx += (hx - s.hx) * kh; if (Math.abs(s.hx - hx) < 0.003) s.hx = hx;
   // shuffle back out of the way, and forward again after a moment
-  const step = s.heat > 0.72 && s.type !== 'dance' ? (s.type === 'phone' ? 0.75 : 0.5) * (place.calm ? 0.6 : 1) : 0, was = s.step;
+  const step = s.heat > (s.like < -0.35 ? 0.4 : 0.72) && s.type !== 'dance' ? (s.type === 'phone' ? 0.75 : 0.5) * (place.calm ? 0.6 : 1) : 0, was = s.step;
   if (step || s.step) {
     s.step += (step - s.step) * Math.min(1, dt * (step > s.step ? 9 : 1.6)); if (!step && s.step < 0.01) s.step = 0;
     s.sx = s.ax * s.step; s.sz = s.az * s.step;
@@ -23628,11 +23675,12 @@ const StandIns = (() => {
     const calm = crowdRest && !AT_REST[type], B = calm ? ARM_POSES.stand : ARM_POSES[type] || ARM_POSES.stand;
     arms[0].rotation.set(B[0], B[6] || 0, B[1]); arms[1].rotation.set(B[2], B[7] || 0, B[3]); ud.baseY = [B[6] || 0, B[7] || 0];
     head.rotation.set(s.hx, s.hy, 0);
-    let P = null, face = calm ? (R.k % 3 ? 'calm' : 'smile') : CROWD_FACE[type] || (place.calm ? 'calm' : 'smile'), fast = 1;
-    const since = elapsed - s.close, hot = s.heat > 0.35, after = since < 1.9;
+    let P = null, M = temperOf(s), face = calm ? (R.k % 3 ? 'calm' : 'smile') : CROWD_FACE[type] || (place.calm && LOUD_FACE[M.face] ? 'calm' : M.face), fast = 1;
+    const me = racers[playerIdx], fan = !crowdRest && s.like > 0.6 && s.who === me && me.pos && Math.abs(me.speed) > 6 && (me.pos.x - s.px) ** 2 + (me.pos.z - s.pz) ** 2 < 260;
+    const since = elapsed - s.close, hot = s.heat > 0.35 || fan, after = since < 1.9;
     if (hot && !R.hot) R.seen++; R.hot = hot || after;          // something different each time
     if (s.flinchT > 0) P = { fast: 2, a0x: -0.6, a0z: -0.9, e0: -1.2, a1x: -0.6, a1z: 0.9, e1: -1.2, hx: -0.1, face: 'ouch' };
-    else if (crowdHypeT > 0 && type !== 'sign' && !(place.calm && type === 'applaud')) P = PASSES[place.calm ? 'clap' : ['jump', 'clap', 'fist', 'whoop', 'roll', 'wow'][R.k % 6]](T);
+    else if (crowdHypeT > 0 && type !== 'sign' && !(place.calm && type === 'applaud')) P = PASSES[place.calm ? 'clap' : M.all[R.k % M.all.length]](T);
     else if (crowdRest && crowdGaspT > 0 && crowdGaspT < 2.4 - R.k % 5 * 0.09 && type !== 'sign' && type !== 'coffee' && type !== 'phone') P = R.k % 3 ? PASSES.wow(0.6) : { lean: -0.06, hx: -0.04, face: 'wow' };      // one after another
     else if (type === 'coffee') {
       // the cup goes up and out of the way first; the rest of them follows
@@ -23651,18 +23699,20 @@ const StandIns = (() => {
     else if (type === 'boo') { const k = Math.sin(T * 15) * 0.3; P = hot || after ? armR({ hx: 0.05, lean: 0.05, face: 'glare' }, [-0.35, 0, 2.3, -1.1 + k]) : null; }
     else if (type === 'dance') P = Math.floor(T / 4) % 2 ? IDLES.groove() : (() => { const b = elapsed * 138 / 60, d = 0.5 + 0.5 * Math.cos(b * 6.2832), u = Math.floor(b / 2) % 2; const A = [-0.4, 0, 2.5 - 0.2 * d, -0.5 - 0.7 * d]; return Object.assign(u ? armR(armL({}, 'talkB'), A) : armL(armR({}, 'talkB'), A), { hx: 0.12 * d, knee: 0.3 * d, face: 'cheer' }); })();
     else if (hot && !place.calm && since < 0.5 && s.heat > 0.88 && R.k % 3 === 0) P = { fast: 2, a0x: -0.5, a0z: -0.8, e0: -1.1, a1x: -0.5, a1z: 0.8, e1: -1.1, lean: -0.08, face: 'wow' };   // that was close
-    else if (hot || after) P = PASSES[place.pass[(R.k + R.seen) % place.pass.length]](Math.max(0, since) + R.k % 5 * 0.1);
-    else if (s.pal && !s.who) P = chatPose(T, Math.floor((elapsed + s.pair * 1.7) / 2.8) % 2 === s.odd, R.k);
+    // a crash right in front of them, once they have their balance back
+    else if (elapsed - (s.crashAt || -99) < 3.4) P = M.key === 'grump' || s.like < -0.35 ? PASSES.shake(T) : M.key === 'buzz' ? IDLES.laugh(1.4) : M.key === 'cool' ? { hx: 0.02, lean: -0.05, face: 'wince' } : both({ hx: 0.04, lean: 0.03, face: 'worry' }, 'whoop');
+    else if (hot || after) P = PASSES[passFor(s, R.k + R.seen)]((fan ? T : Math.max(0, since)) + R.k % 5 * 0.1);
+    else if (s.pal && !s.who) P = chatPose(T, Math.floor((elapsed + s.pair * 1.7) / 2.8) % 2 === s.odd, R.k, _win((elapsed + s.pair * 1.7) % 14, 11.4, 13.6, 0.25));
     else if (type === 'applaud') P = PASSES.clap(T * (0.35 + 0.15 * (R.k % 3)));
     else if (type === 'film') P = { hx: 0.02 * Math.sin(T * 1.3), face: hot || after ? 'wow' : 'focus' };
     else if ((type === 'cheer' || type === 'fistup') && s.who) { const b = Math.abs(Math.sin(elapsed * s.spd + s.phase)); const n = Math.floor(T / 3) % 5; P = n === (R.k % 5) ? both({ hx: -0.1, face: 'cheer' }, [-0.35, 0, 2.45 - 0.35 * b, -0.7 + 0.5 * b]) : PASSES[['clap', 'whoop', 'roll', 'fist', 'clap'][n]](T); }
-    else { const u = T % 6.5; if (u < 4) P = IDLES[place.idle[(R.k + Math.floor(T / 6.5)) % place.idle.length]](u); if (!P && type !== 'stand' && !IDLE_HOLD[type]) P = { a0x: 0, a0z: -0.12, a1x: 0, a1z: 0.12, e0: -0.14, e1: -0.14 }; }
+    else { const u = T % 6.5; if (u < 4) { const n = R.k + Math.floor(T / 6.5); P = IDLES[n % 2 ? place.idle[n % place.idle.length] : pickOf(M.idle, n >> 1)](u); } if (!P && type !== 'stand' && !IDLE_HOLD[type]) P = { a0x: 0, a0z: -0.12, a1x: 0, a1z: 0.12, e0: -0.14, e1: -0.14 }; }
     setFace(head, P && P.face || face);
     head.userData.eyes = s.who ? R.eyes = (R.eyes || new THREE.Vector3()).set(s.who.pos.x, 2.6, s.who.pos.z) : s.pal ? R.eyes = (R.eyes || new THREE.Vector3()).set(s.pal.px, 3.05, s.pal.pz) : null;
-    // One arm can't stay folded without the other: when one has something to do, the other comes down.
-    if (P && !calm && (type === 'fold' || type === 'chin')) { if (P.a0x === undefined && P.a1x !== undefined) armL(P, 'side'); else if (P.a1x === undefined && P.a0x !== undefined) armR(P, 'side'); }
+    // One arm can't stay folded, or up in the air, without the other: when one has something to do, the other comes down.
+    if (P && !calm && ONE_ARMED[type]) { if (P.a0x === undefined && P.a1x !== undefined) armL(P, 'side'); else if (P.a1x === undefined && P.a0x !== undefined) armR(P, 'side'); }
     if (P && P.hy !== undefined) P.hy += s.hy * 0.4;
-    if (P && P.hx !== undefined) P.hx += s.hx * 0.5;
+    if (P && P.hx !== undefined) P.hx += s.hx * 0.5; else if (!P) head.rotation.x += M.hx;
     g.rotation.set(0, 0, 0);                              // the layer's lean goes on the body, and the root's own on top
     poseLayer(g, P, dt * place.quick, false, [B[4] || 0, B[5] || 0]);
     const lean = g.rotation.x, ease = Math.min(1, dt * 10);
@@ -23680,6 +23730,113 @@ const StandIns = (() => {
     if (R.parts.flash && s.parts.flash) R.parts.flash.material.opacity = s.parts.flash.material.opacity;
   }
   return { tick, reset, get on() { return on; } };
+})();
+
+// ---- the same for whoever is sitting down ----
+// At their desks, in a meeting or in the seats they are baked into the furniture's batches. The nearest
+// few swap places with a jointed figure on the same chair, who types, thinks, stretches, talks with their hands
+// and has something to say when you come through (see TEMPERS).
+const SitIns = (() => {
+  const TOP = MOBILE_GPU ? 2 : 6, REACH = MOBILE_GPU ? 20 : 30, KEEP = 24, NONE = new THREE.Matrix4().makeScale(0, 0, 0);
+  const DESK = ['keys', 'read', 'mouse', 'keys', 'think', 'keys', 'mouse', 'stretch', 'keys', 'nape'];
+  let all = new Map(), on = [], made = [], near = [], wait = 0;
+  const F = new THREE.Vector3(), _sq = new THREE.Quaternion();
+  const drop = s => { const u = s.rig.r.userData; u.smooth.skeleton.dispose(); const f = u.head.userData.face; if (f && f.material.uniforms) f.material.dispose(); s.rig = null; };
+  function reset() { for (const s of made) drop(s); all = new Map(); on = []; made = []; near = []; }
+  function add(r, im, i, m) {
+    let s = all.get(r);
+    if (!s) { const e = r.matrixWorld.elements; all.set(r, s = { px: e[12], pz: e[14], M: r.matrixWorld.clone(), rotY: Math.atan2(e[8], e[10]), cfg: r.userData.sitter.cfg, sit: r.userData.sitter.sit, parts: [], head: null, heat: 0, close: -9, who: null, ax: 0, az: 0, live: false, rig: null }); }
+    s.parts.push({ im, i, m });
+  }
+  function heads(H) { for (const [r, s] of all) if (!s.head) { s.head = H.get(r.userData.head) || null; } }
+  const arm = (i, q) => { const k = i ? 1 : -1; return [q[0], k * q[1], k * q[2], q[3]]; };
+  function make(s) {
+    const g = makeSeated(s.cfg, 2, s.sit, true), r = g.userData.rider, ud = r.userData, J = ud.joints;
+    r.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = false; });
+    s.M.decompose(r.position, r.quaternion, r.scale);
+    const S = SITS[s.sit], up = S && S.up || 0;
+    s.rig = { r, S, base: ud.arms.map(a => [a.rotation.x, a.rotation.y, a.rotation.z, a.userData.elbow.rotation.x]), hz: S && S.hz || 0, up, hx0: S && S.hx || 0, hy0: S && S.hy || 0,
+      cx: J.chest.rotation.x - up, cy: J.chest.rotation.y - (S && S.twist || 0), nx: J.neck.rotation.x + up, tw: S && S.twist || 0, now: null, k: spotHash(s.px, s.pz), seen: 0, hot: false, h: S ? S.h : ['type', 'type'] };
+    made.push(s); if (made.length > KEEP) { const i = made.findIndex(q => !q.live); if (i >= 0) drop(made.splice(i, 1)[0]); }
+  }
+  function show(s, live) {
+    s.live = live; if (s.head) { s.head.live = live; }
+    const mv = s.head && !live ? _dhM.multiplyMatrices(s.head.at, _dhR.makeRotationFromEuler(_dhE.set(s.head.hx, s.head.hy, 0, 'YXZ'))).clone() : null;
+    for (const q of s.parts) { const hp = mv && s.head.parts.find(o => o.im === q.im && o.i === q.i); q.im.setMatrixAt(q.i, live ? NONE : hp ? _dhR.multiplyMatrices(mv, hp.rel) : q.m); q.im.instanceMatrix.needsUpdate = true; }
+  }
+  function enter(s) { if (!s.rig) make(s); s.rig.now = null; on.push(s); show(s, true); scene.add(s.rig.r); }
+  function leave(s) { on.splice(on.indexOf(s), 1); scene.remove(s.rig.r); show(s, false); }
+  function tick(dt) {
+    if (!all.size) return;
+    const c = camera.position; camera.getWorldDirection(F);
+    if (--wait <= 0) {
+      wait = 5; near.length = 0;
+      for (const s of all.values()) { const dx = s.px - c.x, dz = s.pz - c.z; if (Math.abs(dx) > REACH + 6 || Math.abs(dz) > REACH + 6) { s._d = 1e4; continue; } const seen = s.parts[0].im.visible && dx * F.x + dz * F.z > -1.5; s._d = seen ? Math.hypot(dx, dz) : 1e4; if (s._d < REACH) near.push(s); }
+      near.sort((a, b) => a._d - b._d); near.length = Math.min(near.length, TOP);
+      for (let i = on.length - 1; i >= 0; i--) if (on[i]._d > REACH + 5 || (on.length >= TOP && !near.includes(on[i]))) leave(on[i]);
+      for (const s of near) if (!s.live && on.length < TOP) { enter(s); break; }      // one at a time
+    }
+    for (const s of on) act(s, dt);
+  }
+  function act(s, dt) {
+    const R = s.rig, ud = R.r.userData, J = ud.joints, M = temperOf(s), T = elapsed + R.k % 97 * 0.37, H = s.head;
+    if (!crowdRest) noticeRace(s, dt); else { s.who = null; s.heat = 0; }
+    const since = elapsed - s.close, hot = s.heat > 0.3 && s.who, after = since < 1.5, n = R.k + Math.floor(T / 7), u = T % 7;
+    if (hot && !R.hot) { R.seen++; if (s.who === racers[playerIdx] && Math.abs(s.who.speed) > 14) { s.passAt = elapsed; likes(s, M.gain * 0.6); } } R.hot = !!hot || after;
+    // where the arms are going, how the body leans, and the little things on top that are too quick to ease
+    let A = R.base, up = R.up, tw = R.tw, hx = R.hx0, hy = R.hy0 * 0.7, hz = R.hz, rest = M.key === 'grump' ? 'focus' : M.key === 'warm' && n % 2 ? 'smile' : 'calm', face = rest, h = R.h, t0 = 0, t1 = 0, z1 = 0, quick = 1;
+    const to = (l, r, hl, hr) => { A = [l ? arm(0, l) : R.base[0], r ? arm(1, r) : R.base[1]]; h = [hl || R.h[0], hr || R.h[1]]; };
+    const sitLike = k => { const S = SITS[k]; to(S.l, S.r, S.h[0], S.h[1]); up = S.up || 0; hx = S.hx || 0; hz = S.hz || 0; };
+    const talking = (a, b) => { to(null, _mix(ARM_AT.talkA, ARM_AT.talkB, 0.5 + 0.5 * Math.sin(T * 4.6)), null, 'talk'); hx = 0.05 * Math.sin(T * 5.7); face = 'talk'; };
+    if (crowdHypeT > 0) { sitLike('applaud'); z1 = 0.14 * Math.sin(T * 14); face = place.calm ? 'smile' : 'win'; quick = 1.5; }
+    else if (hot && s.heat > 0.8 && since < 0.7 && M.key !== 'cool') { to([-0.6, -0.3, 0.45, -1.7], [-0.6, -0.3, 0.45, -1.7], 'open', 'open'); up -= 0.16; face = 'wow'; quick = 2; }       // whoa
+    else if (hot || after) {
+      const you = mine(s);
+      const fan = you && s.like > 0.7;
+      if (fan && M.key === 'grump') { hx = 0.02 + 0.14 * _win(Math.max(0, since), 0.1, 0.9, 0.25); face = 'smile'; }       // even them
+      else if (fan && M.key === 'cool') { to(null, ARM_AT.thumb, null, 'thumb'); hx = -0.05; face = 'smug'; }
+      else if (fan && M.key === 'shy') { sitLike('applaud'); z1 = 0.12 * Math.sin(T * 13); face = 'smile'; }
+      else if (you && s.like < -0.35 || M.key === 'grump') { hx = 0.04; hz = 0.05; hy += 0.22 * Math.sin(T * 7) * (after ? 1 : 0.4); face = 'glare'; if (!R.S && R.seen % 2) to(null, ARM_AT.talkA, null, 'talk'); }      // some of us are working
+      else if (M.key === 'warm') { to(null, [-2.2, -0.43, 0.49 + 0.2 * Math.sin(T * 11), -0.7], null, 'open'); face = 'win'; quick = 1.4; }
+      else if (M.key === 'buzz') { const b = Math.abs(Math.sin(T * 8)); to([-0.4, 0, 2.2, -1.5 + 0.8 * b], [-0.4, 0, 2.2, -1.5 + 0.8 * b], 'fist', 'fist'); if (place.calm) to(null, ARM_AT.thumb, null, 'thumb'); face = 'cheer'; quick = 1.5; }
+      else if (M.key === 'shy') { hx = 0.1; face = 'smile'; }
+      else { hx = -0.08 + 0.16 * _win(Math.max(0, since), 0.2, 0.9, 0.25); up -= 0.05; face = 'smug'; }
+    }
+    else if (!R.S) {
+      const w = u < 5.6 ? DESK[n % DESK.length] : 'keys', busy = Math.sin(T * 1.1 + Math.sin(T * 0.37) * 2) > -0.45;
+      const tap = (k, p) => busy ? -0.13 * Math.max(0, Math.sin(T * k + p)) : 0;
+      if (w === 'keys') { t0 = tap(17, 0); t1 = tap(15.3, 2); face = rest; hx = busy ? 0.04 : -0.02; }
+      else if (w === 'mouse') { z1 = 0.12 + 0.05 * Math.sin(T * 1.9); A = [R.base[0], [R.base[1][0] + 0.05 * Math.sin(T * 1.3), R.base[1][1], R.base[1][2] + z1, R.base[1][3]]]; z1 = 0; h = ['type', 'relax']; face = rest; }
+      else if (w === 'read') { up += 0.14; hx = 0.04; hy += 0.12 * Math.sin(T * 1.7); face = rest; t1 = tap(15.3, 2) * 0.4; }
+      else if (w === 'think') { to(null, SITS.chin.r, null, 'fist'); up += 0.04; hz = 0.1; hx = -0.04; face = 'calm'; }
+      else if (w === 'stretch') { const q = _win(u, 0.3, 4.6, 0.7); if (q > 0.3) to(SITS.behind.l, SITS.behind.r, 'flat', 'flat'); up -= 0.14 * q; hx = -0.18 * q; face = q > 0.5 ? 'relief' : 'calm'; quick = 0.7; }
+      else { to(null, _mix(ARM_AT.nape, [-2.3, -0.7, 0.9, -1.55], 0.5 + 0.5 * Math.sin(T * 6)), null, 'flat'); hx = 0.12; hz = -0.12; face = 'relief'; }
+    } else {
+      const turn = Math.floor(elapsed / 3.1 + R.k % 3 * 0.3) % 3;
+      if (s.sit === 'chat' && turn < 2) talking();
+      else if (s.sit === 'chat' || s.sit === 'listen') { hx = 0.03 + 0.12 * Math.max(0, Math.sin(T * 4.2)); face = R.k % 3 ? 'smile' : 'calm'; if (turn === 2 && R.k % 2) { hx = -0.16; up -= 0.05; face = 'win'; } }
+      else if (s.sit === 'applaud') { if (u < 2.6) z1 = 0.14 * Math.sin(T * 13); face = 'smile'; }
+      else if (s.sit === 'phone') { t1 = -0.05 * Math.max(0, Math.sin(T * 3.1)); face = n % 4 === 0 ? 'smile' : rest; }
+      else if (s.sit !== 'notes') { const k = [null, null, 'fold', null, 'clasp', 'chin'][n % 6]; if (k) sitLike(k); hx += 0.03 * Math.sin(T * 0.9); }
+      else { t1 = -0.05 * Math.max(0, Math.sin(T * 9)) * (u < 4 ? 1 : 0); face = rest; }
+    }
+    if (crowdRest && crowdGaspT > 0) { face = 'wow'; hx = -0.06; }
+    // ease there, elbows and head after the shoulders
+    const N = R.now || (R.now = { a: R.base.map(q => q.slice()), up: R.up, tw: R.tw, hx: R.hx0, hy: R.hy0, hz: R.hz, fresh: 1 }), e = (f) => N.fresh ? 1 : Math.min(1, dt * f * quick);
+    for (let i = 0; i < 2; i++) for (let c = 0; c < 4; c++) N.a[i][c] += (A[i][c] - N.a[i][c]) * e(c === 3 ? 5.5 : 7);
+    const look = H ? H.hy : 0, lx = H ? H.hx : 0;
+    N.up += (up - N.up) * e(4); N.tw += (tw + Math.max(-0.3, Math.min(0.3, look * 0.28)) - N.tw) * e(4);
+    N.hx += (hx + lx - N.hx) * e(6); N.hy += (hy * (1 - Math.min(1, Math.abs(look))) + look * 0.8 - N.hy) * e(6); N.hz += (hz - N.hz) * e(5); N.fresh = 0;
+    swingBack(ud);
+    ud.arms.forEach((a, i) => { const q = N.a[i]; a.rotation.set(q[0], q[1], q[2] + (i ? z1 : -z1)); a.userData.elbow.rotation.x = Math.min(0, q[3] + (i ? t1 : t0)); if (h[i] && a.userData.hk !== h[i]) { a.userData.hk = h[i]; setHand(a, h[i]); } });
+    const breath = 0.012 * Math.sin(T * 1.5);
+    J.chest.rotation.x = R.cx + N.up + breath; J.chest.rotation.y = R.cy + N.tw; J.neck.rotation.x = R.nx - N.up - breath;
+    ud.head.rotation.set(N.hx, N.hy, N.hz);
+    setFace(ud.head, face);
+    ud.head.userData.eyes = s.who && Math.abs(look) > 0.05 ? (R.eyes || (R.eyes = new THREE.Vector3())).set(s.who.pos.x, 2.4, s.who.pos.z) : null;
+    swingOut(R.r, dt);
+  }
+  return { add, heads, tick, reset, get on() { return on; }, get all() { return all; } };
 })();
 
 // ---- desk workers ----
@@ -23708,7 +23865,7 @@ function deskTick(dt) {
     if (Math.abs(want - h.hy) < 0.004 && Math.abs(wx - h.hx) < 0.004) continue;
     const k = Math.min(1, dt * 6 * place.quick); h.hy += (want - h.hy) * k; h.hx += (wx - h.hx) * k;
     _dhR.makeRotationFromEuler(_dhE.set(h.hx, h.hy, 0, 'YXZ'));
-    for (const q of h.parts) { q.im.setMatrixAt(q.i, _dhM.multiplyMatrices(h.at, _dhR).multiply(q.rel)); q.im.instanceMatrix.needsUpdate = true; }
+    if (!h.live) for (const q of h.parts) { q.im.setMatrixAt(q.i, _dhM.multiplyMatrices(h.at, _dhR).multiply(q.rel)); q.im.instanceMatrix.needsUpdate = true; }
   }
 }
 // Walkers, the pair by the start, the coffee run: heads and eyes go to whoever is coming.
@@ -25584,7 +25741,7 @@ function updateRacer(r, dt, controlsOn) {
     if (!fast) continue;
     if (r.hrCd <= 0) { r.hr++; r.hrCd = 0.7; }   // somebody is filing about this
     if (s.flinchT <= 0) s.flinchT = 1.1;
-    if (r.isPlayer) { Sound.crash(); camKick = 0.03; Haptics.crash(0.4); if (elapsed > crowdOohCd) { crowdOohCd = elapsed + 1.2; Sound.ooh(); } }
+    if (r.isPlayer) { likes(s, -0.9); s.passed = true; Sound.crash(); camKick = 0.03; Haptics.crash(0.4); if (elapsed > crowdOohCd) { crowdOohCd = elapsed + 1.2; Sound.ooh(); } }
   }
 
   // crossing pedestrians: knock them flying and scatter their paperwork
@@ -28117,21 +28274,20 @@ function crowdTick(dt, active) {
   const me = racers[playerIdx];
   const meFast = active && !me.finished && Math.abs(me.speed) > 14, meHot = me.driftActive || me.boostT > 0;
   let passes = 0;
-  const hop = place.hop;
   cullCrowdChunks();
   for (const s of crowd) {
     const dxc = s.px - camP.x, dzc = s.pz - camP.z, dc2 = dxc * dxc + dzc * dzc;
     if (dc2 > 6400) continue; // beyond ~80 units: hidden by fog
     if (s.chunk && !s.chunk.visible) continue;  // and skip whatever is off-camera
-    const p = s.parts;
+    const p = s.parts, hop = place.hop * hopOf(s);
     const bob0 = s.bob, lean0 = s.lean, look0 = s.look, tilt0 = s.tilt, hy0 = s.hy, hx0 = s.hx, step0 = s.step;
     // Heads, shoulders and feet: see crowdNotice.
     crowdNotice(s, dt, dc2);
     if (dc2 < 81) {
-      if (!s.passed && meFast) { s.passed = true; s.reactT = meHot ? 1.5 : 1.0; s.reactBig = meHot; passes += meHot ? 2 : 1; }
+      if (!s.passed && meFast) { s.passed = true; s.passAt = elapsed; if (!(s.flinchT > 0)) likes(s, temperOf(s).gain * (meHot ? 1.5 : 1)); s.reactT = meHot ? 1.5 : 1.0; s.reactBig = meHot; passes += meHot ? 2 : 1; }
     } else if (dc2 > 400) s.passed = false;
     if (crowdHypeT > 0) {
-      // Everyone jumps, whatever they were doing. Ramps down over the last
+      // Everyone who is the type for it jumps, whatever they were doing. Ramps down over the last
       // couple of seconds rather than stopping dead.
       // Both terms scale to zero with k. Several behaviours (airplane, coffee,
       // boo) never write bob or lean in their own branch, so anything left
@@ -28203,11 +28359,14 @@ function crowdTick(dt, active) {
       s.flinchT = Math.max(0, s.flinchT - dt);
       s.tilt = -0.38 * Math.sin(Math.PI * s.flinchT / 1.1);
     }
+    // Nobody starts in mid air: a cheer that breaks out takes them up from where they stand.
+    if (dt > 0 && bob0 === bob0) { const u = dt * 6, l = dt * 2.4; s.bob = Math.max(bob0 - u, Math.min(bob0 + u, s.bob)); s.lean = Math.max(lean0 - l, Math.min(lean0 + l, s.lean)); }
     // only touch the instance buffer when the root pose actually moved
     if (s.bob !== bob0 || s.lean !== lean0 || s.look !== look0 || s.tilt !== tilt0 || (!s.live && (s.hy !== hy0 || s.hx !== hx0)) || s.step !== step0) writeCrowdMatrices(s);
   }
   StandIns.tick(dt);
   deskTick(dt);
+  SitIns.tick(dt);
   flushCrowdMatrices();
   crowdSwellCd -= dt;
   if (passes >= 2 && crowdSwellCd <= 0) { crowdSwellCd = 0.7; Sound.swell(Math.min(0.06, 0.015 * passes)); }
@@ -30355,7 +30514,7 @@ const Hours = (() => {
   // ---- building it, once ----
   function build() {
     skyDome = null; const L = LIGHTING.startup; WP_COUNT = 420; ROOMS = { walls: [], loose: {}, lamps: [], clear: [], building: enterBuilding('hours') };
-    resetStartupSystems(); StandIns.reset(); deskHeads = []; ambSpots = []; obstacles = []; chevrons = []; batchChunks = []; contactSpots = []; infieldGrid = null; crowd = []; crowdChunks = []; crossers = []; blinkMats.length = 0;
+    resetStartupSystems(); StandIns.reset(); SitIns.reset(); deskHeads = []; ambSpots = []; obstacles = []; chevrons = []; batchChunks = []; contactSpots = []; infieldGrid = null; crowd = []; crowdChunks = []; crossers = []; blinkMats.length = 0;
     scene = new THREE.Scene(); scene.background = new THREE.Color(L.fogCol); scene.fog = new THREE.Fog(L.fogCol, 45, 200); scene.userData.grade = L.grade; camera.far = 250; camera.updateProjectionMatrix();
     hemi = new THREE.HemisphereLight(0x9c94b4, 0x2c2430, 0.26); amb = new THREE.AmbientLight(0xc8bcd0, 0.06); fill = new THREE.DirectionalLight(L.fill, 0.2); fill.position.set(-50, 45, -35); sunLight = new THREE.DirectionalLight(0xb9b4d8, 0.13); _sunOff.set(52, 62, 17); sunLight.position.copy(_sunOff); sunLight.castShadow = true; sunLight.shadow.mapSize.set(1024, 1024);
     const sc = sunLight.shadow.camera; sc.left = sc.bottom = -SHADOW_SPAN; sc.right = sc.top = SHADOW_SPAN; sc.near = 1; sc.far = 260; sunLight.shadow.bias = -0.0006; scene.add(hemi, amb, fill, sunLight, sunLight.target);
