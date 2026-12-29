@@ -599,6 +599,11 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   drink their coffee. `PLACES` sets each map's mix, and its `cheer` list says who takes the place of a cheering person. A new
   pose needs a row in `ARM_POSES` / `POSE_HANDS`; pick it by position (`spotHash`), never with a new `Math.random`,
   or online worlds stop matching.
+- **Seven people, seven ways to race.** `RACER` holds how each character sits to it (lean, stride, how far into a bend, their
+  face) and what they do when they pass somebody, are passed, are knocked, crash, or come in behind the winner. A new
+  character needs a row. Friends stay friendly there and the Consultant never looks at you.
+- Anything that repeats faster as they speed up adds up over time (`r._ph`), never `elapsed * speed`: that throws the legs
+  about at every change of pace.
 
 ## Words on the maps
 

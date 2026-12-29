@@ -24317,7 +24317,9 @@ function animateRider(r, dt) {
   const spd = Math.abs(r.speed);
   const k = Math.min(dt * 9, 1);
   const lerp = (a, t) => a + (t - a) * k;
-  const T = elapsed + (r.legPhase || 0);
+  const T = elapsed + (r.legPhase || 0), M = r.easy ? RACER0 : racerOf(r);
+  // Where they are in a stride. It adds up as they go: worked out from the clock, every change of speed would throw the legs somewhere else.
+  r._ph = (r._ph === undefined ? r.legPhase || 0 : r._ph) + dt * (5 + spd * 0.6) * M.rate;
 
   // How hard the chair is turning, from its own direction of travel, so local,
   // AI and remote chairs all read it the same way. Positive is a left turn.
@@ -24334,7 +24336,7 @@ function animateRider(r, dt) {
   // Every so often, glance over a shoulder at whoever is closest behind.
   r._glanceCd = (r._glanceCd === undefined ? 2 + Math.random() * 3 : r._glanceCd) - dt;
   if (r._glanceCd <= 0) {
-    r._glanceCd = 3 + Math.random() * 4;
+    r._glanceCd = (3 + Math.random() * 4) / M.look;
     if (!r.finished && spd > 8 && racers) {
       const fx = Math.sin(r.heading), fz = Math.cos(r.heading);
       for (const o of racers) {
@@ -24375,11 +24377,11 @@ function animateRider(r, dt) {
     // Heels reach out in front, dig in and pull back, stopping short of the seat
     // (LEG_BACK): any further and the shin is inside the cushion. The knee lifts as
     // the foot swings out again.
-    const amp = Math.min(0.56, 0.3 + spd * 0.02), ph = elapsed * (5 + spd * 0.6) + r.legPhase;
+    const amp = Math.min(0.6, (0.3 + spd * 0.02) * M.amp), ph = r._ph;
     swing = Math.sin(ph) * amp;
     legA = LEG_BACK - amp + swing; legB = LEG_BACK - amp - swing;
     liftA = Math.max(0, -Math.cos(ph)) * amp * 0.4; liftB = Math.max(0, Math.cos(ph)) * amp * 0.4;
-    upX = Math.min(spd / 45, 1) * 0.08;   // a little hunch into the pace
+    upX = Math.min(spd / 45, 1) * 0.08 + M.lean * Math.min(1, spd / 12);   // a little hunch into the pace, and their own way of sitting to it
   } else {
     // waiting on the grid: idle feet
     legA = Math.sin(T * 2.1) * 0.1; legB = Math.sin(T * 2.1 + 2) * 0.1;
@@ -24392,7 +24394,7 @@ function animateRider(r, dt) {
     // and braking push it back and forward on top of the pose.
     const accLean = Math.max(-0.16, Math.min(0.16, -r._acc * 0.004));
     upper.rotation.x = springTo(S, 'tp', upX + accLean, 2.3, 0.5, dt);
-    upper.rotation.z = springTo(S, 'tr', -r._turn * 0.14 + (dazed ? Math.sin(T * 7) * 0.1 : 0), 2.6, 0.5, dt);
+    upper.rotation.z = springTo(S, 'tr', -r._turn * 0.14 * M.roll + (dazed ? Math.sin(T * 7) * 0.1 : 0), 2.6, 0.5, dt);
     upper.rotation.y = lerp(upper.rotation.y, glance * 0.35);
   }
 
@@ -24407,7 +24409,7 @@ function animateRider(r, dt) {
     if (r.finished) {
       ax0 = az0 = ax1 = az1 = 0;
       if (r.place === 1) { az0 = -2.3 + Math.sin(T * 9) * 0.25; az1 = 2.3 - Math.sin(T * 9 + 1) * 0.25; ax0 = ax1 = -0.6; }
-      else if (lastPlace) { ax0 = ax1 = 0.25; }
+      else if (lastPlace || M.end) { ax0 = ax1 = 0.25; }
       else { az1 = 2.0 + Math.sin(T * 6) * 0.35; ax1 = -0.7; }
     } else if (r.boostT > 0) {
       ax0 = ax1 = -1.4; az0 = -1.0; az1 = 1.0;   // arms out, wheee
@@ -24430,6 +24432,7 @@ function animateRider(r, dt) {
     let hy = r._turn * 0.3 + F.lead * (1 - Math.min(1, Math.abs(glance))) + glance * 1.0, hx = 0, hz = 0;
     if (!r.finished && spd <= 0.4) hy = Math.sin(T * 0.7) * (r.pos ? 0.3 : 0.45) + F.lead;          // looking around on the grid
     if (r.finished) { hx = r.place === 1 ? -0.3 : lastPlace ? 0.4 : 0; hy = r.place === 1 ? 0 : Math.sin(T * 0.8) * 0.3; }
+    if (!r.finished && spd > 0.4 && !dazed) hx = M.hx;
     if (r.easy) hy = hy * (1 - Math.abs(r.gazeK || 0)) + (r.gaze || 0);      // After hours: something to look at (see Hours.feel)
     if (dazed) { hz = Math.sin(T * 9) * 0.3; hx += Math.cos(T * 9) * 0.15; }
     head.rotation.y = lerp(head.rotation.y, Math.max(-1.3, Math.min(1.3, hy)));
@@ -24449,10 +24452,10 @@ function animateRider(r, dt) {
     if (r.finished) expr = r.place === 1 ? 'win' : lastPlace ? 'lose' : 'smile';
     else if (r.easy) expr = r.mood || 'smile';
     else if (dazed || r.crashCd > 0.3) expr = 'ouch';
-    else if (r.boostT > 0 || r.driftBoostT > 0) expr = 'grit';
+    else if (r.boostT > 0 || r.driftBoostT > 0) expr = M.fast || 'grit';
     else if (F.worry > 0.45) expr = 'worry';
     else if (F.relief > 0) expr = F.relief > 0.45 ? 'relief' : 'smile';   // a breath out, then pleased about it
-    else if (spd > 8 && !r.easy) expr = 'focus';
+    else if (spd > 8 && !r.easy) expr = r.plan === 'turned' ? 'guilt' : M.face || 'focus';
     // Overtake reactions (see Webcam): a grin for getting past, a sulk for being
     // passed. A knock still wins, since nobody looks smug while spinning out.
     if (r._reactT > 0) { r._reactT -= dt; if (!r.finished && expr !== 'ouch') expr = r._reactExpr; }
@@ -24592,13 +24595,21 @@ const READY_POSE = { hx: -0.3, hy: 0, hz: 0, lean: 0.34, ty: 0, face: 'grit' };
 // Short reactions: 'pump' (got past someone), 'glare' (bumped), 'slump'
 // (after a crash). delay holds one back, so a slump comes once the crash has
 // thrown them, not on the same frame.
-const GESTURE_LEN = { pump: 1.4, glare: 1.6, slump: 2.0 };
+const GESTURE_LEN = { pump: 1.7, passed: 1.7, glare: 1.6, slump: 2.2 };
 function startGesture(r, k, opts) {
   const o = opts || {};
   r._gest = { k, t: -(o.delay || 0), d: GESTURE_LEN[k], side: o.side || 1, who: o.who || null };
 }
 function gesturePose(r, g) {
-  const t = g.t;
+  const t = g.t, own = racerOf(r)[REACTION[g.k]];
+  if (own) {
+    // the one it is about, wherever they have got to by now
+    let at = g.side * 1.1;
+    if (g.who && g.who.pos && r.pos) at = normAngle(Math.atan2(g.who.pos.x - r.pos.x, g.who.pos.z - r.pos.z) - r.heading);
+    if (t < 0.05 || !g.near) g.near = at >= 0 ? 1 : -1;       // which hand is not changed half way
+    _q.near = g.near; _q.at = Math.max(-1.25, Math.min(1.25, at)); _q.turned = r.plan === 'turned';
+    return own(t, _q);
+  }
   if (g.k === 'pump') {
     // The outside arm shoots up, fist pumping twice from the elbow.
     const p = Math.abs(Math.sin(t * 10)) * (t < 1.0 ? 1 : 0);
@@ -24619,6 +24630,69 @@ function gesturePose(r, g) {
   if (s > 0) Object.assign(P, { a0x: -0.65, a0z: -0.45, a0y: -0.5, e0: -0.75 + sh }); else Object.assign(P, { a1x: -0.65, a1z: 0.45, a1y: 0.5, e1: -0.75 + sh });
   return P;
 }
+
+// ---- the same race, seven people ----
+// How each of them sits to it, and what they do when they get past somebody, are passed, are knocked,
+// or have crashed. The Freelancer is glad for you; the Consultant doesn't so much as look.
+//   lean, hx      how far they hang forward over their knees (minus: sat back), and hold their head
+//   amp, rate     how long their strides are and how fast
+//   roll, look    how far they lie into a bend, and how often they check who is behind
+//   face, fast    what their face does while all goes well, and on a boost
+//   pass(t, q), passed, bump, crash   a pose at t seconds; q.near is the side the other one is on (1 where arms[1] is, -1 where arms[0] is),
+//                 q.at the way to turn the head to look at them
+//   end(t, last)  over the line, but not first
+const HEADSHAKE = (t, k, a, b) => Math.sin(t * 8) * k * _win(t, a, b, 0.25);
+const armOn = (s, P, a) => s > 0 ? armR(P, a) : armL(P, a);
+const SIT_CLAP = [[-0.2, -0.69, 0.12, -1.5], [-0.6, -0.8, -0.32, -1.28]];
+SIT_CLAP[0].hand = SIT_CLAP[1].hand = 'flat';
+const RACER = {
+  intern: { face: 'focus', fast: 'cheer', lean: 0.07, hx: -0.04, amp: 1.12, rate: 1.16, roll: 1.2, look: 1.5,           // all legs, and can't believe it
+    pass: (t, q) => { if (t < 0.45) return { hx: -0.1, hy: q.at * 0.8, face: 'wow' }; const p = Math.abs(Math.sin(t * 10)); return pose(-0.3, -2.35, -0.3, 2.35, -1.4 + 0.9 * p, -1.4 + 0.9 * p, { h0: 'fist', h1: 'fist', hx: -0.24, lean: -0.1, face: 'cheer' }); },
+    passed: (t, q) => ({ hx: 0.12, hy: q.at * _win(t, 0, 1.3, 0.3), lean: 0.2, face: t < 0.5 ? 'worry' : 'sad' }),
+    bump: (t, q) => both({ hx: 0.04, hy: q.at, lean: -0.06, face: 'guilt', h0: 'open', h1: 'open' }, [-0.5, -0.1, 0.42, -1.4]),                      // sorry, sorry
+    crash: t => t < 1.3 ? both({ hx: -0.05, hy: Math.sin(t * 4) * 0.25, face: 'wow' }, 'head') : { hx: 0.32, lean: 0.24, face: 'lose' },
+    end: (t, last) => last ? null : both({ hx: -0.05, hy: Math.sin(t) * 0.3, face: 'cheer' }, _mix(SIT_CLAP[0], SIT_CLAP[1], 0.5 + 0.5 * Math.sin(t * 13))) },
+  freelancer: { face: 'calm', fast: 'win', lean: -0.05, hx: 0, amp: 1.05, rate: 0.92, roll: 1.15, look: 1.1,         // loose and easy, and wishes you well
+    pass: (t, q) => q.turned ? { hx: 0.16, hy: -q.at * 0.3, face: 'guilt' } : armOn(q.near, { hx: -0.06, hy: q.at * 0.9, hz: -q.near * 0.1, face: 'win', [q.near > 0 ? 'h1' : 'h0']: 'open' }, [-2.1, -0.3, 0.6 + 0.22 * Math.sin(t * 13), -0.6]),
+    passed: (t, q) => q.turned ? { hx: 0.14, hy: q.at * 0.6, face: 'sad' } : { hx: -0.08 * _win(t, 0.1, 1, 0.2), hy: q.at * 0.7 * _win(t, 0, 1.1, 0.25) + HEADSHAKE(t, 0.14, 0.7, 1.6), face: t < 0.8 ? 'wow' : 'wry' },
+    bump: (t, q) => q.turned ? { hx: 0.12, hy: q.at * 0.6, face: 'guilt' } : armOn(q.near, { hx: 0, hy: q.at, shrug: _win(t, 0.1, 1.1, 0.2), face: t < 0.7 ? 'wow' : 'wry' }, 'talkA'),
+    crash: t => t < 0.9 ? { hx: -0.12, lean: -0.08, face: 'relief' } : armR({ hx: 0.04, hy: HEADSHAKE(t, 0.2, 0.9, 1.8), face: 'brave' }, 'nape'),
+    end: (t, last) => last ? null : both({ hx: 0, hy: 0.35 + Math.sin(t * 0.8) * 0.15, face: 'soft' }, _mix(SIT_CLAP[0], SIT_CLAP[1], 0.5 + 0.5 * Math.sin(t * 10))) },
+  manager: { lean: 0.03, hx: 0.03, amp: 0.92, rate: 1.0, roll: 0.85, look: 1.35,           // on a schedule
+    pass: (t, q) => armR({ hx: -0.14, hy: HEADSHAKE(t, 0.1, 0.4, 1.5), lean: -0.06, h1: 'fist', face: 'smug' }, [-0.8, -0.72, -0.42, -1.62]),             // straightens his tie
+    passed: (t, q) => t < 0.5 ? { hx: 0, hy: q.at, face: 'glare' } : armL({ hx: 0.36, hy: 0.25, face: 'boo' }, 'watch'),
+    bump: (t, q) => armOn(q.near, { hx: 0.02, hy: q.at, face: 'glare', [q.near > 0 ? 'h1' : 'h0']: 'point' }, [-1.2, -0.05, 0.3, -0.75 + 0.3 * Math.sin(t * 15)]),       // a word with you
+    crash: t => armR({ hx: 0.3, hy: HEADSHAKE(t, 0.16, 0.6, 2.2), lean: 0.16, face: 'lose' }, 'brow'),
+    end: (t, last) => last ? null : armL({ hx: 0.3, hy: 0.22, face: 'boo' }, 'watch') },
+  ceo: { face: 'calm', fast: 'calm', lean: -0.09, hx: -0.05, amp: 0.8, rate: 0.84, roll: 0.6, look: 0.35,              // does not hurry
+    pass: (t, q) => armOn(q.near, { hx: -0.1, hy: -q.near * 0.12, lean: -0.1, face: 'smug', [q.near > 0 ? 'h1' : 'h0']: 'flat' }, [-0.75, 0.1, 0.35, t < 0.5 ? -1.6 : -1.6 + 0.9 * _win(t, 0.5, 1.2, 0.2)]),   // waves them away
+    passed: (t, q) => ({ hx: 0.02, hy: q.at * _sm(t / 0.9), lean: -0.08, face: t < 0.8 ? 'calm' : 'glare' }),
+    bump: (t, q) => armOn(-q.near, { hx: 0.16, hy: q.near * 0.45, lean: -0.06, face: 'calm', [q.near > 0 ? 'h0' : 'h1']: 'flat' }, [-0.55 + 0.12 * Math.sin(t * 14), -1.2, -0.35, -1.45]),   // brushes her sleeve off
+    crash: t => both({ hx: 0.06 - 0.12 * _sm(t / 1.4), lean: -0.1, face: t < 1.2 ? 'calm' : 'glare', h0: 'fist', h1: 'fist' }, [-0.42, -0.78, -0.2, -1.45]),       // pulls her coat straight
+    end: (t, last) => last ? foldArms({ hx: 0, hy: 0.3, face: 'glare' }) : both({ hx: -0.06, hy: 0.3, lean: -0.08, face: 'calm' }, _mix(SIT_CLAP[0], SIT_CLAP[1], Math.pow(0.5 + 0.5 * Math.sin(t * 5), 3))) },
+  consultant: { face: 'smug', fast: 'smug', lean: -0.05, hx: -0.06, amp: 0.86, rate: 0.95, roll: 0.75, look: 0.5,       // it was never in doubt
+    pass: (t, q) => armOn(q.near, { hx: -0.12, hy: -q.near * 0.3, hz: -q.near * 0.09, lean: -0.08, face: 'smug', [q.near > 0 ? 'h1' : 'h0']: t * 6 % 2 < 1 ? 'open' : 'relax' }, [-1.45, -0.2, 0.55, -1.35]),      // fingers only, and looks the other way
+    passed: (t, q) => t < 0.8 ? { hx: 0.02, hy: q.at * 0.8, face: 'glare' } : { hx: -0.08, hy: -q.near * 0.15, hz: 0.06, lean: -0.06, face: t < 1.2 ? 'calm' : 'smug' },    // it slips, and is put back on
+    bump: (t, q) => ({ hx: -0.08, hy: q.at * _sm(t / 0.5), hz: -q.near * 0.16, lean: -0.05, face: 'smug' }),
+    crash: t => t < 0.8 ? { hx: 0.12, face: 'glare' } : foldArms({ hx: -0.04, hy: -0.4, face: 'boo' }),
+    end: (t, last) => foldArms({ hx: -0.06, hy: -0.5, hz: 0.05, face: last ? 'boo' : 'glare' }) },
+  founder: { face: 'grit', fast: 'cheer', lean: 0.1, hx: -0.08, amp: 1.2, rate: 1.2, roll: 1.3, look: 0.8,              // everything at once
+    pass: (t, q) => { const k = 0.25 * Math.max(0, Math.sin(t * 9)); return armOn(-q.near, armOn(q.near, { hx: -0.1, hy: q.at * 0.9, lean: 0.04, face: 'win', h0: 'point', h1: 'point' }, [-1.35, 0.3, 0.75, -0.2 - k]), [-0.75, -0.2, 0.1, -1.2 - k]); },     // you! and you!
+    passed: (t, q) => both({ hx: -0.16, hy: q.at * 0.6, lean: -0.06, face: t < 0.5 ? 'wow' : 'boo', h0: 'open', h1: 'open' }, [-0.9, 0.15, 0.85, -0.7 - 0.25 * Math.sin(t * 9)]),
+    bump: (t, q) => armOn(q.near, { hx: 0, hy: q.at, face: 'glare' }, _mix(ARM_AT.talkA, ARM_AT.stop, 0.5 + 0.5 * Math.sin(t * 12))),
+    crash: t => t < 1 ? both({ hx: -0.28, lean: -0.1, face: 'ouch' }, 'head') : armR({ hx: -0.12, lean: 0.06, h1: 'fist', face: 'grit' }, [-0.3, 0, 2.35, -1.4 + 0.9 * Math.abs(Math.sin(t * 9))]),   // and that is how you learn
+    end: (t, last) => last ? null : both({ hx: Math.sin(t * 6) * 0.06, hy: Math.sin(t * 0.9) * 0.4, face: Math.sin(t * 4.1) > 0 ? 'talk' : 'smile' }, _mix(ARM_AT.talkA, ARM_AT.talkB, 0.5 + 0.5 * Math.sin(t * 5.3))) },
+  itguy: { lean: 0.13, hx: -0.1, amp: 0.94, rate: 1.05, roll: 0.9, look: 0.9,               // hunched, as over a keyboard
+    pass: (t, q) => { const g = _win(t, 0.05, 1.05, 0.25); return g > 0.02 ? armR({ hx: -0.08, h1: 'point', face: 'focus' }, [-1.5, -0.62, -0.42, -1.62]) : { hx: 0.12 * Math.max(0, Math.sin((t - 1.05) * 12)), hy: q.at * 0.4, face: 'smug' }; },    // glasses up, one nod
+    passed: (t, q) => ({ hx: t < 0.6 ? -0.14 : 0.2, hy: q.at * 0.4 * _win(t, 0, 0.7, 0.2), lean: t < 0.6 ? 0 : 0.2, face: t < 0.6 ? 'calm' : 'relief' }),   // a long sigh
+    bump: (t, q) => armR({ hx: 0.26, hy: HEADSHAKE(t, 0.14, 0.4, 1.6), lean: 0.12, h1: 'flat', face: 'relief' }, [-1.62, -0.6, -0.42, -1.66]),        // face in his hand
+    crash: t => armR({ hx: 0.28, hz: -0.1, lean: 0.2, face: 'lose' }, 'nape'),
+    end: (t, last) => last ? null : armR({ hx: 0.05 + 0.1 * Math.max(0, Math.sin(t * 5)), face: 'calm' }, 'thumbup') }
+};
+const RACER0 = { lean: 0, hx: 0, amp: 1, rate: 1, roll: 1, look: 1 };
+const racerOf = r => RACER[r.charKey] || RACER0;
+const REACTION = { pump: 'pass', passed: 'passed', glare: 'bump', slump: 'crash' };
+const _q = { near: 1, at: 0, turned: false };
 
 // ---- the layer ----
 const POSE_CH = ['a0x', 'a0y', 'a0z', 'a1x', 'a1y', 'a1z', 'e0', 'e1', 'hx', 'hy', 'hz', 'lean', 'ty'];
@@ -24952,12 +25026,13 @@ function riderPersonality(r, dt, T, spd) {
   if (!ud.arms) return;
   // Elbows when nothing else wants them: soft at rest, pumping a little with
   // the legs when rolling, nearly straight with the arms out on a boost.
-  const pump = spd > 0.4 ? Math.sin(elapsed * (5 + spd * 0.6) + (r.legPhase || 0)) : 0;
+  const pump = spd > 0.4 ? Math.sin(r._ph) : 0;
   const R = r.finished ? null : ud.rest, re = R ? [R[0].e, R[1].e] : [-0.4, -0.4];
   const baseE = r.boostT > 0 ? [-0.15, -0.15] : spd > 0.4 ? [re[0] - 0.12 - 0.25 * pump, re[1] - 0.12 + 0.25 * pump] : re;
   let P = null;
   if (r.act !== undefined) P = r.act;      // waiting in the break room (see Lounge)
   else if (r.finished && r.place === 1 && PODIUM_POSE[r.charKey]) P = PODIUM_POSE[r.charKey](T);
+  else if (r.finished && racerOf(r).end) P = racerOf(r).end(T, racers && r.place === racers.length);
   else if (r.charKey && !r.finished && spd < 0.4 && countdownT > 0 && running) {
     const F = FIDGETS[r.charKey], set = countdownT - 1.75 + (r.gridSlot || 0) % 5 * 0.09;
     // On "1" whatever they were doing is put away: down over the knees, eyes on the line.
@@ -24982,7 +25057,7 @@ function riderPersonality(r, dt, T, spd) {
   // Seated, arms also meet the chair: racing grips and slumps can't sink into it.
   if (!(ud._lay && ud._lay.w > 0.002)) keepArmsOut(r.mesh, dt);
   // Last across the line: shaking it off.
-  if (r.finished && r.place > 1 && racers && r.place === racers.length && ud.head) ud.head.rotation.y = Math.sin(T * 3.2) * 0.35;
+  if (r.finished && r.place > 1 && racers && r.place === racers.length && ud.head && !P) ud.head.rotation.y = Math.sin(T * 3.2) * 0.35;
 }
 // Standing people: the character screen fidgets; everyone's elbows swing with
 // the walk and hang soft at rest.
@@ -25004,7 +25079,7 @@ function standPersonality(g, T, walk, dt) {
   poseLayer(g, P, dt, false, baseE, 'relax');
 }
 
-// Overtakes anywhere in the field: whoever got past, close up, fist-pumps.
+// Overtakes anywhere in the field, close up: both of them react, each in their own way (see RACER).
 let _persOrder = null;
 function reactionsTick(order) {
   if (countdownT > 0 || raceT < 3) { _persOrder = order.slice(); return; }
@@ -25015,12 +25090,15 @@ function reactionsTick(order) {
     const a = order[i], b = order[i + 1];
     if (a.finished || b.finished || prev.indexOf(a) <= prev.indexOf(b)) continue;
     if (!a.pos || !b.pos || a.pos.distanceTo(b.pos) > 14) continue;
-    if (a._gest || elapsed < (a._pumpAt || 0)) continue;
-    a._pumpAt = elapsed + 6;
-    // the arm away from whoever they just passed
-    const fx = Math.sin(a.heading), fz = Math.cos(a.heading);
-    const cross = fz * (b.pos.x - a.pos.x) - fx * (b.pos.z - a.pos.z);
-    startGesture(a, 'pump', { side: cross > 0 ? -1 : 1 });
+    if (!a._gest && elapsed >= (a._pumpAt || 0)) {
+      a._pumpAt = elapsed + 6;
+      // the arm away from whoever they just passed
+      const fx = Math.sin(a.heading), fz = Math.cos(a.heading);
+      const cross = fz * (b.pos.x - a.pos.x) - fx * (b.pos.z - a.pos.z);
+      startGesture(a, 'pump', { side: cross > 0 ? -1 : 1, who: b });
+    }
+    // and whoever they passed has something to say about it, a moment later
+    if (racerOf(b).passed && !b._gest && elapsed >= (b._passedAt || 0)) { b._passedAt = elapsed + 7; startGesture(b, 'passed', { who: a, delay: 0.25 }); }
   }
 }
 // A real knock, not two chairs brushing: both turn and glare.
