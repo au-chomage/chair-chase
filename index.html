@@ -14977,7 +14977,8 @@ function refreshMenu(dir) {
   const key = keys[optIdx];
   st.set(key); savePicks();
   const info = st.info(key);
-  document.getElementById('menuTitleTxt').textContent = st.title;
+  document.getElementById('menuTitleTxt').textContent = keys.length < 2 ? 'Choose your clothes' : st.title;
+  for (const a of ['arrowL', 'arrowR', 'optDots']) document.getElementById(a).style.visibility = keys.length < 2 ? 'hidden' : '';
   document.getElementById('menuName').textContent = info.name;
   document.getElementById('menuDesc').textContent = info.desc;
   document.getElementById('menuDesc').classList.remove('hidden');
@@ -14996,6 +14997,7 @@ function refreshMenu(dir) {
     el.classList.toggle('on', i === stepIdx);
     el.classList.toggle('done', i < stepIdx);
     el.classList.toggle('hidden', i > lastStep());
+    if (i === 1) el.textContent = storyFlow ? 'Clothes' : 'Character';
   });
   const od = document.getElementById('optDots');
   od.innerHTML = '';
@@ -15135,7 +15137,7 @@ function pickTouch(k) {
 }
 function cycleTouch(dir) { if (storyFlow && !Story.touches()) return; const n = TOUCH_MENU.length; pickTouch(TOUCH_MENU[(TOUCH_MENU.indexOf(myTouch) + dir + n) % n]); }
 function cycleOption(dir) {
-  const n = stepKeys(stepIdx).length;
+  const n = stepKeys(stepIdx).length; if (n < 2) return;
   optIdx = (optIdx + dir + n) % n;
   refreshMenu(dir);
   Sound.nav();
@@ -28115,9 +28117,9 @@ function crowdTick(dt, active) {
 
 // ================= STORY MODE =================
 // Chapters of three short stages: a race, a job with its own rule, and a duel with the
-// person who runs the floor. You are the Intern, on the only chair that was left. Beat
-// somebody in their duel and you may race as them, with their ability. Progress, the
-// chair, the person and the personal touch you use here are kept apart from the quick
+// person who runs the floor. You are the Intern from the first scene to the last, on the
+// only chair that was left, and win better chairs on the way. Progress, the chair and the
+// personal touch you use here are kept apart from the quick
 // race's (Story.enter and Story.leave), so neither changes the other.
 //   rivals   who is on the grid: a key of CHARACTERS, or null for a colleague
 //   skill    how quick they are, slowest to quickest (see makeRacer); each failed try
@@ -28169,7 +28171,7 @@ function layPages(n) {
 }
 const Story = (() => {
   const KEY = 'chairchase.story', el = id => document.getElementById(id);
-  const S = { done: {}, seen: {}, fails: {}, chair: 'folding', chr: 'intern', touch: '' };
+  const S = { done: {}, seen: {}, fails: {}, chair: 'folding', touch: '' };
   try { const q = JSON.parse(localStorage.getItem(KEY)); if (q && typeof q === 'object') for (const k in S) if (typeof q[k] === typeof S[k] && q[k]) S[k] = q[k]; } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
   let kept = null;                        // the quick race's own picks while you are in here
@@ -28183,15 +28185,12 @@ const Story = (() => {
   function next() { for (let c = 0; c < STORY.length; c++) for (let s = 0; s < 3; s++) if (!isDone(c, s)) return [c, s]; return null; }
   // What you have earned so far.
   const chairs = () => CHAIR_MENU.filter(k => k === 'folding' || k === 'wheelchair' || STORY.some((c, i) => c.prize.chair === k && won(i)));
-  const people = () => CHARACTER_MENU.filter(k => k === 'intern' || STORY.some((c, i) => c.boss === k && won(i)));
   const touches = () => STORY.some((c, i) => c.prize.touch && won(i));
-  // Duels are the Intern's own, and nobody can be in the same race twice.
-  const asWho = J => J.kind === 'duel' || J.ally === S.chr || J.guide === S.chr ? 'intern' : S.chr;
-  function tidy() { if (!chairs().includes(S.chair)) S.chair = 'folding'; if (!people().includes(S.chr)) S.chr = 'intern'; if (!touches() || !TOUCHES[S.touch]) S.touch = ''; }
+  function tidy() { if (!chairs().includes(S.chair)) S.chair = 'folding'; if (!touches() || !TOUCHES[S.touch]) S.touch = ''; }
 
   function enter() {
     if (!kept) kept = [selChair, selChar, selMap, myTouch];
-    tidy(); selChair = S.chair; selChar = S.chr; myTouch = S.touch;
+    tidy(); selChair = S.chair; selChar = 'intern'; myTouch = S.touch;
   }
   // What the title screen says under Story.
   function sub() { const n = next(); el('storySub').textContent = !isDone(0, 0) ? 'Chapters 1 to ' + STORY.length : n ? 'Continue chapter ' + (n[0] + 1) : 'Play a chapter again'; }
@@ -28225,14 +28224,13 @@ const Story = (() => {
     [...el('stChaps').children].forEach((b, i) => b.onclick = () => { Sound.click(); const f = STORY[i].stages.findIndex((_, k) => !isDone(i, k)); at = [i, f < 0 ? 0 : f]; draw(); reveal(); });
     el('stStages').querySelectorAll('.stWatch button').forEach(b => b.onclick = () => { Sound.select(); watch(b.dataset.scene); });
     [...el('stStages').querySelectorAll('.stStage')].forEach((b, i) => b.onclick = () => { Sound.click(); at = [c, i]; draw(); reveal(); });
-    const who = asWho(J);
-    el('stKit').innerHTML = '<i class="face" data-chr="' + who + '"></i><i class="face" data-chair="' + S.chair + '"></i><span class="tx"><b>' + CHARACTERS[who].name + '</b>' + CHAIRS[S.chair].name + '</span><span class="ch">Change</span>';
+    el('stKit').innerHTML = '<i class="face" data-chr="intern"></i><i class="face" data-chair="' + S.chair + '"></i><span class="tx"><b>' + CHARACTERS.intern.name + '</b>' + CHAIRS[S.chair].name + '</span><span class="ch">Change</span>';
     el('stGo').querySelector('.lbl').textContent = isDone(c, s) ? 'Play again' : 'Play';
     el('stReset').classList.toggle('hidden', !isDone(0, 0)); ask(false);
     el('stScroll').classList.toggle('hasScene', !!el('stStages').querySelector('.stWatch'));
     Photos.fill(el('story'));
-    const kit = [who, S.chair, S.touch, lookOf(who)].join();
-    if (kit !== shown) { shown = kit; const f = buildChair(S.chair, dressed(who, lookOf(who))); wearTouch(f, S.chair, S.touch); setShowcase(f, 1.35 * (CHAIRS[S.chair].menuScale || 1)); }
+    const kit = [S.chair, S.touch, lookOf('intern')].join();
+    if (kit !== shown) { shown = kit; const f = buildChair(S.chair, dressed('intern', lookOf('intern'))); wearTouch(f, S.chair, S.touch); setShowcase(f, 1.35 * (CHAIRS[S.chair].menuScale || 1)); }
   }
   // The scenes of a stage you have already seen, to watch again. Nothing says there are others.
   const EYE = '<svg viewBox="0 0 24 24" width="0.8em" height="0.8em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg>';
@@ -28245,18 +28243,18 @@ const Story = (() => {
   function ask(on) { sure = on; el('stReset').textContent = on ? 'Tap again to erase your progress' : 'Start over'; }
   function reset() {
     if (!sure) { ask(true); return; }
-    Object.assign(S, { done: {}, seen: {}, fails: {}, chair: 'folding', chr: 'intern', touch: '' }); save(); enter(); at = [0, 0]; draw();
+    Object.assign(S, { done: {}, seen: {}, fails: {}, chair: 'folding', touch: '' }); save(); enter(); at = [0, 0]; draw();
   }
   // Picking a chair or a person uses the usual screens, with only what you have earned.
-  function kit() { storyFlow = true; el('story').classList.add('hidden'); selChair = S.chair; selChar = S.chr; openMenu(0); }
-  function keep() { S.chair = selChair; S.chr = selChar; save(); }
+  function kit() { storyFlow = true; el('story').classList.add('hidden'); selChair = S.chair; selChar = 'intern'; openMenu(0); }
+  function keep() { S.chair = selChair; save(); }
   function setMyTouch(k) { S.touch = k; save(); }
 
   // ---- a stage ----
   function play(c, s) {
     at = [c, s]; enter(); fresh = true;
     job = Object.assign({ id: id(c, s), chapter: c }, STORY[c].stages[s]);
-    selMap = STORY[c].key; selChar = asWho(job); selChair = S.chair; myTouch = S.touch;
+    selMap = STORY[c].key; selChar = 'intern'; selChair = S.chair; myTouch = S.touch;
     startRace();
   }
   // Only a scene, on its own floor, then back to the chapters. You sit on what you had at the time.
@@ -28462,7 +28460,7 @@ const Story = (() => {
     if (job.kind === 'coffee' && R.ok) el('resultSub').textContent = Math.round(R.level) > 85 ? 'Hardly a drop spilled.' : 'Delivered. There was ' + Math.round(R.level) + '% left in the cup.';
     if (R.prize) {
       const q = R.prize.prize; if (q.final) { pr.innerHTML = '<i class="face" data-chr="' + R.prize.boss + '"></i><span><b>You are in the final</b>And nobody is racing against you any more. Almost nobody.</span>'; } else { const what = q.chair ? CHAIRS[q.chair].name : 'personal touch';
-      pr.innerHTML = '<i class="face" data-' + (q.chair ? 'chair="' + q.chair : 'chr="' + R.prize.boss) + '"></i><span><b>' + (q.chair ? 'The ' + what + ' is yours' : 'Your chair is yours') + '</b>' + (q.chair ? 'It is under you already. ' : 'You can now put something of your own on it. ') + 'You can race as ' + CHARACTERS[R.prize.boss].name.replace(/^The/, 'the') + ' too.</span>'; }
+      pr.innerHTML = '<i class="face" data-chair="' + (q.chair || S.chair) + '"></i><span><b>' + (q.chair ? 'The ' + what + ' is yours' : 'Your chair is yours') + '</b>' + (q.chair ? 'It is under you already.' : 'You can now put something of your own on it.') + '</span>'; }
       pr.classList.remove('hidden'); Photos.fill(pr);
     }
   }
@@ -28474,12 +28472,13 @@ const Story = (() => {
   sub();
   return {
     get on() { return !!kept; }, get job() { return job; }, get ok() { return !!(R && R.ok); }, get state() { return R; }, S,
-    chairs, people, touches, enter, leave, show, kit, keep, setMyTouch, play, kick, field, ready, opening, line, pace, eager, rest, tick, hudRow, clockLeft, where, over, card, wayOut, loading, again, back: () => show(at),
+    chairs, touches, enter, leave, show, kit, keep, setMyTouch, play, kick, field, ready, opening, line, pace, eager, rest, tick, hudRow, clockLeft, where, over, card, wayOut, loading, again, back: () => show(at),
     playNow: () => play(at[0], at[1]), watch, reset
   };
 })();
 // Which options a menu step offers: in the story, only what you have earned.
-const stepKeys = i => !storyFlow ? menuSteps[i].keys : i === 0 ? Story.chairs() : Story.people();
+const STORY_PEOPLE = ['intern'];       // everybody else is in the quick race; here the second step is the Intern's clothes
+const stepKeys = i => !storyFlow ? menuSteps[i].keys : i === 0 ? Story.chairs() : STORY_PEOPLE;
 
 // The coffee run's cup: up on a tray in your raised hand, tilting with the chair, going
 // down as it spills.
