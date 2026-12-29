@@ -147,6 +147,8 @@ rules, `Cut` plays the scenes in `SCENES`.
   appears once they are beaten.
 - **Two people talking face the camera a little.** Eyes and a part turn of the head say who they look at. Check
   every shot up close: hats hide brows, so use `guilt`, not `worry` or `lose`, for somebody under a beanie.
+- **You are always the Intern.** The scenes are about them, so the story never offers anybody else. Rewards are
+  chairs and personal touches; their clothes are the player's to choose.
 - **The Intern does not speak** until the last scene (`monday`), and then asks the question nobody asked them. The
   name on the badge is the one typed on the title screen; without one, the ending waits and asks (`ask`, `named`).
 - **Wide shots need `far`** (18 to 25) or an upright phone cuts people off at the sides. A `live` shot keeps the room
