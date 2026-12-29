@@ -152,6 +152,7 @@ rules, `Cut` plays the scenes in `SCENES`.
 - **Wide shots need `far`** (18 to 25) or an upright phone cuts people off at the sides. A `live` shot keeps the room
   itself going (the eye in the data centre) and lifts the light on faces a little.
   Where a face still can't be read, `lit: 0.5` on the shot brings the room's side lamp round to the camera. Never add a light.
+- An upright phone puts the camera far back, where a sofa or a screen may be standing. Give the place a `deep` (how far back it is clear) and the camera stops there and takes a wider lens. Look at every new scene on a phone.
 - **An empty chair is a rival too**: `'ai'` in `rivals` is ChairGPT with nobody on it.
 - **The race display gets one short goal** over the order list and, for a stage with its own rule, one meter.
 - The story has its own chair, person and personal touch. It never changes the quick race's picks or the leaderboard.
