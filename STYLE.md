@@ -593,6 +593,13 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   are swapped for full figures (`StandIns`), which do the acting. Raise its limits only after checking a phone.
 - **Every map has a mood.** `PLACES` sets how high people hop, how quickly they turn and what they do when idle.
   The Startup bounces, Headquarters stays composed, the Rooftop dances. A new map needs a row there.
+- **People sitting down come alive too.** At desks, in meetings and in the seats they are baked into the
+  furniture; the nearest few swap with a jointed figure in the same pose (`SitIns`). Build them with
+  `makeSeated(cfg, undefined, sit)` and this works by itself. The swap must not show: compare before and after.
+- **Everybody has a temper and a memory** (`TEMPERS`): warm, excitable, shy, grumpy or cool, by where they stand.
+  It decides what they do as you pass, whether they ever jump, and how soon they like you (`s.like`, -1 to 1).
+  Ride well past them lap after lap and they become fans; hit them and they hold it against you. Only the
+  excitable ones jump. A frown is for people who mean it, so nobody works or waits with an angry face.
 - New behaviour for the crowd takes its variety from `spotHash`, never `Math.random`, or online worlds differ.
 
 - **Cheering is rare.** Arms in the air mean something just happened. Otherwise people film, point, chat, fold their arms or
