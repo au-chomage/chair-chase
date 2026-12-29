@@ -529,6 +529,11 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
 - **A raised arm goes round the clothes too.** `swingOut` runs last on every pose and turns the arm about the line from
   shoulder to wrist until the whole sleeve clears the clothes (`ud.clothAt`); the hand stays where it was put. A hand that reaches
   over to the other side takes its shoulder along (`across` in `Acting`). Don't fix a clipped arm in one scene, fix it there.
+- **Folded arms are `foldArms(P)`**, never hand-typed angles: right over left, each hand on the other forearm. The
+  numbers in `ARM_AT` are for people standing; a rider's shoulders hang differently, so `cross` swaps in `SIT_FOLD`.
+  One arm never stays folded alone: when a pose moves only one, bring the other down.
+- **The light bodies' arms are a mesh of their own** (`split` in `bodyShape`), finer than the rest. Joined to a long
+  coat, a raised sleeve pulls the coat up like a wing.
 - **No two people sit the same.** Anybody seated who isn't typing gets a pose from `SITS`, picked by where they sit
   (`sitAs('crowd' | 'meet' | 'rest', x, z)`). Only people at a keyboard keep the typing pose.
 - **A hand is one mesh and a pose.** `HANDS` holds the poses (relax, open, talk, flat, rest, lap, fist, point, gun, thumb,

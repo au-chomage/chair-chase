@@ -6218,6 +6218,7 @@ function bodyShape(cfg, seated) {
   // arms bound in an A pose
   const a = B.bindOut, sh = [shX, B.shY, 0], dir = [Math.sin(a), -Math.cos(a), 0];
   const elb = sh.map((v, i) => v + dir[i] * B.armLen / 2), wri = sh.map((v, i) => v + dir[i] * (B.armLen - (worn ? 0.07 : 0.05)));
+  const arm0 = sh.map((v, i) => v + dir[i] * 0.05);
   const neckR = cfg.turtle ? [0.165, 0.152] : [0.13, 0.12];
   const nk0 = [0, B.neckY - 0.06, -0.01], nk1 = [0, B.neckTop, 0];
   // skirt: an A-line from the waist to above the knee, a little oval, with soft folds
@@ -6233,12 +6234,12 @@ function bodyShape(cfg, seated) {
   const lap = seated && cfg.skirt, tails = seated && cfg.coat;
   const flare = (S, x, y, z) => {
     const t = Math.max(0, Math.min(1, (S.y0 - y) / (S.y0 - S.y1))), ang = Math.atan2(x, z);
-    const r = S.r0 + (S.r1 - S.r0) * (S.straight ? t : Math.sqrt(t)) + (S.straight ? 0 : 0.014 * t * Math.cos(ang * 7));
+    const r = S.r0 + (S.r1 - S.r0) * (S.straight ? t : Math.pow(t, 0.7)) + (S.straight ? 0 : 0.014 * t * Math.cos(ang * 7));
     const zz = z / S.zs, rad = Math.sqrt(x * x + zz * zz) - r;
     const cap = Math.max(y - S.y0, S.y1 - y);
     return { rad: rad * (0.5 + 0.5 * S.zs), cap, t };
   };
-  const parts = new Float32Array(9);
+  const parts = new Float32Array(9), S = { piece: 0 };
   // the torso with its top on; the sheets hang from this same surface
   const torso = (x, y, z) => {
     const ax = Math.abs(x), kx = taperAt(tap, y - ty), drop = ax > 0.12 && y > ty ? 1.15 * (ax - 0.12) * (ax - 0.12) : 0;   // the shoulders slope away from the neck
@@ -6263,8 +6264,8 @@ function bodyShape(cfg, seated) {
     if (cfg.collar && (!worn || cfg.rough || !(cfg.collar === 'shirt' || COLLAR_OVER[cfg.trim]))) dT = SDF.smin(dT, _collar(cfg, x, y, z, open), cfg.collar === 'hood' ? 0.05 : 0.02);
     let dV = 9;
     if (V) dV = gilet(x, y, z) + (worn ? 0.09 * _smoothstep(0, 0.16, GILET_TOP - 0.03 - y) : 0);
-    const dP = SDF.rbox(x, y, z, 0, P.y, 0, P.hx * (cfg.fem ? 1.03 : 1), P.hy, P.hz, P.r);
-    const dTh = SDF.cap(ax, y, z, hip, knee, LR[0][0], LR[0][1]);
+    let dP = SDF.rbox(x, y, z, 0, P.y, 0, P.hx * (cfg.fem ? 1.03 : 1), P.hy, P.hz, P.r);
+    let dTh = SDF.cap(ax, y, z, hip, knee, LR[0][0], LR[0][1]);
     let dSh = SDF.cap(ax, y, z, knee, ankle, LR[1][0], LR[1][1]);
     if (worn && !cfg.skirt) {
       // below the knee the trouser leg is a tube of its own: in it are the shin and the sock
@@ -6275,7 +6276,7 @@ function bodyShape(cfg, seated) {
       dSh = _smax(dSh, hemL - y, 0.035);
       dSh = Math.min(dSh, SDF.cap(ax, y, z, [hx, hemL + 0.1, 0], ankle, 0.07, 0.068));
     }
-    const dU = SDF.cap(ax, y, z, sh, elb, AR[0], AR[1]);
+    let dU = SDF.cap(ax, y, z, sh, elb, AR[0], AR[1]);
     let dF = SDF.cap(ax, y, z, elb, wri, AR[1], AR[2]);
     if (worn) dF += 0.028 * _smoothstep(0.18, 0.42, SDF._t);   // the wrist, inside the sleeve; the hand carries on from it
     const dN = SDF.cap(x, y, z, nk0, nk1, neckR[0], neckR[1]);
@@ -6287,7 +6288,8 @@ function bodyShape(cfg, seated) {
       const gap = Math.max(0.06 + 0.11 * q.t, ct.straight && open && y > B.waistY ? _openW(open, y) + 0.01 : 0);
       // every edge is truly round (a smooth max leaves the thin hem ragged), so
       // the hem and the front edges read as folded cloth rather than a cut
-      const er = 0.05, ex = Math.abs(q.rad) - ct.th + er, ey = q.cap + er, ez = z > 0 ? gap - ax + er : -9;
+      // (behind the legs it is thicker inwards, where nobody sees it, or the coarse grid leaves holes in the back)
+      const er = 0.05, ex = Math.max(q.rad, -q.rad - 0.13 * _smoothstep(0.05, -0.1, z)) - ct.th + er, ey = q.cap + er, ez = z > 0 ? gap - ax + er : -9;
       dS = Math.min(Math.max(ex, ey, ez), 0) + Math.hypot(Math.max(ex, 0), Math.max(ey, 0), Math.max(ez, 0)) - er;
     }
     if (lap) {
@@ -6306,12 +6308,16 @@ function bodyShape(cfg, seated) {
       const d7 = SDF.smin(SDF.smin(wrap, fall, 0.1), hips, 0.08);
       dS = _smax(_smax(d7, hipY - 0.56 - y, 0.05), (z > -0.1 ? 0.1 : 0.1 + (z + 0.1) * 2) - ax, 0.05);
     }
+    // in two pieces (S.split): the arms on their own know nothing of the coat, and start inside the shoulder, which is all the rest has of them
+    if (S.piece === 2) { dS = dP = dTh = dSh = 9; dU = SDF.cap(ax, y, z, arm0, elb, AR[0], AR[1]); }
+    else if (S.piece === 1) { dF = 9; dU += 2 * _smoothstep(2.46, 2.3, y); }
     if (out) { out[0] = dT; out[1] = dP; out[2] = dTh; out[3] = dSh; out[4] = dU; out[5] = dF; out[6] = dN; out[7] = dS; out[8] = dV; }
+    if (S.piece === 2) return SDF.smin(dU, dF, 0.05);
     let d = SDF.smin(dT, dV, 0.02);
     d = SDF.smin(d, dP, 0.1);
     d = SDF.smin(d, SDF.smin(dTh, dSh, 0.03), 0.09);
     // the coat before the arms: melted together, a raised arm pulls the coat out like a wing
-    if (ct) d = SDF.smin(d, dS, 0.08);
+    if (ct) d = SDF.smin(d, dS, 0.1);
     // shoulders melt in; further down the arm stays its own shape
     d = SDF.smin(d, SDF.smin(dU, dF, 0.05), worn ? 0.15 * _smoothstep(2.38, 2.54, y) : y > 2.42 ? 0.06 : 0.0);
     d = SDF.smin(d, dN, 0.07);
@@ -6325,7 +6331,9 @@ function bodyShape(cfg, seated) {
   const lo = [-((cfg.fem ? 0.43 : 0.475) + Math.sin(a) * B.armLen + 0.16), ankle[1] - 0.16, -zr];
   const hi = [-lo[0], nk1[1] + 0.18, zr];
   if (lap) hi[2] = 0.84;
-  return { f, eval: eval_, parts, lo, hi, seated: !!seated, wrapped: !!tails, torso, gilet, legR: LR, joints: { sh, elb, wri, hip, knee, ankle, shX, nk0, nk1 } };
+  // A far body's grid is too coarse for the arms: a sleeve comes out pinched, and beside a long coat the two are
+  // one sheet, so a raised arm pulls the coat up like a wing. There the arms are a piece of their own, meshed finer.
+  return Object.assign(S, { f, eval: eval_, split: !!cfg.far, parts, lo, hi, seated: !!seated, wrapped: !!tails, torso, gilet, legR: LR, joints: { sh, elb, wri, hip, knee, ankle, shX, nk0, nk1 } });
 }
 // Bones, in the order of the skeleton.
 const BONE = { hips: 0, chest: 1, neck: 2, head: 3, ua: 4, fa: 6, th: 8, sh: 10, hem: 12, tail: 16, cuff: 18, leg: 20 };   // + side (0 left, 1 right)
@@ -6646,16 +6654,23 @@ function bodyGeometry(cfg, lod, seated) {
   // little pictures (LookPics) make do with a rough one, which is quick to build
   const cell = cfg.rough ? 0.07 : !lod && cfg.coat && seated ? 0.036 : [0.05, 0.14, 0.17][lod || 0], key = bodyShapeKey(cfg) + '|' + cell + (seated ? 's' : '');
   if (_bodyGeo[key]) return _bodyGeo[key];
-  const S = bodyShape(cfg, seated), m = meshSDF(S.f, S.lo, S.hi, cell);
+  const add = (a, b) => { const o = new a.constructor(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+  const S = bodyShape(cfg, seated), made = piece => { S.piece = piece; const m = meshSDF(S.f, S.lo, S.hi, piece === 2 ? cell * 0.72 : cell), W = bodyWeights(S, m.pos); S.piece = 0; return { m, W }; };
+  const { m, W } = made(S.split ? 1 : 0);
+  if (S.split) {
+    const A = made(2), n = m.pos.length / 3;
+    m.pos = add(m.pos, A.m.pos); m.nrm = add(m.nrm, A.m.nrm); for (const i of A.m.idx) m.idx.push(i + n);
+    for (const k of ['si', 'sw', 'pw', 've']) W[k] = add(W[k], A.W[k]);
+  }
   // The arms are bound by the sides but don't stay there: a third of their shade is enough, or a dark hollow
   // is left on the jacket when one is lifted.
   const q = new Float32Array(9), armless = (x, y, z) => { const d = S.eval(x, y, z, q), e = Math.min(q[0], q[1], q[2], q[3], q[6], q[7], q[8]); return d + 0.67 * Math.max(0, e - d); };
-  const W = bodyWeights(S, m.pos), ao = bodyAO(armless, m.pos, m.nrm);
+  const ao = bodyAO(armless, m.pos, m.nrm);
   const g = new THREE.BufferGeometry(), nb = W.ve.length, mk = lod ? 3 : 4;
   let misc = new Float32Array(nb * mk);
   for (let i = 0; i < nb; i++) { misc[i * mk] = W.ve[i]; misc[i * mk + 1] = ao[i]; if (!lod) misc[i * mk + 2] = 6; }
   if (!lod) {
-    const G = garments(cfg, S, seated), add = (a, b) => { const o = new a.constructor(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+    const G = garments(cfg, S, seated);
     for (let i = 0; i < nb; i++) misc[i * mk + 1] *= G.shade(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]);
     m.pos = add(m.pos, G.pos); m.nrm = add(m.nrm, G.nrm); W.si = add(W.si, G.si); W.sw = add(W.sw, G.sw); W.pw = add(W.pw, G.pw); misc = add(misc, G.misc);
     for (const i of G.idx) m.idx.push(i + nb);
@@ -8061,7 +8076,7 @@ function sized(g, k, ky) {
 const _sitLap = [0.46, -0.8, 0.2, -0.65];
 const SITS = {
   lap:     { r: _sitLap, l: _sitLap, h: ['lap', 'lap'], up: 0.22, legs: [0.1, -0.1] },
-  fold:    { r: [0.01, -1.08, 0.43, -1.33], l: [0.14, -1.07, 0.42, -1.37], h: ['flat', 'flat'], up: 0.02, hz: 0.06, legs: [0.3, 0.12] },
+  fold:    { r: [0.3, -1.16, 0.6, -1.3], l: [0.83, -1.2, 1.21, -1.3], h: ['flat', 'flat'], up: 0.02, hz: 0.06, legs: [0.3, 0.12] },
   chin:    { r: [-0.72, -0.7, -0.3, -2.05], l: [0.05, -1.05, 0.1, -1.35], h: ['flat', 'fist'], up: 0.34, hx: 0.06, hz: -0.1, legs: [-0.2, 0.05] },
   clasp:   { r: [0.2, -0.95, -0.08, -0.95], l: [0.2, -0.95, -0.08, -0.95], h: ['relax', 'relax'], up: 0.46, hx: -0.1, legs: [-0.15, -0.15] },
   applaud: { r: [-0.6, -0.72, -0.1, -1.5], l: [-0.6, -0.72, -0.1, -1.5], h: ['flat', 'flat'], up: 0.2, hx: -0.06 },
@@ -23445,7 +23460,7 @@ function placeType(type, x, z) { const s = place.swap[type]; return s ? s[spotHa
 // solved on the standing body. The left is the mirror image.
 const ARM_AT = {
   ear: [-1.8, -0.38, 0.14, -2.13], mouth: [-1.45, -0.54, -0.42, -1.57], cup: [-0.09, -0.45, 0.02, -1.49], up: [0, 0.2, 2.6, -0.35],
-  hips: [0.73, -0.7, 0.47, -1.06], behind: [0.39, -0.18, -0.4, -0.12], fold: [0.01, -1.08, 0.43, -1.33],
+  hips: [0.73, -0.7, 0.47, -1.06], behind: [0.39, -0.18, -0.4, -0.12], fold: [-0.81, -1.26, -0.25, -1.3], foldL: [-0.75, -1.49, -0.15, -1.29],
   clapO: [-0.44, -0.69, 0.12, -1.64], clapC: [-0.85, -0.8, -0.32, -1.36], chin: [-1.18, -0.55, -0.55, -1.72], wave: [-2.33, -0.43, 0.49, -0.5],
   stop: [-0.98, -0.28, -0.05, -1.05], stretch: [-2.95, 0, 0.1, -0.3], talkA: [-0.06, -0.25, -0.04, -1.31], talkB: [-0.42, -0.03, 0.11, -1.62],
   point: [-1.25, -0.1, 0.12, -0.12], whoop: [-1.5, -0.62, -0.3, -1.72], head: [-2.2, -0.76, 1.07, -1.59], nape: [-2.3, -0.7, 0.9, -1.75], brow: [-1.75, -0.45, 0.5, -1.75], fistup: [-0.3, 0, 2.35, -1.3],
@@ -23453,13 +23468,17 @@ const ARM_AT = {
   watch: [-0.97, -0.86, -0.59, -1.11], thumb: [-0.38, -0.27, 0, -1.46], hold: [0.02, -0.5, 0.12, -1.3], fist: [-0.3, 0, 2.35, -1.3], side: [0, 0, 0.12, -0.14]
 };
 // What the hand does when it gets there.
-for (const [h, l] of [['phone', 'ear hold film'], ['cup', 'mouth cup up'], ['flat', 'hips fold clapO clapC whoop head nape cold brow'], ['open', 'wave stop stretch'], ['talk', 'talkA talkB'], ['thumb', 'thumb thumbup'], ['fist', 'fist chin fistup'], ['point', 'point'], ['relax', 'cuffs']]) for (const k of l.split(' ')) ARM_AT[k].hand = h;
+for (const [h, l] of [['phone', 'ear hold film'], ['cup', 'mouth cup up'], ['flat', 'hips fold foldL clapO clapC whoop head nape cold brow'], ['open', 'wave stop stretch'], ['talk', 'talkA talkB'], ['thumb', 'thumb thumbup'], ['fist', 'fist chin fistup'], ['point', 'point'], ['relax', 'cuffs']]) for (const k of l.split(' ')) ARM_AT[k].hand = h;
 const _mix = (a, b, k) => { const m = a.map((v, i) => v + (b[i] - v) * k); m.hand = (k < 0.5 ? a : b).hand; return m; };
 const armR = (P, k) => { const a = typeof k === 'string' ? ARM_AT[k] : k; P.a1x = a[0]; P.a1y = a[1]; P.a1z = a[2]; P.e1 = a[3]; if (a.hand && !P.h1) P.h1 = a.hand; return P; };
 const armL = (P, k) => { const a = typeof k === 'string' ? ARM_AT[k] : k; P.a0x = a[0]; P.a0y = -a[1]; P.a0z = -a[2]; P.e0 = a[3]; if (a.hand && !P.h0) P.h0 = a.hand; return P; };
 const both = (P, k) => armL(armR(P, k), k);
+// Arms folded: right over left, each hand on the other forearm. A rider's arms hang from the shoulder at
+// another angle, so the same fold is other numbers in a chair: `cross` tells poseLayer to use those.
+const foldArms = P => Object.assign(armL(armR(P, 'fold'), 'foldL'), { cross: true });
+const SIT_FOLD = armL(armR({}, SITS.fold.r), SITS.fold.l);
 // The poses above that people are frozen in, in the shape ARM_POSES wants.
-for (const [k, l, r] of [['phone', 'side', 'ear'], ['fold', [0.14, -1.07, 0.42, -1.37], 'fold'], ['hips', 'hips', 'hips'], ['behind', 'behind', 'behind'], ['applaud', 'clapO', 'clapO'], ['chin', [-0.2, -1, 0.1, -1.45], 'chin'],
+for (const [k, l, r] of [['phone', 'side', 'ear'], ['fold', 'foldL', 'fold'], ['hips', 'hips', 'hips'], ['behind', 'behind', 'behind'], ['applaud', 'clapO', 'clapO'], ['chin', [-0.2, -1, 0.1, -1.45], 'chin'],
   ['point', 'side', 'point'], ['wave', 'side', 'wave'], ['fistup', 'side', 'fistup'], ['thumbup', 'side', 'thumbup'], ['whoop', 'whoop', 'whoop'], ['wow', 'head', 'head'], ['film', 'film', 'film']]) {
   const L = typeof l === 'string' ? ARM_AT[l] : l, R = ARM_AT[r];
   ARM_POSES[k] = [L[0], -L[2], R[0], R[2], L[3], R[3], -L[1], R[1]];
@@ -23497,7 +23516,7 @@ const PASSES = {
   point: t => armR({ hx: -0.03, lean: 0.03, face: 'wow' }, _mix(ARM_AT.point, ARM_AT.stop, 0.12 * (0.5 + 0.5 * Math.sin(t * 7)))),       // there they go
   whoop: t => both({ hx: -0.14, lean: 0.05 * Math.sin(t * 5), face: 'cheer' }, 'whoop'),                                              // hands round the mouth
   wow: t => both({ hx: -0.06, hy: 0.18 * Math.sin(t * 5), lean: -0.05, face: 'wow' }, 'head'),                                          // hands on the head
-  shake: t => armL(armR({ hx: 0.1, hy: 0.35 * Math.sin(t * 6), face: 'calm' }, 'fold'), [0.14, -1.07, 0.42, -1.37]),                  // arms folded, not impressed
+  shake: t => foldArms({ hx: 0.1, hy: 0.35 * Math.sin(t * 6), face: 'calm' }),                  // arms folded, not impressed
   roll: t => { const a = Math.sin(t * 9), b = Math.cos(t * 9); return armR({ hx: -0.1, hop: 0.06 * Math.abs(a), h1: 'fist', face: 'cheer' }, [-1.75 + 0.35 * a, 0, 0.55 + 0.3 * b, -0.75 + 0.3 * b]); },   // come on, come on
   salute: t => { const w = _win(t, 0, 1.3, 0.2); return w < 0.05 ? null : armR({ hx: -0.03, face: 'smile' }, 'brow'); },
   jump: t => { const b = Math.abs(Math.sin(t * 7)); return both({ hx: -0.2, hop: 0.45 * b, knee: 0.35 * (1 - b), face: 'cheer' }, [-0.35, 0, 2.45, -0.7 + 0.5 * b]); }
@@ -23627,7 +23646,7 @@ const StandIns = (() => {
       else P = armL(armR({ hx: 0.06 * Math.sin(T * 1.7), hz: 0.07, face: Math.sin(T * 0.9) > -0.35 ? 'talk' : 'calm' }, 'ear'), _mix(ARM_AT.side, ARM_AT.talkA, _sm(Math.sin(T * 1.3) * 1.5)));
     } else if (type === 'sign' || type === 'airplane') P = hot ? { hx: -0.1, lean: -0.06, face: 'win' } : null;
     else if (type === 'selfie') P = { hx: 0.03, hz: 0.12 * Math.sin(T * 0.8), face: s.flashT < 0.5 || hot ? 'win' : 'smug' };
-    else if (calm && !s.pal && crowdWatch > 0.5 && R.k % 4) P = R.k % 4 === 1 ? armL(armR({ hx: 0.04, face: 'focus' }, 'fold'), [0.14, -1.07, 0.42, -1.37]) : R.k % 4 === 2 ? { hx: 0.03, face: 'worry' } : null;
+    else if (calm && !s.pal && crowdWatch > 0.5 && R.k % 4) P = R.k % 4 === 1 ? foldArms({ hx: 0.04, face: 'focus' }) : R.k % 4 === 2 ? { hx: 0.03, face: 'worry' } : null;
     else if (calm && !s.pal) { const u = T % 7.5; if (u < 4) P = IDLES[REST_IDLES[(R.k + Math.floor(T / 7.5)) % REST_IDLES.length]](u); }
     else if (type === 'boo') { const k = Math.sin(T * 15) * 0.3; P = hot || after ? armR({ hx: 0.05, lean: 0.05, face: 'glare' }, [-0.35, 0, 2.3, -1.1 + k]) : null; }
     else if (type === 'dance') P = Math.floor(T / 4) % 2 ? IDLES.groove() : (() => { const b = elapsed * 138 / 60, d = 0.5 + 0.5 * Math.cos(b * 6.2832), u = Math.floor(b / 2) % 2; const A = [-0.4, 0, 2.5 - 0.2 * d, -0.5 - 0.7 * d]; return Object.assign(u ? armR(armL({}, 'talkB'), A) : armL(armR({}, 'talkB'), A), { hx: 0.12 * d, knee: 0.3 * d, face: 'cheer' }); })();
@@ -23640,6 +23659,8 @@ const StandIns = (() => {
     else { const u = T % 6.5; if (u < 4) P = IDLES[place.idle[(R.k + Math.floor(T / 6.5)) % place.idle.length]](u); if (!P && type !== 'stand' && !IDLE_HOLD[type]) P = { a0x: 0, a0z: -0.12, a1x: 0, a1z: 0.12, e0: -0.14, e1: -0.14 }; }
     setFace(head, P && P.face || face);
     head.userData.eyes = s.who ? R.eyes = (R.eyes || new THREE.Vector3()).set(s.who.pos.x, 2.6, s.who.pos.z) : s.pal ? R.eyes = (R.eyes || new THREE.Vector3()).set(s.pal.px, 3.05, s.pal.pz) : null;
+    // One arm can't stay folded without the other: when one has something to do, the other comes down.
+    if (P && !calm && (type === 'fold' || type === 'chin')) { if (P.a0x === undefined && P.a1x !== undefined) armL(P, 'side'); else if (P.a1x === undefined && P.a0x !== undefined) armR(P, 'side'); }
     if (P && P.hy !== undefined) P.hy += s.hy * 0.4;
     if (P && P.hx !== undefined) P.hx += s.hx * 0.5;
     g.rotation.set(0, 0, 0);                              // the layer's lean goes on the body, and the root's own on top
@@ -24553,11 +24574,8 @@ const FIDGETS = {
 
 // The winner's pose, one per character.
 const PODIUM_POSE = {
-  // Arms folded: forearms level across the chest, right over left, each hand
-  // at the other elbow. Solved for those hand and elbow spots on the rig, so
-  // the forearms sit in front of the jacket rather than in it.
-  manager:    () => pose(0.14, -0.42, 0.01, 0.43, -1.37, -1.33, Object.assign(TW(1.07, -1.08), { h0: 'flat', h1: 'flat', hx: -0.18, lean: -0.1, face: 'smug' })),
-  ceo:        () => pose(0.14, -0.42, 0.01, 0.43, -1.37, -1.33, Object.assign(TW(1.07, -1.08), { h0: 'flat', h1: 'flat', hx: -0.3, hy: 0.25, lean: -0.16, face: 'smug' })),  // chin up
+  manager:    () => foldArms({ hx: -0.18, lean: -0.1, face: 'smug' }),
+  ceo:        () => foldArms({ hx: -0.3, hy: 0.25, lean: -0.16, face: 'smug' }),  // chin up
   intern:     t => { const p0 = Math.abs(Math.sin(t * 7)), p1 = Math.abs(Math.sin(t * 7 + 1));
                      return pose(-0.5, -2.3 - 0.3 * p0, -0.5, 2.3 + 0.3 * p1, -0.9 + 0.6 * p0, -0.9 + 0.6 * p1, { hx: -0.3, lean: -0.1, face: 'win', bounce: true }); },
   // Hands behind head: elbows up and out, hands cupping the back of the head.
@@ -24607,6 +24625,7 @@ const POSE_CH = ['a0x', 'a0y', 'a0z', 'a1x', 'a1y', 'a1z', 'e0', 'e1', 'hx', 'hy
 function poseLayer(fig, P, dt, seated, baseE, base0) {
   const ud = fig.userData, arms = ud.arms, head = ud.head;
   if (!arms) return;
+  if (seated && P && P.cross) P = Object.assign({}, P, SIT_FOLD);
   const L = ud._lay || (ud._lay = { w: 0, wV: 0 });
   const upper = seated ? ud.upper : null;
   const e0 = arms[0].userData.elbow, e1 = arms[1].userData.elbow;
@@ -24695,10 +24714,11 @@ function _armPen(arm, Tinv, sh, head) {
 // elbow wherever that happens to leave it, which with a hand held up in front is inside the jacket. So
 // last of all the arm turns about the line from the shoulder to the wrist, the hand staying where it is,
 // until the sleeve is clear of the clothes: that is what an elbow does. The hand and what it holds are
-// turned back at the wrist. swingBack undoes it before the next pose is worked out.
+// turned back at the wrist. swingBack undoes it before the next pose is worked out,
+// and leaves an arm alone that has been given a new pose in the meantime.
 const _sw = Array.from({ length: 5 }, () => new THREE.Vector3()), _swQ = new THREE.Quaternion(), _swR = new THREE.Quaternion(), _swP = new THREE.Quaternion(), _swY = new THREE.Vector3(0, 1, 0);
 function swingBack(ud) {
-  for (const a of ud.arms) { const S = a.userData.sv; if (!S) continue; a.userData.sv = null; a.quaternion.copy(S.q); for (const [o, x, q] of S.kids) { o.position.copy(x); o.quaternion.copy(q); } }
+  for (const a of ud.arms) { const S = a.userData.sv; if (!S) continue; a.userData.sv = null; if (a.quaternion.equals(S.now)) a.quaternion.copy(S.q); for (const [o, x, q] of S.kids) { o.position.copy(x); o.quaternion.copy(q); } }
 }
 // How deep the sleeve is in the clothes with the elbow turned by f.
 function _sleeve(D, S, u, along, v, w, W, f) {
@@ -24730,7 +24750,7 @@ function swingOut(fig, dt) {
     const f = arm.userData.swing = dt === undefined ? to : was + (to - was) * Math.min(1, dt * 12); if (Math.abs(f) < 1e-3 || L <= 0.05) continue;
     const sv = { q: arm.quaternion.clone(), kids: el.children.filter(o => !o.isBone).map(o => [o, o.position.clone(), o.quaternion.clone()]) };
     _swP.copy(arm.quaternion).multiply(arm.children[0].quaternion).multiply(el.quaternion);
-    _swQ.setFromAxisAngle(u, f); arm.quaternion.premultiply(_swQ);
+    _swQ.setFromAxisAngle(u, f); arm.quaternion.premultiply(_swQ); sv.now = arm.quaternion.clone();
     // how far the forearm rolled, taken back at the wrist
     _swR.copy(_swP).premultiply(_swQ).invert().multiply(_swP); _swR.setFromAxisAngle(_swY, normAngle(2 * Math.atan2(_swR.y, _swR.w)));
     for (const [o] of sv.kids) { o.position.applyQuaternion(_swR); o.quaternion.premultiply(_swR); }
@@ -27067,7 +27087,7 @@ const Curtain = (() => {
   // Not winning: arms folded and shaking your head, or slumped if it went really badly.
   function sulk(r, T) {
     if (r.place * 2 > cast.length + 1) return pose(-0.25, 0.04, -0.25, -0.04, -0.35, -0.35, { hx: 0.3 + 0.06 * Math.sin(T * 1.3), hy: Math.sin(T * 2.2) * 0.26, lean: 0.24, face: 'lose' });
-    return pose(0.14, -0.42, 0.01, 0.43, -1.37, -1.33, Object.assign(TW(1.07, -1.08), { hx: 0.02, hy: 0.3 + Math.sin(T * 1.1) * 0.22, lean: -0.04, face: 'boo' }));
+    return foldArms({ hx: 0.02, hy: 0.3 + Math.sin(T * 1.1) * 0.22, lean: -0.04, face: 'boo' });
   }
   function show(order, who) {
     cast = [who, ...order.filter(r => r !== who)].filter(r => r && r.mesh).slice(0, SPOTS.length);
