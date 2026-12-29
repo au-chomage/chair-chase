@@ -24309,6 +24309,9 @@ function animateRider(r, dt) {
       if (r._turn > 0.3) az1 += r._turn * 0.25; else if (r._turn < -0.3) az0 += r._turn * 0.25;
     }
     if (dazed) { az0 -= 0.5 + Math.sin(T * 8) * 0.2; az1 += 0.5 + Math.sin(T * 8 + 2) * 0.2; }
+    // Ease on from where the pose had them, not from where keepArmsOut then moved them: easing
+    // back in from there and being pushed out again every frame makes resting hands shake.
+    for (const a of arms) { const f = a.userData.free; if (f) { a.rotation.x = f.x; a.rotation.z = f.z; } }
     arms[0].rotation.x = lerp(arms[0].rotation.x, ax0); arms[0].rotation.z = lerp(arms[0].rotation.z, az0);
     arms[1].rotation.x = lerp(arms[1].rotation.x, ax1); arms[1].rotation.z = lerp(arms[1].rotation.z, az1);
   }
@@ -24550,7 +24553,7 @@ function poseLayer(fig, P, dt, seated, baseE, base0) {
   // a shrug lifts both shoulders
   const shrug = (P && P.shrug || 0) * w;
   for (const a of arms) { if (a.userData.y0 === undefined) a.userData.y0 = a.position.y; a.position.y = a.userData.y0 + shrug * 0.12; }
-  if (live) keepArmsOut(fig);
+  if (live) keepArmsOut(fig, dt); else if (!seated) for (const a of arms) a.userData.off = null;
   poseHands(fig, w > 0.25 ? P : null, dt, base0);
   return w;
 }
@@ -24746,7 +24749,7 @@ function keepOffBack(r) {
   }
 }
 const _kU = new THREE.Matrix4(), _kH = new THREE.Vector3();
-function keepArmsOut(fig) {
+function keepArmsOut(fig, dt) {
   const ud = fig.userData, T = ud.torso;
   if (!T || !ud.arms) return;
   T.updateMatrix(); _kM.copy(T.matrix).invert();
@@ -24760,9 +24763,12 @@ function keepArmsOut(fig) {
   if (ud.head && ud.head.parent === T.parent) head = ud.head.position;
   else if (ud.head && ud.headChain) { head = _kH.copy(ud.head.position); for (const q of ud.headChain) { q.updateMatrix(); head.applyMatrix4(q.matrix); } }
   for (const arm of ud.arms) {
-    const e = arm.userData.elbow, r = arm.rotation;
+    const e = arm.userData.elbow, r = arm.rotation, F = arm.userData.free || (arm.userData.free = { x: 0, z: 0 });
+    F.x = r.x; F.z = r.z;      // where the pose wanted it (see animateRider)
+    const e0 = e ? e.rotation.x : 0;
     let pen = _armPen(arm, _kM, sh, head);
-    for (let it = 0; it < 3 && pen > 0.004; it++) {
+    // Only just out, and from the first touch: an arm drifting past a chair slides along it instead of hopping.
+    for (let it = 0; it < 3 && pen > 0.0005; it++) {
       // gradient of the penetration over shoulder x, shoulder z and elbow
       const g = [0, 0, 0], eps = 0.04;
       r.x += eps; g[0] = (_armPen(arm, _kM, sh, head) - pen) / eps; r.x -= eps;
@@ -24771,11 +24777,15 @@ function keepArmsOut(fig) {
       if (g[2] > 100) g[2] = 0;
       const gg = g[0] * g[0] + g[1] * g[1] + g[2] * g[2];
       if (gg < 1e-6) break;
-      const k = Math.min(0.35 / Math.sqrt(gg), (pen + 0.01) / gg);
+      const k = Math.min(0.35 / Math.sqrt(gg), pen / gg);
       r.x -= g[0] * k; r.z -= g[1] * k;
       if (e) e.rotation.x = Math.min(0, e.rotation.x - g[2] * k);
       pen = _armPen(arm, _kM, sh, head);
     }
+    // The way out can switch sides from one frame to the next (over an armrest, or round it), so ease into it.
+    const O = arm.userData.off, k = O ? Math.min(1, dt * 14) : 1, N = O || (arm.userData.off = { x: 0, z: 0, e: 0 });
+    N.x += (r.x - F.x - N.x) * k; N.z += (r.z - F.z - N.z) * k; N.e += ((e ? e.rotation.x : 0) - e0 - N.e) * k;
+    r.x = F.x + N.x; r.z = F.z + N.z; if (e) e.rotation.x = Math.min(0, e0 + N.e);
   }
 }
 
@@ -24813,7 +24823,7 @@ function riderPersonality(r, dt, T, spd) {
   poseLayer(r.mesh, P, dt, true, baseE, r.boostT > 0 || r.finished || r.slowT > 0 ? 'open' : null);
   keepOffBack(r);
   // Seated, arms also meet the chair: racing grips and slumps can't sink into it.
-  if (!(ud._lay && ud._lay.w > 0.002)) keepArmsOut(r.mesh);
+  if (!(ud._lay && ud._lay.w > 0.002)) keepArmsOut(r.mesh, dt);
   // Last across the line: shaking it off.
   if (r.finished && r.place > 1 && racers && r.place === racers.length && ud.head) ud.head.rotation.y = Math.sin(T * 3.2) * 0.35;
 }
