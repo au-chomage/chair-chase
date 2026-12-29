@@ -149,9 +149,12 @@ One long ride through the empty office at night. `HOURS_ROOMS` lists the rooms, 
 `Hours` lays them end to end and drives, `HOURS_SKY` is the clock. Five rooms stand at a time; entering one
 hands the last back and sets it down again far ahead, so nothing loads during the ride.
 
-- **Nothing asks anything of you**: no choosing, timer, rivals, abilities or words on the picture, only a faint pause
-  button. The chair goes only while you push, rolls to a stop when you let go, and backs up or swings round on the
+- **Nothing asks anything of you**: no choosing, timer, rivals, abilities or words on the picture, only faint pause and
+  POV buttons and your own face on the team call, without its name tag. The chair goes only while you push, rolls to a stop when you let go, and backs up or swings round on the
   spot. Pushing without steering, it follows the lane. Bumps are never loud.
+- **You ride with somebody.** The face on the call answers the ride (`Hours.feel`): `felt()` says what a thing you roll
+  through does to it. Now and then it looks out at the town, and always at whoever is still about. `r.push` drives the
+  feet; without it the whole rider disappears.
 - **Everything is solid.** Never slip the chair through furniture to free it. Whatever stands where the chair can reach
   needs a `solid` or an `ob` as wide as it looks, leaves included.
 - **A room is a box you enter at `x` 0 on the south side** and leave through `out`; the lane between is made from

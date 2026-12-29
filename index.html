@@ -426,12 +426,16 @@
   #tPov { touch-action:none; color:var(--text-2); font:inherit; font-size:clamp(9px,2.1vh,11px); letter-spacing:.5px; }
   #tPov.on { border-color:var(--honey); color:var(--honey); background:rgba(var(--clay-deep-rgb),.7); }
   #pauseBtn:hover { background:rgba(var(--clay-deep-rgb),.75); }
-  /* After hours: nothing on the picture but a faint way out. */
-  #hoursPause { display:none; position:absolute; z-index:6; top:calc(14px + var(--sat)); left:calc(14px + var(--sal)); width:44px; height:44px; align-items:center; justify-content:center;
+  /* After hours: nothing on the picture but your own face, a faint way out and a faint way into the seat. */
+  #hoursBtns { display:none; position:absolute; z-index:6; top:calc(14px + var(--sat)); left:calc(14px + var(--sal)); gap:8px; }
+  #hoursBtns button { display:flex; width:44px; height:44px; align-items:center; justify-content:center;
     border-radius:var(--r-l); border:2px solid rgba(var(--clay-rgb),.45); background:rgba(var(--ink-2-rgb),.4); color:var(--white); cursor:pointer; opacity:.5; }
-  #hoursPause:hover, #hoursPause:focus-visible { opacity:1; }
-  body.hours #hoursPause { display:flex; }
-  body.hours #touchPad, body.hours #callDock, body.hours #restartBtn, body.hours #abilBtn, body.hours #camBtn, body.hours #pauseHint { display:none !important; }
+  #hoursPov { font:inherit; font-size:11px; letter-spacing:.5px; }
+  #hoursPov.on { border-color:var(--honey); color:var(--honey); }
+  #hoursBtns button:hover, #hoursBtns button:focus-visible { opacity:1; }
+  body.hours #hoursBtns { display:flex; }
+  body.hours :is(#touchPad, #liveOrder, #statusRow, #hudBottom, #topMid, #netChip, #specBar, #restartBtn, #abilBtn, #pauseHint, .ctTag, .ctToast) { display:none !important; }
+  body:not(.hours) #hoursHint { display:none; }
   .go.alt { background:var(--ink-2); color:var(--text); border:2px solid var(--line); }
   .go.alt:hover { background:var(--ink-3); border-color:rgba(var(--clay-rgb),.5); }
   /* ---- panels in the world ----
@@ -554,7 +558,7 @@
   /* ---- pause ----
      The race stays in view, just darker, and the HUD steps aside for the panel. */
   #pause { background:rgba(var(--soot-rgb),.3); }
-  body:has(#pause:not(.hidden)) :is(#hud, #touch, #abilNotes, #controlsHint) { visibility:hidden; }
+  body:has(#pause:not(.hidden)) :is(#hud, #touch, #abilNotes, #controlsHint, #hoursBtns) { visibility:hidden; }
   #pause:has(#abilityCard:not(.hidden)) > .card { visibility:hidden; }
   #pauseCard { width:min(360px,100%); }
   #pauseWhere { flex:none; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; color:var(--text-2); text-align:center; margin:0 0 14px; }
@@ -567,7 +571,7 @@
   .setRows { flex:none; border-top:1px solid rgba(var(--faint-rgb),.28); padding-top:8px; }
   .setRow { width:100%; display:flex; align-items:center; justify-content:space-between; padding:7px 2px; min-height:42px; font:inherit; font-size:14px; color:var(--text-2); background:none; border:none; cursor:pointer; }
   .setRow:hover { color:var(--text); }
-  #pauseHint { margin:8px 0 0; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; line-height:1.5; color:var(--muted); text-align:center; }
+  :is(#pauseHint, #hoursHint) { margin:8px 0 0; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; line-height:1.5; color:var(--muted); text-align:center; }
   /* ---- faces ---- */
   .face { display:block; flex:none; width:44px; height:44px; border-radius:var(--r-m); background:var(--ink-3) center/cover no-repeat; }
   /* ---- abilities (over the pause panel) ---- */
@@ -647,7 +651,7 @@
     #pauseWhere { font-size:12px; margin-bottom:9px; }
     .cardTiles { margin:13px 0 12px; gap:8px; } .tile { padding:8px 2px 7px; font-size:12px; gap:4px; } .tile .ico { font-size:18px; }
     .setRows { display:flex; gap:6px; padding-top:8px; } .setRow { flex-direction:column; justify-content:center; gap:5px; padding:3px 0; font-size:12px; }
-    #pauseHint { display:none; }
+    :is(#pauseHint, #hoursHint) { display:none; }
     #abilMine { padding:9px 12px 9px 9px; gap:12px; margin-bottom:8px; } #abilMine .face { width:70px; height:70px; } #abilMine .an { font-size:17px; }
     #board { padding:calc(14px + var(--sat)) calc(18px + var(--sar)) calc(22px + var(--sab)) calc(18px + var(--sal)); }
     .boardFace { padding:0 14px 6px; }
@@ -680,7 +684,7 @@
   }
   @media (max-width:900px) and (max-height:520px) { #board .tsIco { display:none; } }
   @media (max-width:620px) { .boardList li { padding:6px 12px; } .boardTop { gap:7px; } .boardTop li { padding:8px 5px; } .boardTop .face { width:62px; height:62px; } .boardTop .who .nm { font-size:13px; } }
-  @media (pointer:coarse) { #pauseHint { display:none; } }
+  @media (pointer:coarse) { :is(#pauseHint, #hoursHint) { display:none; } }
 
   /* Studio credit, bottom right of the title screen. position:fixed rather than
      absolute so it stays put if the screen scrolls on a short phone. It sits on
@@ -800,13 +804,13 @@
     #board .boardRow { flex-direction:column; align-items:center; gap:4px; }
     .nameInput { width:min(300px,78vw); font-size:16px; }
     .titleBtns { margin-left:auto; margin-right:auto; }
-    #pauseHint { display:none; }
+    :is(#pauseHint, #hoursHint) { display:none; }
     .pauseBtns .go { min-width:min(260px,80vw); }
   }
   /* Touch devices never see the keyboard hint strip. */
   @media (pointer:coarse) {
     #controlsHint { display:none !important; }
-    #pauseHint { display:none; }
+    :is(#pauseHint, #hoursHint) { display:none; }
     /* No Esc key on a phone, so the HUD button is the only way out of a race.
        Placed beside the minimap by the touch HUD rules below. */
     #pauseBtn, #tPov { display:flex; }
@@ -1706,6 +1710,7 @@ const Loader = (() => {
       <button class="setRow hidden" id="vibeBtn" role="switch" aria-checked="true"><span>Vibration</span><span class="sw" aria-hidden="true"><span class="kn"></span></span></button>
     </div>
     <p id="pauseHint">Arrows / WASD to steer · Space to boost · V to drift · X Ability · F for first person · C for team call · Esc to pause</p>
+    <p id="hoursHint">Arrows / WASD to steer · F for first person · C for team call · Esc to pause</p>
   </div>
   <!-- Inside #pause, so anything that closes the pause menu closes this too. -->
   <div id="abilityCard" class="screen hidden">
@@ -1717,7 +1722,7 @@ const Loader = (() => {
   </div>
 </div>
 
-<button id="hoursPause" aria-label="Pause"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 5 h3.4 v14 H7 Z M13.6 5 H17 v14 h-3.4 Z" fill="currentColor"/></svg></button>
+<div id="hoursBtns"><button id="hoursPause" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 5 h3.4 v14 H7 Z M13.6 5 H17 v14 h-3.4 Z" fill="currentColor"/></svg></button><button id="hoursPov" aria-label="View from the seat" aria-pressed="false" title="View from the seat (F)">POV</button></div>
 <div id="touch">
   <div id="stickZone"></div>
   <div id="stick"><div id="stickNub"></div></div>
@@ -24281,6 +24286,7 @@ function animateRider(r, dt) {
     let hy = r._turn * 0.3 + F.lead * (1 - Math.min(1, Math.abs(glance))) + glance * 1.0, hx = 0, hz = 0;
     if (!r.finished && spd <= 0.4) hy = Math.sin(T * 0.7) * (r.pos ? 0.3 : 0.45) + F.lead;          // looking around on the grid
     if (r.finished) { hx = r.place === 1 ? -0.3 : lastPlace ? 0.4 : 0; hy = r.place === 1 ? 0 : Math.sin(T * 0.8) * 0.3; }
+    if (r.easy) hy = hy * (1 - Math.abs(r.gazeK || 0)) + (r.gaze || 0);      // After hours: something to look at (see Hours.feel)
     if (dazed) { hz = Math.sin(T * 9) * 0.3; hx += Math.cos(T * 9) * 0.15; }
     head.rotation.y = lerp(head.rotation.y, Math.max(-1.3, Math.min(1.3, hy)));
     // The head is the loosest spring of all, so it lags the body and bobbles a
@@ -24297,6 +24303,7 @@ function animateRider(r, dt) {
     // ---- face ----
     let expr = 'smile';
     if (r.finished) expr = r.place === 1 ? 'win' : lastPlace ? 'lose' : 'smile';
+    else if (r.easy) expr = r.mood || 'smile';
     else if (dazed || r.crashCd > 0.3) expr = 'ouch';
     else if (r.boostT > 0 || r.driftBoostT > 0) expr = 'grit';
     else if (F.worry > 0.45) expr = 'worry';
@@ -27099,6 +27106,7 @@ const Webcam = (() => {
 
     for (let i = 0; i < 2; i++) if (toastT[i] > 0 && (toastT[i] -= dt) <= 0) toasts[i].classList.remove('show');
 
+    if (Hours.on) return;      // nobody else is on this one, so nothing lights up
     // Active-speaker ring, the way a call lights up whoever is making noise.
     for (const t of tiles) {
       const r = t === you ? me : t.who;
@@ -27148,8 +27156,8 @@ const Webcam = (() => {
     const upper = r.upper, hid = upper && !upper.visible;
     if (hid) { showUpper(upper, true); r.mesh.updateMatrixWorld(true); }
     aim(t, r, dt);
-    t.cam.updateProjectionMatrix();
-    cullBatches(t.cam);
+    t.cam.far = Hours.on ? 200 : 45; t.cam.updateProjectionMatrix();      // the ride's rooms are long, and nothing stands behind them
+    if (Hours.on) Hours.look(t.cam); else cullBatches(t.cam);
     const tm = renderer.toneMapping, au = renderer.shadowMap.autoUpdate;
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.shadowMap.autoUpdate = false;
@@ -27212,7 +27220,7 @@ const Webcam = (() => {
       const u = t.mat.uniforms, dpr = renderer.getPixelRatio();
       u.size.value.set(w * dpr, h * dpr); u.radius.value = 9 * dpr * s;
       u.alpha.value = t.a; u.time.value = elapsed;
-      u.exposure.value = Post.enabled ? U.exposure.value : 1.12;
+      u.exposure.value = (Post.enabled ? U.exposure.value : 1.12) * (Hours.on ? 1.65 - 0.65 * HOURS_SKY.day.value : 1);   // a laptop makes the best of a dark room
       u.saturation.value = Post.enabled && gr ? gr.sat : 1;
       u.contrast.value = Post.enabled ? U.contrast.value : 1;
       if (Post.enabled && gr) { u.lift.value.fromArray(gr.lift); u.gain.value.fromArray(gr.gain); }
@@ -27503,8 +27511,8 @@ function updateCamera(dt) {
 function setPov(on) {
   if (povMode === on) return;
   povMode = on;
-  const b = document.getElementById('tPov');
-  if (b) b.classList.toggle('on', on);
+  for (const id of ['tPov', 'hoursPov']) document.getElementById(id).classList.toggle('on', on);
+  document.getElementById('hoursPov').setAttribute('aria-pressed', on);
   if (typeof Sound !== 'undefined' && Sound.click) Sound.click();
 }
 
@@ -27701,6 +27709,7 @@ const Pad = (() => {
   const PAD_HINT = [['LS', 'Steer'], ['RT', 'Go'], ['LT', 'Brake'], ['A', 'Boost'], ['B', 'Drift'], ['Y', 'View'], ['X', 'Ability'], ['Start', 'Pause']]
     .map(([k, l]) => '<div class="k"><div class="keys"><div class="key">' + k + '</div></div>' + l + '</div>').join('');
   const PAD_PAUSE = 'Left stick to steer · RT to go · LT to brake · A to boost · B or bumpers to drift · X Ability · Y for first person · Start to pause';
+  const PAD_HOURS = 'Left stick to steer · RT to go · LT to reverse · Y for first person · Start to pause';
   const PAD_MENU = '<b>◀ ▶</b> browse &nbsp;·&nbsp; <b>A</b> continue &nbsp;·&nbsp; <b>B</b> back';
   const orig = {};
   function setDevice(d) {
@@ -27712,7 +27721,7 @@ const Pad = (() => {
       if (!(id in orig)) orig[id] = el.innerHTML;
       el.innerHTML = d === 'pad' ? padHtml : orig[id];
     };
-    swap('controlsHint', PAD_HINT); swap('pauseHint', PAD_PAUSE); swap('menuHint', PAD_MENU);
+    swap('controlsHint', PAD_HINT); swap('pauseHint', PAD_PAUSE); swap('hoursHint', PAD_HOURS); swap('menuHint', PAD_MENU);
     swap('abilityKey', 'X'); swap('boostKey', 'A'); swap('driftKey', 'B');
     refreshVibeBtn();
   }
@@ -29263,7 +29272,7 @@ const Hours = (() => {
       g.position.set(X + l.x, 0, Z + l.z); g.rotation.y = l.ry || 0; const c = C(l.ry || 0), s = N(l.ry || 0);
       return { mesh: g, reset() { flat.fill(0); for (let i = 0; i < n; i++) put(i, 0.62); dome.instanceMatrix.needsUpdate = true; }, tick(x, z, dt, sp) {
         const a = x - l.x, b = z - l.z, u = a * c - b * s, w = a * s + b * c; if (Math.abs(u) > l.w / 2 + 1.5 || Math.abs(w) > l.l / 2 + 1.5) return; let k = 0;
-        for (let i = 0; i < n; i++) { if (flat[i]) continue; const d = (px[i] - u) ** 2 + (pz[i] - w) ** 2; if (d > 1.32 || d < 0.3) continue; flat[i] = 1; put(i, 0.16); k++; } if (k) { dome.instanceMatrix.needsUpdate = true; Sound.ride('pop', k); Haptics.tick(); }
+        for (let i = 0; i < n; i++) { if (flat[i]) continue; const d = (px[i] - u) ** 2 + (pz[i] - w) ** 2; if (d > 1.32 || d < 0.3) continue; flat[i] = 1; put(i, 0.16); k++; } if (k) { dome.instanceMatrix.needsUpdate = true; Sound.ride('pop', k); felt('pop'); Haptics.tick(); }
       } };
     },
     // Loose sheets. The air you push along lifts them, and they rock back down behind you.
@@ -29275,7 +29284,7 @@ const Hours = (() => {
         let lifted = 0; for (let i = 0; i < l.n; i++) { const p = P[i], dx = p.x - x, dz = p.z - z, d = dx * dx + dz * dz;
           if (!p.up) { if (sp < 2 || d > 3.6) continue; const q = Math.sqrt(d) || 1, k = 0.5 + 0.5 * R(); p.up = true; p.h = R() * 6; p.vx = dx / q * 1.6 * k + fx * sp * 0.34; p.vz = dz / q * 1.6 * k + fz * sp * 0.34; p.vy = 1.5 + sp * 0.2 * k; p.w = (R() - 0.5) * 3; lifted++; }
           p.h += dt * 4.2; p.vy = Math.max(-0.95, p.vy - 4.6 * dt); const s = N(p.h), fall = p.vy < 0 ? 1 : 0.4; p.vx *= 1 - 1.3 * dt; p.vz *= 1 - 1.3 * dt; p.x += (p.vx + C(p.r) * s * fall * 0.9) * dt; p.z += (p.vz - N(p.r) * s * fall * 0.9) * dt; p.y += p.vy * dt * (1 - 0.4 * Math.abs(s) * fall); p.r += p.w * dt; p.b = s * 0.55; p.a = C(p.h * 0.7) * 0.22;
-          const lo = 0.135 + i * 0.0012; if (p.y <= lo) { p.y = lo; p.a = p.b = 0; p.up = false; } put(p, i); } if (lifted) Sound.ride('rustle', lifted);
+          const lo = 0.135 + i * 0.0012; if (p.y <= lo) { p.y = lo; p.a = p.b = 0; p.up = false; } put(p, i); } if (lifted) { Sound.ride('rustle', lifted); felt('rustle'); }
       } };
     },
     // Packing peanuts: they skitter off the wheels, bump along and stop.
@@ -29291,7 +29300,7 @@ const Hours = (() => {
           if (d2 < 1.7 && sp > 0.6 && p.y < 0.5) { const d = Math.sqrt(d2) || 0.1, side = dx * fz - dz * fx > 0 ? 1 : -1, v = sp * (0.35 + 0.4 * R()); p.vx = (dx / d * 0.6 + side * fz * 0.7) * v + fx * sp * 0.3; p.vz = (dz / d * 0.6 - side * fx * 0.7) * v + fz * sp * 0.3; p.vy = 0.8 + R() * sp * 0.28; p.w = (R() - 0.5) * 14; k++; }
           if (!p.vx && !p.vz && !p.vy) continue; any = true; p.vy -= 12 * dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt; p.r += p.w * dt; p.b += p.w * dt * 0.7;
           if (p.y <= 0.2) { p.y = 0.2; p.vy = p.vy < -1.6 ? -p.vy * 0.36 : 0; const q = Math.max(0, 1 - 4.5 * dt); p.vx *= q; p.vz *= q; p.w *= q; if (!p.vy && Math.hypot(p.vx, p.vz) < 0.12) { p.vx = p.vz = 0; p.b = N(p.b) * 0.3; } } put(p, i); }
-        if (any) im.instanceMatrix.needsUpdate = true; if (k) Sound.ride('crunch', k);
+        if (any) im.instanceMatrix.needsUpdate = true; if (k) { Sound.ride('crunch', k); felt('crunch'); }
       } };
     },
     // Where the mop has just been.
@@ -29299,12 +29308,28 @@ const Hours = (() => {
       const mat = _sharedMat('hoursPuddle', () => new THREE.MeshPhongMaterial({ color: palStep('denim-45'), specular: 0xe0c8b0, shininess: 45, transparent: true, depthWrite: false, opacity: 0.34, alphaMap: _roomTex('puddle', 128, 128, (g, q) => { g.fillStyle = '#000'; g.fillRect(0, 0, q, q); g.filter = 'blur(5px)'; g.fillStyle = '#fff'; for (const [x, y, a, b] of [[62, 64, 40, 34], [40, 52, 22, 18], [88, 78, 24, 20]]) { g.beginPath(); g.ellipse(x, y, a, b, 0.4, 0, 7); g.fill(); } }) }));
       const m = new THREE.Mesh(PlaneG(1, 1), mat); m.scale.set(l.r * 2.9, l.r * 2.6, 1); m.rotation.set(-Math.PI / 2, 0, l.s); m.position.set(X + l.x, 0.095, Z + l.z); m.renderOrder = 3; let next = 0;
       return { mesh: m, reset() { next = 0; }, tick(x, z, dt, sp, fx, fz) {
-        if (sp < 0.8 || Math.hypot(x - l.x, z - l.z) > l.r * 0.95) { next = 0; return; } if ((next -= dt * sp) > 0) return; next = 0.85; Sound.ride('splash', 1);
+        if (sp < 0.8 || Math.hypot(x - l.x, z - l.z) > l.r * 0.95) { next = 0; return; } if ((next -= dt * sp) > 0) return; next = 0.85; Sound.ride('splash', 1); felt('splash');
         for (const s of [-1, 1]) { spawnShock(me.pos.x + fzW(s) * 0.8, me.pos.z + fxW(s) * 0.8, PAL.sky, 0.1, 1.1, 0.8); for (let i = 0; i < 3; i++) spawnBit(dropGeo(), palStep('sky-20'), me.pos.x + fzW(s) * 0.9, 0.16, me.pos.z + fxW(s) * 0.9, new THREE.Vector3(fzW(s) * (0.8 + R() * 1.2) + (R() - 0.5), 1.1 + R() * 1.3, fxW(s) * (0.8 + R() * 1.2) + (R() - 0.5)), 0.5, 7, 0); }
       } };
     }
   };
   const fzW = s => s * C(me.dir), fxW = s => -s * N(me.dir), dropGeo = () => SphG(0.05, 6, 5);
+
+  // ---- how it feels ----
+  // The call shows your own face, so it answers the ride: pleased by the bubble wrap, caught by the sunrise, turning
+  // to whoever is still about or out to the town.
+  const FELT = { pop: ['win', 1.3, 7], crunch: ['win', 1.2, 7], rustle: ['wow', 1, 9], splash: ['wow', 0.9, 9], bump: ['ouch', 0.5, 1.5] }, mind = { t: 0, cd: 0, k: '', look: 0, next: 6, up: false }, eyeAt = new THREE.Vector3();
+  function felt(k) { const f = FELT[k]; if (mind.cd > 0 && !(k === 'bump' && mind.k !== 'ouch')) return; mind.k = f[0]; mind.t = f[1]; mind.cd = f[2]; }
+  function feel(dt) {
+    const r = me, p = r.pos, head = r.mesh.userData.head, m = rooms[wasIn], M_ = mind; M_.t -= dt; M_.cd -= dt; M_.next -= dt; M_.look -= dt;
+    const up = HOURS_SKY.glow.value > 0.3 && HOURS_SKY.day.value < 0.7; if (up && !M_.up) { M_.k = 'wow'; M_.t = 2.6; M_.cd = 6; M_.look = 6; M_.next = 14; } M_.up = up;
+    let at = null; for (const w in guests) { const g = guests[w]; if (!g.room || g.room !== m) continue; const a = out(m, g.x, g.z); if (Math.hypot(a[0] - p.x, a[1] - p.z) < 10) at = eyeAt.set(a[0], w === 'cleaner' ? 3.6 : 0.6, a[1]); }
+    if (!at && M_.next < 0) { M_.next = 10 + R() * 9; M_.look = 2.4 + R() * 1.6; }
+    if (!at && M_.look > 0 && m && nearWin > 0.35) { let d = 1e9, n = null; for (const [, q] of m.p.suns) { const [x, z] = into(m, p.x, p.z), e = q[0] ? Math.abs(x - (q[0] > 0 ? m.p.x1 : m.p.x0)) : Math.abs(z - (q[1] > 0 ? m.p.d : 0)); if (e < d) { d = e; n = q; } } if (n) at = eyeAt.set(p.x + (n[0] * m.c + n[1] * m.s) * 30 + N(r.heading) * 14, 5, p.z + (-n[0] * m.s + n[1] * m.c) * 30 + C(r.heading) * 14); }
+    let yaw = at ? normAngle(Math.atan2(at.x - p.x, at.z - p.z) - r.heading) : 0; if (Math.abs(yaw) > 2) { at = null; yaw = 0; }      // behind you: let it go
+    r.gaze = (r.gaze || 0) + (Math.max(-0.95, Math.min(0.95, yaw * 0.75)) - (r.gaze || 0)) * Math.min(1, dt * 2.6); r.gazeK = (r.gazeK || 0) + ((at ? 1 : 0) - (r.gazeK || 0)) * Math.min(1, dt * 2.6);
+    r.eyesAt = at; r.mood = M_.t > 0 ? M_.k : 'smile';      // never the calm face: under a low hat it reads as cross
+  }
 
   // ---- riding ----
   const spotAt = i => { let k = 0; while (k < chain.length - 1 && i >= chain[k].lane.length - 1) { i -= chain[k].lane.length - 1; k++; } return chain[k].lane[Math.min(i, chain[k].lane.length - 1)]; };
@@ -29319,6 +29344,8 @@ const Hours = (() => {
     if (gas > 0) r.speed += r.speed < 0 ? 9 * dt : (FAST * Math.min(1, gas) - r.speed) * Math.min(1, dt * 0.75);
     else if (brake > 0) r.speed = Math.max(-BACK * Math.min(1, brake), r.speed - (r.speed > 0 ? 9 : 3.2) * dt);
     else r.speed -= Math.sign(r.speed) * Math.min(Math.abs(r.speed), (0.55 + Math.abs(r.speed) * 0.22) * dt);
+    // The feet (see animateRider): a stroke and a glide for as long as you push, the same backwards in reverse, heels up while it coasts.
+    const work = gas > 0 ? 1 : brake > 0 && r.speed <= 0 ? -1 : 0; if (work > 0) { r.push -= dt * (0.5 + Math.max(0, r.speed) * 0.06); if (r.push <= 0 || r.work !== 1 && r.push < 0.38) r.push = 1; } else if (work < 0) { r.push += dt * 0.7; if (r.push >= 1) r.push = 0; } else if (r.push > 0.3) r.push = Math.max(0.3, r.push - dt * 0.6); r.work = work;
     // Standing still you can still swing it round with your feet.
     const turnK = Math.max(0.5, Math.min(1, Math.abs(r.speed) / 3)) * (r.speed < -0.15 ? -1 : 1), led = gas > 0 && r.speed > 0;
     // Coming up to a doorway well wide of it, the chair leans in by itself: the more it has to, the less your hand counts.
@@ -29332,7 +29359,7 @@ const Hours = (() => {
     // Nothing gives way: whatever still overlaps after being pushed clear means there is no room, so you stay where you were.
     let hit = 0; for (let g = 0; g < 12; g++) { const h = bumpers(dt, g); if (h < 0) break; hit = Math.max(hit, h); if (g === 11) { p.x = x0; p.z = z0; r.speed *= 0.5; } }
     r.speed = Math.sign(r.speed) * Math.min(Math.abs(r.speed), Math.hypot(p.x - x0, p.z - z0) / dt + 0.3);      // pushing at a table is not rolling
-    if (hit > 2.2 && !(r.touchCd > 0)) { r.touchCd = 0.7; Sound.ride('bump', Math.min(1, hit / 9)); Haptics.tick(); } r.touchCd = Math.max(0, (r.touchCd || 0) - dt);
+    if (hit > 2.2 && !(r.touchCd > 0)) { r.touchCd = 0.7; Sound.ride('bump', Math.min(1, hit / 9)); felt('bump'); Haptics.tick(); } r.touchCd = Math.max(0, (r.touchCd || 0) - dt);
     // The room behind goes once you are well clear of it, and not while you are looking back at it.
     const past = li - chain[0].lane.length + 1; if (past >= 14 && (past > 40 || N(r.dir) * chain[1].s + C(r.dir) * chain[1].c > 0.2)) { li -= chain[0].lane.length - 1; advance(); }
   }
@@ -29385,7 +29412,7 @@ const Hours = (() => {
   function begin(at = 'gallery', v = 1) {
     chain = []; recent = []; api.count = 0; guestAt = 0; li = 8; gone = 0; free_ = 9; wasIn = ''; api.t = 0; run.secs = run.dist = run.rise = run.part = 0; for (const k in rooms) { rooms[k].next = undefined; rooms[k].held = []; } for (const w in guests) { guests[w].room = null; scene.remove(guests[w].o); }
     const first = rooms[at]; set(at, 0, -54, 0, v); chain.push(first); recent.push(at); visit(first); while (chain.length < 5) grow(); publish(); clockTo(0);
-    const a = first.lane[8]; Object.assign(me, { easy: true, speed: 0, turnV: 0 }); me.pos.set(a[0], 0, a[1]); me.dir = me.heading = 0; me.lastDir = undefined; camInit = false;
+    const a = first.lane[8]; Object.assign(me, { easy: true, speed: 0, turnV: 0, push: 0.3 }); me.pos.set(a[0], 0, a[1]); me.dir = me.heading = 0; me.lastDir = undefined; camInit = false; Object.assign(mind, { t: 0, cd: 0, look: 0, next: 6, up: false });
   }
 
   function start() {
@@ -29396,7 +29423,7 @@ const Hours = (() => {
   function buildNow() {
     freeDrive = false; menuUI.classList.add('hidden'); build(); api.on = true; document.body.classList.add('hours');
     racers = []; finishOrder = []; particles = []; raceOver = false; finishFxT = 0; crowdHypeT = 0; paused = false; resumeT = 0; elapsed = 0; raceT = 0; raceBanked = true; mode = 'race'; AbilNotes.clear(); clearPapers(); clearInput();
-    for (const id of ['pause', 'start', 'results', 'hud']) document.getElementById(id).classList.add('hidden'); document.getElementById('muteBtn').style.display = 'none'; document.getElementById('rotate').classList.remove('show'); document.getElementById('speedFx').classList.remove('on');
+    for (const id of ['pause', 'start', 'results']) document.getElementById(id).classList.add('hidden'); document.getElementById('hud').classList.remove('hidden'); document.getElementById('muteBtn').style.display = 'none'; document.getElementById('rotate').classList.remove('show'); document.getElementById('speedFx').classList.remove('on');
     playerIdx = 0; racers.push(makeRacer(selChair, dressed(selChar, lookOf(selChar)), true, 0, selChar, myTouch)); me = racers[0]; api.me = me; me.legPhase = 0; for (const k in rooms) { rooms[k].group.updateMatrixWorld(true); }
     clockTo(0); warmUpScene(); for (const k in rooms) scene.remove(rooms[k].group); begin(); countdownT = -2;
     Sound.ambience('hours'); Sound.setMode('race'); Sound.duck(false); Sound.rainOn(true);
@@ -29419,20 +29446,24 @@ const Hours = (() => {
   function frame(dt, rdt, unseen) {
     if (!paused) {
       const was = dawns(api.t); api.t += dt; run.rise += dawns(api.t) - was; run.secs += dt; run.dist += Math.abs(me.speed) * dt; if (run.secs > 600) bank(); const n = Math.max(1, Math.ceil(dt / 0.03)); for (let i = 0; i < n; i++) drive(dt / n);
-      const r = me, way = r.speed < 0 ? -1 : 1, fx = N(r.dir) * way, fz = C(r.dir) * way; r.mesh.position.copy(r.pos); animateRider(r, dt); r.mesh.rotation.y = r.heading; r.roll = (r.roll || 0) + (-(r.turnV || 0) * 0.05 - (r.roll || 0)) * Math.min(1, dt * 4); r.mesh.rotation.z = r.roll; chairFeel(r, dt);
+      const r = me, way = r.speed < 0 ? -1 : 1, fx = N(r.dir) * way, fz = C(r.dir) * way; r.mesh.position.copy(r.pos); feel(dt); animateRider(r, dt); if (r.mesh.userData.head) r.mesh.userData.head.userData.eyes = r.eyesAt; r.mesh.rotation.y = r.heading; r.roll = (r.roll || 0) + (-(r.turnV || 0) * 0.05 - (r.roll || 0)) * Math.min(1, dt * 4); r.mesh.rotation.z = r.roll; chairFeel(r, dt);
       for (const m of [chain[0], chain[1]]) { const [x, z] = into(m, r.pos.x, r.pos.z), a = fx * m.c - fz * m.s, b = fx * m.s + fz * m.c; for (const l of m.litter) if (l.mesh.visible || l.v === 'b' || l.v === 'v' + m.v) { l.tick(x, z, Math.min(dt, 0.05), Math.abs(r.speed), a, b); } }
-      guestTick(dt); clockTo(api.t); hear(dt); updateParticles(dt); if (!unseen) updateCamera(dt);
+      guestTick(dt); clockTo(api.t); hear(dt); updateParticles(dt); Webcam.update(racers, dt); if (!unseen) updateCamera(dt);
     }
     if (unseen) return;
-    pauseView(rdt); draw();
+    pauseView(rdt); draw(); Webcam.draw(rdt);
+  }
+  // What stands in front of a lens: the picture's own, or the one on your armrest.
+  function look(cam) {
+    for (const m of chain) { const p = m.p, [x, z] = into(m, cam.position.x, cam.position.z); m.eye.set(x + p.ox, cam.position.y, z + p.oz); }
+    cullBatches(cam); chain.forEach(m => { const v = _seen.has(m.k); for (const q in m.shade) m.shade[q].visible = v && (q === 'b' || q === 'v' + m.v); for (const l of m.litter) l.mesh.visible = v && (l.v === 'b' || l.v === 'v' + m.v); for (const g of m.held) g.o.visible = v; });
   }
   function draw() {
-    LIFT.y = 0; 
-    for (const m of chain) { const p = m.p, [x, z] = into(m, camera.position.x, camera.position.z); m.eye.set(x + p.ox, camera.position.y, z + p.oz); for (const l of m.lamps) l.k = l.k0 * api.lamps; }
-    updateSunShadow(); cullBatches(); chain.forEach(m => { const v = _seen.has(m.k); for (const q in m.shade) m.shade[q].visible = v && (q === 'b' || q === 'v' + m.v); for (const l of m.litter) l.mesh.visible = v && (l.v === 'b' || l.v === 'v' + m.v); for (const g of m.held) g.o.visible = v; });
+    LIFT.y = 0; for (const m of chain) for (const l of m.lamps) l.k = l.k0 * api.lamps;
+    updateSunShadow(); look(camera);
     RayLook.before(scene, camera); Post.render(scene, camera);
   }
-  return Object.assign(api, { bank, run, start, buildNow, end, frame, draw, clockTo, choose, rect, out, into, set, begin, room: () => wasIn, progress: () => gone, lane: () => spotAt(li), laneAt: spotAt });
+  return Object.assign(api, { bank, run, start, buildNow, end, frame, draw, look, mind, clockTo, choose, rect, out, into, set, begin, room: () => wasIn, progress: () => gone, lane: () => spotAt(li), laneAt: spotAt });
 })();
 
 // Online the clock is everybody's, so a machine that stutters has to catch up
@@ -29613,7 +29644,7 @@ addEventListener('keydown', e => {
     if (e.code === 'Escape') { endSpectate(); showLobby(); e.preventDefault(); return; }
   }
   if (e.code === 'KeyF' && mode === 'race') { setPov(!povMode); e.preventDefault(); return; }
-  if (e.code === 'KeyC' && mode === 'race' && !paused && !Hours.on) { Webcam.toggle(); refreshCamBtn(); Sound.click(); e.preventDefault(); return; }
+  if (e.code === 'KeyC' && mode === 'race' && !paused) { Webcam.toggle(); refreshCamBtn(); Sound.click(); e.preventDefault(); return; }
   if (e.code === 'Escape' && shareSheetOpen()) { closeShareSheet(); e.preventDefault(); return; }
   if (e.code === 'Escape' && trackSheetOpen()) { closeTrackSheet(); e.preventDefault(); return; }
   if (e.code === 'Escape' && abilityCardOpen()) { closeAbilityCard(); e.preventDefault(); return; }
@@ -29812,6 +29843,7 @@ function resumeGame() {
   else if (!Hours.on) resumeT = 3;   // nothing to count back in there
 }
 document.getElementById('pauseBtn').onclick = document.getElementById('hoursPause').onclick = () => { Sound.click(); pauseGame(); };
+document.getElementById('hoursPov').onclick = e => { setPov(!povMode); e.currentTarget.blur(); };   // or the next Space would press it again
 document.getElementById('resumeBtn').onclick = () => { Sound.click(); resumeGame(); };
 document.getElementById('restartBtn').onclick = () => {
   Sound.click(); bankRun(); paused = false;
