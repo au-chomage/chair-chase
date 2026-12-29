@@ -5058,10 +5058,15 @@ const FACES = {
   // caught out: wide eyes, a crooked mouth, and the brows up out of sight, since under a low hat they tangle with
   // the lashes and any frown reads as cross
   guilt:  { e: [1.08, 0.5, 0, 0.25, 0, 0], b: [42, 38, 38, 42], m: [3.6, 75, -0.9, 0, 0, 0, 0, 0.8], c: 0 },
+  // fond of somebody; smiling so that nobody worries; and a smile with half of the mouth
+  soft:   { e: [0.94, 0, 0, 0.42, 0, 0], b: [47, 43.5, 43.5, 47], m: [5.4, 74.4, 2, 0, 0, 0, 0, 0], c: 0.1 },
+  brave:  { e: [1.02, 0.2, 0, 0.3, 0, 0], b: [43, 38, 38, 43],    m: [5.6, 74.6, 1.5, 0, 0, 0, 0, 0.9], c: 0.04 },
+  sad:    { e: [1, 0.4, 0, 0.4, 0, 0], b: [45, 39, 39, 45],   m: [4.2, 75.4, -1.7, 0, 0, 0, 0, 0], c: 0.04 },
+  wry:    { e: [0.95, 0, 0, 0.3, 0, 0],  b: [47, 45.5, 43, 45],   m: [5.6, 74.2, 1.3, 0, 0, 0, 0, -1.3], c: 0.05 },
   calm:   { e: [0.9, 0, 0.3, 0, 0, 0],   b: [48.5, 47.5, 47.5, 48.5], m: [4.6, 74.6, 0.9, 0, 0, 0, 0, 0], c: 0 }
 };
 // The same feelings with words coming out: the brows and lids stay, the mouth talks.
-for (const k of ['smile', 'focus', 'win', 'lose', 'boo', 'glare', 'smug', 'worry', 'guilt', 'calm']) { const f = FACES[k], m = FACES.talk.m.slice(); m[2] = Math.max(-1.6, Math.min(1.4, f.m[2])); m[7] = f.m[7] * 0.6; FACES['talk-' + k] = { e: k === 'win' ? [1, 0, 0, 0, 0.6, 0] : f.e, b: f.b, m, c: f.c }; }
+for (const k of ['smile', 'focus', 'win', 'lose', 'boo', 'glare', 'smug', 'worry', 'guilt', 'soft', 'brave', 'sad', 'wry', 'calm']) { const f = FACES[k], m = FACES.talk.m.slice(); m[2] = Math.max(-1.6, Math.min(1.4, f.m[2])); m[7] = f.m[7] * 0.6; FACES['talk-' + k] = { e: k === 'win' ? [1, 0, 0, 0, 0.6, 0] : f.e, b: f.b, m, c: f.c }; }
 const FACE_N = 19;
 for (const k in FACES) { const f = FACES[k]; f.v = [...f.e, ...f.b, ...f.m, f.c]; }
 // How quickly each number follows, in Hz: lids, then brows, then the mouth.
@@ -5108,8 +5113,8 @@ vec3 livingFace() {
     c = mix(c, INK, fLine(d, 1.3) * smoothstep(0.5, 0.85, shut));
     if (fem > 0.5) {
       float top = mix(max(ec.y - er.y + 0.7, lidY * step(0.1, uE.z)), 62.0, smoothstep(0.4, 0.9, shut)), ex = 14.2 + wh * 0.8 + shut * 1.3;
-      vec2 a = vec2(ax, p.y);
-      c = mix(c, INK, fLine(min(fSeg(a, vec2(ex, top + 1.5), vec2(ex + 4.0, top - 1.5)), fSeg(a, vec2(ex - 2.2, top - 0.2), vec2(ex + 0.6, top - 3.6))), 0.85));
+      vec2 a = vec2(ax, p.y); float sad = clamp((p.x < 0.0 ? uB.x - uB.y : uB.w - uB.z) * 0.55, 0.0, 3.0);      // the lashes sink with the brows, which a hat may hide
+      c = mix(c, INK, fLine(min(fSeg(a, vec2(ex, top + 1.7), vec2(ex + 3.7, top - 0.2 + sad)), fSeg(a, vec2(ex - 2.0, top), vec2(ex + 0.7, top - 2.5 + sad * 0.8))), 0.85));
     }
   }
   // brows
@@ -5187,9 +5192,12 @@ function liveFace(cfg, geo, head) {
     // the expression, on springs
     for (let i = 0; i < FACE_N; i++) {
       let to = T[i];
-      if (i === 13 && st.k.startsWith('talk')) to = 1 + 5.5 * Math.max(0, Math.sin(elapsed * 9.5 + st.n) * Math.sin(elapsed * 3.7) + 0.35);
+      const lips = head.userData.lips;       // in a scene the mouth makes the words it says (see Acting)
+      if (lips && (i === 13 || i === 10)) to = i === 13 ? lips[0] * 6.4 : T[10] * lips[1];
+      else if (i === 13 && st.k.startsWith('talk')) to = 1 + 5.5 * Math.max(0, Math.sin(elapsed * 9.5 + st.n) * Math.sin(elapsed * 3.7) + 0.35);
+      else if (i > 5 && i < 10 && head.userData.brow) to -= head.userData.brow;
       if (snap) { v[i] = to; dv[i] = 0; continue; }
-      const w = 6.2832 * FACE_HZ[i], n = Math.max(1, Math.ceil(dt / 0.016)), h = dt / n;
+      const w = 6.2832 * FACE_HZ[i] * (lips && (i === 13 || i === 10) ? 2.3 : 1), n = Math.max(1, Math.ceil(dt / 0.016)), h = dt / n;
       for (let k = 0; k < n; k++) { dv[i] += (w * w * (to - v[i]) - 1.5 * w * dv[i]) * h; v[i] += dv[i] * h; }
     }
     const cl = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -7585,7 +7593,7 @@ function buildSmoothBody(cfg, seated, lod, live) {
   ud.smooth = mesh; ud.arms = arms; ud.head = head; ud.torso = T;
   ud.legs = legs.map(L => seated ? L.knee : L.hip);
   ud.knees = legs.map(L => L.knee);
-  ud.headChain = [headFix, neck]; ud.legRig = legs;
+  ud.headChain = [headFix, neck]; ud.legRig = legs; ud.joints = { hips, upper, chest, neck, headFix };
   if (seated) { ud.upper = upper; upper.userData.collapse = body; }
   ud.person = true;
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -11182,7 +11190,7 @@ function buildChair(spec, riderCfg, lod) {
   if (ud.hover) { ud.cpGlow = top.userData.cpGlow; ud.cpPool = base.userData.cpPool; ud.cpDots = top.userData.cpDots; }
   RayLook.glossChair(g);
   if (riderCfg) {
-    const rider = buildRider(riderCfg); top.add(rider); seatFit(rider, key); ud.rest = rider.userData.rest; ud.legRig = rider.userData.legRig;
+    const rider = buildRider(riderCfg); top.add(rider); seatFit(rider, key); ud.rest = rider.userData.rest; ud.legRig = rider.userData.legRig; ud.joints = rider.userData.joints;
     ud.legs = rider.userData.legs; ud.upper = rider.userData.upper;
     ud.arms = rider.userData.arms; ud.head = rider.userData.head; ud.torso = rider.userData.torso;
     ud.keepOut = chairKeepOut(top, rider);
@@ -28367,6 +28375,228 @@ const Coffee = (() => {
   return { give, tick };
 })();
 
+// ---------- acting ----------
+// What turns a pose into a performance, for people in the scenes. The pose still says what the
+// arms and the head do; this says how. A body winds up a little before it moves, the shoulder
+// goes before the elbow, and the eyes go before the head and the head before the chest. It
+// breathes, a feeling sits in the shoulders and the back, feet stay where they are put until
+// they take a step, and a hand can be told to touch a thing and stay on it.
+//
+// How each person carries whatever they feel:
+//   sh, curl, chin, tilt   how they hold themselves: shoulders up, chest sunk (minus: thrown out), chin down, head to one side
+//   quick   how fast they move     wind   how much they wind up     big   how much they put into words
+//   fid     how much their weight wanders     aloof   looks past whoever is talking to them
+const MANNER = {
+  intern:     { sh: 0.016, curl: 0.03, chin: 0.02, tilt: 0, quick: 1.06, wind: 1.1, big: 0.9, fid: 1.2 },
+  freelancer: { sh: -0.006, curl: 0.01, chin: 0, tilt: 0.035, quick: 1, wind: 1.1, big: 1.1, fid: 1.1 },
+  manager:    { sh: 0.012, curl: -0.03, chin: -0.02, tilt: 0, quick: 0.92, wind: 0.8, big: 0.9, fid: 0.6 },
+  consultant: { sh: -0.012, curl: -0.045, chin: -0.045, tilt: 0.05, quick: 0.8, wind: 0.5, big: 0.6, fid: 0.3, aloof: 1 },
+  founder:    { sh: 0, curl: -0.03, chin: -0.02, tilt: 0.02, quick: 1.22, wind: 1.4, big: 1.5, fid: 1.6 },
+  itguy:      { sh: 0.01, curl: 0.055, chin: 0.03, tilt: -0.02, quick: 0.92, wind: 0.8, big: 0.7, fid: 0.8 },
+  ceo:        { sh: -0.014, curl: -0.055, chin: -0.02, tilt: 0, quick: 0.76, wind: 0.6, big: 0.8, fid: 0.35 }
+};
+const MANNER0 = { sh: 0, curl: 0, chin: 0, tilt: 0, quick: 1, wind: 1, big: 1, fid: 1 };
+// Where a feeling sits in the body, by the face that goes with it. br: how fast and how deep they breathe.
+const FEEL = {
+  win:    { sh: 0.012, curl: -0.05, chin: -0.04, quick: 1.12, br: [1.25, 1.3] },
+  cheer:  { sh: 0.012, curl: -0.05, chin: -0.04, quick: 1.15, br: [1.3, 1.3] },
+  wow:    { sh: 0.026, curl: -0.05, chin: -0.03, quick: 1.25, br: [1.3, 1.5] },
+  relief: { sh: -0.03, curl: 0.05, quick: 0.85, br: [0.8, 2] },
+  lose:   { sh: -0.032, curl: 0.13, chin: 0.07, quick: 0.72, br: [0.75, 1.5] },
+  guilt:  { sh: 0.024, curl: 0.08, chin: 0.04, tilt: 0.03, quick: 0.85, br: [1.4, 0.9] },
+  worry:  { sh: 0.034, curl: 0.05, quick: 1, br: [1.6, 1] },
+  sad:    { sh: -0.02, curl: 0.09, chin: 0.05, tilt: 0.04, quick: 0.72, br: [0.8, 1.4] },
+  brave:  { sh: 0.012, curl: 0.02, tilt: 0.05, quick: 0.95, br: [1.2, 0.9] },
+  soft:   { sh: -0.012, curl: 0.015, tilt: 0.07, quick: 0.85, br: [0.9, 1.1] },
+  smug:   { sh: -0.014, curl: -0.06, chin: -0.06, tilt: 0.045, quick: 0.82, br: [0.8, 0.9] },
+  glare:  { sh: 0.022, curl: 0.05, chin: 0.05, quick: 1.1, br: [1.4, 1.2] },
+  boo:    { sh: 0.02, curl: 0.04, chin: 0.03, quick: 1, br: [1.2, 1.1] },
+  focus:  { sh: 0.004, curl: 0.03, chin: 0.02, quick: 0.95, br: [0.95, 0.8] },
+  grit:   { sh: 0.02, curl: 0.05, quick: 1.2, br: [1.4, 1.1] }
+};
+const FEEL0 = { br: [1, 1] };
+const Acting = (() => {
+  // How long each part waits before it follows: that order is what makes it one body.
+  const LAG = { lean: 0, ty: 0.05, a0x: 0.05, a0y: 0.05, a0z: 0.05, a1x: 0.05, a1y: 0.05, a1z: 0.05, e0: 0.1, e1: 0.1, hx: 0.07, hy: 0.1, hz: 0.1 };
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _X = new THREE.Vector3(), _Y = new THREE.Vector3(), _Z = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _e = new THREE.Euler();
+  const cl = (x, a, b) => Math.max(a, Math.min(b, x)), wave = (u, a, b) => u < -a || u > b ? 0 : u < 0 ? _sm(1 + u / a) : _sm(1 - u / b);
+
+  // ---- speech ----
+  // When every letter of a line is said, and the words that are leant on: the last weighty word before
+  // each stop, and a lighter one or two on the way there.
+  function speech(line) {
+    if (line.sp) return line.sp;
+    const s = line[3], at = [], hits = [], room = line[1] - line[0] - 0.6; let t = 0;
+    for (let i = 0; i < s.length; i++) { at.push(t); t += /[.?!]/.test(s[i]) ? 0.4 : s[i] === ',' ? 0.22 : 0.056; }
+    if (/[.?!]/.test(s[s.length - 1])) t -= 0.36;
+    const k = Math.min(1, room / t); for (let i = 0; i < at.length; i++) at[i] *= k;
+    for (const c of s.matchAll(/[^.?!,]+/g)) {
+      const w = [...c[0].matchAll(/[\w']+/g)].map(q => ({ i: c.index + q.index, n: q[0].length })); if (!w.length) continue;
+      let last = w.length - 1; if (w[last].n < 4 && last && w[last - 1].n > 4) last--;
+      hits.push({ t: at[w[last].i], k: 1, end: at[Math.min(s.length - 1, w[w.length - 1].i + w[w.length - 1].n)] });
+      for (let j = last - 2; j >= 0; j--) if (w[j].n > 3) { hits.push({ t: at[w[j].i], k: 0.55 }); j--; }
+    }
+    return (line.sp = { at, hits, d: t * k });
+  }
+  // [how open, how wide] the mouth is on a letter
+  const MOUTH = { a: [1, 1.08], e: [0.62, 1.14], i: [0.5, 1.12], o: [0.85, 0.72], u: [0.5, 0.6], y: [0.4, 1.05], w: [0.35, 0.58], r: [0.32, 0.82], l: [0.36, 1], h: [0.45, 1], m: [0, 1], b: [0, 1], p: [0, 1], f: [0.1, 1], v: [0.1, 1] }, SHUT = [0, 1], NEAR = [0.24, 1.04];
+  function lips(line, t) {
+    const S = speech(line), s = line[3]; t -= line[0]; let i = 0; while (i + 1 < s.length && S.at[i + 1] <= t) i++;
+    if (t >= S.d) return SHUT; const c = s[i].toLowerCase(); return MOUTH[c] || (/[.,?!]/.test(c) ? SHUT : NEAR);
+  }
+  // The push behind the words at a moment: a dip of the head, up a touch first.
+  const beat = (line, t) => { let v = 0; for (const h of speech(line).hits) { const u = t - line[0] - h.t - 0.05; v += h.k * (wave(u, 0.11, 0.3) - 0.45 * wave(u + 0.17, 0.1, 0.1)); } return v; };
+  // Whoever listens nods a little after a thought is finished.
+  const heard = (line, t) => { let v = 0; for (const h of speech(line).hits) if (h.end !== undefined) v += wave(t - line[0] - h.end - 0.3, 0.16, 0.3); return v; };
+
+  function make(fig, key, seated) {
+    const ud = fig.userData, B = ud.joints; if (!B || !ud.arms) return null;
+    const A = { fig, ud, B, seated, key, M: MANNER[key] || MANNER0, S: {}, g: {}, T: (key.length * 7.3 + key.charCodeAt(0)) % 9, br: 0, pin: [0, 0], reach: [0, 0], turn: [[0, 0, 0], [0, 0, 0]], to: [new THREE.Vector3(), new THREE.Vector3()], free: [1, 1], fresh: true, feet: null, wk: 0, ph: 0, sway: 0 };
+    for (const k of ['chest', 'neck', 'headFix']) B[k].userData.r0 = B[k].userData.r0 || B[k].rotation.clone();
+    if (seated && ud.rest) {      // where the hands lie on this chair, to keep them there while the body breathes and turns
+      const f = B.hips.parent; f.updateWorldMatrix(true, true);
+      A.rest = ud.arms.map((arm, i) => { const x = arm.rotation.clone(), q = arm.userData.elbow.rotation.x, R = ud.rest[i]; arm.rotation.set(R.x, 0, R.z); arm.userData.elbow.rotation.x = R.e; const v = wrist(arm, new THREE.Vector3()); arm.rotation.copy(x); arm.userData.elbow.rotation.x = q; return f.worldToLocal(arm.parent.localToWorld(v)); });
+    }
+    return A;
+  }
+  // The pose on its way to the body.
+  function before(A, P, t, dt, line, mine, hears) {
+    const M = A.M, F = FEEL[P.face] || FEEL0, G = A.g, L = A.ud._lay || {}, quick = M.quick * (F.quick || 1) * (P.quick || 1);
+    A.F = F; A.T += dt; A.beat = mine ? beat(line, t) * M.big : 0;
+    if (mine) { P.hx = (P.hx || 0) + 0.075 * A.beat; if (P.h1 === 'talk' || P.h1 === 'open') P.e1 += 0.2 * A.beat; if (P.h0 === 'talk' || P.h0 === 'open') P.e0 += 0.2 * A.beat; }
+    else if (hears) P.hx = (P.hx || 0) + 0.075 * heard(line, t);
+    for (const c of POSE_CH) {
+      const v = P[c]; if (v === undefined || v === null) { G[c] = null; continue; }
+      let q = G[c]; if (!q) q = G[c] = { v: L[c] === undefined ? v : L[c], out: L[c] === undefined ? v : L[c], hold: 0, back: 0 };
+      // a new place to be, not a movement going on: back a little first, then there
+      if (Math.abs(v - q.v) > 0.13) { q.hold = (LAG[c] + 0.075) / quick; q.back = q.out - cl((v - q.out) * 0.13 * M.wind, -0.16, 0.16); q.lag = 0.075 / quick; }
+      q.v = v;
+      if (q.hold > 0) { q.hold -= dt; P[c] = q.hold < q.lag ? q.back : q.out; } else P[c] = q.out = v;
+    }
+    P.fast = 0.8 * quick;
+    const h = A.ud.head.userData; h.lips = mine ? lips(line, t) : null; h.brow = 1.6 * Math.max(0, A.beat) + (P.brow || 0);
+    return P;
+  }
+
+  // ---- hands that touch things ----
+  function wrist(arm, out) {
+    const e = arm.userData.elbow; arm.updateMatrix(); arm.children[0].updateMatrix(); e.updateMatrix();
+    return out.set(0, -arm.userData.len / 2, 0).applyMatrix4(e.matrix).applyMatrix4(arm.children[0].matrix).applyMatrix4(arm.matrix);
+  }
+  const _w0 = new THREE.Vector3(), _w1 = new THREE.Vector3(), J = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  // Turns the shoulder and the elbow until the hand is at `to` (in the body's frame), by the shortest way.
+  function solve(arm, to, n) {
+    const r = arm.rotation, er = arm.userData.elbow.rotation, h = 0.02;
+    for (let it = 0; it < n; it++) {
+      wrist(arm, _w0); const err = _c.subVectors(to, _w0); if (err.lengthSq() < 4e-6) return;
+      r.x += h; J[0].subVectors(wrist(arm, _w1), _w0).divideScalar(h); r.x -= h; r.z += h; J[1].subVectors(wrist(arm, _w1), _w0).divideScalar(h); r.z -= h; er.x -= h; J[2].subVectors(wrist(arm, _w1), _w0).divideScalar(-h); er.x += h;
+      // damped least squares: (JJ' + k) y = err, and then J'y
+      const k = 0.004, a = [0, 0, 0, 0, 0, 0]; for (const j of J) { a[0] += j.x * j.x; a[1] += j.x * j.y; a[2] += j.x * j.z; a[3] += j.y * j.y; a[4] += j.y * j.z; a[5] += j.z * j.z; }
+      _m.set(a[0] + k, a[1], a[2], 0, a[1], a[3] + k, a[4], 0, a[2], a[4], a[5] + k, 0, 0, 0, 0, 1).invert(); err.applyMatrix4(_m);
+      r.x += cl(J[0].dot(err), -0.5, 0.5); r.z += cl(J[1].dot(err), -0.5, 0.5); er.x = cl(er.x + cl(J[2].dot(err), -0.5, 0.5), -2.5, -0.02);
+    }
+  }
+
+  // ---- feet that stay down ----
+  function spot(g, i, vx, vz, out) { const s = (i ? 1 : -1) * (BODY.hipX + 0.03), c = Math.cos(g.rotation.y), n = Math.sin(g.rotation.y); return out.set(g.position.x + s * c + vx, 0, g.position.z - s * n + vz); }
+  function feet(A, g, dt, vx, vz) {
+    const v = Math.hypot(vx, vz), ry = g.rotation.y;
+    if (A.fresh || !A.feet) { A.feet = [0, 1].map(i => ({ p: spot(g, i, 0, 0, new THREE.Vector3()), ry, y: 0, u: 1, from: new THREE.Vector3(), r0: ry, d: 0.3, tilt: 0 })); A.still = 0; A.last = 1; }
+    const F = A.feet, going = v > 0.15, stride = cl(0.5 + 0.22 * v, 0.5, 1.4), dur = going ? cl(stride / v, 0.2, 0.46) : 0.32;
+    A.still = going ? 0 : (A.still || 0) + dt;
+    // in a hurry the next foot is off the floor before the last one is down
+    const run = going && F.some((f, i) => f.u >= 1 && F[1 - i].u > 0.55 && ((spot(g, i, 0, 0, _a).x - f.p.x) * vx + (_a.z - f.p.z) * vz) / v > stride * 0.55);
+    if (run || F[0].u >= 1 && F[1].u >= 1) {
+      let w = -1, worst = 0;
+      F.forEach((f, i) => { if (f.u < 1) return; spot(g, i, 0, 0, _a); const e = going ? -((f.p.x - _a.x) * vx + (f.p.z - _a.z) * vz) / v + (i === A.last ? 0 : 0.05) : Math.hypot(f.p.x - _a.x, f.p.z - _a.z) + Math.abs(normAngle(f.ry - ry)) * 0.35; if (e > worst) { worst = e; w = i; } });
+      if (w >= 0 && worst > (going ? 0.06 : A.still > 0.12 ? 0.07 : 0.2)) { const f = F[w]; f.u = 0; f.from.copy(f.p); f.r0 = f.ry; f.d = dur; A.last = w; }
+    }
+    F.forEach((f, i) => {
+      if (f.u >= 1) { f.y = 0; return; }
+      f.u = Math.min(1, f.u + dt / f.d); const left = (1 - f.u) * f.d + (going ? stride / v / 2 : 0), e = _sm(f.u);
+      spot(g, i, vx * left, vz * left, _a); f.p.lerpVectors(f.from, _a, e); f.ry = f.r0 + normAngle(ry - f.r0) * e; f.y = Math.sin(Math.PI * f.u) * (0.05 + 0.05 * Math.min(1, v / 2));
+      A.ph = (i ? 1.5 : 0.5) * Math.PI + Math.PI * f.u;
+    });
+  }
+  // Both legs from the hips to where the feet are, bending at the knee.
+  function legs(A, g) {
+    const B = A.B, a = BODY.kneeDrop, b = BODY.shinLen, up0 = BODY.hipY - a - b; B.hips.updateMatrix(); const inv = _m.copy(B.hips.matrix).invert(), c = Math.cos(g.rotation.y), n = Math.sin(g.rotation.y);
+    A.ud.legRig.forEach((L, i) => {
+      const f = A.feet[i], dx = f.p.x - g.position.x, dz = f.p.z - g.position.z, ry = normAngle(f.ry - g.rotation.y) + (i ? 1 : -1) * 0.1, lx = dx * c - dz * n, lz = dx * n + dz * c;
+      // the heel comes up behind before the foot does
+      const back = cl((-lz - 0.22) * 1.5, 0, 0.75) * (A.wk > 0.2 ? 1 : 0); f.tilt += (back - f.tilt) * 0.5;
+      _a.set(lx + Math.sin(ry) * 0.12 * f.tilt, up0 + f.y + 0.17 * Math.sin(f.tilt), lz + Math.cos(ry) * 0.12 * f.tilt).applyMatrix4(inv);
+      const H = _b.copy(L.hip.position), D = cl(_a.distanceTo(H), 0.3, a + b - 0.004);
+      _Y.subVectors(H, _a).normalize(); _X.set(Math.cos(ry), 0, -Math.sin(ry)); _X.addScaledVector(_Y, -_X.dot(_Y)).normalize(); _Z.crossVectors(_X, _Y);
+      const th = Math.acos(cl((a * a + D * D - b * b) / (2 * a * D), -1, 1)), kn = Math.PI - Math.acos(cl((a * a + b * b - D * D) / (2 * a * b), -1, 1));
+      L.hip.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(_X, _Y, _Z)); L.thigh.rotation.set(-th, 0, 0); L.knee.rotation.set(kn, 0, 0); L.shin.rotation.set(0, 0, 0);
+      // the sole flat on the floor, or rolling off it
+      _q.copy(B.hips.quaternion).multiply(L.hip.quaternion).multiply(_r.setFromEuler(_e.set(kn - th, 0, 0))).invert().multiply(_r.setFromEuler(_e.set(f.tilt, ry, 0, 'YXZ'))); _e.order = 'XYZ';
+      for (const o of L.shin.children) if (o.userData.shoe !== undefined || o.userData.sole) o.quaternion.copy(_q);
+    });
+  }
+
+  // The body under the pose. v is how the figure is being carried over the floor.
+  function after(A, P, t, dt, g, vx, vz) {
+    const { ud, B, M, F, S } = A, T = A.T, head = ud.head, calm = REDUCED_MOTION ? 0.4 : 1, rest = k => B[k].userData.r0, v = Math.hypot(vx, vz), n = Math.min(1, dt * 8), up = B.upper;
+    if (A.fresh) for (const k in S) if (k.endsWith('V')) S[k] = 0;
+    A.br += dt * 1.75 * F.br[0]; const br = (0.5 - 0.5 * Math.cos(A.br + 0.4 * Math.sin(A.br)) - 0.5) * F.br[1] * calm;
+    const q = M.quick * (F.quick || 1), hy = head.rotation.y, spin = Math.min(0.12, Math.abs(hy - (A.hy === undefined ? hy : A.hy)) / Math.max(dt, 1e-3) * 0.045); A.hy = hy;
+    const sh = springTo(S, 'sh', M.sh + (F.sh || 0) + (P.sh || 0) + 0.008 * A.beat, 2 * q, 0.8, dt) + br * 0.014;
+    let curl = springTo(S, 'cu', M.curl + (F.curl || 0) + (P.curl || 0) + 0.02 * A.beat, 1.5 * q, 0.75, dt) - br * 0.02 + 0.006 * Math.sin(T * 0.8);
+    const chin = springTo(S, 'ch', M.chin + (F.chin || 0) + spin, 1.9 * q, 0.7, dt) + 0.012 * calm * Math.sin(T * 1.1 + 2);
+    const tilt = springTo(S, 'ti', (M.tilt + (F.tilt || 0)) * (hy > 0.05 ? -1 : 1) + (P.tilt || 0), 1.6 * q, 0.7, dt) + 0.012 * calm * Math.sin(T * 0.67);
+    const twist = springTo(S, 'tw', cl(hy, -0.9, 0.9) * (A.seated ? 0.16 : 0.24) + (P.twist || 0), 1.3 * q, 0.75, dt);
+    ud.arms.forEach((a, i) => { a.position.y = a.userData.y0 + sh + (P.shrug || 0) * 0.075; });
+    let roll = 0;
+    if (!A.seated) {
+      // Standing: weight on one leg and then the other, over feet that stay put.
+      const lean = A.fig.rotation.x; A.fig.rotation.x = A.fig.rotation.z = 0; A.fig.position.y = 0; A.wk += (Math.min(1, v / 0.9) - A.wk) * Math.min(1, dt * 9);
+      feet(A, g, dt, vx, vz);
+      const w = A.wk, sw = Math.sin(A.ph) * w, sway = springTo(S, 'sw', (1 - w) * (P.sway !== undefined ? P.sway : 0.045 * M.fid * calm * Math.tanh(2.5 * Math.sin(T * 0.5))), 0.75, 0.9, dt) + 0.03 * Math.cos(A.ph) * w;
+      up.rotation.x = lean + 0.05 * w; curl += 0.02 * w;
+      let low = 0; const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y);
+      A.feet.forEach((f, i) => { const dx = f.p.x - g.position.x, dz = f.p.z - g.position.z, lx = dx * c - dz * s - sway - (i ? 1 : -1) * BODY.hipX, lz = dx * s + dz * c, r = BODY.kneeDrop + BODY.shinLen - 0.004, back = 0.1 * _smoothstep(0.15, 0.45, -lz); low = Math.max(low, r - Math.sqrt(Math.max(0.6, r * r - lx * lx - lz * lz)) - f.y - back); });
+      low = Math.min(low, 0.2); const drop = springTo(S, 'dr', low + 0.002 + (P.knee || 0) * 0.5, 6, 0.9, dt); roll = -sway * 0.7;
+      B.hips.rotation.set(0, 0.11 * sw, roll); _a.set(0, BODY.hipY, 0).applyEuler(B.hips.rotation); B.hips.position.set(sway - _a.x, BODY.hipY - Math.max(low, drop) - _a.y, -_a.z);
+      legs(A, g);
+      const pushing = [P.a0x, P.a1x].map(x => x !== undefined && x !== null ? 1 : 0);
+      ud.arms.forEach((a, i) => { A.free[i] += (1 - pushing[i] - A.free[i]) * n; const k = (i ? 1 : -1) * sw * 0.4 * A.free[i]; a.rotation.x += k - (curl + up.rotation.x) * 0.8 * A.free[i]; a.userData.elbow.rotation.x -= A.free[i] * w * (0.16 + 0.22 * Math.max(0, -k)); });
+      B.chest.rotation.set(rest('chest').x + curl, twist - 0.16 * sw, -roll * 1.2);
+    } else {
+      if (ud.backLim) curl = Math.max(curl, ud.backLim.upper - up.rotation.x);
+      if (v < 0.1 && ud.legs) ud.legs.forEach((l, i) => { l.rotation.x = l.rotation.x * 0.7 + (P.jig && i ? 0.05 * Math.abs(Math.sin(T * 15)) * P.jig : 0); });
+      B.chest.rotation.set(rest('chest').x + curl, twist, 0.012 * M.fid * calm * Math.sin(T * 0.45));
+    }
+    // the head keeps its own mind while the chest moves under it
+    B.neck.rotation.set(rest('neck').x + curl * 0.35, 0, 0);
+    B.headFix.rotation.set(rest('headFix').x - curl * 1.05 + chin, -twist * 0.6, tilt + (A.seated ? 0 : roll * 0.2));
+    // ---- hands ----
+    B.hips.parent.updateWorldMatrix(true, false); const bodyG = ud.arms[0].parent; bodyG.updateWorldMatrix(true, false);
+    ud.arms.forEach((arm, i) => {
+      const R = P['r' + i], posed = P['a' + i + 'x'] !== undefined && P['a' + i + 'x'] !== null, D = A.turn[i], er = arm.userData.elbow.rotation, was = Math.max(A.pin[i], A.reach[i]);
+      wrist(arm, _a); let to = 0;
+      if (A.rest) {      // back to where it lies on the chair, once it is nearly there by itself
+        bodyG.worldToLocal(B.hips.parent.localToWorld(_b.copy(A.rest[i]))); const on = v < 0.1 && !posed && (A.pin[i] > 0 || A.fresh || _a.distanceTo(_b) < 0.25);
+        A.pin[i] = A.fresh ? (on ? 1 : 0) : cl(A.pin[i] + (on ? dt * 2.2 : -dt * 4), 0, 1); _a.lerp(_b, _sm(A.pin[i]));
+      }
+      A.reach[i] = A.fresh ? (R ? 1 : 0) : cl(A.reach[i] + (R ? dt : -dt) * 2.6 * q * (P.grab || 1), 0, 1);
+      if (R) A.to[i].fromArray(R);
+      if (A.reach[i] > 0) { const e = _sm(A.reach[i]); bodyG.worldToLocal(g.parent.localToWorld(_b.copy(A.to[i]))); _a.lerp(_b, e); _a.y += 0.1 * Math.sin(Math.PI * e); }
+      to = Math.max(A.pin[i], A.reach[i]); if (!to) { D[0] = D[1] = D[2] = 0; return; }
+      _a.sub(arm.position).clampLength(0.2, 0.85).add(arm.position);      // no further than an arm goes
+      // on from how far it was turned a moment ago, so it never finds another way round
+      const x = arm.rotation.x, z = arm.rotation.z, e = er.x, f = was > 0 ? Math.min(1, to / was) : 0, k = A.fresh ? 1 : 1 - Math.exp(-dt * 30);
+      arm.rotation.x += D[0] * f; arm.rotation.z += D[1] * f; er.x = cl(e + D[2] * f, -2.5, -0.02); solve(arm, _a, 6);
+      D[0] += (arm.rotation.x - x - D[0]) * k; D[1] += (arm.rotation.z - z - D[1]) * k; D[2] += (er.x - e - D[2]) * k;
+      if (to < 0.4) for (let c = 0; c < 3; c++) D[c] = cl(D[c], -4.5 * to, 4.5 * to);      // and lets go without a jerk
+      arm.rotation.x = x + D[0]; arm.rotation.z = z + D[1]; er.x = cl(e + D[2], -2.5, 0);
+    });
+    A.fresh = false;
+  }
+  return { make, before, after, speech };
+})();
+
 // ---------- cutscenes ----------
 // Short scenes played by the real people on the real floor: the same bodies, faces and
 // chairs as the race. A scene is a list of shots. Everything in a shot is placed on its
@@ -28385,16 +28615,17 @@ const Coffee = (() => {
 //   cam   { at, az, el, w, v, fov, push, to } or a function of t giving one
 const Cut = (() => {
   const box = document.getElementById('cut'), whoEl = document.getElementById('cutWho'), sayEl = document.getElementById('cutSay'), bub = document.getElementById('cutBubble'), tail = document.getElementById('cutTail'), readEl = document.getElementById('cutRead'), skipBtn = document.getElementById('cutSkip'), D2R = Math.PI / 180;
-  let ready = {}, cur = null;
+  let ready = {}, cur = null, early = 0;      // early: while a shot is warmed up, how long before it opens (walkers are then on their way)
   const _e = new THREE.Vector3(), _q = new THREE.Vector3(), _t = new THREE.Quaternion(), up = new THREE.Vector3();
 
   // ---- the cast ----
   function actor(key, fig, sit) {
     const g = new THREE.Group(); g.add(fig);
     const a = { key, g, fig, ud: fig.userData, sit, T: Math.random() * 5, gone: 0, px: 0, pz: 0, pose: null, look: null, eyes: new THREE.Vector3(), mouth: false };
-    a.at = (x, z, ry) => { g.position.set(x, 0, z); if (ry !== undefined) g.rotation.y = ry; return a; };
-    // From one mark to another between two moments, slowing down as they arrive.
-    a.go = (t, t0, t1, A, B) => { const u = Math.max(0, Math.min(1, (t - t0) / (t1 - t0))), e = 1 - Math.pow(1 - u, 1.7); return a.at(A[0] + (B[0] - A[0]) * e, A[1] + (B[1] - A[1]) * e, (A[2] || 0) + ((B[2] || 0) - (A[2] || 0)) * _sm(u)); };
+    a.at = (x, z, ry) => { g.position.set(x, 0, z); if (ry !== undefined) a.ry = ry; if (!a.A || a.A.fresh) g.rotation.y = a.ry || 0; return a; };
+    // From one mark to another between two moments, slowing down as they arrive. Whoever is standing there when it starts gets going first.
+    a.go = (t, t0, t1, A, B) => { t += early; const u0 = (t - t0) / (t1 - t0), u = Math.max(0, Math.min(1, u0)), g0 = t0 > 0.25 ? Math.min(0.4, 0.45 / (t1 - t0)) : 0, q = g0 && u < g0 ? u * u / (2 * g0) : u - g0 / 2, e = u0 < 0 && !g0 ? u0 * 1.7 : 1 - Math.pow(Math.max(0, 1 - q / (1 - g0 / 2)), 1.7);      // before a shot opens they are already on their way
+      return a.at(A[0] + (B[0] - A[0]) * e, A[1] + (B[1] - A[1]) * e, (A[2] || 0) + ((B[2] || 0) - (A[2] || 0)) * _sm(u)); };
     a.do = (pose, look) => { a.pose = pose || null; a.look = look || null; return a; };
     return a;
   }
@@ -28426,27 +28657,33 @@ const Cut = (() => {
     if (h.page) { const g = new THREE.Group(), q = makeLoosePage().children[0]; q.position.set(0, 0, 0); q.rotation.set(0, 0, 0); q.scale.setScalar(0.62); g.add(q); put('page', g, -0.65, 0.22); }
   }
 
-  // `teller` is whoever is speaking: the others listen, with a small nod now and then.
-  function act(a, t, dt, teller) {
-    const talking = teller === a;
+  // `line` is what is being said, and by whom: they lean on its words, the others listen.
+  function act(a, t, dt, line) {
+    const teller = line ? cur.S.cast[line[2]] : null, talking = teller === a && t < line[0] + Acting.speech(line).d + 0.12;
     const g = a.g, ud = a.ud, dx = g.position.x - a.px, dz = g.position.z - a.pz, d = Math.hypot(dx, dz), v = dt > 0 ? d / dt : 0; a.px = g.position.x; a.pz = g.position.z;
     if (a.sit && !a.r) { for (const w of ud.rollers) w.rotation.x += d / w.userData.roll; if (ud.hover) ud.top.position.y = 0, copilotHover(a.st || (a.st = { speed: 0 }), ud, elapsed, dt); touchTick(a.fig, dt, 0); return; }
     if (!ud.arms) return;
-    const P = Object.assign({}, a.pose ? a.pose(t) : null), way = Math.sin(g.rotation.y) * dx + Math.cos(g.rotation.y) * dz < 0 ? -1 : 1;
-    if (a.look) {
-      const L = Array.isArray(a.look) ? _e.set(a.look[0], a.look[1], a.look[2]) : _e.set(a.look.g.position.x, a.look.sit ? 2.75 : 3.1, a.look.g.position.z);
+    const A = a.A || (a.A = Acting.make(a.fig, a.key, a.sit)); if (!A.fresh && a.ry !== undefined) g.rotation.y += normAngle(springTo(A.S, 'ry', normAngle(a.ry - (A.ry0 || 0)), 1.5 * A.M.quick, 0.9, dt) + (A.ry0 || 0) - g.rotation.y); else { A.ry0 = g.rotation.y = a.ry === undefined ? g.rotation.y : a.ry; A.S.ry = A.S.ryV = 0; }      // nobody turns round in an instant
+    const look = typeof a.look === 'function' ? a.look(t) : a.look;
+    let P = Object.assign({}, a.pose ? a.pose(t) : null); const way = Math.sin(g.rotation.y) * dx + Math.cos(g.rotation.y) * dz < 0 ? -1 : 1;
+    if (look) {
+      const L = Array.isArray(look) ? _e.set(look[0], look[1], look[2]) : _e.set(look.g.position.x, look.sit ? 2.75 : 3.1, look.g.position.z);
       const yaw = normAngle(Math.atan2(L.x - g.position.x, L.z - g.position.z) - g.rotation.y);
-      if (P.hy === undefined || P.hy === null) P.hy = Math.max(-0.85, Math.min(0.85, yaw * 0.62)); if (P.ty === undefined && a.sit) P.ty = P.hy * 0.15;   // the eyes do the rest, and we still see the face
-      a.eyes.copy(L); g.parent.localToWorld(a.eyes);
+      if (P.hy === undefined || P.hy === null) P.hy = Math.max(-0.74, Math.min(0.74, yaw * 0.54)); if (P.ty === undefined && a.sit) P.ty = P.hy * 0.15;   // the eyes do the rest, and we still see the face
+      a.eyes.copy(L);
+      // somebody who can't be bothered looks at a place beside your head
+      if (A.M.aloof && !Array.isArray(look) && look.ud.head && !talking) { a.eyes.x += Math.cos(g.rotation.y) * 0.9; a.eyes.z -= Math.sin(g.rotation.y) * 0.9; a.eyes.y += 0.35; }
+      g.parent.localToWorld(a.eyes);
     }
+    if (P.eye) g.parent.localToWorld(a.eyes.fromArray(P.eye));      // the eyes alone
+    P = Acting.before(A, P, t, dt, line, talking, teller && look === teller);
     if (talking) P.face = FACES['talk-' + P.face] ? 'talk-' + P.face : 'talk';
-    else if (teller && a.look === teller) P.hx = (P.hx || 0) + 0.09 * Math.max(0, Math.sin(t * 3.4 + a.T) - 0.3);
     if (a.r) {
       const r = a.r; r.speed = v * way; r.dir = r.heading = g.rotation.y; r.act = P; r._glanceCd = 9;
       animateRider(r, dt); touchTick(a.fig, dt, 0);
-    } else if (v > 0.4) { a.gone += d * way; ud.act = P; ud._lt = a.gone * 0.36 - dt; animatePerson(a.fig, a.gone * 0.36, true); a.fig.position.y = Math.abs(Math.sin(a.gone * 0.36 * 7)) * 0.05; }
-    else { a.T += dt; ud.act = P; ud._lt = a.T - dt; animatePerson(a.fig, a.T, false); a.fig.position.y *= 1 - Math.min(1, dt * 12); }
-    if (ud.head) ud.head.userData.eyes = a.look ? a.eyes : null;
+    } else { a.T += dt; ud.act = P; ud._lt = a.T - dt; animatePerson(a.fig, a.T, false); }
+    Acting.after(A, P, t, dt, g, dt > 0 ? dx / dt : 0, dt > 0 ? dz / dt : 0);
+    if (ud.head) ud.head.userData.eyes = look || P.eye ? a.eyes : null;
   }
 
   // What a badge says can change while somebody has it.
@@ -28478,7 +28715,7 @@ const Cut = (() => {
     cur.p.pos.set(L.x, 0, L.z);
     if (s.set) s.set(C);
     // already in the pose when the picture opens, not getting into it
-    for (let n = 0; n < 24; n++) { if (s.on) s.on(0, 0.04, C); for (const k of s.cast) { const a = C[k]; if (!n) { a.px = a.g.position.x; a.pz = a.g.position.z; } act(a, 0, 0.04, null); } }
+    for (let n = 0; n < 24; n++) { early = (n - 23) * 0.04; if (s.on) s.on(0, 0.04, C); for (const k of s.cast) { const a = C[k]; if (!n) { a.px = a.g.position.x; a.pz = a.g.position.z; if (a.A) a.A.fresh = true; } act(a, 0, 0.04, null); } }
     if (ROOMS && ROOMS.building.mood) ROOMS.building.mood(9);
     // Whoever stands in the picture, or in front of it, steps out while it lasts.
     aim(typeof s.cam === 'function' ? s.cam(0, C) : s.cam, 0);
@@ -28499,8 +28736,7 @@ const Cut = (() => {
     const t = cur.t, C = cur.S.cast;
     if (s.on) s.on(t, dt, C);
     let line = null; for (const l of s.say || []) if (t >= l[0] && t < l[1]) line = l;
-    const teller = line && t < line[0] + 0.35 + line[3].length * 0.052 ? C[line[2]] : null;
-    for (const k of s.cast) act(C[k], t, dt, teller);
+    for (const k of s.cast) act(C[k], t, dt, line && t < line[0] + Acting.speech(line).d + 0.8 ? line : null);
     if (s.fx) for (const q of s.fx) if (t >= q[0] && t - dt < q[0] && dt > 0) typeof q[1] === 'function' ? q[1](C) : Sound.foley(q[1]);
     if (s.live && ROOMS && ROOMS.building.mood) {          // a room with something awake in it, and faces you can still read
       ROOMS.building.mood(dt); const h = scene.children.find(o => o.isHemisphereLight); if (h) h.intensity *= 2.4;
@@ -28531,7 +28767,7 @@ const Cut = (() => {
       cur.shown = null;
     }
     if (!line) return;
-    let n = REDUCED_MOTION ? 1e3 : Math.floor((t - line[0]) / 0.04) + 1; n = n >= line[3].length ? line[3].length : line[3].lastIndexOf(' ', n);
+    let n = 1e3; if (!REDUCED_MOTION) { const at = Acting.speech(line).at; n = 0; while (n < at.length && at[n] <= t - line[0] + 0.1) n++; } n = n >= line[3].length ? line[3].length : line[3].lastIndexOf(' ', n);
     if (n !== cur.shown) { cur.shown = n; sayEl.firstChild.textContent = line[3].slice(0, Math.max(0, n)); sayEl.lastChild.textContent = line[3].slice(Math.max(0, n)); }
     camera.updateMatrixWorld(); camera.updateProjectionMatrix(); bub.classList.remove('hidden'); tail.classList.remove('hidden');
     if (!cur.side) {                            // no wider than its longest line
@@ -28598,6 +28834,11 @@ function cutLane(along, across) {
 // Things people do with their hands while they talk, for somebody standing or sitting.
 const say = (o, k) => t => Object.assign(chatPose(t + (k || 0), true, 0), o || {});
 const still = o => () => o || {};
+// A part acted beat by beat: [from when, what they do], the last one begun is on. A beat is a pose, or a
+// function of how long it has been going. `sees` is the same for who or what they look at.
+const _beat = (L, t) => { let q = L[0]; for (const l of L) if (t >= l[0]) q = l; return q; };
+const beats = (...L) => t => { const q = _beat(L, t); return typeof q[1] === 'function' ? q[1](t - q[0], t) : Object.assign({}, q[1]); };
+const sees = (...L) => t => _beat(L, t)[1];
 const folded = o => () => Object.assign(PODIUM_POSE.manager(), { lean: 0, hx: 0 }, o || {});
 const cupUp = (k, o) => Object.assign(pose(null, null, -0.05 - 0.3 * k, -0.1, -0.5, -1.1 - 1.1 * k, Object.assign(TW(0, -0.15 - 0.45 * k), { props: { cup: 1 } })), o || {});
 const slumped = o => t => pose(-0.25, 0.04, -0.25, -0.04, -0.35, -0.35, Object.assign({ hx: 0.38, lean: 0.3, face: 'lose' }, o || {}));
@@ -28724,52 +28965,111 @@ const SCENES = {
   // Somebody else on a chair nobody wanted, with more to lose than you.
   freelancerIn: K => {
     const cast = { me: K.me(true), freelancer: K.ride('folding', 'freelancer', null, null, { badge: 'FREELANCER' }) };
-    const type = (t, o) => Object.assign(FIDGETS.freelancer.f(t % 3, true), o || {}), sit = C => { C.freelancer.at(1.35, 0.6, -0.35); C.me.at(-1.35, 0.4, 0.4); };
+    const type = (t, o) => Object.assign(FIDGETS.freelancer.f(t % 3, true), o || {}), sit = C => { C.freelancer.at(1.3, 0.6, -0.3); C.me.at(-1.3, 0.4, 0.35); }, lap = [1.25, 1.3, 3.2];
     return { cast, locs: [{ x: -152, z: 11, h: Math.PI }, cutLane(4, 0)], shots: [
-      { d: 5.0, music: 'warm', cast: ['me', 'freelancer'], say: [[1.7, 4.9, 'freelancer', 'You beat the Manager? In your first week?']],
-        set: C => { C.freelancer.at(1.35, 0.6, -0.35).do(t => type(t, t < 1.5 ? null : { hx: -0.02, face: 'smile', a0x: 0, a1x: 0 })); C.me.do(still({ face: 'smile' }), C.freelancer); }, on: (t, dt, C) => { C.me.go(t, 0, 1.7, [-3.4, 4.6, 2.6], [-1.35, 0.4, 0.4]); C.freelancer.look = t < 1.4 ? null : C.me; },
-        cam: { at: [0, 1.8, 0.6], az: 0.42, el: 0.05, w: 5.0, v: 4.1, push: 0.08 } },
-      { d: 4.6, cast: ['me', 'freelancer'], say: [[0.4, 4.4, 'freelancer', 'Four years here. Still no name on my badge.']],
-        set: C => { sit(C); C.freelancer.do(t => t < 1.7 ? { face: 'smile' } : armR({ hx: t > 2.4 ? 0.26 : 0.05, face: 'smile', props: { badge: 1 } }, [-0.3, -0.45, -0.05, -1.35]), C.me); C.me.do(still(), C.freelancer); },
+      { d: 5.6, music: 'warm', cast: ['me', 'freelancer'], fx: [[0.7, 'squeak'], [1.3, 'squeak']], say: [[2.2, 5.4, 'freelancer', 'You beat the Manager? In your first week?']],
+        set: C => {
+          C.freelancer.at(1.3, 0.6, -0.3).do(beats([0, t => type(t)], [1.5, { hx: 0.22, face: 'calm', props: { laptop: 1 } }], [2.1, { hx: -0.04, lean: 0.04, face: 'wow', props: { laptop: 1 } }], [3.7, { lean: 0.08, tilt: 0.06, face: 'wry', props: { laptop: 1 } }]), sees([0, null], [1.3, C.me]));
+          C.me.do(beats([0, { face: 'smile' }], [2.9, { sh: 0.03, tilt: 0.08, face: 'soft' }], [4.3, () => pose(null, null, null, null, null, null, { shrug: 1, tilt: 0.1, face: 'win' })], [5, { face: 'soft' }]), sees([0, C.freelancer], [3.4, [-0.4, 1.7, 3]], [4.2, C.freelancer]));
+        }, on: (t, dt, C) => C.me.go(t, 0, 1.7, [-3.4, 4.6, 2.6], [-1.3, 0.4, 0.35]),
+        cam: { at: [0, 1.8, 0.6], az: 0.12, el: 0.05, w: 4.7, v: 4.0, push: 0.08 } },
+      { d: 5.4, cast: ['me', 'freelancer'], say: [[0.4, 1.9, 'freelancer', 'Four years here.'], [2.5, 5.2, 'freelancer', 'Still no name on my badge.']],
+        set: C => {
+          sit(C); C.me.do(still({ face: 'soft' }), C.freelancer);
+          C.freelancer.do(beats([0, { face: 'soft' }], [1.8, armR({ hx: 0.24, face: 'brave', props: { badge: 1 } }, [-0.3, -0.45, -0.05, -1.35])], [3.9, armR({ hx: 0.02, tilt: 0.05, face: 'brave', props: { badge: 1 } }, [-0.3, -0.45, -0.05, -1.35])]), sees([0, C.me], [1.7, [1.2, 1.9, 2.4]], [3.8, C.me]));
+        },
         cam: { at: [1.3, 2.4, 0.7], az: -0.3, el: 0.02, w: 2.6, v: 2.5, push: 0.1 } },
       { d: 2.8, cast: ['freelancer'], eyes: 'freelancer', set: C => C.freelancer.at(1.35, 0.6, -0.35).do(holding('badge', null, true)), cam: K.close('freelancer', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
-      { d: 5.6, music: 'doubt', cast: ['me', 'freelancer'], say: [[0.4, 2.8, 'freelancer', 'My contract ends with the quarter.'], [3.0, 5.4, 'freelancer', 'If I win this, I get to stay.']],
-        set: C => { sit(C); C.freelancer.do(t => t < 2.4 ? { hx: 0.22, face: 'calm' } : { hx: 0, face: 'worry' }); C.me.do(still({ face: 'calm' }), C.freelancer); }, on: (t, dt, C) => { C.freelancer.pose = still(t < 2.7 ? { hx: 0.2, face: 'guilt' } : { hx: 0, face: 'guilt' }); C.freelancer.look = t < 2.7 ? [1.2, 1.2, 4] : C.me; },
+      // the one time she says it out loud
+      { d: 7.0, music: 'doubt', cast: ['me', 'freelancer'], say: [[0.7, 3.0, 'freelancer', 'My contract ends with the quarter.'], [4.0, 6.6, 'freelancer', 'If I win this, I get to stay.']],
+        set: C => {
+          sit(C); C.me.do(still({ face: 'calm' }), C.freelancer);
+          C.freelancer.do(beats([0, { hx: 0.2, face: 'sad' }], [3.1, { hx: 0.26, curl: 0.03, face: 'sad' }], [3.7, { hx: 0, sh: 0.035, face: 'guilt' }], [5.9, { hx: 0.02, tilt: 0.05, face: 'brave' }]), sees([0, lap], [1.9, C.me], [2.9, lap], [3.6, C.me]));
+        },
         cam: { at: [1.3, 2.55, 0.7], az: -0.3, el: 0.0, w: 2.5, v: 2.3, push: 0.16 } },
-      { d: 3.2, cast: ['me', 'freelancer'], set: C => { sit(C); C.freelancer.do(still({ face: 'calm' }), C.me); C.me.do(t => ({ hx: t > 1.5 ? 0.24 : 0, face: 'worry' })); }, on: (t, dt, C) => { C.me.look = t < 1.5 ? C.freelancer : [-1, 1.2, 4]; },
-        cam: { at: [-1.35, 2.55, 0.5], az: 0.5, el: 0.0, w: 2.4, v: 2.3, push: 0.16 } },
-      { d: 4.8, loc: 1, music: 'warm', cast: ['me', 'freelancer'], say: [[0.5, 3.4, 'freelancer', 'So don\'t you dare let me win.']],
-        set: C => { C.freelancer.at(1.35, 0.6, -0.15).do(t => t < 3.1 ? { face: 'smile' } : { lean: 0.3, face: 'grit' }); C.me.at(-1.35, 0.4, 0.1).do(t => t < 1.8 ? { face: 'worry' } : t < 3 ? { face: 'win' } : { lean: 0.3, face: 'grit' }); }, on: (t, dt, C) => { C.freelancer.look = t < 3.1 ? C.me : [1.3, 2.4, 14]; C.me.look = t < 3 ? C.freelancer : [-1.3, 2.4, 14]; },
-        cam: { at: [0, 1.95, 0.8], az: -0.2, el: -0.02, w: 4.6, v: 3.6, push: 0.1 } } ] };
+      { d: 3.8, cast: ['me', 'freelancer'], set: C => {
+          sit(C); C.freelancer.do(still({ face: 'calm' }), C.me);
+          C.me.do(beats([0, { face: 'calm' }], [0.7, { hx: 0.02, sh: 0.02, face: 'worry' }], [1.7, { hx: 0.12, curl: 0.04, face: 'sad' }], [3.1, { hx: 0.06, face: 'sad' }]), sees([0, C.freelancer], [1.6, [-1.1, 1.3, 3]], [3, C.freelancer]));
+        },
+        cam: { at: [-1.3, 2.55, 0.5], az: 0.45, el: 0.0, w: 2.4, v: 2.3, push: 0.16 } },
+      { d: 5.6, loc: 1, music: 'warm', cast: ['me', 'freelancer'], fx: [[4.3, 'squeak']], say: [[0.7, 3.4, 'freelancer', 'So don\'t you dare let me win.']],
+        set: C => {
+          C.freelancer.at(1.25, 0.6, -0.2).do(beats([0, { face: 'soft' }], [0.5, t => armL({ lean: 0.12, h0: 'point', face: 'wry' }, [-1.05, -0.1, 0.05, -0.55 - 0.18 * Math.max(0, Math.sin(t * 7.5)) * (t < 2.2 ? 1 : 0)])], [3.2, { lean: 0.02, face: 'win' }], [4.1, { lean: 0.3, face: 'grit' }]), sees([0, C.me], [4, [1.3, 2.4, 14]]));
+          C.me.at(-1.25, 0.4, 0.2).do(beats([0, { face: 'sad' }], [1.8, { lean: -0.04, sh: 0.02, face: 'wow' }], [2.7, { tilt: 0.06, face: 'win' }], [4.3, { lean: 0.3, face: 'grit' }]), sees([0, C.freelancer], [4.2, [-1.3, 2.4, 14]]));
+        },
+        cam: { at: [0, 1.95, 0.8], az: -0.15, el: -0.02, w: 4.6, v: 3.6, push: 0.1 } } ] };
   },
   // Your first friend, the first thing that is yours, and a message she does not mention.
   freelancerOut: K => {
     const bare = Object.assign({}, CHARACTERS.freelancer, { tote: null });
     const cast = { me: K.me(true, ''), mine: K.me(true, 'tote'), freelancer: K.ride('folding', 'freelancer'), her: K.stand('freelancer', bare, { phone: 'I can make|you permanent.|Can we talk?' }) };
-    const read = o => () => armR(Object.assign({ hx: 0.34, props: { phone: 1 } }, o), [-0.42, -0.45, -0.1, -1.75]);
+    const read = o => armR(Object.assign({ hx: 0.34, props: { phone: 1 } }, o), [-0.3, -0.4, -0.1, -1.5]), down = [0.85, 2.0, 2.0];
+    // The bag on its way to the back of the chair: up in both hands, over the top edge, and let down onto it.
+    const bag = (t, C) => { const u = _sm((t - 0.5) / 1.5), T = C.mine.ud.touch; T.grp.position.set(0.5 * (1 - u), -0.62 * (1 - _sm(u * 1.6)) + 0.2 * Math.sin(Math.PI * Math.min(1, Math.max(0, u * 1.5 - 0.5))), -0.3 * (1 - _sm(u * 1.25))); };
+    const hold = (C, x, y, z) => { const T = C.mine.ud.touch, v = _v3(0, 0, 0).copy(T.lines[0][0].p[0]).add(T.grp.position); C.mine.ud.top.updateWorldMatrix(true, false); C.mine.ud.top.localToWorld(v); C.mine.g.parent.worldToLocal(v); return [v.x + x, v.y + y, v.z + z]; };
+    const M = [-0.03, 2.2, 0.98], knock = t => 0.026 + 0.09 * (1 - _sm((t - 3.75) / 0.2)) + 0.05 * _sm((t - 4.02) / 0.25);      // where their fists meet, and how far each is from it
     return { cast, locs: [cutLane(8, 0)], shots: [
-      { d: 4.2, music: 'warm', cast: ['me', 'freelancer'], fx: [[0.2, 'cheer']], say: [[1.0, 4.0, 'freelancer', 'Okay. That was worth losing for.']],
-        set: C => { C.freelancer.at(1.3, 0.3, -0.5).do(t => t < 1.1 ? IDLES.laugh(0.4 + t) : { face: 'win' }, C.me); C.me.at(-1.4, 0.5, 0.5).do(t => t < 1.3 ? { face: 'win' } : { face: 'smile' }, C.freelancer); },
-        cam: { at: [0, 1.85, 0.4], az: 0.05, el: 0.04, w: 5.0, v: 4.1, push: 0.08 } },
-      { d: 3.0, music: 'doubt', cast: ['me', 'freelancer'], set: C => { C.freelancer.at(1.3, 0.3, -0.5).do(still({ hx: 0.06, face: 'smile' }), C.me); C.me.at(-1.4, 0.5, 0.45).do(t => ({ hx: t > 1.3 ? 0.22 : 0.04, face: t < 0.7 ? 'smile' : 'worry' })); }, on: (t, dt, C) => { C.me.look = t < 1.3 ? C.freelancer : [-1, 1.2, 4]; },
-        cam: { at: [-1.4, 2.55, 0.6], az: 0.5, el: 0.0, w: 2.4, v: 2.3, push: 0.12 } },
-      { d: 4.8, cast: ['me', 'freelancer'], say: [[0.3, 2.6, 'freelancer', 'Don\'t look at me like that.'], [2.8, 4.6, 'freelancer', 'I\'ll find something.']],
-        set: C => { C.freelancer.at(1.3, 0.3, -0.5); C.me.at(-1.4, 0.5, 0.5).do(still({ face: 'worry' }), C.freelancer); }, on: (t, dt, C) => C.freelancer.do(t < 2.9 ? still({ face: 'smile' }) : () => pose(null, null, null, null, null, null, { shrug: _win(t, 2.9, 4.4, 0.4), hz: 0.1, face: 'smile' }), t < 3.4 ? C.me : [3, 1.8, 6]),
-        cam: { at: [1.25, 2.55, 0.5], az: -0.42, el: 0.0, w: 2.6, v: 2.4, push: 0.14 } },
-      { d: 5.0, music: 'warm', cast: ['mine', 'her'], say: [[0.9, 4.6, 'her', 'A chair should look like it belongs to somebody.']],
-        set: C => { C.mine.at(-0.4, 0.5, 0.15); C.her.at(1.75, -0.35, -1.25); C.her.do(t => t < 1.2 ? both({ hx: 0.3, face: 'smile' }, [-0.95, -0.35, -0.05, -0.75]) : t < 2.6 ? armL({ hx: 0.12, face: 'smile' }, [-0.95, -0.1, 0.05, -0.5]) : { hx: 0.05, face: 'win' }, C.mine); C.mine.do(t => ({ hy: 1.0, face: t < 1.6 ? 'wow' : 'win' }), C.her); },
-        cam: { at: [0.45, 2.0, 0], az: 3.0, el: 0.08, w: 4.6, v: 4.1, to: { az: 2.8, w: 4, v: 3.6 } } },
-      { d: 3.8, cast: ['mine', 'her'], say: [[0.3, 3.7, 'her', 'Next race, I\'m on your side.']],
-        set: C => { C.mine.at(-1.1, 0.5, 0.45).do(t => t > 1.6 ? { hx: -0.1, a1x: -0.3, a1z: 2.35, e1: -1.4 + 0.9 * Math.abs(Math.sin(t * 8)), face: 'win' } : { face: 'smile' }, C.her); C.her.at(1.2, 0.6, -0.7).do(t => t < 1.5 ? armR({ face: 'smile' }, 'talkA') : armR({ hx: -0.04, face: 'win' }, 'thumb'), C.mine); },
-        cam: { at: [0, 2.1, 0.5], az: 0.0, el: 0.02, w: 4.7, v: 3.9, push: 0.08 } },
+      { d: 6.2, music: 'warm', cast: ['me', 'freelancer'], fx: [[0.2, 'cheer'], [0.9, 'squeak'], [1.5, 'squeak']], say: [[3.0, 6.0, 'freelancer', 'Okay. That was worth losing for.']],
+        set: C => {
+          C.me.do(beats([0, t => ({ hx: -0.18, a1x: -0.3, a1z: 2.3, e1: -1.4 + 0.8 * Math.abs(Math.sin(t * 8)), h1: 'fist', face: 'win' })], [1.5, { hx: -0.04, face: 'win' }], [2.5, { tilt: 0.06, face: 'win' }], [4.9, { tilt: 0.08, sh: 0.02, face: 'soft' }]), sees([0, null], [1.4, C.freelancer]));
+          C.freelancer.do(beats([0, { lean: 0.26, face: 'grit' }], [1.6, { lean: -0.03, hx: -0.26, curl: -0.03, face: 'relief' }], [2.3, t => armR({ hx: -0.16, lean: 0.02, curl: 0.03 * Math.sin(t * 15), sh: 0.02 * Math.sin(t * 15), face: 'win' }, [-0.35, -0.6, -0.25, -1.7])], [3.5, armL({ lean: 0.07, face: 'soft' }, 'talkB')], [5.0, { lean: 0.05, tilt: 0.05, face: 'win' }]), sees([0, null], [2.6, C.me]));
+        }, on: (t, dt, C) => { C.me.go(t, 0, 1.5, [-1.2, -6, 0], [-1.2, 0.5, 0.32]); C.freelancer.go(t, 0, 1.9, [1.25, -9, 0], [1.2, 0.3, -0.32]); },
+        cam: { at: [0, 1.85, 0.4], az: 0.05, el: 0.04, w: 4.8, v: 4.1, push: 0.12 } },
+      // it lands: what winning cost her
+      { d: 4.4, music: 'doubt', cast: ['me', 'freelancer'],
+        set: C => {
+          C.freelancer.at(1.2, 0.3, -0.4).do(still({ hx: 0.04, face: 'soft' }), C.me);
+          C.me.at(-1.2, 0.5, 0.35).do(beats([0, { face: 'win' }], [0.7, { hx: 0.03, face: 'smile', eye: [1.2, 1.7, 0.7] }], [1.5, { hx: 0.08, sh: 0.02, face: 'worry', eye: [1.2, 1.7, 0.7] }], [2.4, { hx: 0.12, sh: -0.02, curl: 0.04, face: 'sad' }], [3.7, { hx: 0.05, face: 'sad' }]), sees([0, C.freelancer], [2.3, [-0.9, 1.3, 3]], [3.6, C.freelancer]));
+        },
+        cam: { at: [-1.2, 2.5, 0.6], az: 0.42, el: 0.0, w: 2.5, v: 2.3, push: 0.14 } },
+      // she smiles for you, and for a moment, when she thinks nobody is looking, she doesn't
+      { d: 8.2, cast: ['me', 'freelancer'], say: [[0.5, 2.9, 'freelancer', 'Don\'t look at me like that.'], [3.7, 5.5, 'freelancer', 'I\'ll find something.']],
+        set: C => {
+          const lap = [1.15, 1.3, 3];
+          C.me.at(-1.2, 0.5, 0.35).do(still({ face: 'sad' }), C.freelancer);
+          C.freelancer.at(1.2, 0.3, -0.32).do(beats([0, { face: 'soft' }], [0.6, armL({ lean: 0.1, tilt: 0.06, face: 'brave' }, 'talkA')], [2.7, { lean: 0.02, face: 'brave' }], [3.3, { sh: 0.03, curl: -0.03, hx: -0.02, face: 'brave' }], [3.8, () => both(pose(null, null, null, null, null, null, { shrug: 1.1, tilt: 0.08, face: 'brave' }), [-0.1, -0.1, 0.16, -1.05])], [5.0, { face: 'brave' }], [5.7, { hx: 0.12, face: 'calm' }], [6.2, { hx: 0.26, sh: -0.02, curl: 0.05, face: 'sad' }], [7.5, { hx: -0.02, sh: 0.02, face: 'brave' }]),
+            sees([0, C.me], [2.9, [2.8, 2.1, 6]], [4.0, C.me], [5.6, lap], [7.4, C.me]));
+        },
+        cam: { at: [1.2, 2.5, 0.5], az: -0.34, el: 0.0, w: 2.7, v: 2.4, push: 0.2 } },
+      // something of hers, on the chair that is yours
+      { d: 3.4, music: 'warm', cast: ['mine', 'her'], fx: [[1.95, 'thud']],
+        set: C => C.mine.at(-0.35, 0.3, 0.1).do(beats([0, { face: 'calm' }], [0.8, { hy: 0.75, face: 'wow' }]), sees([0, null], [0.8, C.her])), on: (t, dt, C) => {
+          bag(t, C); const h = hold(C, 0, 0, 0);
+          C.her.at(0.84, -0.1, -2.3).do(() => ({ hx: 0.12, lean: 0.07, face: t < 1.6 ? 'focus' : 'soft', h0: 'cup', h1: 'cup', r0: h, r1: t < 2.1 ? [h[0] + 0.06, h[1] - 0.3 * (1 - _sm(t - 1)), h[2] - 0.06] : null }), [h[0], h[1] - 0.3, h[2]]);
+        },
+        cam: { at: [0.3, 2.05, -0.1], az: 2.85, el: 0.06, w: 3.9, v: 3.6, push: 0.1 } },
+      { d: 6.4, cast: ['mine', 'her'], say: [[0.5, 4.2, 'her', 'A chair should look like it belongs to somebody.']],
+        set: C => {
+          C.mine.ud.touch.grp.position.set(0, 0, 0); C.her.at(0.62, -0.25, -0.3);
+          C.mine.at(-0.42, 0.3, 0.12).do(beats([0, { face: 'wow' }], [1.6, { hx: 0.05, face: 'wow' }], [3.0, { hx: -0.06, tilt: 0.05, face: 'soft' }], [4.4, { hx: 0.08, face: 'soft' }], [5.3, { hx: -0.08, sh: 0.03, face: 'win' }]), sees([0, C.her], [1.5, [0.5, 2.0, -0.7]], [2.9, C.her], [4.3, [0.5, 2.0, -0.7]], [5.2, C.her]));
+        }, on: (t, dt, C) => {
+          const h = hold(C, -0.04, 0.05, 0.02); h[1] += 0.09 * _win(t, 3.9, 4.8, 0.12) * Math.abs(Math.sin((t - 3.9) * 7));
+          C.her.do(() => { const P = t > 1.2 && t < 3.6 ? armR({}, 'talkA') : {}; return Object.assign(P, { hx: 0.05, lean: 0.03, tilt: t > 2.6 ? 0.08 : 0, face: t < 4.6 ? 'soft' : 'win', h0: 'flat', r0: h }); }, t > 1 && t < 2 ? [h[0], 2.2, h[2]] : C.mine);
+        },
+        cam: { at: [0.1, 2.5, 0.1], az: -0.12, el: 0.03, w: 3.5, v: 2.7, push: 0.14 } },
+      { d: 6.4, cast: ['mine', 'her'], fx: [[3.95, 'thud']], say: [[0.4, 3.0, 'her', 'Next race, I\'m on your side.']],
+        set: C => {
+          C.mine.at(-0.91, 0.4, 0.42); C.her.at(0.81, 0.5, -0.42);
+        }, on: (t, dt, C) => {
+          C.her.do(t < 0.3 ? still({ face: 'soft' }) : t < 1.9 ? () => armR({ lean: 0.04, face: 'soft' }, 'talkA') : t < 4.5 ? () => armL({ lean: 0.1, tilt: 0.05, face: t < 3.9 ? 'wry' : 'win', h0: 'fist', r0: [M[0] + knock(t), M[1], M[2]], grab: 1.2 }, [-0.7, -0.2, 0.1, -1]) : still({ tilt: 0.06, face: 'win' }), C.mine);
+          C.mine.do(t < 2.5 ? still({ face: 'smile' }) : t < 3.15 ? still({ hx: 0.04, face: 'wow', eye: M }) : t < 4.5 ? () => armR({ lean: 0.12, face: 'win', h1: 'fist', r1: [M[0] - knock(t), M[1], M[2]], grab: 1.3 }, [-0.7, -0.2, 0.1, -1]) : still({ tilt: 0.06, face: t < 5.4 ? 'win' : 'soft' }), C.her);
+        },
+        cam: { at: [0, 2.15, 0.6], az: 0.0, el: 0.02, w: 3.8, v: 3.1, push: 0.12 } },
       // she could stay after all
-      { d: 3.6, cast: ['mine', 'her'], fx: [[1.5, 'buzz']],
-        set: C => C.her.at(1.0, 0.8, 0.15), on: (t, dt, C) => { C.mine.go(t, 0, 4, [-1.2, 0.2, -2.6], [-3.6, -6.5, -2.75]).do(still({ face: 'win' })); C.her.do(t < 1.7 ? () => armR({ face: 'win' }, PASSES.wave(t).a1x ? [-2.33, -0.43, 0.49 + Math.sin(t * 9) * 0.2, -0.6] : 'wave') : read({ face: t < 2.6 ? 'smile' : 'guilt' }), t < 1.7 ? C.mine : [0.85, 2.0, 2.0]); },
-        cam: { at: [0.3, 2.2, 0.8], az: 0.3, el: 0.03, w: 4.2, v: 3.6, push: 0.14 } },
-      { d: 3.6, music: 'doubt', cast: ['her'], eyes: 'her', set: C => C.her.at(1.0, 0.8, 0.15).do(read({ face: 'calm' }), [0.85, 2.0, 2.0]), cam: K.close('her', 'phone', { w: 0.13, v: 0.135, fov: 44, push: 0.06 }) },
-      { d: 5.0, cast: ['mine', 'her'],
-        set: C => { C.mine.at(-3.2, -4.2, 0.4).do(t => armR({ face: 'win' }, [-2.33, -0.43, 0.49 + Math.sin(t * 9) * 0.2, -0.6])); C.her.at(0.9, 0.8, 0.25); }, on: (t, dt, C) => { const up = t < 2.6; C.mine.look = C.her; C.her.do(up ? read({ face: 'guilt' }) : still({ hx: 0.1, face: 'guilt' }), up ? [0.75, 2.0, 2.0] : [-1.5, 2.4, 8]); },
-        cam: { at: [0.55, 2.65, 0.8], az: 0.42, el: 0.03, w: 3.2, v: 2.8, push: 0.2 } } ] };
+      { d: 5.0, cast: ['mine', 'her'], fx: [[2.0, 'buzz']],
+        set: C => C.her.at(1.0, 0.8, 0.0), on: (t, dt, C) => {
+          C.mine.go(t, 0, 4.6, [-1.2, 0.2, -2.6], [-3.6, -6.5, -2.75]).do(still({ face: 'win' }));
+          C.her.do(t < 1.9 ? () => armR({ tilt: 0.06, face: 'win' }, [-2.33, -0.43, 0.49 + Math.sin(t * 9) * 0.2, -0.6]) : t < 2.4 ? still({ hx: 0.18, face: 'soft' }) : () => read({ face: t < 3.5 ? 'soft' : t < 4.1 ? 'calm' : 'guilt' }), t < 2.0 ? [-3, 2.6, 0.4] : down); },
+        cam: { at: [0.3, 2.25, 0.8], az: 0.25, el: 0.03, w: 3.9, v: 3.4, push: 0.2 } },
+      { d: 3.6, music: 'doubt', cast: ['her'], eyes: 'her', set: C => C.her.at(1.0, 0.8, 0.15).do(readUp({ face: 'calm' }), down), cam: K.close('her', 'phone', { w: 0.13, v: 0.135, fov: 44, push: 0.06 }) },
+      // you wave back at her, and she has to look pleased to see it
+      { d: 8.0, cast: ['mine', 'her'], fx: [[1.2, 'squeak']],
+        set: C => {
+          C.mine.at(-2.9, -4.2, 0.45).do(beats([0, { face: 'win' }], [1.0, t => armR({ face: 'win' }, [-2.33, -0.43, 0.49 + Math.sin(t * 9) * 0.2, -0.6])], [4.4, { face: 'win' }]), C.her);
+          C.her.at(0.95, 0.8, 0.12).do(beats([0, read({ face: 'guilt' })], [1.4, armR({ hx: 0.02, sh: 0.035, h1: 'phone', face: 'worry', props: { phone: 1 } }, [0.1, -0.7, -0.1, -1.45])], [2.1, t => armL(armR({ hx: -0.03, tilt: 0.05, h0: 'open', h1: 'phone', face: 'brave', props: { phone: 1 } }, [0.1, -0.7, -0.1, -1.45]), [-0.6, -0.35, 0.25 + 0.1 * Math.sin(t * 8), -1.75])], [4.0, armR({ hx: 0.04, h1: 'phone', face: 'brave', props: { phone: 1 } }, [0.1, -0.7, -0.1, -1.45])], [5.0, armR({ hx: 0.12, sh: -0.02, curl: 0.04, h1: 'phone', face: 'sad', props: { phone: 1 } }, [0.1, -0.7, -0.1, -1.45])], [6.2, read({ hx: 0.38, curl: 0.04, face: 'sad' })]),
+            sees([0, down], [1.3, [-4, 2.6, 0.2]], [4.9, [1.6, 2.2, 6]], [6.1, down]));
+        },
+        cam: { at: [0.45, 2.6, 0.8], az: 0.3, el: 0.03, w: 3.2, v: 2.8, push: 0.24 } } ] };
   },
 
   // Chapter 3. A friend beside you, and somebody taking notes.
