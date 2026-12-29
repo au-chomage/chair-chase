@@ -515,6 +515,11 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   (`bodyTaper`), the shoulders slope, and the head stays big: the face is what people recognise.
 - **Nothing dangles or hovers.** `SEAT_FIT` says where each chair wants the soles and the fists; `poseLegs`
   and `seatFit` work out every joint from that. A new chair needs a row there.
+- **A resting arm goes round the body, never through it.** `seatFit` swings the elbow out until the forearm clears the
+  jacket, and `up` in `SEAT_FIT` straightens a back that would otherwise slump against the backrest. Look at every chair
+  from the front and the side, and check that hands stay still, after changing either.
+- **No two people sit the same.** Anybody seated who isn't typing gets a pose from `SITS`, picked by where they sit
+  (`sitAs('crowd' | 'meet' | 'rest', x, z)`). Only people at a keyboard keep the typing pose.
 - **A hand is one mesh and a pose.** `HANDS` holds the poses (relax, open, talk, flat, rest, lap, fist, point, gun, thumb,
   cup, phone, type). `poseHands` picks one from what the arm is doing; name it with `h0` / `h1` in a pose when that guess is
   wrong. Never model a second hand. People far off get the light version of the same one.

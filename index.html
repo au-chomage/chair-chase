@@ -7493,10 +7493,10 @@ const SEAT_FIT = {
   ergo:       { foot: [0.47, 0.72], hand: [0.8, 1.615, 0.2] },
   gaming:     { foot: [0.47, 0.72], hand: [0.82, 1.65, 0.22] },
   boardroom:  { foot: [0.47, 0.72], hand: [0.85, 1.655, 0.2] },
-  folding:    { foot: [0.47, 0.72], hand: [0.34, 1.58, 0.42] },
-  wheelchair: { foot: [0.615, 0.74], hand: [0.68, 1.55, 0.2] },
+  folding:    { foot: [0.47, 0.72], hand: [0.3, 1.54, 0.36], up: 0.22 },
+  wheelchair: { foot: [0.615, 0.74], hand: [0.68, 1.525, 0.15] },
   copilot:    { foot: [0.655, 0.72], hand: [0.8, 1.735, 0.25] },
-  throne:     { foot: [0.625, 0.76], hand: [0.86, 1.86, 0.24] }
+  throne:     { foot: [0.625, 0.76], hand: [0.86, 1.81, 0.3] }
 };
 // Two bones from the hip to the ankle: the thigh's and the knee's angles.
 const LEG_BACK = 0.16;   // how far back a racer's shin may swing from rest
@@ -7512,28 +7512,34 @@ function seatFit(rider, key) {
   const ud = rider.userData, F = SEAT_FIT[key] || SEAT_FIT.ergo, H = BODY.armLen / 2;
   if (!ud.legRig) return;
   poseLegs(ud.legRig, F.foot);
+  // up: how much straighter they sit where no backrest holds them, or their hands don't reach their legs
+  if (F.up && ud.joints) { ud.joints.chest.rotation.x += F.up; ud.joints.neck.rotation.x -= F.up; }
   rider.updateMatrixWorld(true);
   const body = ud.arms[0].parent, inv = new THREE.Matrix4().copy(body.matrixWorld).invert().multiply(rider.matrixWorld), p = new THREE.Vector3();
   ud.rest = ud.arms.map((arm, i) => {
     const to = new THREE.Vector3((i ? 1 : -1) * F.hand[0], F.hand[1], F.hand[2]).applyMatrix4(inv), D = Math.min(2 * H - 0.004, to.distanceTo(arm.position));
     const e = -Math.acos(Math.max(-1, Math.min(1, D * D / (2 * H * H) - 1))), inner = arm.children[0];
-    const at = (x, z) => p.set(0, -H - H * Math.cos(e), -H * Math.sin(e)).applyQuaternion(inner.quaternion).applyEuler(new THREE.Euler(x, 0, z)).add(arm.position).sub(to);
-    let x = 0, z = 0;
-    for (let it = 0; it < 12; it++) {
+    const at = (x, z) => p.set(0, -H - H * Math.cos(e), -H * Math.sin(e)).applyQuaternion(inner.quaternion).applyEuler(new THREE.Euler(x, y, z)).add(arm.position).sub(to);
+    // The hand stays where it is while the elbow goes round: of all the ways to get there, the one
+    // with the elbow out to the side and a little back. Straight down, it would bend into the body.
+    let x = 0, y = 0, z = 0, best = null; const side = i ? 1 : -1;
+    for (let q = 0; q <= 14; q++) { y = -side * q * 0.1; x = z = 0; reach(); const k = p.set(0, -H, 0).applyQuaternion(inner.quaternion).applyEuler(new THREE.Euler(x, y, z)), v = k.x * side * 0.75 - k.z * 0.5 - k.y * 0.45 - 4 * at(x, z).length(); if (!best || v > best[0]) best = [v, x, y, z]; }
+    [, x, y, z] = best;
+    function reach() { for (let it = 0; it < 12; it++) {
       const r = at(x, z).clone(), jx = at(x + 0.01, z).clone().sub(r).multiplyScalar(100), jz = at(x, z + 0.01).clone().sub(r).multiplyScalar(100);
       const a = jx.dot(jx) + 1e-4, b = jx.dot(jz), c = jz.dot(jz) + 1e-4, u = jx.dot(r), v = jz.dot(r), k = a * c - b * b;
       x -= Math.max(-0.4, Math.min(0.4, (c * u - b * v) / k)); z -= Math.max(-0.4, Math.min(0.4, (a * v - b * u) / k));
-    }
-    arm.rotation.set(x, 0, z); arm.userData.elbow.rotation.x = e;
+    } }
+    arm.rotation.set(x, y, z); arm.userData.elbow.rotation.x = e;
     // the hand lies along it, palm down
     rider.updateMatrixWorld(true);
-    const s = i ? 1 : -1, lap = F.hand[0] < 0.5, up = _v3(0, 1, lap ? 0.24 : 0.34).normalize(), y = _v3(lap ? -s * 0.1 : 0, 0, -1), q = new THREE.Quaternion();
-    y.addScaledVector(up, -y.dot(up)).normalize();
+    const s = i ? 1 : -1, lap = F.hand[0] < 0.5, up = _v3(0, 1, lap ? 0.12 : 0.34).normalize(), dn = _v3(lap ? s * 0.3 : 0, 0, -1), q = new THREE.Quaternion();
+    dn.addScaledVector(up, -dn.dot(up)).normalize();
     // its axes in the rider's frame: the palm faces +x (mirrored on the right), the fingers run down -y
-    const X = up.clone().multiplyScalar(s), m = new THREE.Matrix4().makeBasis(X, y, X.clone().cross(y));
+    const X = up.clone().multiplyScalar(s), m = new THREE.Matrix4().makeBasis(X, dn, X.clone().cross(dn));
     q.setFromRotationMatrix(new THREE.Matrix4().copy(rider.matrixWorld).invert().multiply(arm.userData.elbow.matrixWorld)).invert().multiply(new THREE.Quaternion().setFromRotationMatrix(m));
     const hand = { name: lap ? 'lap' : 'rest', q }; setHand(arm, hand.name, undefined, q);
-    return { x, z, e, hand };
+    return { x, y, z, e, hand };
   });
 }
 
@@ -8036,12 +8042,46 @@ function sized(g, k, ky) {
   if (g.userData.radius) g.userData.radius *= k;
   return g;
 }
-function makeSeated(cfg, lod) {
+// How people sit when they aren't typing. l and r: the arms [x, y, z, elbow] (y turns the elbow out),
+// h: their hands, up: the chest forward from its lean against a backrest, hx/hy/hz: the head, legs:
+// how far each shin is stretched out (+) or tucked in (-). No two neighbours sit the same (sitAs).
+const _sitLap = [0.46, -0.8, 0.2, -0.65];
+const SITS = {
+  lap:     { r: _sitLap, l: _sitLap, h: ['lap', 'lap'], up: 0.22, legs: [0.1, -0.1] },
+  fold:    { r: [0.01, -1.08, 0.43, -1.33], l: [0.14, -1.07, 0.42, -1.37], h: ['flat', 'flat'], up: 0.02, hz: 0.06, legs: [0.3, 0.12] },
+  chin:    { r: [-0.72, -0.7, -0.3, -2.05], l: [0.05, -1.05, 0.1, -1.35], h: ['flat', 'fist'], up: 0.34, hx: 0.06, hz: -0.1, legs: [-0.2, 0.05] },
+  clasp:   { r: [0.2, -0.95, -0.08, -0.95], l: [0.2, -0.95, -0.08, -0.95], h: ['relax', 'relax'], up: 0.46, hx: -0.1, legs: [-0.15, -0.15] },
+  applaud: { r: [-0.6, -0.72, -0.1, -1.5], l: [-0.6, -0.72, -0.1, -1.5], h: ['flat', 'flat'], up: 0.2, hx: -0.06 },
+  phone:   { r: [0.05, -0.75, -0.02, -1.4], l: _sitLap, h: ['lap', 'phone'], up: 0.26, hx: 0.34, legs: [0.05, 0.2], phone: 1 },
+  chat:    { r: [-0.15, -0.3, 0.05, -1.45], l: _sitLap, h: ['lap', 'talk'], up: 0.2, hy: 0.55, hz: 0.06, twist: 0.16, legs: [-0.1, 0.1] },
+  listen:  { r: _sitLap, l: _sitLap, h: ['lap', 'lap'], up: 0.24, hy: -0.55, hz: -0.08, twist: -0.14, legs: [0.15, -0.05] },
+  back:    { r: [0.5, -0.7, 0.55, -1.25], l: _sitLap, h: ['lap', 'flat'], up: -0.02, hx: 0.08, hz: 0.05, legs: [0.42, 0.34] },
+  notes:   { r: [0.1, -0.8, -0.1, -1.15], l: _sitLap, h: ['lap', 'cup'], up: 0.32, hx: 0.28, legs: [-0.1, -0.1] },
+  prop:    { r: [0.72, 0, 0.3, -0.12], l: [0.72, 0, 0.3, -0.12], h: ['flat', 'flat'], up: -0.1, hx: 0.06, hz: -0.05, legs: [0.4, 0.15] },
+  behind:  { r: [-2.55, -0.5, 0.75, -2.2], l: [-2.55, -0.5, 0.75, -2.2], h: ['flat', 'flat'], up: 0.02, hx: -0.04, legs: [0.35, 0.4] }
+};
+const SIT_MIX = {
+  crowd: ['lap', 'chat', 'fold', 'prop', 'listen', 'phone', 'chin', 'behind', 'clasp', 'back', 'applaud', 'prop', 'notes'],
+  meet:  ['chat', 'listen', 'fold', 'chin', 'notes', 'clasp', 'lap', 'type'],
+  rest:  ['phone', 'back', 'lap', 'chat', 'listen', 'clasp', 'chin']
+};
+// By where they sit, so nothing is taken from the seeded numbers, and neighbours always differ.
+const sitAs = (mix, x, z) => { const M = SIT_MIX[mix], n = M.length, k = Math.round(x / 1.3) * 5 + Math.round(z / 1.3) * 3; return M[((k % n) + n) % n]; };
+function sitDown(ud, S) {
+  [S.l, S.r].forEach((q, i) => { const s = i ? 1 : -1; ud.arms[i].rotation.set(q[0], s * q[1], s * q[2]); ud.arms[i].userData.elbow.rotation.x = q[3]; setHand(ud.arms[i], S.h[i]); });
+  if (S.phone) { const m = new THREE.Mesh(BoxG(0.13, 0.24, 0.03), lam(PAL.ink)), a = ud.arms[1]; m.position.set(-0.05, -a.userData.len / 2 - 0.08, 0.05); m.rotation.x = 0.5; a.userData.elbow.add(m); }
+  const J = ud.joints; if (!J) return;
+  J.chest.rotation.x += S.up || 0; J.chest.rotation.y += S.twist || 0; J.neck.rotation.x -= S.up || 0;
+  ud.head.rotation.set(S.hx || 0, S.hy || 0, S.hz || 0);
+  if (S.legs && ud.legRig) S.legs.forEach((k, i) => { ud.legRig[i].shin.rotation.x -= k; });
+}
+function makeSeated(cfg, lod, sit) {
   const g = new THREE.Group();
   const r = buildRider(cfg, lod === undefined ? 2 : lod);
   r.scale.setScalar(CUBE_SCALE);
   // Hands forward on the keyboard rather than resting on the armrests.
-  r.userData.arms[0].rotation.set(-0.5, 0, 0.12); r.userData.arms[1].rotation.set(-0.5, 0, -0.12); for (const a of r.userData.arms) setHand(a, 'type');
+  if (SITS[sit]) sitDown(r.userData, SITS[sit]);
+  else { r.userData.arms[0].rotation.set(-0.5, 0, 0.12); r.userData.arms[1].rotation.set(-0.5, 0, -0.12); for (const a of r.userData.arms) setHand(a, 'type'); }
   if (r.userData.smooth && (lod === undefined || lod)) { tagSkin(r, cfg); bakeBody(r, cfg); const hd = r.userData.head; hd.traverse(o => { if (o.isMesh) o.userData.headOf = hd; }); }
   g.add(r);
   return g;
@@ -16366,7 +16406,7 @@ function themeRooftop(batcher, CHUNK, people) {
 
   // --- the pool, with the sun going down behind it, and the hot tub by the lane ---
   sheet(-150, 90, 96, 70, turf, 0, 0.04); put(makeRoofPool(46, 30), -146, 88, 0); for (let k = 0; k < 6; k++) for (const s of [-1, 1]) solid(-146 - 22 + k * 8.8, 88 + s * 13, 5.2); for (const s of [-1, 1]) for (const z of [80, 96]) solid(-146 + s * 20, z, 5.6);
-  put(makeFlamingo(), -138, 84, 0.9, 0, 0.3); { let c; do c = pickSpectator(); while (c.janitor || c.skirt); const s = makeSeated(c); put(s, -138, 84, 0.9, 0, -0.3); }
+  put(makeFlamingo(), -138, 84, 0.9, 0, 0.3); { let c; do c = pickSpectator(); while (c.janitor || c.skirt); const s = makeSeated(c, undefined, 'phone'); put(s, -138, 84, 0.9, 0, -0.3); }
   put(makeFlamingo(), -157, 95, -2.1, 0, 0.3); { const c = makeTaskChair(PAL.denim); c.rotation.z = 0.12; put(c, -147, 97, 2.2, 0, -0.35); }
   sheet(-142, 114, 60, 12, deck); sheet(-84, 60, 30, 26, deck, 0.3);
   for (let k = 0; k < 6; k++) put(makeLoungers(), -166 + k * 9, 113.5, Math.PI, 1.9);
@@ -20282,7 +20322,7 @@ function buildRooms(batcher, people) {
     const m = _sharedMat('roomSign' + key, () => new THREE.MeshBasicMaterial({ transparent: true, map: printTex('sign' + key, 1024, Math.round(1024 * h / w), (g, W2, H2) => { g.fillStyle = hexCss(col); _font(g, H2 * 0.78, 850); g.fillText(txt, W2 / 2, H2 * 0.54, W2 * 0.96); }) }));
     const p = new THREE.Mesh(PlaneG(1, 1), m); p.scale.set(w, h, 1); put(p, x, y, z, ry);
   };
-  const seated = (x, z, ry) => { let c; do c = pickSpectator(); while (c.janitor); const g = new THREE.Group(); g.add(makeTaskChair()); g.add(makeSeated(c)); put(g, x, 0, z, ry); contactSpots.push({ x, z, r: 1.4 }); };
+  const seated = (x, z, ry, mix) => { let c; do c = pickSpectator(); while (c.janitor); const g = new THREE.Group(); g.add(makeTaskChair()); g.add(makeSeated(c, undefined, mix && sitAs(mix, x, z))); put(g, x, 0, z, ry); contactSpots.push({ x, z, r: 1.4 }); };
   const chair = (x, z, ry) => { put(makeTaskChair(), x, 0, z, ry); contactSpots.push({ x, z, r: 1.3 }); };
   const E = Math.PI / 2, white = wallPaint(PAL.paper), shell = wallPaint(PAL.linen);
 
@@ -20457,13 +20497,13 @@ function buildRooms(batcher, people) {
     cross(c.x1 - 0.35, P.z0, c.z0, PAL.terracotta, PAL.terracotta); cross(-50, P.z0, c.z0, PAL.forest, PAL.terracotta); cross(c.x0 + 0.35, P.z0, c.z0, PAL.linen, PAL.forest);
     const meet = (q, n, scr, end) => {
       put(makeMeetingTable(n * 2.1 + 1), q.cx, 0, q.cz, 0, true); contactSpots.push({ x: q.cx, z: q.cz, r: 4 });
-      for (let k = 0; k < n; k++) for (const s of [-1, 1]) { const x = q.cx + (k - (n - 1) / 2) * 2.1, z = q.cz + s * 2.15, ry = s > 0 ? Math.PI : 0; if ((k * 2 + (s > 0 ? 1 : 0) + scr) % 4 === 3) chair(x, z, ry + 0.4); else seated(x, z, ry); }
+      for (let k = 0; k < n; k++) for (const s of [-1, 1]) { const x = q.cx + (k - (n - 1) / 2) * 2.1, z = q.cz + s * 2.15, ry = s > 0 ? Math.PI : 0; if ((k * 2 + (s > 0 ? 1 : 0) + scr) % 4 === 3) chair(x, z, ry + 0.4); else seated(x, z, ry, 'meet'); }
       const ex = q.cx + end * (q.len / 2 - 0.34); put(makeWallScreen(scr), ex, 3.15, q.cz, -end * E); people.push([ex - end * 1.5, q.cz + 2.9, -end * E + (end > 0 ? -0.5 : 0.5) * -1, 'stand']);
       for (const o of [-0.25, 0.25]) put(makeDomePendant(PAL.paper, 0.9, 0.62), q.cx + o * q.len * 0.7, 5.95, q.cz);
     };
     meet(room(0, 1, -34.7, c.x1 - 0.65, PAL.sage, 0), 4, 0, -1);
     meet(room(1, 1, -58.7, -35.3, PAL.honey, 6), 4, 2, -1);
-    { const q = room(2, 1, c.x0 + 0.65, -59.3, PAL.denim, 1); put(makeWallArt('dusk', 2.9, 3.8), q.cx + 5, 3.1, q.zb - T, Math.PI); put(makeWhiteboard(), q.cx - 3, 0, q.zb - 1.4, Math.PI); put(makeMeetingTable(5.2), q.cx, 0, q.cz, 0, true); for (const s of [-1, 1]) { seated(q.cx - 1.2, q.cz + s * 2.15, s > 0 ? Math.PI : 0); chair(q.cx + 1.2, q.cz + s * 2.15, (s > 0 ? Math.PI : 0) + 0.5); } people.push([q.cx - 6, q.cz + 1, Math.PI - 0.4, 'coffee']); put(makePlant(), q.cx + 9.5, 0, q.zb - 2); }
+    { const q = room(2, 1, c.x0 + 0.65, -59.3, PAL.denim, 1); put(makeWallArt('dusk', 2.9, 3.8), q.cx + 5, 3.1, q.zb - T, Math.PI); put(makeWhiteboard(), q.cx - 3, 0, q.zb - 1.4, Math.PI); put(makeMeetingTable(5.2), q.cx, 0, q.cz, 0, true); for (const s of [-1, 1]) { seated(q.cx - 1.2, q.cz + s * 2.15, s > 0 ? Math.PI : 0, 'meet'); chair(q.cx + 1.2, q.cz + s * 2.15, (s > 0 ? Math.PI : 0) + 0.5); } people.push([q.cx - 6, q.cz + 1, Math.PI - 0.4, 'coffee']); put(makePlant(), q.cx + 9.5, 0, q.zb - 2); }
     meet(room(3, -1, -49.7, c.x1 - 0.65, PAL.terracotta, 11), 9, 1, -1);
     { const q = room(4, -1, c.x0 + 0.65, -50.3, PAL.forest, 1); for (const [x, ry] of [[-9, E], [-3, -E], [5, E], [11, -E]]) put(makeBreakSofa(), q.cx + x, 0, q.cz - 0.6, ry, true); for (const x of [-6, 8]) put(makeLowTable(), q.cx + x, 0, q.cz - 0.6, 0, true); put(makeBigPlant(), q.cx + 1, 0, q.cz - 3, 0, true); put(makeBigPlant(2), q.cx + 14.6, 0, q.cz - 3, 0, true); people.push([q.cx + 1.2, q.cz + 1.6, 0, 'selfie'], [q.cx - 12, q.cz + 1, 0.4, 'coffee']); for (const x of [-6, 8]) put(makeDomePendant(PAL.terracotta, 1.6, 0.85), q.cx + x, 5.95, q.cz - 0.6); }
   }
@@ -20495,7 +20535,7 @@ function buildRooms(batcher, people) {
     const TB = [[-104, -124.4], [-114.5, -115.6], [-117.5, -125], [-128.6, -109], [-130.5, -119.6], [-141.8, -103.6], [-142.6, -114.4], [-142, -125]];
     TB.forEach(([x, z], j) => {
       put(makeCanteenTable(), x, 0, z, j, true); contactSpots.push({ x, z, r: 2.4 }); obstacles.push({ position: new THREE.Vector3(x, 0, z), userData: { radius: 2.5, soft: true, paper: true } });
-      for (let s = 0; s < 3; s++) { const a = j * 1.3 + s * 2.094, X = x + Math.sin(a) * 2.45, Z = z + Math.cos(a) * 2.45; if ((j + s) % 3 === 2) chair(X, Z, a + Math.PI + 0.3); else seated(X, Z, a + Math.PI); }
+      for (let s = 0; s < 3; s++) { const a = j * 1.3 + s * 2.094, X = x + Math.sin(a) * 2.45, Z = z + Math.cos(a) * 2.45; if ((j + s) % 3 === 2) chair(X, Z, a + Math.PI + 0.3); else seated(X, Z, a + Math.PI, 'meet'); }
       if (j % 2 === 0 || j === 5) put(makeDomePendant(PAL.honey, 2.0, 0.95), x, k.h, z);
     });
     // the wall you face on the way in: what the kitchen is called and what is for lunch
@@ -20581,10 +20621,10 @@ function buildRooms(batcher, people) {
     people.push([cx + 5, 65, 0.1, 'cheer'], [cx - 6, 65.4, 0.2, 'stand']);
     for (const x of [-148, -115, -82]) { put(makeBleachers(30), x, 0, 112.9, Math.PI, true); solid(x - 15, x + 15, 108.2, 118, true); contactSpots.push({ x, z: 108.4, r: 5 }); }
     // rows of people who came for the cake
-    for (let r = 0; r < 4; r++) for (let x = -160; x < -68; x += 2.3) { const q = (Math.round(x * 7) + r * 5 & 7); if (q > 4 || Math.abs((x + 164) % 33) < 1.6) continue; let c; do c = pickSpectator(); while (c.janitor); const g = makeSeated(c); CH = patch('town', x, 110); put(g, x + q * 0.1, 0.95 * (r + 1) - 1.07, 109.8 + r * 2.3, Math.PI + (q - 2) * 0.09); }
+    for (let r = 0; r < 4; r++) for (let x = -160; x < -68; x += 2.3) { const q = (Math.round(x * 7) + r * 5 & 7); if (q > 4 || Math.abs((x + 164) % 33) < 1.6) continue; let c; do c = pickSpectator(); while (c.janitor); const g = makeSeated(c, undefined, sitAs('crowd', x, r * 2.3)); CH = patch('town', x, 110); put(g, x + q * 0.1, 0.95 * (r + 1) - 1.07, 109.8 + r * 2.3, Math.PI + (q - 2) * 0.09); }
     CH = 'rm:town';
     // chairs down the front, some of them knocked about already
-    for (let r = 0; r < 2; r++) for (let x = -134; x < -95; x += 2.6) { const z = 68.6 + r * 3; if (pt(x, z) < TRACK_HALF + 3.4) continue; if ((Math.round(x) + r) % 3) seated(x, z, Math.PI); else chair(x, z, Math.PI + 0.5); ob(x, z, 0.9); }
+    for (let r = 0; r < 2; r++) for (let x = -134; x < -95; x += 2.6) { const z = 68.6 + r * 3; if (pt(x, z) < TRACK_HALF + 3.4) continue; if ((Math.round(x) + r) % 3) seated(x, z, Math.PI, 'meet'); else chair(x, z, Math.PI + 0.5); ob(x, z, 0.9); }
     for (const [x, z] of [[-163, 57], [-137, 57], [-93, 57], [-67, 57], [-163, 71], [-67, 71], [-163, 98], [-67, 98]]) plant(x, z);
     set(makeKitchenIsland(9), -150, 66, 0, 4.6, 1.5); set(makeKitchenIsland(9), -80, 66, 0, 4.6, 1.5);
     lineLane('town', 2.6, [[() => makePlanterRun(7), 7], [() => makeLowTable(), 2.8, 0.3, 0.6], [() => makeLowCabinet(6), 6]], 5);
@@ -21199,7 +21239,7 @@ function buildLoft(K) {
       else { put(makeMeetingTable(8.6), -160.4, 0, z, 0, true); for (let q = 0; q < 4; q++) for (const s of [-1, 1]) (((q * 2 + (s > 0 ? 1 : 0) + j) % 4 === 3) ? chair : seated)(-160.4 + (q - 1.5) * 2.1, z + s * 2.2, s > 0 ? Math.PI : 0); people.push([-153.6, z + 4.6, E + 0.6, 'stand']); }
     });
     front(-127, 1, -11.6, 19, 1); block(-127, -116.4, 0, h, 19, 19.4, navy); solid(-127.2, -116, 18.8, 19.6); letters('fb3', 'ROOM 4', 6.4, 0.75, PAL.honey, -127.25, 6.0, 2.6, -E);
-    pend(k, -121.6, 4, PAL.terracotta, 1.8, 1.0, 12); put(makeMeetingTable(6.4), -121.4, 0, 4, E, true); for (const z of [1.6, 3.7, 5.8]) seated(-119.2, z, -E); seated(-123.6, 4.4, E); chair(-123.6, 2, E + 0.5); put(makeWhiteboard(), -118, 0, 13, -E - 0.2, true);
+    pend(k, -121.6, 4, PAL.terracotta, 1.8, 1.0, 12); put(makeMeetingTable(6.4), -121.4, 0, 4, E, true); for (const z of [1.6, 3.7, 5.8]) seated(-119.2, z, -E, 'meet'); seated(-123.6, 4.4, E, 'meet'); chair(-123.6, 2, E + 0.5); put(makeWhiteboard(), -118, 0, 13, -E - 0.2, true);
     for (const [x, z] of [[-119.4, 23], [-119.2, 32.6]]) plant(x, z); for (const [x, z, a] of [[-128.6, -9, -E], [-129.4, 12, -E]]) people.push([x, z, a, 'cheer']); people.push([-148.4, 2, E, 'selfie'], [-147.8, 20, E, 'airplane'], [-144.6, 34, E, 'sign'], [-122.4, 26, -E, 'coffee']);
     truss(k, 13.5, 'x'); for (const z of [-4, 12, 28]) decal(-138, z, 16, 13, poolGlow(0xffb871, 0.4)); for (const z of [-6, 8, 22, 36]) block(-140.6, -135.4, h - 2.1, h - 1.98, z - 0.18, z + 0.18, glowMat(0xffd9a0, 1.7));
     lampAt(-139, 4.8, 2, 0.8, 36); lampAt(-134, 4.8, 28, 0.8, 36);
@@ -21236,7 +21276,7 @@ function buildLoft(K) {
     set(makeStage(24), -6, 117.4, Math.PI, 12, 4.1, true); people.push([-11, 114.4, Math.PI, 'stand'], [-3, 114.8, Math.PI + 0.2, 'cheer']);
     let q = 0; for (let z = 50; z < 88; z += 4.8) for (let x = -41; x < 34; x += 4.6) {     // the audience, on beanbags
       q++; const X = x + (Math.round(z) % 2) * 1.6; if (!free(X, z, 1, 1, 1.7) || q % 5 === 2) continue;
-      const a = Math.atan2(-6 - X, 120 - z); bag(X, z, PAL[['terracotta', 'honey', 'sage', 'denim', 'plum'][q % 5]], a + Math.PI); if (q % 3 && !(lowDetailWorld() && q % 2)) { let c; do c = pickSpectator(); while (c.janitor); const s = makeSeated(c); put(s, X, -0.36, z + 0.1, a); }
+      const a = Math.atan2(-6 - X, 120 - z); bag(X, z, PAL[['terracotta', 'honey', 'sage', 'denim', 'plum'][q % 5]], a + Math.PI); if (q % 3 && !(lowDetailWorld() && q % 2)) { let c; do c = pickSpectator(); while (c.janitor); const s = makeSeated(c, undefined, sitAs('rest', X, z)); put(s, X, -0.36, z + 0.1, a); }
     }
     lineLane(k, 2.6, [[() => makePlanterRun(6), 6], [() => makeLowTable(), 2.8, 0.3, 0.6]], 5);
     for (const [x, z] of [[-43, 119], [33, 119], [33, 45], [-43, 45], [-43, 98], [33, 100]]) plant(x, z);
@@ -21458,7 +21498,7 @@ function buildCampus(K) {
     for (const [key, a, txt] of [['menu', 220.5, 'KITCHEN'], ['menu2', 235.5, 'COFFEE BAR']]) { go(cell(a)); rib(tag(new THREE.Mesh(arcGeo([[167.8, 168.5, 7.5, 10.6, -0.054, 0.054]], rc), lam(PAL.forest)), 34), rc, 0, a); sign(key, txt, 15.4, 2.3, PAL.paper, 167.5, a, 9.05, inw(a)); }
     for (const a of [214, 226, 238, 250]) { const [x, z] = pol(159.5, a); if (clear(x, z, 4.6, 1.2)) { go(cell(a)); long(makeKitchenIsland(9), x, z, inw(a), 9, 1.8); const [p, q] = pol(163.4, a); people.push([p, q, inw(a), 'stand']); } }
     let j = 0; for (let a = 207.6; a < 258; a += 3.1) for (const r of [127, 133.2, 139.4, 145.6, 152, 158.4]) { const [x, z] = pol(r, a + (j % 2) * 0.6); if (!clear(x, z, 2.7, 0.9) || Math.hypot(...[0, 1].map(k => pol(122, 247.5)[k] - [x, z][k])) < 13) continue; j++; go(cell(a)); set(makeCanteenTable(), x, z, j, 2.7, 1.6);
-      for (let k = 0; k < 3; k++) { const b = j * 1.3 + k * 2.09, px = x + Math.sin(b) * 2.5, pz = z + Math.cos(b) * 2.5; if (pt(px, pz) < TRACK_HALF + 1) continue; if (mod(j * 3 + k, 5) < (lite ? 1 : 2)) seated(px, pz, b + Math.PI); else put(makeSeatChair(PAL[STOCK_HUES[(j + k) % 4]]), px, 0, pz, b + Math.PI, false); }
+      for (let k = 0; k < 3; k++) { const b = j * 1.3 + k * 2.09, px = x + Math.sin(b) * 2.5, pz = z + Math.cos(b) * 2.5; if (pt(px, pz) < TRACK_HALF + 1) continue; if (mod(j * 3 + k, 5) < (lite ? 1 : 2)) seated(px, pz, b + Math.PI, 'meet'); else put(makeSeatChair(PAL[STOCK_HUES[(j + k) % 4]]), px, 0, pz, b + Math.PI, false); }
       if (j % 2) put(makeDomePendant(PAL[['terracotta', 'honey', 'sage'][j % 3]], 3, 1.5), x, 10.95, z); }
     // the great doors, swung right back against the building
     go('shell#8'); for (const [a, t] of [[240.4, -1.05], [254.6, 1.05]]) { const [x, z] = pol(120.4, a), g = new THREE.Group(), w = 9; for (const y of [0.3, 5, 9.6]) _at(g, part.box(w, 0.6, 0.5, oak), w / 2, y, 0); for (const u of [0.3, w / 2, w - 0.3]) _at(g, part.box(0.6, 9.8, 0.5, oak), u, 4.95, 0); const gl = new THREE.Mesh(PlaneG(w - 0.6, 9), roomGlass(0)); _at(g, gl, w / 2, 5, 0);
@@ -21485,7 +21525,7 @@ function buildCampus(K) {
     // the audience, on log benches, facing the screen across the lane
     for (let r = 0; r < 4; r++) for (let u = -21; u <= 21; u += 7) { const [x, z] = spot(u, 12.4 + r * 5.2); if (!u || pt(x, z) < TRACK_HALF + 3) continue;   // an aisle up the middle
       yard(x, z); const b = kitWood('logSeat', logSeatWood); long(b, x, z, f, 6, 0.8); b.position.y = 0.72; b.scale.set(1, 1.3, 1.3);
-      for (let k = 0; k < 4; k++) { if (mod(k * 3 + r * 5 + Math.round(u), 7) < (lite ? 5 : 2)) continue; let q; do q = pickSpectator(); while (q.janitor); const s = makeSeated(q), o = (k - 1.5) * 1.45; put(s, x + Math.cos(f) * o, -0.42, z - Math.sin(f) * o, f + Math.PI, false); } }
+      for (let k = 0; k < 4; k++) { if (mod(k * 3 + r * 5 + Math.round(u), 7) < (lite ? 5 : 2)) continue; let q; do q = pickSpectator(); while (q.janitor); const o = (k - 1.5) * 1.45, s = makeSeated(q, undefined, sitAs('crowd', x + k * 1.45, z)); put(s, x + Math.cos(f) * o, -0.42, z - Math.sin(f) * o, f + Math.PI, false); } }
     for (const u of [-15, -8, 8, 15]) { const [x, z] = spot(u, 8.9); people.push([x, z, f + Math.PI, u % 2 ? 'cheer' : 'selfie']); }
   }
   // the orchard, in rows
@@ -21794,7 +21834,7 @@ function buildDeck(K) {
     const off = (x, z) => { let d = 1e9, q = 0; for (let i = 0; i < WP_COUNT; i++) { const w = waypoints[i], e = Math.hypot(w.x - x, w.z - z); if (wpArea(i) === k && e < d) { d = e; q = w.x; } } return d - wide(q); };
     const stand = (o, x, z, ry, r) => { if (!free(x, z, r * 0.8, r * 0.8, 0.8) || off(x, z) < 0.6) return false; at(k, x, z); low(o, x, z, ry, r); return true; };
     // the café, its terrace under the awning
-    { const cx = -13.4, hues = ['burgundy', 'forest']; for (const [z, a] of [[-0.4, 0], [4.6, 0], [9.6, 1], [14.4, 0], [2.2, 2], [7.2, 1], [12, 2]]) { const x = cx + (a === 2 ? 5.2 : a === 1 && z === 7.2 ? 5.2 : 0); at(k, x, z); const low1 = o => (o.scale.y = 0.84, o); put(low1(makeBistroTable()), x, 0, z, z); contactSpots.push({ x, z, r: 1.4 }); for (const s of [-1, 1]) { const px = x - 0.5, pz = z + s * 1.55, ry = s > 0 ? Math.PI - 0.5 : 0.5, full = !(lite && s > 0) && (Math.round(z * 3) + s) % 3; put(low1(makeBistroChair(hues[a % 2])), px, 0, pz, ry); if (full) { let c; do c = pickSpectator(); while (c.janitor); const g = new THREE.Group(); g.add(makeSeated(c)); put(g, px, -0.05, pz, ry); } } } solid(-17, -6.6, -2.6, 16.6, true); claim(-11.6, 7, 6, 10); }
+    { const cx = -13.4, hues = ['burgundy', 'forest']; for (const [z, a] of [[-0.4, 0], [4.6, 0], [9.6, 1], [14.4, 0], [2.2, 2], [7.2, 1], [12, 2]]) { const x = cx + (a === 2 ? 5.2 : a === 1 && z === 7.2 ? 5.2 : 0); at(k, x, z); const low1 = o => (o.scale.y = 0.84, o); put(low1(makeBistroTable()), x, 0, z, z); contactSpots.push({ x, z, r: 1.4 }); for (const s of [-1, 1]) { const px = x - 0.5, pz = z + s * 1.55, ry = s > 0 ? Math.PI - 0.5 : 0.5, full = !(lite && s > 0) && (Math.round(z * 3) + s) % 3; put(low1(makeBistroChair(hues[a % 2])), px, 0, pz, ry); if (full) { let c; do c = pickSpectator(); while (c.janitor); const g = new THREE.Group(); g.add(makeSeated(c, undefined, sitAs('rest', px, pz))); put(g, px, -0.05, pz, ry); } } } solid(-17, -6.6, -2.6, 16.6, true); claim(-11.6, 7, 6, 10); }
     at(k, -8, -24); put(makeMetroEntrance(), -9.6, 0, -25, E, true); solid(-14, -5.4, -28, -22, true); claim(-9.6, -25, 5, 4);
     at(k, 16, -48); put(makeNewsKiosk(), 14, 0, -45, 0.35, true); solid(11.4, 16.6, -46.8, -42.8); claim(14, -45, 3.4, 3); for (const [x, h2] of [[12.4, 'forest'], [16.2, 'burgundy']]) { people.push([x, -40.6, Math.PI + 0.3, 'coffee']); put(makeUmbrella(h2), x, 0, -40.6); }
     stand(makeWallaceFountain(), 1, -12, 0.4, 1.6); stand(makeMorrisColumn(), 7, 24, 0, 1.6); stand(makeMorrisColumn(), 60, -2.4, 1.4, 1.6); stand(makeMorrisColumn(), 150, -34.5, 2, 1.6); stand(makeFlowerStand(), 118, 2.4, Math.PI, 2);
@@ -23615,12 +23655,17 @@ function deskTick(dt) {
     const dx = h.x - c.x, dz = h.z - c.z;
     if (dx * dx + dz * dz > 1600) continue;
     let want = 0, wx = 0, bd = 324;
-    for (const r of racers) {
+    if (!crowdRest) for (const r of racers) {
       if (!r.pos || Math.abs(r.speed) < 5) continue;
       const rx = r.pos.x - h.x, rz = r.pos.z - h.z, d2 = rx * rx + rz * rz;
       if (d2 < bd) { const a = normAngle(Math.atan2(rx, rz) - h.yaw); bd = d2; want = Math.abs(a) > 2.7 ? 0 : Math.max(-1.25, Math.min(1.25, a)); wx = -0.12; }
     }
-    if (!want) { const q = Math.sin(elapsed * 0.4 + h.x); want = q > 0.8 ? (q - 0.8) * 3 : 0; }   // a look round, now and then
+    if (!want) {      // a look round now and then, to one side or the other, a nod, a glance down; each in their own time
+      const p = h.x * 1.7 + h.z * 2.9, q = Math.sin(elapsed * (0.32 + 0.16 * Math.abs(Math.sin(p))) + p), n = Math.sin(elapsed * 0.23 + p * 1.3);
+      want = Math.abs(q) > 0.72 ? Math.sign(q) * (Math.abs(q) - 0.72) * 2.6 : 0.05 * Math.sin(elapsed * 0.7 + p);
+      wx = n > 0.86 ? 0.09 * Math.max(0, Math.sin(elapsed * 4.6)) : n < -0.8 ? 0.16 : 0;
+      if (crowdRest && crowdGaspT > 0) { want *= 0.3; wx = -0.13; } else if (crowdRest && crowdWatch > 0.7) want *= 0.35;
+    }
     if (Math.abs(want - h.hy) < 0.004 && Math.abs(wx - h.hx) < 0.004) continue;
     const k = Math.min(1, dt * 6 * place.quick); h.hy += (want - h.hy) * k; h.hx += (wx - h.hx) * k;
     _dhR.makeRotationFromEuler(_dhE.set(h.hx, h.hy, 0, 'YXZ'));
@@ -24313,6 +24358,9 @@ function animateRider(r, dt) {
 
   // ---- arms ----
   if (arms) {
+    // the elbow points out to the side while the hands lie there, not while the arms are thrown about
+    const turn = ud.rest && (ud.baseY || (ud.baseY = ud.rest.map(q => q.y)));
+    if (turn) for (let i = 0; i < 2; i++) turn[i] = lerp(turn[i], r.finished || r.boostT > 0 || spd > 0.4 ? 0 : ud.rest[i].y);
     // at rest the hands are on the armrests, or the lap (see seatFit)
     const R = ud.rest;
     let ax0 = R ? R[0].x : 0, az0 = R ? R[0].z : 0, ax1 = R ? R[1].x : 0, az1 = R ? R[1].z : 0;
@@ -24556,7 +24604,9 @@ function poseLayer(fig, P, dt, seated, baseE, base0) {
   const w = _sm(L.w), live = w > 0.002;
   const out = {};
   for (const ch of POSE_CH) {
-    const b = base[ch], tgt = P && P[ch] !== undefined && P[ch] !== null ? P[ch] : b;
+    const b = base[ch], own = c => P && P[c] !== undefined && P[c] !== null, twist = ch[0] === 'a' && ch[2] === 'y', lifts = twist && own(ch.slice(0, 2) + 'x');
+    // the twist goes with the arm: one left lying keeps its elbow out, a lifted one that says nothing has none
+    const tgt = twist ? lifts ? own(ch) ? P[ch] : 0 : own(ch) && P[ch] ? P[ch] : b : own(ch) ? P[ch] : b;
     if (L[ch] === undefined || !live) { L[ch] = tgt; L[ch + 'V'] = 0; }
     // Arms move quickest, the head lags them, the torso is slowest: that
     // order is the follow-through that makes it read as one body.
@@ -28471,7 +28521,7 @@ const Acting = (() => {
     for (const k of ['chest', 'neck', 'headFix']) B[k].userData.r0 = B[k].userData.r0 || B[k].rotation.clone();
     if (seated && ud.rest) {      // where the hands lie on this chair, to keep them there while the body breathes and turns
       const f = B.hips.parent; f.updateWorldMatrix(true, true);
-      A.rest = ud.arms.map((arm, i) => { const x = arm.rotation.clone(), q = arm.userData.elbow.rotation.x, R = ud.rest[i]; arm.rotation.set(R.x, 0, R.z); arm.userData.elbow.rotation.x = R.e; const v = wrist(arm, new THREE.Vector3()); arm.rotation.copy(x); arm.userData.elbow.rotation.x = q; return f.worldToLocal(arm.parent.localToWorld(v)); });
+      A.rest = ud.arms.map((arm, i) => { const x = arm.rotation.clone(), q = arm.userData.elbow.rotation.x, R = ud.rest[i]; arm.rotation.set(R.x, R.y, R.z); arm.userData.elbow.rotation.x = R.e; const v = wrist(arm, new THREE.Vector3()); arm.rotation.copy(x); arm.userData.elbow.rotation.x = q; return f.worldToLocal(arm.parent.localToWorld(v)); });
     }
     return A;
   }
@@ -29150,33 +29200,52 @@ const SCENES = {
   // Chapter 3. A friend beside you, and somebody taking notes.
   startupIn: K => {
     const cast = { me: K.me(true), freelancer: K.ride('folding', 'freelancer'), consultant: K.stand('consultant') };
+    const M = [0, 2.2, 1.28], knock = t => 0.026 + 0.12 * (1 - _sm((t - 0.95) / 0.2)) + 0.07 * _sm((t - 1.24) / 0.3);      // where their fists meet
     return { cast, locs: [cutLane(4, 0)], shots: [
-      { d: 4.8, music: 'warm', cast: ['me', 'freelancer'], fx: [[0.4, 'squeak'], [1.6, 'squeak']], set: C => { C.me.do(t => ({ hx: -0.14, hy: t < 3 ? Math.sin(t * 1.6) * 0.6 : 0.5, face: t < 2.8 ? 'wow' : 'win' })); C.freelancer.do(t => ({ hy: t < 2.6 ? -0.4 : -0.6, face: 'win' })); }, on: (t, dt, C) => { C.me.go(t, 0, 3.8, [-1.3, -8.6, 0], [-1.3, 0.6, 0.15]); C.freelancer.go(t, 0, 3.6, [1.4, -8, 0], [1.4, 0.9, -0.2]); },
+      { d: 5.4, music: 'warm', cast: ['me', 'freelancer'], fx: [[0.4, 'squeak'], [1.6, 'squeak']], set: C => {
+          C.me.do(beats([0, { hx: -0.1, face: 'smile' }], [0.7, { hx: -0.18, sh: 0.04, face: 'wow' }], [3.6, { tilt: 0.06, face: 'win' }]), sees([0, null], [0.6, [-7, 5, 2]], [2.0, [6, 5.5, 6]], [3.5, C.freelancer]));
+          C.freelancer.do(beats([0, { lean: 0.05, face: 'calm' }], [1.6, { tilt: 0.05, face: 'soft' }], [3.9, { hx: 0.04, face: 'win' }]), sees([0, null], [1.4, C.me])); },
+        on: (t, dt, C) => { C.me.go(t, 0, 3.8, [-1.3, -8.6, 0], [-1.3, 0.6, 0.3]); C.freelancer.go(t, 0, 3.6, [1.4, -8, 0], [1.4, 0.9, -0.35]); },
         cam: { at: [0, 2.3, -3.4], az: 0.4, el: 0.02, w: 6.4, v: 5, to: { at: [0, 2.0, 0.8], az: 0.15, w: 4.8, v: 4 } } },
-      { d: 4.8, cast: ['me', 'freelancer'], say: [[0.4, 4.4, 'freelancer', 'Stay close behind me. I\'ll open the way.']],
-        set: C => { C.freelancer.at(1.4, 0.9, -0.5).do(t => t < 2.4 ? { face: 'smile' } : armR({ hy: -0.2, face: 'smile' }, [-1.15, -0.05, 0.1, -0.2]), C.me); C.me.at(-1.3, 0.6, 0.45).do(t => ({ face: t < 2 ? 'smile' : 'win' }), C.freelancer); },
+      { d: 5.2, cast: ['me', 'freelancer'], say: [[0.5, 2.0, 'freelancer', 'Stay close behind me.'], [2.6, 4.6, 'freelancer', 'I\'ll open the way.']],
+        set: C => { C.freelancer.at(1.4, 0.9, -0.5).do(beats([0, { lean: 0.08, face: 'soft' }], [2.3, armR({ hx: -0.02, face: 'wry' }, [-1.15, -0.05, 0.1, -0.2])], [4.2, { lean: 0.04, tilt: 0.06, face: 'win' }]), sees([0, C.me], [2.2, [-0.6, 2.6, 14]], [3.7, C.me]));
+          C.me.at(-1.3, 0.6, 0.45).do(beats([0, { face: 'smile' }], [2.8, { face: 'wow' }], [4.0, { hx: 0.08, face: 'win' }]), sees([0, C.freelancer], [2.7, [-0.6, 2.6, 14]], [3.9, C.freelancer])); },
         cam: { at: [1.2, 2.45, 1.0], az: -0.45, el: 0.0, w: 3.0, v: 2.7, push: 0.1 } },
-      { d: 3.4, cast: ['me', 'freelancer'], fx: [[1.1, 'thud']], set: C => { C.freelancer.at(0.95, 0.9, -0.75).do(t => armL({ face: 'win' }, [-1.0, 0.1, 0.25, -0.6 - 0.25 * Math.max(0, Math.cos(Math.min(t, 1.1) * 2.8))]), C.me); C.me.at(-0.95, 0.9, 0.75).do(t => armR({ face: 'win' }, [-1.0, 0.1, 0.25, -0.6 - 0.25 * Math.max(0, Math.cos(Math.min(t, 1.1) * 2.8))]), C.freelancer); },
+      { d: 3.6, cast: ['me', 'freelancer'], fx: [[1.16, 'thud']], set: C => { C.freelancer.at(0.87, 0.9, -0.75); C.me.at(-0.87, 0.9, 0.75); }, on: (t, dt, C) => {
+          const k = knock(t), on = t > 0.25 && t < 1.9;
+          C.me.do(() => ({ lean: on ? 0.17 : 0, hx: t > 2.2 ? -0.08 : 0, face: t < 0.4 ? 'smile' : 'win', h1: 'fist', r1: on ? [M[0] - k, M[1], M[2]] : null }), C.freelancer);
+          C.freelancer.do(() => ({ lean: on ? 0.17 : 0, tilt: t > 1.8 ? 0.06 : 0, face: t < 1.8 ? 'win' : 'soft', h0: 'fist', r0: on ? [M[0] + k, M[1], M[2]] : null }), C.me); },
         cam: { at: [0, 2.2, 1.1], az: 0.05, el: 0.03, w: 4.0, v: 3.2, push: 0.12 } },
-      { d: 6.2, music: 'sly', cast: ['me', 'freelancer', 'consultant'], fx: [[3.3, 'step']],
-        set: C => { C.consultant.at(2.6, 6.2, 0.7); C.me.at(-4.3, -1.6, 0.5).do(t => IDLES.laugh(t % 3.4)); C.freelancer.at(-2.1, -1.6, -0.3); }, on: (t, dt, C) => { C.me.look = C.freelancer; C.consultant.do(t < 2.2 ? () => Object.assign(FIDGETS.consultant.f(1 + t, false), { face: 'focus' }) : t < 3.2 ? still({ hx: -0.03, face: 'calm' }) : still({ hx: 0.02 + 0.16 * _win(t, 3.4, 4.3, 0.3), face: 'smug' }), t < 2.2 ? null : [6, 3, 16]); C.freelancer.do(still({ face: t < 3 ? 'win' : 'guilt' }), t < 3 ? C.me : C.consultant); },
+      // somebody has been taking notes
+      { d: 7.4, music: 'sly', cast: ['me', 'freelancer', 'consultant'], fx: [[4.2, 'step']],
+        set: C => { C.consultant.at(2.6, 6.2, 0.7); C.me.at(-4.3, -1.6, 0.5).do(t => IDLES.laugh(t % 3.4), C.freelancer); C.freelancer.at(-2.1, -1.6, -0.3).do(beats([0, { face: 'win' }], [3.0, { sh: 0.03, face: 'worry' }], [4.0, { hx: 0.16, curl: 0.03, face: 'guilt' }]), sees([0, C.me], [2.9, C.consultant], [5.4, [-2, 1.4, 3]])); },
+        on: (t, dt, C) => C.consultant.do(t < 2.2 ? () => Object.assign(FIDGETS.consultant.f(1 + t, false), { face: 'focus' }) : t < 3.3 ? still({ hx: -0.03, face: 'calm' }) : still({ hx: 0.02 + 0.15 * _win(t, 4.0, 4.9, 0.3), hy: t < 5.6 ? -0.5 : 0.3, face: 'smug' }), t < 2.2 ? null : t < 5.6 ? [-1, 2.6, 0] : [6, 3, 16]),
         cam: { at: [1.7, 2.5, 5.2], az: 0.42, el: 0.03, w: 3.8, v: 3.0, to: { at: [1.9, 2.6, 5.4], w: 3.2, v: 2.6 } } } ] };
   },
   // Everybody's best friend, until the results are in.
   founderIn: K => {
     const cast = { me: K.me(true), founder: K.stand('founder'), rider: K.ride('gaming', 'founder'), chair: K.chair('gaming'), freelancer: K.ride('folding', 'freelancer') };
     return { cast, locs: [cutLane(4, 0)], shots: [
-      { d: 4.4, music: 'pitch', cast: ['me', 'founder', 'chair', 'freelancer'], say: [[0.7, 4.3, 'founder', 'The intern! Everybody is talking about you.']],
-        set: C => { C.me.at(-1.5, 0.3, 0.5).do(still({ face: 'smile' }), C.founder); C.freelancer.at(-3.7, -0.6, 0.6).do(still({ face: 'calm' }), C.founder); C.chair.at(3.4, 1.0, -0.6); }, on: (t, dt, C) => C.founder.go(t, 0, 1.3, [4.6, 3.6, -2.2], [1.2, 1.3, -1.15]).do(() => t < 2.4 ? both({ hx: -0.06, face: 'cheer' }, [-0.55, 0, 1.15, -0.35]) : say({ face: 'cheer' })(t), C.me),
+      // arms wide for the whole room, and then for you
+      { d: 5.6, music: 'pitch', cast: ['me', 'founder', 'chair', 'freelancer'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step']], say: [[1.7, 2.8, 'founder', 'The intern!'], [3.2, 5.3, 'founder', 'Everybody is talking about you.']],
+        set: C => { C.me.at(-1.5, 0.3, 0.5).do(beats([0, { face: 'calm' }], [1.9, { lean: -0.05, sh: 0.04, face: 'wow' }], [3.6, { sh: 0.02, tilt: 0.06, face: 'win' }]), C.founder); C.freelancer.at(-3.7, -0.6, 0.6).do(beats([0, { face: 'calm' }], [2.4, { lean: -0.08, tilt: 0.05, face: 'wry' }]), C.founder); C.chair.at(3.4, 1.0, -0.6);
+          C.founder.do(beats([0, { face: 'smile' }], [1.4, both({ hx: -0.08, face: 'cheer', h0: 'open', h1: 'open' }, [-0.55, 0, 1.15, -0.35])], [2.9, t => say({ lean: 0.08, face: 'cheer' })(t)]), sees([0, [4, 3, 12]], [0.8, C.me])); },
+        on: (t, dt, C) => C.founder.go(t, 0, 1.9, [3.9, 3.2, -2.2], [1.2, 1.3, -1.15]),
         cam: { at: [-0.3, 1.95, 0.8], az: 0.18, el: 0.05, w: 8, v: 4.4, push: 0.06 } },
-      { d: 4.6, cast: ['me', 'founder'], say: [[0.2, 4.5, 'founder', 'I love the energy. We should talk about your future.']],
-        set: C => { C.founder.at(1.0, 1.5, -1.2).do(t => t < 2.4 ? IDLES.pitch(t) : armR({ hx: 0.04, face: 'win' }, 'thumb'), C.me); C.me.at(-1.5, 0.3, 0.7).do(still({ face: 'win' }), C.founder); },
-        cam: { at: [0.95, 2.95, 1.5], az: -0.8, el: 0.0, w: 2.7, v: 2.4, push: 0.1 } },
-      { d: 4.4, cast: ['me', 'freelancer'], say: [[0.7, 3.6, 'freelancer', 'He said that to me, too. Twice.']],
-        set: C => { C.me.at(-1.5, 0.3, 0.2); C.freelancer.at(-3.7, 0.1, 0.55).do(t => ({ lean: 0.1, face: t < 3 ? 'smug' : 'calm' }), C.me); }, on: (t, dt, C) => C.me.do(still({ face: t < 2.2 ? 'win' : 'worry' }), t < 0.8 ? [2, 3, 3] : C.freelancer),
+      // every word of it is meant, for as long as it takes to say
+      { d: 6.6, cast: ['me', 'founder'], say: [[0.3, 1.9, 'founder', 'I love the energy.'], [2.5, 5.0, 'founder', 'We should talk about your future.']],
+        set: C => { C.founder.at(1.0, 1.5, -1.2).do(beats([0, both({ lean: 0.1, face: 'cheer', h0: 'fist', h1: 'fist' }, [-0.5, -0.2, 0.05, -1.7])], [2.2, armR({ lean: 0.16, hx: 0.04, tilt: 0.05, face: 'soft', h1: 'open' }, [-0.75, -0.15, 0.1, -0.7])], [4.8, armR({ hx: 0.02, face: 'win' }, 'thumb')], [5.7, { hx: 0, face: 'calm' }]), sees([0, C.me], [5.6, [5, 2.9, 12]]));
+          C.me.at(-1.5, 0.3, 0.7).do(still({ face: 'win' }), C.founder); },
+        cam: { at: [0.95, 2.95, 1.5], az: -0.8, el: 0.0, w: 2.7, v: 2.4, push: 0.12 } },
+      { d: 5.4, cast: ['me', 'freelancer'], say: [[0.8, 2.7, 'freelancer', 'He said that to me, too.'], [3.3, 4.0, 'freelancer', 'Twice.']],
+        set: C => { C.me.at(-1.5, 0.3, 0.2).do(beats([0, { hx: -0.04, face: 'win' }], [1.5, { face: 'smile' }], [2.4, { sh: 0.02, face: 'worry' }], [3.9, { hx: 0.14, curl: 0.04, face: 'sad' }]), sees([0, [2, 3, 3]], [0.9, C.freelancer], [4.2, [-1.2, 1.4, 3]]));
+          C.freelancer.at(-3.7, 0.1, 0.55).do(beats([0, { lean: 0.1, face: 'wry' }], [2.9, { lean: 0.1, hx: 0.05, face: 'calm' }], [4.1, { lean: 0.1, tilt: 0.06, face: 'soft' }]), sees([0, [2, 3, 3]], [0.7, C.me], [2.8, [2, 3, 3]], [4.0, C.me])); },
         cam: { at: [-2.6, 2.3, 0.4], az: 0.15, el: 0.03, w: 4.2, v: 3.3, push: 0.12 } },
-      { d: 4.2, music: 'sly', cast: ['me', 'rider', 'freelancer'], fx: [[0.3, 'thud']], say: [[0.7, 2.8, 'rider', 'After I win.']],
-        set: C => { C.rider.at(1.5, 0.4, -0.1).do(t => t < 2.7 ? { hy: -0.7, face: 'smug' } : { hy: 0, lean: 0.28, face: 'grit' }); C.me.at(-1.4, 0.3, 0.1).do(t => t < 1.6 ? { face: 'wow' } : { lean: t > 2.6 ? 0.28 : 0, face: t > 2.6 ? 'grit' : 'focus' }, C.rider); C.freelancer.at(-3.6, -0.9, 0.35).do(t => ({ hy: 0.4 + Math.sin(t * 5) * 0.22, hx: 0.12, face: 'boo' })); }, on: (t, dt, C) => { C.me.look = t < 2.6 ? C.rider : [-1.4, 2.4, 14]; },
+      // seated, the friend is gone
+      { d: 5.0, music: 'sly', cast: ['me', 'rider', 'freelancer'], fx: [[0.3, 'thud'], [3.9, 'squeak']], say: [[1.0, 2.7, 'rider', 'After I win.']],
+        set: C => { C.rider.at(1.5, 0.4, -0.1).do(beats([0, { hx: -0.03, face: 'calm' }], [0.8, { lean: -0.04, hx: -0.04, face: 'smug' }], [3.0, { lean: 0.28, face: 'grit' }]), sees([0, [1.5, 2.4, 14]], [0.7, C.me], [2.9, [1.5, 2.4, 14]]));
+          C.me.at(-1.4, 0.3, 0.1).do(beats([0, { face: 'calm' }], [1.5, { sh: 0.03, face: 'wow' }], [2.6, { face: 'focus' }], [3.4, { lean: 0.28, face: 'grit' }]), sees([0, C.rider], [3.3, [-1.4, 2.4, 14]]));
+          C.freelancer.at(-3.6, -0.9, 0.35).do(beats([0, { face: 'calm' }], [1.8, t => ({ hy: 0.4 + Math.sin(t * 5) * 0.2, hx: 0.1, face: 'wry' })], [3.6, { lean: 0.26, face: 'grit' }]), sees([0, C.rider], [3.5, [-3.6, 2.4, 14]])); },
         cam: { at: [0, 1.95, 0.4], az: 0.25, el: 0.03, w: 5.6, v: 3.9, push: 0.1 } } ] };
   },
   // What the race is really for, and who already knew.
@@ -29184,30 +29253,37 @@ const SCENES = {
     const cast = { me: K.me(true, undefined, { badge: 'INTERN' }), founder: K.ride('gaming', 'founder'), freelancer: K.ride('folding', 'freelancer', null, null, { phone: 'Don\'t tell|the intern.' }), consultant: K.stand('consultant'), ai: K.chair('copilot'), ai2: K.chair('copilot'), ai3: K.chair('copilot'), ai4: K.chair('copilot'), ai5: K.chair('copilot') };
     const read = o => () => pose(null, null, -0.1, -0.05, -0.5, -1.3, Object.assign(TW(0, -0.5), { hx: 0.36, props: { phone: 1 }, face: 'guilt' }, o || {}));
     return { cast, locs: [cutLane(8, 0), { x: -140, z: 24, h: 0 }], shots: [
-      { d: 4.6, music: 'doubt', cast: ['me', 'founder'], fx: [[0.2, 'cheer']], say: [[1.1, 4.5, 'founder', 'Keep the chair. It won\'t matter who wins.']],
-        set: C => { C.founder.at(1.2, 0.4, -0.25).do(t => t < 1 ? slumped()(t) : slumped({ hx: 0.12, lean: 0.16 })(t)); C.me.at(-1.5, 0.5, 0.55).do(t => ({ face: t < 1.8 ? 'smile' : 'worry' }), C.founder); }, on: (t, dt, C) => { C.founder.look = t < 1.1 ? null : C.me; },
+      // the smile was the first thing to go
+      { d: 7.0, music: 'doubt', cast: ['me', 'founder'], fx: [[0.2, 'cheer']], say: [[2.2, 3.5, 'founder', 'Keep the chair.'], [4.3, 6.5, 'founder', 'It won\'t matter who wins.']],
+        set: C => { C.founder.at(1.2, 0.4, -0.25).do(beats([0, slumped()], [1.7, slumped({ hx: 0.12, lean: 0.18, face: 'sad' })], [3.9, { lean: 0.12, hx: 0.04, face: 'sad' }]), sees([0, null], [1.9, C.me], [3.6, [1, 1.4, 5]], [5.2, C.me]));
+          C.me.at(-1.5, 0.5, 0.55).do(beats([0, t => ({ hx: -0.18, a1x: -0.3, a1z: 2.3, e1: -1.4 + 0.8 * Math.abs(Math.sin(t * 8)), h1: 'fist', face: 'win' })], [1.4, { face: 'win' }], [2.4, { face: 'smile' }], [4.9, { sh: 0.03, face: 'worry' }]), sees([0, null], [1.4, C.founder])); },
         cam: { at: [-0.1, 1.85, 0.4], az: 0.08, el: 0.04, w: 5.0, v: 4.1, push: 0.08 } },
-      { d: 5.2, music: 'dread', alone: true, cast: ['me', 'founder'], say: [[0.4, 2.5, 'founder', 'There is no job.'], [2.8, 5.1, 'founder', 'The race is there to keep you busy.']],
-        set: C => { C.founder.at(1.2, 0.4, -0.45).do(t => ({ lean: 0.22, hx: -0.02, face: t < 2.6 ? 'calm' : 'worry' }), C.me); C.me.at(-1.5, 0.5, 0.55).do(still({ face: 'worry' }), C.founder); },
+      // a look over the shoulder first
+      { d: 7.4, music: 'dread', alone: true, cast: ['me', 'founder'], say: [[1.6, 3.0, 'founder', 'There is no job.'], [4.0, 6.6, 'founder', 'The race is there to keep you busy.']],
+        set: C => { C.founder.at(1.2, 0.4, -0.45).do(beats([0, { hx: 0.02, sh: 0.02, face: 'worry' }], [1.4, { lean: 0.24, hx: 0.02, face: 'calm' }], [3.3, { lean: 0.22, hx: 0.16, face: 'guilt' }], [4.1, { lean: 0.22, hx: 0, face: 'worry' }]), sees([0, C.me], [0.3, [6, 2.6, 3]], [1.3, C.me], [3.2, [0.8, 1.3, 4]], [4.1, C.me]));
+          C.me.at(-1.5, 0.5, 0.55).do(still({ face: 'worry' }), C.founder); },
         cam: { at: [1.1, 2.6, 0.7], az: -0.7, el: 0.0, w: 2.4, v: 2.2, push: 0.16 } },
-      { d: 4.6, alone: true, cast: ['me', 'founder'], say: [[0.4, 4.5, 'founder', 'The Consultant ordered a thousand chairs. They drive themselves.']],
-        set: C => { C.founder.at(1.2, 0.4, -0.45).do(still({ lean: 0.2, face: 'worry' }), C.me); C.me.at(-1.5, 0.5, 0.45).do(t => ({ hx: t > 2.6 ? 0.05 : 0, face: t < 2.2 ? 'worry' : 'wow' }), C.founder); },
+      { d: 6.8, alone: true, cast: ['me', 'founder'], say: [[0.5, 3.4, 'founder', 'The Consultant ordered a thousand chairs.'], [4.0, 5.9, 'founder', 'They drive themselves.']],
+        set: C => { C.founder.at(1.2, 0.4, -0.45).do(beats([0, armL({ lean: 0.2, face: 'worry' }, 'talkB')], [3.6, { lean: 0.22, hx: 0.03, face: 'guilt' }]), sees([0, C.me], [2.2, [3, 3, 7]], [3.7, C.me]));
+          C.me.at(-1.5, 0.5, 0.45).do(beats([0, { hx: 0.03, face: 'worry' }], [2.4, { tilt: 0.07, face: 'worry' }], [4.7, { lean: -0.05, sh: 0.04, hx: -0.02, face: 'wow' }], [5.9, { hx: 0.1, curl: 0.03, face: 'sad' }]), sees([0, C.founder], [5.7, [-1.3, 1.3, 3]])); },
         cam: { at: [-0.3, 2.45, 0.7], az: 0.36, el: 0.0, w: 5.2, v: 2.9, push: 0.12 } },
       { d: 6.2, loc: 1, alone: true, cast: ['consultant', 'ai', 'ai2', 'ai3', 'ai4', 'ai5'], fx: [[4.0, 'thud']], set: C => { C.consultant.at(-2.0, -1.2, 0.2).do(t => t < 1.6 ? FIDGETS.consultant.f(2 + t, false) : { hx: -0.03, face: 'smug' }, [0, 2.6, 14]); }, on: (t, dt, C) => { C.ai.go(t, 0.4, 3.6, [0.4, -5, 0], [0.4, 0.6, 0]); C.ai2.go(t, 0.9, 4.0, [2.6, -8, 0], [2.6, -2.2, 0]); C.ai3.go(t, 1.2, 4.0, [-0.6, -9, 0], [-0.4, -3.2, 0]); C.ai4.go(t, 1.4, 4.0, [4.8, -12, 0], [4.8, -5, 0]); C.ai5.go(t, 1.6, 4.0, [1.6, -13, 0], [1.6, -6.6, 0]); },
         cam: { at: [0.2, 1.9, -1], az: 0.22, el: -0.03, w: 5.8, v: 4.4, far: 18, push: 0.12 } },
-      { d: 5.4, alone: true, cast: ['me', 'founder'], say: [[0.5, 3.0, 'founder', 'Nobody is meant to stay.'], [3.3, 5.0, 'founder', 'Not even me.']],
-        set: C => { C.founder.at(1.2, 0.4, -0.45); C.me.at(-1.5, 0.5, 0.55).do(still({ face: 'worry' }), C.founder); }, on: (t, dt, C) => C.founder.do(still({ lean: t < 3.1 ? 0.2 : 0.3, hx: t < 3.1 ? 0 : 0.26, face: t < 3.1 ? 'worry' : 'lose' }), t < 3.1 ? C.me : [1.4, 1.2, 5]),
-        cam: { at: [1.15, 2.5, 0.7], az: -0.35, el: 0.0, w: 2.7, v: 2.5, push: 0.14 } },
+      { d: 7.0, alone: true, cast: ['me', 'founder'], say: [[0.7, 2.7, 'founder', 'Nobody is meant to stay.'], [4.2, 5.4, 'founder', 'Not even me.']],
+        set: C => { C.me.at(-1.5, 0.5, 0.55).do(still({ face: 'sad' }), C.founder);
+          C.founder.at(1.2, 0.4, -0.45).do(beats([0, { lean: 0.2, face: 'worry' }], [2.9, { lean: 0.14, sh: 0.02, hx: 0.02, face: 'brave' }], [3.9, slumped({ lean: 0.26, hx: 0.2, face: 'sad' })], [5.6, slumped({ lean: 0.3, hx: 0.34, face: 'lose' })]), sees([0, C.me], [3.8, [1.4, 1.3, 5]])); },
+        cam: { at: [1.15, 2.5, 0.7], az: -0.35, el: 0.0, w: 2.7, v: 2.5, push: 0.18 } },
       // the empty line on your badge
       { d: 3.0, music: 'doubt', alone: true, cast: ['me'], eyes: 'me', set: C => C.me.at(-1.5, 0.5, 0.45).do(holding('badge', null, true)), cam: K.close('me', 'badge', { w: 0.3, v: 0.336, push: 0.1 }) },
-      { d: 4.4, alone: true, cast: ['me', 'freelancer'], fx: [[1.4, 'buzz']], set: C => { C.me.at(-1.9, -0.5, 0.5); C.freelancer.at(0.9, 0.3, 0.2); }, on: (t, dt, C) => {
-          C.me.do(() => armR({ hx: t < 2.4 ? 0.34 : 0, face: t < 2.4 ? 'lose' : 'worry', props: { badge: 1 } }, [-0.3, -0.45, -0.05, -1.3]), t < 2.4 ? null : C.freelancer);
-          C.freelancer.do(t < 1.7 ? still({ face: 'worry' }) : read(), t < 1.6 ? C.me : [0.7, 1.8, 1.6]); },
+      { d: 5.4, alone: true, cast: ['me', 'freelancer'], fx: [[2.4, 'buzz']], set: C => { C.me.at(-1.9, -0.5, 0.5); C.freelancer.at(0.9, 0.3, -0.1); }, on: (t, dt, C) => {
+          C.me.do(() => armR({ hx: t < 3.6 ? 0.26 : 0, face: t < 3.6 ? 'sad' : 'worry', props: { badge: 1 } }, [-0.15, -0.45, -0.05, -1.05]), t < 3.6 ? null : C.freelancer);
+          C.freelancer.do(t < 2.6 ? still({ lean: 0.04, tilt: 0.06, face: t < 1.2 ? 'worry' : 'soft' }) : read({ face: t < 3.4 ? 'calm' : 'guilt' }), t < 2.6 ? C.me : [0.7, 1.8, 1.6]); },
         cam: { at: [-0.3, 2.2, 0.1], az: 0.25, el: 0.02, w: 4.5, v: 3.3, push: 0.12 } },
       { d: 3.2, alone: true, cast: ['freelancer'], eyes: 'freelancer', fx: [[0.05, 'buzz']], set: C => C.freelancer.at(0.9, 0.3, 0.2).do(read(), [0.7, 1.8, 1.6]), cam: K.close('freelancer', 'phone', { w: 0.13, v: 0.135, fov: 26, push: 0.06 }) },
-      { d: 5.6, alone: true, cast: ['me', 'freelancer'],
-        set: C => { C.freelancer.at(0.9, 0.3, 0.2); C.me.at(-1.9, -0.5, 0.7).do(still({ face: 'worry' }), C.freelancer); }, on: (t, dt, C) => {
-          C.freelancer.do(t < 1.3 ? read() : still({ hx: t < 3 ? 0.02 : 0.16, face: t < 1.6 ? 'guilt' : t < 3 ? 'smile' : 'guilt' }), t < 1.3 ? [0.7, 1.8, 1.6] : t < 3 ? C.me : [2.4, 2.2, 7]); C.me.pose = still({ face: t < 2 ? 'worry' : 'smile' }); },
+      // the same smile as before, and it does not last
+      { d: 7.6, alone: true, cast: ['me', 'freelancer'], fx: [[1.1, 'thud']],
+        set: C => { C.freelancer.at(0.9, 0.3, 0.0); C.me.at(-1.9, -0.5, 0.7).do(beats([0, { tilt: 0.06, face: 'worry' }], [2.6, { hx: 0.04, face: 'soft' }], [4.4, { hx: 0.2, curl: 0.03, face: 'sad' }]), sees([0, C.freelancer], [4.3, [-1.7, 1.3, 2.4]])); },
+        on: (t, dt, C) => C.freelancer.do(t < 1.0 ? read() : beats([0, { sh: 0.04, face: 'guilt' }], [1.6, { sh: 0.02, face: 'brave' }], [4.2, { hx: 0.04, face: 'calm' }], [5.0, { hx: 0.2, sh: 0.02, curl: 0.05, face: 'guilt' }]), t < 1.0 ? [0.7, 1.8, 1.6] : t < 4.6 ? C.me : [2.4, 1.6, 7]),
         cam: { at: [0.4, 2.35, 0.2], az: 0.35, el: 0.02, w: 3.9, v: 3.0, push: 0.28 } } ] };
   },
 
@@ -29215,17 +29291,24 @@ const SCENES = {
   deckIn: K => {
     const cast = { me: K.me(true), freelancer: K.ride('folding', 'freelancer', null, null, { phone: 'Slow them down|and the job|is yours.' }), consultant: K.stand('consultant') };
     return { cast, locs: [cutLane(4, 0), { x: 150, z: -125, h: 0 }], shots: [
-      { d: 5.2, music: 'doubt', cast: ['me', 'freelancer'], fx: [[0.5, 'squeak'], [1.7, 'squeak'], [2.9, 'squeak']], say: [[1.6, 4.9, 'freelancer', 'Three floors down. Nobody comes here.']],
-        set: C => { C.me.do(t => ({ hx: -0.1, hy: t < 3 ? Math.sin(t * 1.4) * 0.6 : 0.4, face: t < 3 ? 'wow' : 'calm' })); C.freelancer.do(t => ({ hy: t > 2.8 ? 0.5 : 0, hx: 0.06, face: 'guilt' })); }, on: (t, dt, C) => { C.me.go(t, 0, 4, [-1.4, -9, 0], [-1.4, 0.4, 0.15]); C.freelancer.go(t, 0, 3.8, [1.4, -8.4, 0], [1.4, 0.7, -0.1]); },
+      { d: 6.4, music: 'doubt', cast: ['me', 'freelancer'], fx: [[0.5, 'squeak'], [1.7, 'squeak'], [2.9, 'squeak']], say: [[1.4, 3.0, 'freelancer', 'Three floors down.'], [3.9, 5.7, 'freelancer', 'Nobody comes here.']],
+        set: C => { C.me.do(beats([0, { hx: -0.04, sh: 0.02, face: 'calm' }], [0.8, { hx: -0.12, sh: 0.035, face: 'wow' }], [3.4, { sh: 0.03, face: 'worry' }], [4.8, { face: 'smile' }]), sees([0, null], [0.7, [-7, 4, 0]], [2.2, [7, 3.5, 5]], [3.4, C.freelancer]));
+          C.freelancer.do(beats([0, { hx: 0.06, face: 'calm' }], [3.2, { hx: 0.1, sh: 0.02, face: 'guilt' }]), sees([0, null], [3.8, [5, 2.2, 6]])); },
+        on: (t, dt, C) => { C.me.go(t, 0, 4, [-1.4, -9, 0], [-1.4, 0.4, 0.15]); C.freelancer.go(t, 0, 3.8, [1.4, -8.4, 0], [1.4, 0.7, -0.1]); },
         cam: { at: [0, 2.2, -3.6], az: 0.4, el: 0.03, w: 6.6, v: 5, to: { at: [0, 2.0, 0.6], az: 0.2, w: 5, v: 4.1 } } },
-      { d: 5.8, cast: ['me', 'freelancer'], fx: [[3.1, 'buzz']], say: [[0.5, 3.0, 'freelancer', 'There is something I should tell you.'], [4.2, 5.6, 'freelancer', 'After the race.']],
-        set: C => { C.freelancer.at(1.4, 0.7, -0.45).do(t => t < 3.3 ? { hx: 0.04, face: 'guilt' } : { hx: t < 4 ? 0.16 : 0, face: 'guilt' }); C.me.at(-1.4, 0.4, 0.5).do(t => ({ face: t < 1.6 ? 'smile' : 'worry' }), C.freelancer); }, on: (t, dt, C) => { C.freelancer.look = t < 3.2 || t > 4 ? C.me : [1.3, 1.2, 3]; },
-        cam: { at: [1.2, 2.5, 0.8], az: -0.4, el: 0.0, w: 2.8, v: 2.5, push: 0.14 } },
+      // she nearly tells you
+      { d: 8.4, cast: ['me', 'freelancer'], fx: [[4.6, 'buzz']], say: [[1.4, 3.9, 'freelancer', 'There is something I should tell you.'], [6.4, 7.7, 'freelancer', 'After the race.']],
+        set: C => { C.freelancer.at(1.4, 0.7, -0.45).do(beats([0, { hx: 0.14, face: 'guilt' }], [0.8, { lean: 0.05, sh: 0.04, curl: -0.02, face: 'worry' }], [1.4, { lean: 0.08, face: 'guilt' }], [4.0, { lean: 0.1, sh: 0.03, face: 'sad' }], [4.8, { hx: 0.2, sh: 0.05, face: 'guilt' }], [6.2, { hx: 0, sh: 0.01, face: 'brave' }]), sees([0, [1.2, 1.4, 4]], [1.2, C.me], [4.8, [1.2, 1.2, 3]], [6.2, C.me], [7.6, [2.4, 2, 8]]));
+          C.me.at(-1.4, 0.4, 0.5).do(beats([0, { face: 'smile' }], [2.8, { lean: 0.06, tilt: 0.06, face: 'soft' }], [5.0, { lean: 0.06, face: 'worry' }]), C.freelancer); },
+        cam: { at: [1.2, 2.5, 0.8], az: -0.4, el: 0.0, w: 2.8, v: 2.5, push: 0.18 } },
       { d: 3.6, music: 'dread', cast: ['freelancer'], eyes: 'freelancer', set: C => C.freelancer.at(1.4, 0.7, 0.2).do(readSit({ face: 'guilt' }), [1.3, 1.8, 2]), cam: K.close('freelancer', 'phone', { w: 0.13, v: 0.135, fov: 44, push: 0.06 }) },
       // who sent it
-      { d: 4.4, loc: 1, alone: true, cast: ['consultant'], set: C => C.consultant.at(0.3, 0, 0.3).do(t => t < 1.9 ? FIDGETS.consultant.f(1.4 + t, false) : { hx: -0.04, face: 'smug' }), on: (t, dt, C) => { C.consultant.look = t < 1.9 ? null : [-6, 2.6, 8]; },
+      { d: 5.4, loc: 1, alone: true, cast: ['consultant'], set: C => C.consultant.at(0.3, 0, 0.3).do(beats([0, t => Object.assign(FIDGETS.consultant.f(1.4 + t, false), { face: 'focus' })], [1.9, { hx: 0, face: 'calm' }], [3.0, { hx: -0.03, hy: -0.4, tilt: 0.04, face: 'smug' }]), sees([0, null], [2.0, [-6, 2.6, 8]])),
         cam: { at: [0.2, 2.5, 0], az: 0.3, el: 0.02, w: 5, v: 4, to: { at: [0.25, 2.85, 0.1], w: 2.8, v: 2.4 } } },
-      { d: 4.6, music: 'warm', cast: ['me', 'freelancer'], fx: [[0.9, 'squeak']], set: C => { C.me.at(-1.3, 0.4, 0.15).do(t => t < 2.4 ? armR({ face: 'win' }, 'thumb') : { lean: 0.3, face: 'grit' }); C.freelancer.at(1.3, 0.4, -0.1).do(t => t < 0.8 ? { hx: 0.24, face: 'guilt' } : t < 2.4 ? { hx: 0, face: 'smile' } : { lean: 0.26, face: 'guilt' }); }, on: (t, dt, C) => { C.me.look = t < 2.4 ? C.freelancer : [-1.3, 2.4, 14]; C.freelancer.look = t < 0.8 ? [1.2, 1.2, 3] : t < 2.4 ? C.me : [1.3, 2.4, 14]; },
+      // you trust her, and it shows
+      { d: 6.2, music: 'warm', cast: ['me', 'freelancer'], fx: [[4.7, 'squeak']], set: C => {
+          C.me.at(-1.3, 0.4, 0.15).do(beats([0, { face: 'smile' }], [0.6, armR({ lean: 0.04, tilt: 0.05, face: 'win' }, 'thumb')], [2.9, { face: 'win' }], [4.4, { lean: 0.3, face: 'grit' }]), sees([0, C.freelancer], [3.6, [-1.3, 2.4, 14]]));
+          C.freelancer.at(1.3, 0.4, -0.1).do(beats([0, { hx: 0.24, face: 'guilt' }], [1.2, { hx: 0, face: 'worry' }], [2.0, { tilt: 0.05, face: 'brave' }], [3.8, { hx: 0.14, curl: 0.03, face: 'sad' }], [5.0, { lean: 0.26, hx: 0.02, face: 'guilt' }]), sees([0, [1.2, 1.2, 3]], [1.0, C.me], [4.9, [1.3, 2.4, 14]])); },
         cam: { at: [0, 2.05, 0.4], az: 0.18, el: 0.0, w: 4.8, v: 3.7, push: 0.1 } } ] };
   },
   // She did it. She tells you why, and she has a name on her badge now.
