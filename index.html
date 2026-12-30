@@ -556,7 +556,7 @@
     color:var(--paper-ink); background:var(--paper); border-radius:var(--r-l); box-shadow:0 var(--card-depth) 0 var(--linen), 0 10px 22px rgba(0,0,0,.32); }
   #cutWho { margin-bottom:2px; font-family:var(--f-display); font-stretch:125%; font-size:max(12px,.64em); line-height:1.3; opacity:.72; }
   #cutSay { text-wrap:balance; } #cutSay i { font-style:normal; opacity:0; }
-  #cutTail { position:absolute; left:0; top:0; width:26px; height:30px; margin:0 0 0 -13px; transform-origin:50% 0; background:var(--paper); clip-path:polygon(0 0, 100% 0, 50% 100%); }
+  #cutTail { position:absolute; left:0; top:0; width:80px; height:80px; margin:-40px 0 0 -40px; background:var(--paper); clip-path:polygon(0 0); }
   #cutRead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   #cutSkip { position:absolute; top:calc(7vh + 12px + var(--sat)); right:calc(14px + var(--sar)); width:auto; margin:0; padding:9px 20px; min-height:0; font-size:15px; pointer-events:auto; }
   #trailer { position:fixed; inset:0; z-index:30; }
@@ -29559,7 +29559,7 @@ const Cut = (() => {
   // ---- who says what ----
   // The words stand beside the head of whoever says them, on the side where they cover
   // nobody's face, and come word by word while the mouth moves.
-  function hush() { if (cur) { cur.line = null; cur.side = null; } bub.classList.add('hidden'); tail.classList.add('hidden'); }
+  function hush() { if (cur) { cur.line = null; cur.side = cur.edge = null; } bub.classList.add('hidden'); tail.classList.add('hidden'); }
   // A head on the screen: its middle and how big it is, in pixels.
   function headAt(a) {
     a.ud.head.getWorldPosition(_e); _e.y += HEAD_UP; const y = _e.y; _e.project(camera); const x = (_e.x + 1) / 2 * innerWidth, sy = (1 - _e.y) / 2 * innerHeight;
@@ -29600,10 +29600,13 @@ const Cut = (() => {
     }
     const to = fit(cur.side), q = Math.min(1, dt * 5); cur.bx[0] += (to[0] - cur.bx[0]) * q; cur.bx[1] += (to[1] - cur.bx[1]) * q;
     const x = cur.bx[0], y = cur.bx[1]; bub.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
-    // the tail leaves the nearest edge and leans towards the mouth
-    const mx = h.x, my = h.y + h.r * 0.35, tx = Math.max(x + 24, Math.min(x + w - 24, mx)), ty = Math.max(y + 20, Math.min(y + b - 20, my)), ex = mx < x ? x : mx > x + w ? x + w : tx, ey = my < y ? y : my > y + b ? y + b : ty;
-    const side = ex !== tx, sx = side ? ex + (mx < x ? 6 : -6) : tx, sy = side ? ty : ey + (my < y ? 6 : -6);
-    tail.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) rotate(' + (Math.atan2(my - sy, mx - sx) / D2R - 90).toFixed(1) + 'deg)';
+    // The tail grows out of one edge, clear of the round corners, and only its point leans towards the mouth. Its
+    // foot stays flat inside the bubble, so it can't come loose. Under or over the bubble beats beside it.
+    const mx = h.x, my = h.y + h.r * 0.35, dx = mx < x ? mx - x : Math.max(0, mx - x - w), dy = my < y ? my - y : Math.max(0, my - y - b), B = 12, keep = Math.min(30, b / 2);
+    if (!cur.edge || !(cur.edge === 'x' ? dx : dy)) cur.edge = dy && Math.abs(dy) > Math.abs(dx) * 0.35 || !dx ? 'y' : 'x';
+    const flat = cur.edge === 'x', out = flat ? (dx < 0 ? -1 : 1) : dy < 0 ? -1 : 1, sx = flat ? (out < 0 ? x : x + w) : Math.max(x + 30, Math.min(x + w - 30, mx)), sy = flat ? Math.max(y + keep, Math.min(y + b - keep, my)) : out < 0 ? y : y + b;
+    const far = Math.max(1, flat ? Math.abs(mx - sx) : Math.abs(my - sy)), lean = Math.max(-20, Math.min(20, (flat ? my - sy : mx - sx) / far * 20)), P = (a, n) => flat ? (40 + n * out).toFixed(1) + 'px ' + (40 + a).toFixed(1) + 'px' : (40 + a).toFixed(1) + 'px ' + (40 + n * out).toFixed(1) + 'px';
+    tail.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px)'; tail.style.clipPath = 'polygon(' + P(-B, -5) + ',' + P(-B, 0) + ',' + P(lean, 22) + ',' + P(B, 0) + ',' + P(B, -5) + ')';
   }
   // The camera, from what it has to show.
   function aim(c, u) {
@@ -29689,7 +29692,7 @@ const SCENES = {
           C.boss.at(-0.95, 4.6, 0.95).do(beats([0, { hx: -0.03, face: 'calm' }], [1.2, { hx: 0.07, face: 'calm' }], [2.7, { hx: -0.03, face: 'calm' }], [4.7, armL({ hx: 0.03, tilt: 0.05, face: 'smug' }, 'cuffs')]), sees([0, [-3, 3.2, 9]], [1.1, [0.5, 2.3, 5.1]], [1.8, C.me0], [4.6, [-3, 3.2, 9]]));
           C.me0.at(0.9, 4.6, -0.9).do(beats([0, show({ hx: 0.3, face: 'calm' })], [0.7, armR({ hx: 0.02, tilt: 0.09, sh: 0.025, face: 'smile', brow: 1, props: { badge: 1 } }, [-0.6, -0.4, 0.08, -1.1])], [3.3, show({ hx: 0.04, face: 'smile' })], [4.2, show({ hx: 0.06, tilt: 0.05, face: 'brave' })], [5.2, show({ hx: 0.34, sh: -0.02, curl: 0.05, face: 'sad' })]), sees([0, null], [0.6, C.boss], [5.1, null]));
         },
-        cam: { at: [0.05, 2.5, 4.6], az: -0.06, el: 0.02, w: 4.0, v: 2.9, push: 0.14 } },
+        cam: { at: [-0.5, 2.5, 4.6], az: -0.06, el: 0.02, w: 4.0, v: 2.9, push: 0.14 } },
       // the only chair left
       { d: 5.4, music: 'hope', loc: 1, cast: ['me0', 'boss', 'seat'], fx: [[3.4, 'squeak']], say: [[0.5, 3.1, 'boss', 'And that\'s the only chair left.']],
         set: C => {
