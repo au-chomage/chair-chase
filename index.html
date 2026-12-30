@@ -2123,11 +2123,11 @@ const Sound = (() => {
     // it never comes round the same way twice. Towards morning it climbs a little. It sits a
     // few dB over the rain even at a window (`low` is the warm note under each chord).
     //
-    // Every few minutes somebody's lo-fi station seems to drift in for a minute and a half:
+    // A minute in, and every two minutes after that, somebody's lo-fi station seems to drift in for a minute and a half:
     // crackle first, then mellow keys, then a soft beat and a bass, and out again the same way.
     // A step here is a whole beat at 80, so the passage needs no change of tempo.
     hours: {
-      bpm: 40, swing: 0, trim: 6, dawn: 0, rest: 6, left: 0, at: 2, last: 0, wait: 150, bar: -1, bars: 16,
+      bpm: 40, swing: 0, trim: 6, dawn: 0, rest: 6, left: 0, at: 2, last: 0, wait: 80, bar: -1, bars: 16,
       prog: [
         { low: 'D2', chord: ['D3', 'A3', 'C#4', 'F#4'], line: ['F#4', 'A4', 'B4', 'E4', 'D5'] },
         { low: 'B1', chord: ['B2', 'F#3', 'A3', 'D4'],  line: ['D4', 'F#4', 'A4', 'E4', 'C#5'] },
@@ -2166,7 +2166,7 @@ const Sound = (() => {
         if (e % 2) brush.triggerAttackRelease(0.16, time + 0.012, hum(0.75, 0.06));
         hat.triggerAttackRelease(0.03, time, hum(0.3, 0.08)); hat.triggerAttackRelease(0.03, time + late, hum(0.2, 0.08));
       },
-      lofiOff() { this.bar = -1; this.wait = 260 + Math.random() * 160 | 0; }      // three to five minutes
+      lofiOff() { this.bar = -1; this.wait = 150 + Math.random() * 20 | 0; }      // about two minutes
     },
     // The original: ii-V-I-VI in C, walking bass, swung ride. Not used by
     // play() (the office loop is the code above), only for its settings.
@@ -3174,7 +3174,7 @@ const Sound = (() => {
     // Rain on the glass: near a window you hear the drops, away from one only the hush of it.
     // It is there to be rolled through, so it stays under the music (THEMES.hours).
     rainOn(on) {
-      rideOn = on; if (!ready) return;
+      rideOn = on; if (on && THEMES.hours.bar < 0) THEMES.hours.wait = 80; if (!ready) return;      // the first lo-fi is a minute in
       try {
         if (on) {
           rideBuild();
@@ -3185,7 +3185,7 @@ const Sound = (() => {
           const r = rideRain;
           if (!r.src) r.src = [[r.buf.hush, r.hush], [r.buf.patter, r.glass]].map(([url, to]) => { const s = new Tone.ToneBufferSource({ url, loop: true }).connect(to.f); s.start(undefined, Math.random() * 7); return s; });
         } else if (rideRain) {
-          if (lofiRig) lofiStop(Tone.now(), 0.4); THEMES.hours.bar = -1; THEMES.hours.wait = 150;
+          if (lofiRig) lofiStop(Tone.now(), 0.4); THEMES.hours.bar = -1;
           const r = rideRain; r.hush.g.gain.rampTo(0, 0.4); r.glass.g.gain.rampTo(0, 0.4);
           setTimeout(() => { if (!rideOn && r.src) { for (const s of r.src) try { s.stop(); s.dispose(); } catch (e) {} r.src = null; } }, 700);
         }

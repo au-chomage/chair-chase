@@ -193,7 +193,7 @@ hands the last back and sets it down again far ahead, so nothing loads during th
 - **Puddles and the mop only on hard floors.** Carpet gets paper, wood and stone get anything.
 - **The floor is the music.** A room names its floor (`carpet`, `wood`, `tile`, `lino`) and how far apart its joints
   tick (`tap`); each chair has its own voice (`RIDE_VOICE`). The tune (`THEMES.hours`) has no beat,
-  except for a minute and a half of soft lo-fi every few minutes (`lofi`), which drifts in and out and never starts or stops short.
+  except for a minute and a half of soft lo-fi about every two minutes (`lofi`), which drifts in and out and never starts or stops short.
 - **The rain stays under the tune**, even with your ear to the glass (about 8 dB). It is made of separate drops
   (`rainBuild`), swells with the wind and comes from the side the window is on. Thunder is far off and slow, never a crack.
 - **The board counts time, distance and sunrises** (`Hours.bank`), never while paused. A new chair or person must be
