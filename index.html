@@ -29731,25 +29731,43 @@ const SCENES = {
 
   // Back to the job you were hired for, and the one who works nights.
   coffeeRun: K => {
-    const cast = { me: K.me(true), manager: K.stand('manager'), itguy: K.stand('itguy'), ai: K.chair('copilot') };
+    const cast = { me: K.me(true), manager: K.stand('manager'), itguy: K.stand('itguy'), ai: K.chair('copilot'), consultant: K.stand('consultant') };
     return { cast, locs: [cutLane(3, 0)], shots: [
       { d: 6.4, music: 'sly', cast: ['me', 'manager'], fx: [[0.3, 'step'], [0.8, 'step']], say: [[1.2, 3.0, 'manager', 'Well. You filled the gap.'], [3.8, 5.6, 'manager', 'Now you get the coffee.']],
         set: C => C.me.at(-1.4, 0.4, 0.6).do(beats([0, { hx: -0.04, sh: 0.03, face: 'win' }], [3.0, { tilt: 0.05, face: 'smile' }], [4.4, { hx: 0.08, sh: -0.02, face: 'worry' }]), C.manager),
         on: (t, dt, C) => C.manager.go(t, 0, 1.1, [4.6, 1.6, -1.5], [1.2, 0.5, -0.7]).do(t < 1.1 ? null : t < 3.5 ? folded({ hx: -0.02, face: 'boo' }) : t < 5.6 ? () => armR({ hx: 0.02, face: 'smug', h1: 'point' }, [-0.6, -0.2, 0.3, -0.9]) : folded({ hx: -0.03, face: 'smug' }), C.me),
         cam: { at: [0, 2.2, 0.4], az: 0.05, el: 0.03, w: 5.0, v: 4.0, push: 0.1 } },
-      { d: 8.0, music: 'warm', cast: ['me', 'itguy', 'ai'], say: [[0.8, 3.3, 'itguy', 'Strong, please. I was here all night.'], [4.3, 7.1, 'itguy', 'I am teaching a chair to drive itself.']],
+      { d: 7.4, music: 'warm', cast: ['me', 'itguy'], say: [[0.8, 3.3, 'itguy', 'Strong, please. I was here all night.'], [4.2, 6.2, 'itguy', 'Somebody has to teach it.']],
         set: C => {
-          C.me.at(-1.6, 0.4, 0.6).do(beats([0, () => cupUp(0, { face: 'smile' })], [4.8, () => cupUp(0, { tilt: 0.06, face: 'wow' })]), sees([0, C.itguy], [5.6, C.ai]));
-          C.itguy.at(0.9, 0.5, -0.5).do(beats([0, { hx: 0.12, curl: 0.05, sh: -0.02, face: 'sad' }], [0.8, { hx: 0.05, curl: 0.03, face: 'calm' }], [4.1, armL({ hx: 0.02, tilt: 0.05, face: 'wry', h0: 'open' }, [-0.5, -0.1, 0.8, -0.5])], [7.0, { hx: 0.03, face: 'soft' }]), sees([0, [0.6, 1.5, 3]], [0.8, C.me], [4.3, C.ai], [5.8, C.me]));
-          C.ai.at(3.0, -0.4, -0.4); },
-        cam: { at: [0.5, 2.15, 0.2], az: 0.06, el: 0.04, w: 6.8, v: 4.2, far: 22, push: 0.08 } },
-      // It turns round by itself, to have a look at you.
-      { d: 6.6, music: 'doubt', cast: ['me', 'itguy', 'ai'], fx: [[0.9, 'ding']], say: [[2.5, 4.2, 'itguy', 'It does that.']],
+          C.me.at(-1.4, 0.4, 0.6).do(beats([0, () => cupUp(0, { face: 'smile' })], [5.0, () => cupUp(0, { tilt: 0.09, face: 'calm' })]), C.itguy);
+          C.itguy.at(1.1, 0.5, -0.5).do(beats([0, { hx: 0.12, curl: 0.05, sh: -0.02, face: 'sad' }], [0.8, { hx: 0.05, curl: 0.03, face: 'calm' }], [4.0, { hx: 0.02, tilt: 0.05, face: 'wry' }]), sees([0, [0.6, 1.5, 3]], [0.8, C.me], [4.0, [6, 2.4, -1]], [5.6, C.me])); },
+        cam: { at: [0, 2.15, 0.3], az: 0.05, el: 0.04, w: 5.0, v: 4.0, push: 0.1 } },
+      // The lights go down, because it needs the power. Its back first: something is thinking in there.
+      { d: 7.2, music: 'dread', dusk: 0.16, cast: ['ai'], fx: [[0.05, 'thud'], [2.4, 'ding']],
+        on: (t, dt, C) => { C.ai.at(2.2, -2.6, Math.PI + 0.35 + (Math.PI - 0.5) * _sm((t - 3.0) / 3.4)); C.ai.g.position.y = 0.34 * _sm((t - 0.9) / 2.2); },
+        cam: { at: [2.2, 1.6, -2.6], az: 0.24, el: -0.04, w: 4.6, v: 4.0, push: 0.26 } },
+      // It comes straight to you, and stops where a person would.
+      { d: 7.0, cast: ['me', 'itguy', 'ai'], fx: [[3.0, 'ding']], say: [[3.9, 5.9, 'itguy', 'Nobody is driving it.']],
         set: C => {
-          C.me.at(-1.6, 0.4, 0.6).do(beats([0, () => cupUp(0, { face: 'smile' })], [1.2, () => cupUp(0, { sh: 0.05, lean: -0.04, face: 'wow' })], [4.9, () => cupUp(0, { hx: 0.04, tilt: 0.05, face: 'worry' })]), C.ai);
-          C.itguy.at(0.9, 0.5, -0.5).do(beats([0, { hx: 0.03, face: 'soft' }], [1.3, { sh: 0.04, face: 'wow' }], [2.4, { hx: 0.02, tilt: 0.08, face: 'wry' }], [4.8, { hx: 0.05, face: 'worry' }]), sees([0, C.me], [1.2, C.ai], [2.4, C.me], [4.6, C.ai])); },
-        on: (t, dt, C) => C.ai.at(3.0 - 0.7 * _sm((t - 1) / 1.6), -0.4 + 0.5 * _sm((t - 1) / 1.6), -0.4 - 0.7 * _sm((t - 0.7) / 1.4)),
-        cam: { at: [0.5, 2.15, 0.2], az: 0.06, el: 0.04, w: 6.8, v: 4.2, far: 22, push: 0.14 } } ] };
+          C.me.do(beats([0, () => cupUp(0, { hx: -0.02, face: 'wow' })], [2.2, () => cupUp(0, { sh: 0.05, lean: -0.08, face: 'wow' })], [4.6, () => cupUp(0, { sh: 0.03, lean: -0.05, face: 'worry' })]), C.ai);
+          C.itguy.at(-0.05, -1.5, 0.05).do(beats([0, { hx: 0.02, face: 'calm' }], [3.7, { hx: 0.02, tilt: 0.06, face: 'wry' }], [6.0, { hx: 0.03, face: 'worry' }]), sees([0, C.ai], [3.7, C.me], [5.8, C.ai])); },
+        on: (t, dt, C) => { C.me.at(-1.4 - 0.25 * _sm((t - 2.2) / 0.6), 0.4, 0.95); C.ai.go(t, 0.3, 3.0, [2.2, -2.6, -0.2], [1.5, 0.75, -1.2]); C.ai.g.position.y = 0.34 - 0.24 * _sm((t - 0.3) / 2); },
+        cam: { at: [0, 2.15, 0.3], az: 0.04, el: 0.03, w: 5.6, v: 4.1, far: 22, push: 0.1 } },
+      // You tilt your head. So does it.
+      { d: 8.6, music: 'doubt', cast: ['me', 'itguy', 'ai'], fx: [[2.0, 'ding'], [4.2, 'ding']], say: [[5.6, 7.9, 'itguy', 'It copies what it sees.']],
+        set: C => { C.itguy.at(-0.05, -1.5, 0.05).do(beats([0, { hx: 0.03, face: 'worry' }], [2.4, { tilt: 0.05, face: 'soft' }], [5.5, { hx: 0.02, face: 'calm' }]), sees([0, C.ai], [5.5, C.me])); C.me.do(beats([0, () => cupUp(0, { face: 'worry' })], [1.0, () => cupUp(0, { tilt: 0.2, face: 'calm' })], [3.2, () => cupUp(0, { tilt: -0.2, face: 'wow' })], [5.2, () => cupUp(0, { sh: 0.05, lean: -0.08, face: 'worry' })]), C.ai); },
+        on: (t, dt, C) => { const k = _sm((t - 1.8) / 0.5) - 2 * _sm((t - 4.0) / 0.5) + _sm((t - 6.2) / 0.6);
+          C.me.at(-1.65, 0.4, 0.95); C.ai.at(1.5, 0.75, -1.2); C.ai.g.position.y = 0.1; C.ai.g.rotation.z = -0.17 * k; },
+        cam: { at: [0, 2.15, 0.3], az: 0.04, el: 0.03, w: 5.4, v: 3.9, far: 22, push: 0.16 } },
+      // Somebody else has been watching. She has only one question.
+      { d: 9.4, music: 'sly', cast: ['me', 'consultant', 'itguy', 'ai'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step']], say: [[2.2, 4.2, 'consultant', 'How many can you make?'], [4.8, 6.4, 'itguy', 'It is only a test.'], [7.2, 8.4, 'consultant', 'How many?']],
+        set: C => { C.me.at(-1.65, 0.4, 0.95).do(() => cupUp(0, { sh: 0.03, face: 'worry' }), C.consultant); C.itguy.at(-0.05, -1.5, 0.05).do(beats([0, { hx: 0.02, face: 'calm' }], [1.2, { sh: 0.04, face: 'wow' }], [4.6, both({ hx: 0.02, sh: 0.03, face: 'worry' }, 'talkB')], [6.6, { hx: 0.05, sh: 0.03, face: 'worry' }], [8.4, { hx: 0.16, curl: 0.03, face: 'guilt' }]), sees([0, C.ai], [1.1, C.consultant], [8.4, C.ai])); },
+        on: (t, dt, C) => { C.ai.at(1.5, 0.75, -1.2 + 1.5 * _sm((t - 1.0) / 1.4)); C.ai.g.position.y = 0.1; C.ai.g.rotation.z = 0;
+          C.consultant.go(t, 0, 1.8, [7.6, -2.2, -1.3], [3.3, -0.2, -0.75]).do(t < 1.8 ? still({ face: 'smug' }) : t < 6.9 ? folded({ hx: 0.0, face: 'smug' }) : folded({ hx: 0.03, tilt: 0.06, face: 'smug' }), t < 4.4 ? [1.5, 1.9, 0.75] : C.itguy); },
+        cam: { at: [1.65, 2.25, -0.2], az: -0.24, el: 0.03, w: 5.0, v: 4.2, far: 22, push: 0.1 } },
+      // And it is still looking at you.
+      { d: 4.4, music: 'dread', cast: ['me', 'ai'], set: C => { C.me.at(-1.65, 0.4, 0.95).do(beats([0, () => cupUp(0, { face: 'worry' })], [2.4, () => cupUp(0, { sh: 0.04, lean: -0.05, face: 'worry' })]), C.ai); }, on: (t, dt, C) => { C.ai.at(1.5, 0.75, 0.3 - 1.75 * _sm((t - 0.6) / 1.6)); C.ai.g.position.y = 0.1; },
+        cam: { at: [1.2, 2.0, 0.7], az: -1.2, el: 0.02, w: 4.2, v: 3.6, push: 0.2 } } ] };
   },
   // The Manager will not have it.
   managerIn: K => {
@@ -29779,7 +29797,7 @@ const SCENES = {
   },
   // He gives up his chair, and nearly asks your name. And somebody comes back for the old one.
   managerOut: K => {
-    const cast = { me: K.me(true), manager: K.ride('ergo', 'manager'), him: K.stand('manager'), chair: K.chair('ergo'), seat: K.chair('folding'), ceo: K.stand('ceo'), ai: K.chair('copilot') };
+    const cast = { me: K.me(true), manager: K.ride('ergo', 'manager'), him: K.stand('manager'), chair: K.chair('ergo'), seat: K.chair('folding'), ceo: K.stand('ceo'), cons: K.stand('consultant'), ai: K.chair('copilot') };
     const M = [-0.06, 2.1, 1.12], shake = t => 0.07 * _win(t, 4.8, 6.3, 0.25) * Math.sin((t - 4.8) * 11);      // where their hands meet, and two good shakes
     return { cast, locs: [cutLane(8, 0), { x: -20.8, z: 73.2, h: 0 }], shots: [
       // You win, and then you see his face.
@@ -29810,6 +29828,11 @@ const SCENES = {
           C.me.at(-1.9, 0.9, 1.0).do(beats([0, { hx: -0.03, sh: 0.05, curl: -0.05, face: 'win' }], [1.1, () => armR({ hx: -0.05, sh: 0.05, face: 'wow', h1: 'open' }, [-0.9, -0.2, 0.3, -1.3])], [2.4, { sh: 0.02, face: 'worry' }], [3.2, { hx: 0.16, sh: -0.03, curl: 0.05, face: 'sad' }], [4.6, { hx: 0.08, face: 'calm' }], [5.6, { hx: 0.05, tilt: 0.07, face: 'soft' }]), sees([0, C.him], [3.1, [-1.2, 1.3, 3]], [4.5, C.chair])); },
         on: (t, dt, C) => C.him.go(t, 0.5, 6, [2.3, 1.2, 1.9], [9.5, -3.4, 2.05]).do(still({ hx: 0.08, face: 'calm' })),
         cam: { at: [0.7, 2.0, 0.9], az: 0.12, el: 0.04, w: 6.4, v: 4.2, to: { at: [-0.9, 2.15, 0.9], w: 3.9, v: 3.2 } } },
+      // Where you go next, and who sends you.
+      { d: 9.4, music: 'sly', cast: ['me', 'chair', 'cons'], fx: [[0.2, 'step'], [0.7, 'step'], [1.2, 'step'], [1.7, 'step']], say: [[2.3, 4.0, 'cons', 'You won this floor.'], [4.6, 8.0, 'cons', 'So now you race for it. The warehouse, tomorrow.']],
+        set: C => { C.chair.at(0.3, 1.05, -Math.PI / 2); C.me.at(-1.9, 0.9, 0.9).do(beats([0, { tilt: 0.05, face: 'soft' }], [1.3, { sh: 0.03, face: 'wow' }], [4.8, { hx: -0.02, sh: 0.04, face: 'wow' }], [7.2, { hx: 0.02, sh: 0.02, face: 'win' }]), sees([0, C.chair], [1.2, C.cons])); },
+        on: (t, dt, C) => C.cons.go(t, 0, 2.0, [7.4, -1.0, -1.3], [2.15, 0.35, -0.8]).do(t < 2.0 ? still({ face: 'calm' }) : t < 4.4 ? folded({ hx: 0.0, face: 'smug' }) : t < 8.2 ? () => armR({ hx: 0.02, face: 'calm', h1: 'open' }, [-0.55, -0.1, 0.35, -0.9]) : still({ hx: 0.02, tilt: 0.05, face: 'smug' }), t < 2 ? [-1, 2.8, 3] : [-1.2, 3.2, 1.6]),
+        cam: { at: [0.1, 2.2, 0.7], az: 0.04, el: 0.03, w: 5.8, v: 4.1, far: 22, push: 0.12 } },
       // later, by the lifts
       { d: 6.2, music: 'doubt', loc: 1, alone: true, cast: ['seat', 'ceo'], fx: [[0.3, 'ding'], [1.4, 'step'], [1.9, 'step'], [2.4, 'step'], [2.9, 'step']], set: C => C.seat.at(1.2, 4.4, 0.45), on: (t, dt, C) => C.ceo.go(t, 0.9, 3.4, [-0.2, 0.5, 0.1], [-0.5, 3.6, 0.75]).do(beats([0, { face: 'calm' }], [2.4, { hx: 0.14, face: 'calm' }], [3.5, { hx: 0.24, curl: 0.03, face: 'soft' }], [4.9, { hy: -0.8, hx: 0, face: 'calm' }]), t < 1.8 ? null : [1.2, 1.4, 4.4]),
         cam: { at: [0.5, 1.9, 3.2], az: 0.32, el: 0.05, w: 5.4, v: 4.5, push: 0.12 } },
@@ -29944,7 +29967,7 @@ const SCENES = {
           C.her.do(() => { const P = t > 1.2 && t < 3.6 ? armR({}, 'talkA') : {}; return Object.assign(P, { hx: 0.05, lean: 0.03, tilt: t > 2.6 ? 0.08 : 0, face: t < 4.6 ? 'soft' : 'win', h0: 'flat', r0: h }); }, t > 1 && t < 2 ? [h[0], 2.2, h[2]] : C.mine);
         },
         cam: { at: [0.1, 2.5, 0.1], az: -0.12, el: 0.03, w: 3.5, v: 2.7, push: 0.14 } },
-      { d: 6.4, cast: ['mine', 'her'], fx: [[3.95, 'thud']], say: [[0.4, 3.0, 'her', 'Next one, we race together.']],
+      { d: 6.4, cast: ['mine', 'her'], fx: [[3.95, 'thud']], say: [[0.3, 3.6, 'her', 'The startup is next. We race that one together.']],
         set: C => {
           C.mine.at(-0.91, 0.4, 0.42); C.her.at(0.81, 0.5, -0.42);
         }, on: (t, dt, C) => {
@@ -30073,7 +30096,7 @@ const SCENES = {
         cam: { at: [-0.3, 2.2, 0.1], az: 0.25, el: 0.02, w: 4.5, v: 3.3, push: 0.12 } },
       { d: 3.2, alone: true, cast: ['freelancer'], eyes: 'freelancer', fx: [[0.05, 'buzz']], set: C => C.freelancer.at(0.9, 0.3, 0.2).do(read(), [0.7, 1.8, 1.6]), cam: K.close('freelancer', 'phone', { w: 0.13, v: 0.135, fov: 26, push: 0.06 }) },
       // the same smile as before, and it does not last
-      { d: 7.6, alone: true, cast: ['me', 'freelancer'], fx: [[1.1, 'thud']],
+      { d: 7.6, alone: true, cast: ['me', 'freelancer'], fx: [[1.1, 'thud']], say: [[1.7, 4.1, 'freelancer', 'The next race is in the car park.']],
         set: C => { C.freelancer.at(0.9, 0.3, 0.0); C.me.at(-1.9, -0.5, 0.7).do(beats([0, { tilt: 0.06, face: 'worry' }], [2.6, { hx: 0.04, face: 'soft' }], [4.4, { hx: 0.2, curl: 0.03, face: 'sad' }]), sees([0, C.freelancer], [4.3, [-1.7, 1.3, 2.4]])); },
         on: (t, dt, C) => C.freelancer.do(t < 1.0 ? read() : beats([0, { sh: 0.04, face: 'guilt' }], [1.6, { sh: 0.02, face: 'brave' }], [4.2, { hx: 0.04, face: 'calm' }], [5.0, { hx: 0.2, sh: 0.02, curl: 0.05, face: 'guilt' }]), t < 1.0 ? [0.7, 1.8, 1.6] : t < 4.6 ? C.me : [2.4, 1.6, 7]),
         cam: { at: [0.4, 2.35, 0.2], az: 0.35, el: 0.02, w: 3.9, v: 3.0, push: 0.28 } } ] };
@@ -30274,9 +30297,9 @@ const SCENES = {
       { d: 6.8, music: 'hope', loc: 1, alone: true, cast: ['me', 'itguy'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step'], [1.7, 'step']], say: [[2.3, 5.4, 'itguy', 'So they took the human out of the loop.']],
         set: C => C.me.at(-1.1, 0, 0.3).do(beats([0, slumped({ hx: 0.3 })], [1.3, { hx: 0.02, sh: 0.03, face: 'wow' }], [3.6, { hx: 0, tilt: 0.05, face: 'calm' }], [5.3, { hx: 0.06, tilt: 0.09, face: 'soft' }], [6.0, { hx: -0.04, sh: 0.02, face: 'win' }]), sees([0, null], [1.2, C.itguy])), on: (t, dt, C) => C.itguy.go(t, 0, 2.0, [5.2, -1.4, -1.3], [1.2, 0.2, -0.65]).do(beats([0, { hx: 0.08, face: 'calm' }], [2.2, armR({ hx: 0.03, face: 'calm' }, 'talkA')], [4.3, { hx: 0.04, face: 'calm' }], [5.6, { tilt: 0.08, sh: 0.02, face: 'wry' }]), t < 1.3 ? [0, 1.8, 3] : C.me),
         cam: { at: [0, 2.05, 0.1], az: 0.1, el: 0.03, w: 4.8, v: 4.0, push: 0.1 } },
-      { d: 7.0, loc: 1, alone: true, cast: ['me', 'itguy'], say: [[0.4, 3.0, 'itguy', 'She has a list of who has to go.'], [3.7, 6.2, 'itguy', 'I have the keys. Come tonight.']],
+      { d: 9.8, loc: 1, alone: true, cast: ['me', 'itguy'], say: [[0.4, 3.0, 'itguy', 'She has a list of who has to go.'], [3.6, 6.0, 'itguy', 'It is locked in the data centre.'], [6.6, 9.0, 'itguy', 'I have the keys. Come tonight.']],
         set: C => {
-          C.itguy.at(1.2, 0.2, -0.65).do(beats([0, { lean: 0.05, hx: 0.05, sh: 0.02, face: 'focus' }], [2.8, { hx: 0.02, face: 'calm' }], [3.6, armR({ hx: 0.02, tilt: 0.05, face: 'wry' }, 'talkB')], [5.6, { hx: 0.05, tilt: 0.07, face: 'wry' }]), sees([0, C.me], [2.7, [3.6, 3, 4]], [3.5, C.me]));
+          C.itguy.at(1.2, 0.2, -0.65).do(beats([0, { lean: 0.05, hx: 0.05, sh: 0.02, face: 'focus' }], [2.8, { hx: 0.02, face: 'calm' }], [3.6, armR({ hx: 0.02, tilt: 0.05, face: 'wry' }, 'talkB')], [6.4, { hx: 0.05, tilt: 0.07, face: 'wry' }]), sees([0, C.me], [2.7, [3.6, 3, 4]], [3.5, C.me]));
           C.me.at(-1.1, 0, 0.6).do(beats([0, { face: 'worry' }], [3.8, { lean: 0.08, face: 'focus' }]), C.itguy);
         },
         cam: { at: [1.2, 2.9, 0.2], az: -0.4, el: 0.0, w: 2.8, v: 2.4, push: 0.14 } } ] };
@@ -30399,7 +30422,7 @@ const SCENES = {
         }, on: (t, dt, C) => C.ai.at(0.8, 0.5, 0.3 - 0.9 * _sm(Math.max(0, Math.min(1, (t - 1.8) / 1.2))) + 0.2 * Math.sin((t - 4) * 9) * _win(t, 4.0, 4.7, 0.15)),
         cam: { at: [0.5, 2.1, 0.4], az: 0.05, el: 0.03, w: 6.2, v: 4.2, far: 24, push: 0.1 } },
       // The last badge you had was taken out of your hand. This one is put into it.
-      { d: 7.0, cast: ['me', 'itguy'], say: [[0.5, 3.2, 'itguy', 'This gets you in at the front door.'], [4.3, 6.3, 'itguy', 'Show them the list.']],
+      { d: 7.0, cast: ['me', 'itguy'], say: [[0.4, 2.9, 'itguy', 'This gets you into headquarters.'], [3.5, 6.5, 'itguy', 'The last race is there. Show them the list.']],
         on: (t, dt, C) => {
           C.itguy.at(0.82, 0.6, -0.55).do(t < 0.9 ? () => armR({ hx: 0.1, face: 'calm', props: { badge: 1 } }, [-0.4, -0.4, -0.05, -1.3]) : t < 3.0 ? () => armR({ hx: 0.04, lean: 0.03, face: 'calm', props: { badge: 1 }, r1: [give[0] + 0.12, give[1], give[2]] }, [-0.7, -0.2, 0.1, -1]) : t < 4.3 ? still({ hx: 0.02, face: 'soft' }) : t < 6.0 ? still({ hx: 0.05, tilt: 0.05, face: 'calm' }) : still({ hx: 0.02, tilt: 0.08, sh: 0.03, face: 'wry' }), t < 0.8 ? [0.6, 2.2, 2] : t < 6.0 ? C.me : [3, 2.4, 3]);
           C.me.at(-0.98, 0.6, 0.5).do(t < 1.4 ? still({ sh: 0.02, face: 'wow' }) : t < 3.0 ? () => armR({ hx: 0.06, face: 'wow', h1: 'open', r1: [give[0] - 0.12, give[1] - 0.03, give[2]] }, [-0.7, -0.2, 0.1, -1]) : () => armR({ hx: t < 4.5 ? 0.26 : t < 5.9 ? 0.02 : 0.24, tilt: 0.04, face: t < 4.5 ? 'soft' : t < 5.9 ? 'brave' : 'smile', props: { badge: 1 } }, [-0.3, -0.45, -0.05, -1.35]), t < 1.3 ? C.itguy : t < 3.0 ? give : t < 4.5 ? null : t < 5.9 ? C.itguy : null);
@@ -30444,7 +30467,7 @@ const SCENES = {
         cam: { at: [0.1, 2.85, 0.3], az: -0.45, el: 0.0, w: 3.0, v: 2.5, push: 0.1 } },
       { d: 7.6, music: 'stage', loc: 2, alone: true, cast: ['ceo'], say: [[0.8, 3.2, 'ceo', 'One last race before the final.'], [4.0, 6.8, 'ceo', 'Everybody gets a second chance.']], set: C => C.ceo.at(0, 0, 0.1).do(beats([0, { hx: -0.02, face: 'calm' }], [3.8, both({ hx: 0, tilt: 0.03, face: 'calm' }, 'talkB')]), sees([0, [-8, 2.6, 18]], [2.0, [7, 2.6, 18]], [4.0, [0, 2.6, 20]])),
         cam: { at: [0, 2.4, 0], az: -0.2, el: 0.0, w: 5.4, v: 4.4, push: 0.12 } },
-      { d: 7.8, loc: 2, alone: true, cast: ['ceo'], fx: [[6.8, 'cheer']], say: [[0.6, 3.2, 'ceo', 'The winner comes upstairs with me.'], [4.2, 6.6, 'ceo', 'And may bring one friend.']], set: C => C.ceo.at(0, 0, 0.1).do(beats([0, { hx: -0.02, face: 'calm' }], [0.7, armR({ hx: 0, face: 'calm', h1: 'open' }, [-0.55, -0.1, 0.35, -1.0])], [2.3, { hx: 0.02, tilt: 0.05, face: 'smug' }], [4.6, { hx: -0.03, tilt: 0.03, face: 'smug' }]), sees([0, [-8, 2.6, 18]], [1.6, [7, 2.6, 18]], [3.0, [0, 2.6, 20]])),
+      { d: 7.8, loc: 2, alone: true, cast: ['ceo'], fx: [[6.8, 'cheer']], say: [[0.6, 3.2, 'ceo', 'The winner comes up to the roof with me.'], [4.2, 6.6, 'ceo', 'And may bring one friend.']], set: C => C.ceo.at(0, 0, 0.1).do(beats([0, { hx: -0.02, face: 'calm' }], [0.7, armR({ hx: 0, face: 'calm', h1: 'open' }, [-0.55, -0.1, 0.35, -1.0])], [2.3, { hx: 0.02, tilt: 0.05, face: 'smug' }], [4.6, { hx: -0.03, tilt: 0.03, face: 'smug' }]), sees([0, [-8, 2.6, 18]], [1.6, [7, 2.6, 18]], [3.0, [0, 2.6, 20]])),
         cam: { at: [0, 2.5, 0], az: 0.2, el: 0.0, w: 4.4, v: 3.8, push: 0.18 } } ] };
   },
   // She has a thousand chairs. She only needs three.

@@ -155,6 +155,10 @@ rules, `Cut` plays the scenes in `SCENES`.
   chairs and personal touches; their clothes are the player's to choose.
 - **The Intern does not speak** until the last scene (`monday`), and then asks the question nobody asked them. The
   name on the badge is the one typed on the title screen; without one, the ending waits and asks (`ask`, `named`).
+- **The last scene of a chapter says where you go next, and why** ("The warehouse, tomorrow."), in somebody's words. It
+  is the one place a floor is named ahead of time: the chapter list still keeps it secret.
+- **ChairGPT is a character.** It has no lines: it looks at you by turning, copies your head with a tilt of the whole chair
+  (`g.rotation.z`), and its scenes are `dread` and `dusk`.
 - **Everybody is called by their job** until `monday`. Only the Freelancer gets a name before that (Maya, on the staff badge she
   betrays you for, and she says why it matters). In `monday` they all have one: Thierry (Manager), Julian (Co-Founder), Mathilde
   (Consultant), Tomas (engineer).
