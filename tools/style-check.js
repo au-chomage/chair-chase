@@ -6,6 +6,10 @@
 //   sides   - a round part whose side count is not STYLE.sides(radius) (use part.cyl/part.rod)
 //   rod     - a leg, rod or frame thinner than STYLE.minRod
 //   scale   - height outside the range listed for that asset in SCALE below
+//   size    - height more than 8% away from the one recorded in tools/sizes.json. Every
+//             prop, racers' chair and person is in that file (metres), all compared with
+//             the same standing person, so one thing can't grow or shrink on its own.
+//             After a resize you meant, look at it beside a person and run --update-sizes
 // and the interface (index.html's stylesheet and markup):
 //   ui-palette - the :root first-paint copy of UI_TOKENS is out of step with PAL
 //   ui-colour  - a raw colour in the CSS or markup (use var(--name) or rgba(var(--name-rgb),a))
@@ -20,6 +24,7 @@
 //
 //   node tools/style-check.js                     check, exit 1 on new problems
 //   node tools/style-check.js --update-baseline   rewrite the baseline
+//   node tools/style-check.js --update-sizes      rewrite tools/sizes.json
 //   node tools/style-check.js --gallery out.png   also render every asset on one board
 //   node tools/style-check.js --only makeDesk     just these assets (comma list)
 //   node tools/style-check.js --fix-ui            rewrite the :root UI palette copy from UI_TOKENS
@@ -29,6 +34,7 @@ const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const BASE = path.join(__dirname, 'style-baseline.json');
+const SIZES = path.join(__dirname, 'sizes.json');
 const args = process.argv.slice(2);
 const flag = f => args.includes(f), opt = f => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : null; };
 
@@ -40,16 +46,19 @@ const NOT_PROPS = ['makeTownRing', 'makeTownBlocks', 'makeCubicle', 'makePaperPl
 // Expected height in metres [min, max] (world units / STYLE.unitsPerM). The GPU
 // rack is oversized on purpose: the AI Data Centre's racks tower over you.
 const SCALE = {
-  'makeArcade()': [1.6, 2.0], 'makeBench()': [0.5, 0.65], 'makePingPong()': [0.85, 1.05], 'makeVendingMachine()': [1.75, 2.0],
+  'makeArcade()': [1.6, 2.0], 'makeBench()': [0.42, 0.52], 'makePingPong()': [0.85, 1.05], 'makeVendingMachine()': [1.75, 2.0],
   'makeWaterCooler()': [1.0, 1.4], 'makeFilingCabinet()': [0.9, 1.4], 'makeDesk()': [1.0, 1.5], 'makeServerRack()': [1.7, 2.2],
   'makeGPURack(0)': [2.0, 4.0], 'makeCrate()': [0.6, 1.5], 'makeParkedCar(0x46648a)': [1.3, 1.6], "makeCityCar('denim')": [1.3, 2.0], 'makeDog()': [0.55, 0.85], 'makeCone()': [0.4, 0.8],
-  // what people sit on, stand at or stand in: sized to go with the chairs (STYLE.md, "Sizes")
-  'makeBreakSofa()': [0.9, 1.1], 'makeBeanBag(0xa8552f)': [0.62, 0.85], 'makeLowTable()': [0.7, 0.95], 'makeCafeSet(true)': [0.85, 1.1], 'makePhoneBooths()': [2.1, 2.4],
+  // what people sit on, stand at or stand in: sized to go with the people (STYLE.md, "Sizes")
+  'makeBreakSofa()': [0.72, 0.88], 'makeBeanBag(0xa8552f)': [0.52, 0.68], 'makeLowTable()': [0.7, 0.95], 'makeCafeSet(true)': [0.85, 1.1], 'makePhoneBooths()': [2.1, 2.4],
   'makeStandingDesk()': [1.45, 1.75], 'makeWhiteboard()': [1.75, 2.1], 'makeRecycleBins()': [0.6, 0.9], 'makeTicketMachine()': [1.5, 1.8], 'makeParasol(0xd29a3a)': [2.2, 2.6],
-  'makeBikeRack()': [0.8, 1.05], "makeBicycle('denim')": [0.9, 1.1], 'makeSeatChair(PAL.denim)': [1.4, 1.7],
+  'makeBikeRack()': [0.8, 1.05], "makeBicycle('denim')": [0.9, 1.1], 'makeSeatChair(PAL.denim)': [1.1, 1.3],
+  // the racers' chairs and the people
+  gaming: [1.2, 1.4], ergo: [1.05, 1.25], boardroom: [1.1, 1.35], folding: [0.85, 1.05], wheelchair: [0.88, 1.1], copilot: [1.1, 1.5], throne: [1.3, 1.6], manager: [1.65, 1.85],
   // held in a hand: close to the real thing
   'makeCoffeeTray()': [0.08, 0.13], "makeStaffBadge('INTERN')": [0.12, 0.18], 'makeCup()': [0.11, 0.16], 'makePhone()': [0.13, 0.17]
 };
+const sizes = fs.existsSync(SIZES) ? JSON.parse(fs.readFileSync(SIZES, 'utf8')) : {};
 const SHARP_MAX = 0.35;   // share of a prop's surface allowed to be plain sharp boxes
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.ico': 'image/x-icon' };
@@ -68,7 +77,7 @@ const server = http.createServer((q, r) => {
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(`http://localhost:${port}/index.html`); await p.waitForTimeout(3000);
   const only = opt('--only') ? opt('--only').split(',') : null;
-  const res = await p.evaluate(([PROPS, NOT_PROPS, SCALE, SHARP_MAX, only, gallery]) => {
+  const res = await p.evaluate(([PROPS, NOT_PROPS, SCALE, SHARP_MAX, only, gallery, sizes]) => {
     window.requestAnimationFrame = () => 0;
     const palSet = new Set(Object.values(PAL));
     const matHex = {};   // textured materials: the hex their texture was made from
@@ -90,6 +99,7 @@ const server = http.createServer((q, r) => {
     }
     for (const [kind, n, f] of items) {
       if (only && !only.some(o => n.startsWith(o))) continue;
+      let sd = 7; Math.random = () => (sd = sd * 16807 % 2147483647) / 2147483647;      // the same crate every time, so sizes can be compared
       let o; try { o = f(); } catch (e) { out.push({ kind, n, problems: ['error ' + String(e).slice(0, 80)] }); continue; }
       o.updateMatrixWorld(true);
       let area = 0, sharp = 0; const problems = new Set();
@@ -125,7 +135,8 @@ const server = http.createServer((q, r) => {
       if (kind === 'prop' && share > SHARP_MAX) problems.add('sharp ' + Math.round(share * 100) + '%');
       const bb = new THREE.Box3().setFromObject(o), hM = (bb.max.y - bb.min.y) / STYLE.unitsPerM;
       if (SCALE[n] && (hM < SCALE[n][0] || hM > SCALE[n][1])) problems.add('scale ' + hM.toFixed(2) + 'm');
-      const rec = { kind, n, problems: [...problems] };
+      const was = sizes[kind + ' ' + n]; if (was && Math.abs(hM / was - 1) > 0.08) problems.add('size ' + hM.toFixed(2) + 'm, was ' + was + 'm');
+      const rec = { kind, n, h: +hM.toFixed(3), problems: [...problems] };
       if (gallery) {
         S.add(o); const c = bb.getCenter(new THREE.Vector3()), d = bb.getSize(new THREE.Vector3()).length() * 0.5 / Math.tan(15 * Math.PI / 180);
         cam.position.set(c.x + Math.sin(0.7) * d * 0.88, c.y + d * 0.42, c.z + Math.cos(0.7) * d * 0.88); cam.lookAt(c);
@@ -134,7 +145,7 @@ const server = http.createServer((q, r) => {
       out.push(rec);
     }
     return { out, unlisted };
-  }, [PROPS, NOT_PROPS, SCALE, SHARP_MAX, only, !!opt('--gallery')]);
+  }, [PROPS, NOT_PROPS, SCALE, SHARP_MAX, only, !!opt('--gallery'), flag('--update-sizes') ? {} : sizes]);
 
   if (opt('--gallery')) {
     const imgs = res.out.filter(r => r.img);
@@ -155,6 +166,11 @@ const server = http.createServer((q, r) => {
   for (const r of res.out) for (const pr of r.problems) (cur[r.n] = cur[r.n] || []).push(pr.split(' ')[0]);
   for (const u of res.unlisted) cur[u] = ['unlisted'];
   for (const k in cur) cur[k] = [...new Set(cur[k])].sort();
+  if (flag('--update-sizes')) {
+    const o = only ? sizes : {}; for (const r of res.out) if (r.h) o[r.kind + ' ' + r.n] = +r.h.toFixed(2);
+    fs.writeFileSync(SIZES, JSON.stringify(o, null, 1) + '\n');
+    console.log(`Sizes written: ${Object.keys(o).length} things.`);
+  }
   if (flag('--update-baseline')) {
     fs.writeFileSync(BASE, JSON.stringify(cur, null, 1) + '\n');
     console.log(`Baseline written: ${Object.keys(cur).length} assets with known drift.`);
@@ -169,6 +185,7 @@ const server = http.createServer((q, r) => {
     if (known.length && !r.problems.length) fixed.push(r.n);
   }
   for (const u of res.unlisted) if (!(base[u] || []).includes('unlisted')) fresh.push(`  ${u}: unlisted (add it to PROPS or NOT_PROPS in tools/style-check.js)`);
+  for (const r of res.out) if (!only && r.h && !flag('--update-sizes') && !sizes[r.kind + ' ' + r.n]) fresh.push(`  ${r.n}: no size recorded (compare it with a person, then run --update-sizes)`);
   for (const r of res.out) if (r.problems.length) console.log(`${(base[r.n] || []).length ? 'known' : 'NEW  '} ${r.n}: ${r.problems.join(', ')}`);
   if (errs.length) console.log('Page errors:\n  ' + errs.join('\n  '));
   console.log(`\n${res.out.length} assets checked, ${res.out.filter(r => r.problems.length).length} with drift, ${Object.keys(base).length} in the baseline.`);

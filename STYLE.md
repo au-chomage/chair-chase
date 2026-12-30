@@ -21,22 +21,29 @@ and `tools/style-check.js` checks them.
 
 ### Sizes
 
-The racers' chairs are drawn about a third bigger than real office chairs, and they
-are always in view. Furniture at its exact real size therefore looks like it was made
-for children. So:
+People are the measure. A standing person is 3.33 units, 1.75 m, and everything else in the
+game is the size it would be beside that person: chairs, furniture, doors, vehicles, held things.
 
-- Anything people sit on, stand at or stand in (sofas, bean bags, benches, cafe sets,
-  booths, standing desks, ping-pong) is sized to go with the racers' chairs and a
-  3.33-unit person, usually 1.15 to 1.4 times the real thing. Set a prop's size once,
-  inside its builder, with `sized(group, k)`. Never scale it where it is placed: the
-  same prop must be the same size on every map.
-- People and chairs at desks use `CUBE_SCALE` (0.9). Nobody is drawn smaller than that.
+- **Seats.** A seat top is 0.94 units (0.49 m) off the floor, with the feet on the floor. A person from
+  `makeSeated` at y 0 sits on exactly that. For any other seat pass its height as the last argument
+  (`makeSeated(cfg, lod, sit, live, seat)`), and the legs reach the floor by themselves. Never scale a person to fit a seat.
+- **Racers' chairs** are modelled at their own scale and shown at `CHAIR_K` (0.72), inside `buildChair`.
+  `ud.shell` is the chair at that scale and `ud.top` holds the rider at full size, so anything fixed to the
+  chair goes in `ud.shell` and anything a person touches is in world units. They are the same size in races,
+  scenes, menus, the lobby and After hours: move the camera closer, don't enlarge the chair.
+- **Desks and tables** are 0.72 to 0.76 m high, bars and high tables 1.05 to 1.25 m, doors about 2.3 m.
+- Set a prop's size once, inside its builder: `sized(group, k)` for all of it, `tall(group, k)` for its height
+  only, `STOCK_K` for warehouse and visitors' chairs. Never scale it where it is placed: the same prop must
+  be the same size on every map.
+- Landmarks may be giant on purpose (the topiary chair, the core's eye, the giant chair, the GPU racks), and then clearly so.
 - A prop's collision circle or solid must be changed with its size, and the lane must
   stay as wide as it was.
 - Anything held in a hand or standing on a table (cups, badges, plates, bottles, fruit) stays close to its real size:
   a mug is 0.17 units across, a big cup 0.2, and a phone 0.16. Compare it with the hand and the head beside it. If a
   message on it must be read, bring the camera closer; don't make the thing bigger. Pickups in the lane are the exception.
-- `SCALE` in `tools/style-check.js` holds the allowed height of these props.
+- `tools/sizes.json` holds the height in metres of every prop, chair and person. The style check fails when one
+  of them changes by more than 8%. After a resize you meant, look at it beside a person and run
+  `node tools/style-check.js --update-sizes`. `SCALE` in `tools/style-check.js` holds real-world ranges for the main ones.
 
 Standing decisions: the logo stays blue (a soft denim blue since Dec 2026, not
 teal, so the logo is not mistaken for an AI thing); no new on-screen text pop-ups (prefer
@@ -494,7 +501,7 @@ being looked at from half a metre away in the menu.
 - **Finishes come from `HW`** (black, rubber, dark, steel, chrome, brass). Gloss over 1 is bare metal,
   which reflects the room's light. No brushed or wood-like texture on metal.
 - **Room for the legs.** A seat, tray or body stops at z 0.55, behind the rider's shins, and the
-  seat's front edge falls away. `SEAT_FIT` gives the height of the soles: anything meant to carry them has its top there.
+  seat's front edge falls away. `SEAT_FIT` gives the height of the soles in world units: anything meant to carry them has its top there (divide by `CHAIR_K` inside the chair).
 - A seam is pressed in at least 0.05 wide, or the mesh turns it into dashes, and it fades out
   (`SH.seam`'s last argument) instead of being cut off by an `if`.
 - Swivel chairs share `raceBase` and `seatMech`; every caster is a `raceCaster`.
