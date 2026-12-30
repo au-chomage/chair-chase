@@ -517,6 +517,10 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
 
 - **Proportions.** The legs are half the height. The torso is short, slim and narrows to the waist
   (`bodyTaper`), the shoulders slope, and the head stays big: the face is what people recognise.
+- **The head is a round toy head with a hint of a chin.** `HEAD` holds the one shape everybody has, near and far: how the
+  cheeks turn in, how far the chin comes forward, and where the drawn face sits on it. Change it there and the smooth heads, the
+  crowd, the glasses and the beards follow. No nose and no pointed chin: tried, and it stops being our own look. What tells people
+  apart is hair, brows, glasses, hats and how they pull a face.
 - **Nothing dangles or hovers.** `SEAT_FIT` says where each chair wants the soles and the fists; `poseLegs`
   and `seatFit` work out every joint from that. A new chair needs a row there.
 - **A resting arm goes round the body, never through it.** `seatFit` swings the elbow out until the forearm clears the
