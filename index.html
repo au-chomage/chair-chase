@@ -8224,7 +8224,7 @@ function makeStaffBadge(role, name) {
   const clip = new THREE.Mesh(RBoxG(0.1, 0.075, 0.05, 0.012, 3), metal(PAL.steel)); clip.position.y = 0.235; g.add(clip);
   const face = new THREE.Mesh(PlaneG(0.33, 0.41), printMat('badge' + role + (name || ''), 660, 820, (x, w, h) => {
     x.fillStyle = hexCss(PAL.paper); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.denim); x.fillRect(0, 0, w, 330);
-    x.fillStyle = hexCss(PAL.paper); _font(x, role.length > 8 ? 78 : 132, 850); x.fillText(role, w / 2, 190);
+    x.fillStyle = hexCss(PAL.paper); let k = role.length > 8 ? 78 : 132; do { _font(x, k, 850); k -= 6; } while (x.measureText(role).width > w - 90 && k > 50); x.fillText(role, w / 2, 190);
     x.textAlign = 'left'; x.fillStyle = hexCss(PAL.graphite); x.font = '650 62px Archivo, Arial, sans-serif'; x.fillText('Name', 54, 425);
     x.fillRect(54, 590, w - 108, 9);
     if (name) { x.fillStyle = hexCss(PAL.denim); let n = 128; do { x.font = '750 ' + n + 'px Archivo, Arial, sans-serif'; n -= 6; } while (x.measureText(name).width > w - 120 && n > 40); x.fillText(name, 58, 530); }
@@ -29358,6 +29358,7 @@ const Cut = (() => {
   function hold(f, h) {
     if (!h) return; const arm = f.userData.arms[1], put = (k, o, tip, up) => { const p = f.userData.props[k] = holdInHand(arm, o, -0.08, 0.09); p.position.x = -0.115; p.rotation.set(tip, 0, Math.PI); if (up) p.translateY(up); p.visible = false; };   // upright, tipped to their face
     if (h.phone) put('phone', phoneMessage(makePhone(), h.phone), -0.95, 0.1); if (h.badge) put('badge', makeStaffBadge(...[].concat(h.badge)), -0.65, 0.1);   // held by the foot: the thumb stays off the words
+    if (h.cup) { const c = f.userData.props.cup = holdInHand(arm, makeCup(), -0.05, 0.03); c.position.x = -0.122; c.rotation.x = Math.PI / 2; c.visible = false; }
     if (h.page) { const g = new THREE.Group(), q = makeLoosePage().children[0]; q.position.set(0, 0, 0); q.rotation.set(0, 0, 0); q.scale.setScalar(0.62); g.add(q); put('page', g, -0.65, 0.22); }
   }
 
@@ -30080,6 +30081,13 @@ const SCENES = {
         },
         cam: { at: [1.08, 2.45, 0.5], az: -0.3, el: 0.0, w: 2.6, v: 2.4, push: 0.12 } },
       { d: 3.2, cast: ['freelancer'], eyes: 'freelancer', set: C => C.freelancer.at(1.4, 0.3, 0.2).do(holding('badge', null, true)), cam: K.close('freelancer', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
+      // Why it was worth it to her. She means you as well.
+      { d: 5.0, cast: ['me', 'freelancer'], say: [[0.9, 3.9, 'freelancer', 'Everybody else here is just a job.']],
+        set: C => {
+          C.me.at(-0.9, 0.42, 0.42).do(still({ hx: 0.05, face: 'worry' }), C.freelancer);
+          C.freelancer.at(1.08, 0.3, -0.12).do(beats([0, show({ hx: 0.12, face: 'soft' })], [0.8, show({ hx: 0.02, tilt: 0.04, face: 'brave' })], [3.0, show({ hx: 0.06, sh: 0.03, face: 'guilt' })]), sees([0, [1.2, 1.9, 2.4]], [0.8, C.me], [4.0, lap]));
+        },
+        cam: { at: [1.08, 2.45, 0.5], az: -0.3, el: 0.0, w: 2.6, v: 2.4, push: 0.1 } },
       // So that is her name. For a second you are glad for her.
       { d: 5.0, music: 'doubt', cast: ['me', 'freelancer'],
         set: C => {
@@ -30653,7 +30661,7 @@ const SCENES = {
   // The same lift, the same badge, and somebody who asks. It is the only thing the Intern ever says.
   monday: K => {
     const kid = { skin: 0xc68d62, fem: true, shirt: W_.ecru, shirtPat: 'breton', cardigan: W_.mustard, trim: 'rib', collar: 'stand', trimCol: W_.white, pants: W_.denim, cut: 'wide', turnup: true, socks: W_.white, shoes: W_.sneaker, sole: W_.mustard, hairStyle: 'curly', hair: 0x2a2a2a };
-    const cast = { kid: K.stand('noa', kid, { badge: ['INTERN', 'Noa'] }), me: K.me(false, null, { badge: ['INTERN', 'Noa'] }), roll: K.me(true, null), manager: K.ride('ergo', 'manager'), freelancer: K.ride('gaming', 'freelancer'), consultant: K.ride('folding', 'consultant'), founder: K.ride('boardroom', 'founder'), e1: K.chair('ergo'), e2: K.chair('boardroom'), e3: K.chair('throne'), e4: K.chair('copilot'), itguy: K.stand('itguy'), h1: K.chair('copilot'), h2: K.chair('copilot'), tray: K.prop(makeCoffeeTray()) };
+    const cast = { kid: K.stand('noa', kid, { badge: ['INTERN', 'Noa'] }), me: K.me(false, null, { badge: ['INTERN', 'Noa'] }), roll: K.me(true, null), manager: K.ride('ergo', 'manager', null, null, { badge: ['MANAGER', 'Thierry'] }), freelancer: K.ride('gaming', 'freelancer', null, null, { badge: ['STAFF', 'Maya'] }), consultant: K.ride('folding', 'consultant', null, null, { badge: ['CONSULTANT', 'Mathilde'] }), founder: K.ride('boardroom', 'founder', null, null, { badge: ['CO-FOUNDER', 'Julian'] }), e1: K.chair('ergo'), e2: K.chair('boardroom'), e3: K.chair('throne'), e4: K.chair('copilot'), itguy: K.stand('itguy', null, { badge: ['ENGINEER', 'Tomas'], cup: 1 }), h1: K.chair('copilot'), h2: K.chair('copilot'), tray: K.prop(makeCoffeeTray()) };
     cast.kid.name = 'The new intern'; cast.me.name = cast.roll.name = myOwnName() || 'You';
     return { cast, locs: [{ x: -20.8, z: 73.2, h: 0 }, { x: -206, z: -58, h: 0 }], shots: [
       { d: 5.4, music: 'hope', alone: true, cast: ['kid'], fx: [[0.2, 'ding'], [1.1, 'step'], [1.5, 'step'], [1.9, 'step'], [2.3, 'step'], [2.8, 'step']], set: C => C.kid.do(beats([0, { sh: 0.04, face: 'worry' }], [1.2, { hx: -0.1, sh: 0.03, face: 'wow' }], [3.6, { hx: 0.04, sh: 0.05, curl: 0.03, face: 'worry' }], [4.6, { hx: 0.12, curl: 0.05, sh: 0.02, face: 'worry' }]), sees([0, [0, 2.5, 9]], [1.1, [-5, 3.5, 8]], [2.3, [5, 3, 9]], [3.5, [-3, 2.6, 10]], [4.5, [0.4, 1.4, 8]])), on: (t, dt, C) => C.kid.go(t, 0.6, 3.3, [0, 0.5, 0], [0.2, 4.4, 0]),
@@ -30674,6 +30682,11 @@ const SCENES = {
           C.consultant.at(4.0, 0, -0.35).do(beats([0, { hx: -0.02, sh: 0.02, face: 'calm' }], [2.9, { hx: 0.28, sh: 0.07, face: 'wince' }], [3.8, { hx: 0.02, tilt: 0.05, sh: -0.02, face: 'relief' }], [4.8, { hx: 0.02, tilt: 0.07, face: 'smile' }]), sees([0, [2, 3, 10]], [2.8, null], [4.2, C.founder]));
         },
         cam: { at: [-2.6, 2.1, 0], az: 0.1, el: 0.03, w: 5.6, v: 4, to: { at: [2.6, 2.1, 0] } } },
+      // and everybody has a name now
+      { d: 1.9, loc: 1, cast: ['manager'], eyes: 'manager', set: C => C.manager.at(-1.4, 0.4, 0.2).do(holding('badge', { face: 'smile' }, true)), cam: K.close('manager', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
+      { d: 1.9, loc: 1, cast: ['founder'], eyes: 'founder', set: C => C.founder.at(1.3, 0.4, 0.2).do(holding('badge', { face: 'smile' }, true)), cam: K.close('founder', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
+      { d: 1.9, loc: 1, cast: ['consultant'], eyes: 'consultant', set: C => C.consultant.at(-1.2, 0.4, 0.2).do(holding('badge', { face: 'smile' }, true)), cam: K.close('consultant', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
+      { d: 1.9, loc: 1, cast: ['itguy'], eyes: 'itguy', set: C => C.itguy.at(1.2, 0.4, 0.2).do(holding('badge', { face: 'smile' })), cam: K.close('itguy', 'badge', { w: 0.3, v: 0.336, push: 0.08 }) },
       // and what became of the chairs
       { d: 8.6, music: 'warm', loc: 1, cast: ['itguy', 'h1', 'h2', 'tray'], fx: [[0.6, 'ding'], [7.4, 'ding']], say: [[1.0, 3.6, 'itguy', 'They only bring the coffee now.'], [4.6, 7.2, 'itguy', 'And they go home at six.']],
         set: C => C.itguy.at(0, 0.4, 0.1).do(beats([0, () => cupUp(0, { face: 'soft' })], [3.8, () => cupUp(0.6, { face: 'smile' })], [4.6, () => cupUp(0, { tilt: 0.05, face: 'wry' })], [7.3, { tilt: 0.06, face: 'win' }]), sees([0, C.h1], [1.0, [0, 2.7, 12]], [4.6, C.h2], [5.8, [0, 2.7, 12]], [7.3, C.h1])),
