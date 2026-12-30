@@ -119,6 +119,10 @@ rules, `Cut` plays the scenes in `SCENES`.
 - **A scene is acted, not told.** About 20 seconds before a duel, 30 to 40 after it, up to a minute to open the story.
   The time goes to looks, pauses, props and moves; lines stay short, one thought each, no em dashes. One tap skips.
 - **Every scene moves the story**: what the Intern wants, what the other one stands to lose, and a question left open.
+- **Every race has a scene before it** that says why you are there: whose floor it is, what changed, what you race for. Never
+  start one cold. The rules of the story are said once and then kept: every department has a race, the best two go on, the winner
+  races the CEO; the Consultant decides until then; the CEO will not sign her plan, so she needs the next one to; the list says who
+  has to go. Whoever races you again says what they want this time.
 - **Small things carry the story**: the badge with an empty Name line (`makeStaffBadge`), the folding chair the CEO
   knows, a message on a phone. Show them close (`K.close`, with `eyes` for whose look it is), readable on a phone.
 - **A scene plays each time you enter a race, until you have finished that race once.** A retry goes straight to racing.
@@ -151,8 +155,12 @@ rules, `Cut` plays the scenes in `SCENES`.
   chairs and personal touches; their clothes are the player's to choose.
 - **The Intern does not speak** until the last scene (`monday`), and then asks the question nobody asked them. The
   name on the badge is the one typed on the title screen; without one, the ending waits and asks (`ask`, `named`).
+- **Everybody is called by their job** until `monday`. Only the Freelancer gets a name before that (Maya, on the staff badge she
+  betrays you for, and she says why it matters). In `monday` they all have one: Thierry (Manager), Julian (Co-Founder), Mathilde
+  (Consultant), Tomas (engineer).
 - **Wide shots need `far`** (18 to 25) or an upright phone cuts people off at the sides. A `live` shot keeps the room
   itself going (the eye in the data centre) and lifts the light on faces a little.
+  `dusk: 0.2` leaves a fifth of the light on, for a floor after six.
   Where a face still can't be read, `lit: 0.5` on the shot brings the room's side lamp round to the camera. Never add a light.
 - An upright phone puts the camera far back, where a sofa or a screen may be standing. Give the place a `deep` (how far back it is clear) and the camera stops there and takes a wider lens. Look at every new scene on a phone.
 - **An empty chair is a rival too**: `'ai'` in `rivals` is ChairGPT with nobody on it.
