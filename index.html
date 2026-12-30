@@ -29668,12 +29668,23 @@ const SCENES = {
         set: C => C.me.at(-0.6, 0.9, 0.35).do(beats([0, { hx: 0.04, face: 'win' }], [1.5, { sh: 0.05, curl: -0.05, hx: -0.02, face: 'wow' }], [3.0, { hx: 0.12, sh: 0.03, face: 'worry' }], [3.9, { sh: 0.03, hx: -0.02, face: 'worry' }]), sees([0, [0.4, 1.8, 4]], [1.4, C.ceo], [2.9, [-0.3, 1.3, 1.6]], [3.8, C.ceo])),
         on: (t, dt, C) => C.ceo.go(t, 0, 2.3, [7.5, -0.4, -1.5], [1.6, 0.55, -1.0]).do(beats([0, { hx: -0.02, face: 'calm' }], [1.6, { hx: 0.1, face: 'calm' }], [2.4, { hx: 0.18, sh: 0.02, face: 'wow' }], [3.5, { hx: 0.18, tilt: 0.05, face: 'soft' }]), t < 1.5 ? [-4, 3.2, 6] : [-0.6, 1.5, 0.6]),
         cam: { at: [0.45, 2.05, 0.7], az: 0.08, el: 0.04, w: 5.0, v: 4.0, push: 0.16 } },
-      { d: 7.0, loc: 1, cast: ['me', 'ceo'], fx: [[5.0, 'step'], [5.5, 'step'], [6.0, 'step'], [6.5, 'step']],
-        set: C => C.me.at(-0.6, 0.9, 0.35).do(beats([0, { sh: 0.02, face: 'worry' }], [0.7, () => pose(null, null, null, null, null, null, { shrug: 1.1, tilt: 0.1, face: 'smile' })], [2.0, { hy: 0.7, hx: 0.02, sh: 0.03, face: 'calm' }], [3.9, { tilt: 0.05, face: 'soft' }], [5.3, { hx: 0.05, face: 'wow' }]), sees([0, C.ceo], [1.9, null], [3.8, C.ceo])),
+      // you have no idea, and she comes round to see it from behind
+      { d: 3.4, loc: 1, cast: ['me', 'ceo'], fx: [[1.1, 'step'], [1.6, 'step'], [2.1, 'step'], [2.6, 'step']],
+        set: C => C.me.at(-0.6, 0.9, 0.35).do(beats([0, { sh: 0.02, face: 'worry' }], [0.5, () => pose(null, null, null, null, null, null, { shrug: 1.1, tilt: 0.1, face: 'smile' })], [1.8, { hx: 0.02, sh: 0.03, face: 'worry' }]), C.ceo),
+        on: (t, dt, C) => C.ceo.go(t, 0.9, 3.2, [1.6, 0.55, -1.0], [0.22, -0.42, -0.95]).do(t < 1.0 ? still({ hx: 0.1, tilt: 0.05, face: 'soft' }) : still({ hx: 0.2, face: 'soft' }), t < 0.9 ? C.me : [-0.6, 2.3, 0.1]),
+        cam: { at: [0.3, 2.1, 0.5], az: 0.1, el: 0.04, w: 4.6, v: 3.8, push: 0.1 } },
+      // One hand along the top of its back, the way you touch something you used to own.
+      { d: 6.4, loc: 1, cast: ['me', 'ceo'], say: [[2.2, 4.8, 'ceo', 'I thought these were all gone.']],
+        set: C => C.me.at(-0.6, 0.9, 0.35).do(beats([0, { hx: 0.04, sh: 0.03, face: 'worry' }], [1.6, { hy: 0.7, hx: 0.02, face: 'calm' }], [4.9, { hy: 0.7, tilt: 0.05, face: 'soft' }]), null),
         on: (t, dt, C) => {
-          const k = _sm((t - 2.0) / 1.6), T = [-0.52 + 0.2 * k, 2.5, 0.05 - 0.07 * k];      // along the top of its back
-          if (t < 4.6) C.ceo.at(0.24, -0.08, -0.9).do(t < 1.2 ? still({ hx: 0.2, face: 'soft' }) : t < 3.9 ? () => armR({ hx: 0.22, lean: 0.06, tilt: 0.04, face: 'soft', h1: 'cup', r1: T, grab: 0.8 }, [-0.7, -0.2, 0.1, -1]) : still({ hx: 0.02, face: 'calm' }), t < 3.9 ? [-0.7, 1.7, 0.5] : [3, 3.2, 6]); else C.ceo.go(t, 4.6, 7.4, [0.24, -0.08, 0.9], [6.5, 3.2, 1.05]).do(still({ hx: 0.02, face: 'calm' })); },
-        cam: { at: [0.05, 2.35, 0.6], az: 0.16, el: 0.03, w: 3.7, v: 3.1, push: 0.08 } },
+          const k = _sm((t - 1.3) / 2.4), T = [-0.35 - 0.26 * k, 2.52 - 0.02 * k, -0.06 + 0.06 * k];
+          C.ceo.at(0.22, -0.42, -0.95).do(t < 5.2 ? () => armR({ hx: 0.22, lean: 0.05, tilt: t > 1.5 ? 0.06 : 0, face: 'soft', h1: 'cup', r1: T, grab: 0.9 }, [-0.7, -0.2, 0.1, -1]) : still({ hx: 0.06, face: 'calm' }), t < 5.1 ? T : C.me); },
+        cam: { at: [-0.15, 2.45, 0.1], az: -1.98, el: 0.06, w: 3.6, v: 3.0, push: 0.12 } },
+      // and she goes, without saying why
+      { d: 3.0, loc: 1, cast: ['me', 'ceo'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step'], [1.8, 'step'], [2.3, 'step']],
+        set: C => C.me.at(-0.6, 0.9, 0.35).do(beats([0, { tilt: 0.05, face: 'soft' }], [1.4, { hx: 0.05, face: 'wow' }]), C.ceo),
+        on: (t, dt, C) => C.ceo.go(t, 0, 2.9, [0.22, -0.42, 0.9], [6.5, 3.0, 1.05]).do(still({ hx: 0.02, face: 'calm' })),
+        cam: { at: [0.3, 2.1, 0.5], az: 0.1, el: 0.04, w: 4.6, v: 3.8, push: 0.08 } },
       // her news
       { d: 5.2, music: 'stage', loc: 2, cast: ['ceo', 'throne'], fx: [[3.7, 'gasp']], say: [[1.5, 3.6, 'ceo', 'This is my last quarter.']],
         set: C => { C.ceo.at(-1.1, 1.6, 0.1).do(beats([0, { hx: 0.08, face: 'calm' }], [0.7, both({ hx: -0.02, sh: 0.02, curl: -0.03, face: 'calm' }, 'hold')], [3.9, both({ hx: 0.02, tilt: 0.03, face: 'calm' }, 'hold')]), sees([0, [-1, 2.2, 8]], [0.7, [0, 2.8, 20]], [2.6, [5, 2.8, 20]], [3.9, [-5, 2.8, 20]])); C.ceo.g.position.y = 1.03; C.throne.at(1.9, 0.6, -0.25); C.throne.g.position.y = 1.03; },
