@@ -13446,26 +13446,29 @@ function drawEotm(entry) {
   x.arcTo(px + pw, py, px + pw, py + pw, rr); x.arcTo(px + pw, py + pw, px, py + pw, rr); x.arcTo(px, py + pw, px, py, rr); x.arcTo(px, py, px + pw, py, rr);
   x.closePath(); x.clip(); x.imageSmoothingQuality = 'high'; x.drawImage(eotmPhoto(key), px, py, pw, pw); x.restore();
 
-  // name plate
+  // name plate: always the whole name. A long one breaks at a space, or is set smaller.
   x.textAlign = 'left';
-  x.fillStyle = '#ffffff';
-  x.font = 'bold 34px Verdana, sans-serif';
-  let nm = entry.name || 'Anonymous';
-  if (x.measureText(nm).width > 240) {
-    while (x.measureText(nm + '\u2026').width > 240 && nm.length > 2) nm = nm.slice(0, -1);
-    nm += '\u2026';                       // reads as truncated, not misspelled
+  const fit = (t, max, w = '') => { x.font = w + max + 'px Verdana, sans-serif'; return Math.min(max, Math.floor(max * 240 / x.measureText(t).width)); };
+  const nm = entry.name || 'Anonymous';
+  let lines = [nm], size = fit(nm, 34, 'bold ');
+  if (size < 28) for (let i = nm.indexOf(' '); i > 0; i = nm.indexOf(' ', i + 1)) {
+    const two = [nm.slice(0, i), nm.slice(i + 1)], s = Math.min(...two.map(t => fit(t, 34, 'bold ')));
+    if (s > size) { lines = two; size = s; }
   }
-  x.fillText(nm, 250, 140);
+  const down = lines.length > 1 ? 14 : 0;   // two lines: the block grows both ways, level with the photo
+  x.fillStyle = '#ffffff';
+  x.font = 'bold ' + size + 'px Verdana, sans-serif';
+  lines.forEach((t, i) => x.fillText(t, 250, 140 + down - (lines.length - 1 - i) * (size + 4)));
   x.fillStyle = '#7fd9e4';
-  x.font = '19px Verdana, sans-serif';
-  x.fillText(cfg.name, 250, 172);
+  x.font = fit(cfg.name, 19) + 'px Verdana, sans-serif';
+  x.fillText(cfg.name, 250, 172 + down);
   x.fillStyle = '#cfe9ec';
   x.font = 'bold 22px Verdana, sans-serif';
   const r = entry.races || 0;
-  x.fillText(r + (r === 1 ? ' race' : ' races'), 250, 214);
+  x.fillText(r + (r === 1 ? ' race' : ' races'), 250, 214 + down);
   x.fillStyle = '#5f9aa4';
   x.font = '15px Verdana, sans-serif';
-  x.fillText(entry.day || '', 250, 244);
+  x.fillText(entry.day || '', 250, 244 + down);
   return c;
 }
 
