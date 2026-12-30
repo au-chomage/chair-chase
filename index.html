@@ -3329,13 +3329,13 @@ const CHAIRS = {
   // 'copilot' because saved leaderboard rows name the chair by key. Appended
   // last on purpose: online kits send the chair as its index in this object,
   // so never reorder it.
-  copilot:    { name:'ChairGPT', desc:'Hovers. Once a race, it drives itself', color:0x3fd2dc, maxSpeed:44.5, accel:30, steer:2.5, grip:0.82, hover:true, menuScale:0.9 },
+  copilot:    { name:'ChairGPT', desc:'Hovers. Once a race, it drives itself', color:0x3fd2dc, maxSpeed:44.5, accel:30, steer:2.5, grip:0.82, hover:true },
   // The Chair of Thrones. A solid iron body down to the floor hides whatever it
   // rolls on, so it glides rather than rattles. Heaviest seat in the game: slowest off
   // the line and wide in the bends, but it holds a high top speed and mass makes
   // bumps from other chairs barely move it (see chairMass). Appended last for the
   // same reason as the copilot: online kits send this object's index.
-  throne:     { name:'Chair of Thrones', desc:'Heavy iron. Slow to start, impossible to shove', color:0x8e2330, maxSpeed:46.5, accel:22, steer:1.7, grip:0.6, mass:2.4, glide:true, menuScale:0.85, camLift:0.4 }
+  throne:     { name:'Chair of Thrones', desc:'Heavy iron. Slow to start, impossible to shove', color:0x8e2330, maxSpeed:46.5, accel:22, steer:1.7, grip:0.6, mass:2.4, glide:true, camLift:0.3 }
 };
 // Menu order only. New chairs sit among the old ones rather than trailing at
 // the end; online code still uses Object.keys(CHAIRS), which must never reorder.
@@ -6310,7 +6310,7 @@ const BODY = {
   hemY: 1.77,          // where a jacket ends at the hip
   waistY: 1.83, cuff: 0.764, tieTop: 2.7, tieKnot: 2.59, tieEnd: 1.9,
   // the lap, and how a pair of legs rests with nothing said about the chair (see SEAT_FIT)
-  seat: { y: 1.45, z: 0.02, recline: -0.14, neck: 0.3 }
+  seat: { y: 1.08, z: 0.02, recline: -0.14, neck: 0.3 }
 };
 // Trousers by cut: [thigh at the hip, at the knee], [shin at the knee, at the hem].
 const LEG_CUTS = {
@@ -7773,23 +7773,27 @@ function rigArm(parent, at, s, skinM, far) {
 const _armRest = (s, to) => new THREE.Quaternion().setFromUnitVectors(_limbUp, to.clone().normalize());
 
 // ---------- sitting in a particular chair ----------
-// Where each chair wants its rider: foot is [height, distance forward] of the sole
-// under the ankle, hand is [out, height, forward] of the fist: on top of the armrests, or on
-// the thighs where there are none. Everything else follows from the lengths of
-// the limbs, so nobody's feet dangle and nobody's hands hover.
+// The chairs are modelled at their own scale and stand in the world at CHAIR_K, which puts
+// every seat 0.94 off the floor: knee height for our people, so their feet reach the ground.
+const CHAIR_K = 0.72;
+// Where each chair wants its rider, in the world's own units (not the chair's): foot is
+// [height, distance forward] of the sole under the ankle, hand is [out, height, forward] of the
+// fist: on top of the armrests, or on the thighs where there are none; sink is how far the seat
+// is below the usual 0.94, and on is how far forward they sit so there is room to lean back. Everything else follows from the lengths of the limbs, so nobody's
+// feet dangle and nobody's hands hover.
 const SEAT_FIT = {
-  ergo:       { foot: [0.47, 0.72], hand: [0.8, 1.615, 0.2] },
-  gaming:     { foot: [0.47, 0.72], hand: [0.82, 1.65, 0.22] },
-  boardroom:  { foot: [0.47, 0.72], hand: [0.85, 1.655, 0.2] },
-  folding:    { foot: [0.47, 0.72], hand: [0.3, 1.54, 0.36], up: 0.22 },
-  wheelchair: { foot: [0.615, 0.74], hand: [0.68, 1.525, 0.15] },
-  copilot:    { foot: [0.655, 0.72], hand: [0.8, 1.735, 0.25] },
-  throne:     { foot: [0.625, 0.76], hand: [0.86, 1.81, 0.3] }
+  ergo:       { foot: [0.03, 0.82], hand: [0.58, 1.19, 0.14], on: 0.06 },
+  gaming:     { foot: [0.03, 0.82], hand: [0.59, 1.21, 0.08], on: 0.12 },
+  boardroom:  { foot: [0.03, 0.82], hand: [0.61, 1.215, 0.14], on: 0.06 },
+  folding:    { foot: [0.03, 0.82], hand: [0.3, 1.15, 0.36], up: 0.22, sink: 0.05 },
+  wheelchair: { foot: [0.215, 0.76], hand: [0.5, 1.12, 0.1], on: 0.05 },
+  copilot:    { foot: [0.25, 0.68], hand: [0.59, 1.27, 0.17], on: 0.05 },
+  throne:     { foot: [0.24, 0.6], hand: [0.62, 1.33, 0.11], on: 0.14 }
 };
 // Two bones from the hip to the ankle: the thigh's and the knee's angles.
 const LEG_BACK = 0.16;   // how far back a racer's shin may swing from rest
-function poseLegs(legs, foot) {
-  const B = BODY, a = B.kneeDrop, b = B.shinLen, dz = foot[1] - B.seat.z, dy = B.seat.y - foot[0] - (B.hipY - a - b);
+function poseLegs(legs, foot, sink) {
+  const B = BODY, a = B.kneeDrop, b = B.shinLen, dz = foot[1] - B.seat.z, dy = B.seat.y - (sink || 0) - foot[0] - (B.hipY - a - b);
   const D = Math.min(a + b - 0.01, Math.hypot(dz, dy));
   const up = Math.acos((a * a + D * D - b * b) / (2 * a * D)), knee = Math.PI - Math.acos((a * a + b * b - D * D) / (2 * a * b));
   for (const L of legs) { L.thigh.rotation.x = L.rest = -(Math.atan2(dz, dy) + up); L.shin.rotation.x = knee; }
@@ -7799,11 +7803,11 @@ function poseLegs(legs, foot) {
 function seatFit(rider, key) {
   const ud = rider.userData, F = SEAT_FIT[key] || SEAT_FIT.ergo, H = BODY.armLen / 2;
   if (!ud.legRig) return;
-  poseLegs(ud.legRig, F.foot);
+  poseLegs(ud.legRig, F.foot, F.sink); rider.position.y -= F.sink || 0; rider.position.z += F.on || 0;
   // up: how much straighter they sit where no backrest holds them, or their hands don't reach their legs
   if (F.up && ud.joints) { ud.joints.chest.rotation.x += F.up; ud.joints.neck.rotation.x -= F.up; }
   rider.updateMatrixWorld(true);
-  const body = ud.arms[0].parent, inv = new THREE.Matrix4().copy(body.matrixWorld).invert().multiply(rider.matrixWorld), p = new THREE.Vector3();
+  const body = ud.arms[0].parent, inv = new THREE.Matrix4().copy(body.matrixWorld).invert().multiply(rider.parent ? rider.parent.matrixWorld : new THREE.Matrix4()), p = new THREE.Vector3();
   ud.rest = ud.arms.map((arm, i) => {
     const to = new THREE.Vector3((i ? 1 : -1) * F.hand[0], F.hand[1], F.hand[2]).applyMatrix4(inv), D = Math.min(2 * H - 0.004, to.distanceTo(arm.position));
     const e = -Math.acos(Math.max(-1, Math.min(1, D * D / (2 * H * H) - 1))), inner = arm.children[0];
@@ -7995,23 +7999,23 @@ function skinnedPositions(mesh, keep) {
 // The racer and the standing figure at full detail: the smooth body plus
 // what each character carries.
 function smoothRider(cfg, lod, live) {
-  const g = buildSmoothBody(cfg, true, lod, live), ud = g.userData;
+  const g = buildSmoothBody(cfg, true, lod, live), ud = g.userData, lap = BODY.seat.y;
   if (cfg.tote) {
     // the bag lies on the right thigh, where the strap leaves the hip
     const tm = clothP(cfg.tote);
     crossStrap(ud.torso, tm, true, null, lod ? null : cfg);
     const bag = lod ? new THREE.Mesh(partG(0.36, 0.12, 0.3, 0.05, 0), tm) : new THREE.Mesh(toteBagGeo(cfg.tote), kitMat(PAL.graphite));
-    bag.position.set(0.22, 1.67, 0.46); g.add(bag);
-    if (!lod) { bag.scale.setScalar(0.74); bag.position.set(0.13, 1.71, 0.34); bag.rotation.set(-Math.PI / 2 + 0.24, 0, 0.05); }     // lying on the lap, its mouth to the belly
+    bag.position.set(0.22, lap + 0.22, 0.46); g.add(bag);
+    if (!lod) { bag.scale.setScalar(0.74); bag.position.set(0.13, lap + 0.26, 0.34); bag.rotation.set(-Math.PI / 2 + 0.24, 0, 0.05); }     // lying on the lap, its mouth to the belly
     if (cfg.toteMark && !lod) { const d = markDecal(cfg.toteMark, 0.44, cfg.toteInk || PAL.ink); d.position.set(0, -0.32, 0.094); bag.add(d); }
     else if (cfg.toteMark) { const d = markDecal(cfg.toteMark, 0.3, cfg.toteInk || PAL.ink); d.rotation.set(-Math.PI / 2, 0, 0); d.position.y = 0.063; bag.add(d); }
   }
   if (cfg.tablet) {
     // on the lap, screen up
     const tb = lod ? new THREE.Mesh(partG(0.62, 0.05, 0.46, 0.02, 0), lam(0x2b2d33)) : new THREE.Mesh(tabletGeo(), tabletMat());
-    tb.position.set(0, 1.65, 0.6); g.add(tb);
+    tb.position.set(0, lap + 0.2, 0.6); g.add(tb);
     const sc = new THREE.Mesh(BoxG(0.54, 0.012, 0.38), new THREE.MeshBasicMaterial({ color: 0x8fd3cf }));
-    sc.position.set(0, 1.676, 0.6); if (lod) g.add(sc);
+    sc.position.set(0, lap + 0.226, 0.6); if (lod) g.add(sc);
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
@@ -8250,7 +8254,7 @@ function makeLoosePage() {
     const p = new THREE.Mesh(RBoxG(0.86, 1.14, 0.05, 0.02, 2), tint); p.position.set(x, y, z); p.rotation.set(a, b, 0.14 - a); g.add(p);
     for (const sd of [1, -1]) { const f = new THREE.Mesh(PlaneG(0.76, 1.04), planPage()); f.position.z = sd * 0.027; if (sd < 0) f.rotation.y = Math.PI; p.add(f); }
   }
-  return g;
+  return sized(g, 0.66);
 }
 // What is on it, big enough to read when somebody holds it up.
 const planPage = () => printMat('planPage', 608, 832, (x, w, h) => {
@@ -8322,16 +8326,19 @@ function buildSpectator(cfg, type, live) {
 }
 
 // ---------- cubicle life: seated workers at desks ----------
-// The racer's own seated body at far detail, on the racing ergo chair. CUBE_SCALE lowers
-// both just enough for their knees to go under a desk. Any smaller and the people at the
-// desks look like children beside the ones standing next to them.
-const CUBE_SCALE = 0.9;
+// The racer's own seated body at far detail, on the racing ergo chair, both at full size:
+// the people at the desks are as big as the ones standing next to them.
 // Makes a finished piece k times as big (ky: its height, when that differs), its radius too.
 // It scales what is inside, so whoever places the piece can still scale the piece itself.
 function sized(g, k, ky) {
   for (const m of g.children) { const y = ky || k; m.position.x *= k; m.position.y *= y; m.position.z *= k; m.scale.x *= k; m.scale.y *= y; m.scale.z *= k; }
   if (g.userData.radius) g.userData.radius *= k;
   return g;
+}
+// Brings a finished piece down (or up) to a height without touching its plan: a desk whose top
+// was a little high. It scales a group round everything, so turned parts keep their shape.
+function tall(g, ky) {
+  const k = new THREE.Group(); k.scale.y = ky; k.add(...g.children.slice()); g.add(k); return g;
 }
 // How people sit when they aren't typing. l and r: the arms [x, y, z, elbow] (y turns the elbow out),
 // h: their hands, up: the chest forward from its lean against a backrest, hx/hy/hz: the head, legs:
@@ -8366,18 +8373,19 @@ function sitDown(ud, S) {
   ud.head.rotation.set(S.hx || 0, S.hy || 0, S.hz || 0);
   if (S.legs && ud.legRig) S.legs.forEach((k, i) => { ud.legRig[i].shin.rotation.x -= k; });
 }
-// live keeps them jointed instead of baking them (see SitIns).
-function makeSeated(cfg, lod, sit, live) {
+// live keeps them jointed instead of baking them (see SitIns). seat is how high the seat is
+// over the floor their feet are on, for a bench, a step or a beanbag: left out, a chair's 0.94.
+function makeSeated(cfg, lod, sit, live, seat) {
   const g = new THREE.Group();
   const r = buildRider(cfg, lod === undefined ? 2 : lod, live);
-  r.scale.setScalar(CUBE_SCALE);
+  if (seat) { const sink = 0.94 - seat; r.position.y -= sink; poseLegs(r.userData.legRig, [0.03, 0.82], sink); }
   // Hands forward on the keyboard rather than resting on the armrests.
   if (SITS[sit]) sitDown(r.userData, SITS[sit]);
   else { r.userData.arms[0].rotation.set(-0.5, 0, 0.12); r.userData.arms[1].rotation.set(-0.5, 0, -0.12); for (const a of r.userData.arms) setHand(a, 'type'); }
   if (live) { tagSkin(r, cfg); g.userData.rider = r; }
   else {
     if (SITS[sit]) swingOut(r);
-    if (r.userData.smooth && (lod === undefined || lod)) { tagSkin(r, cfg); bakeBody(r, cfg); const hd = r.userData.head; hd.traverse(o => { if (o.isMesh) o.userData.headOf = hd; }); r.userData.sitter = { cfg, sit }; r.traverse(o => { if (o.isMesh) o.userData.sitOf = r; }); }
+    if (r.userData.smooth && (lod === undefined || lod)) { tagSkin(r, cfg); bakeBody(r, cfg); const hd = r.userData.head; hd.traverse(o => { if (o.isMesh) o.userData.headOf = hd; }); r.userData.sitter = { cfg, sit, seat }; r.traverse(o => { if (o.isMesh) o.userData.sitOf = r; }); }
   }
   g.add(r);
   return g;
@@ -8386,7 +8394,7 @@ function makeSeated(cfg, lod, sit, live) {
 // the track are scaled back up to race size.
 function makeTaskChair(color) {
   const g = new THREE.Group(), m = kitMesh('deskChair', deskChairKit, color || PAL.charcoal);
-  m.scale.setScalar(CUBE_SCALE); g.add(m);
+  m.scale.setScalar(CHAIR_K); g.add(m);
   return g;
 }
 function makeCubicleDesk() {
@@ -8405,7 +8413,7 @@ function makeCubicleDesk() {
   }, PAL.oat));
   g.add(kitScreens('cubicle', [['mail', 0, 2.05, -0.276, 0, 0.95, 0.52]]));
   if (Math.random() < 0.6) { const m = kitMesh('mug', H => kitMug(H, 0, 0, 0, PAL.terracotta, 0.4)); m.position.set(0.86, 1.57, 0.1); g.add(m); }
-  return g;
+  return tall(g, 0.91);
 }
 // ---------- warm desk screens, swaying leaves, fans ----------
 // One screen material for every office monitor: a cream app window with terracotta
@@ -11198,7 +11206,7 @@ function buildWheelchair(g, color) {
       H.tube([[X, 2.52, -1.0], [X, 2.52, -0.7], [X, 1.02, -0.555], [X, 0.62, -0.52]], T, ...HW.steel, { fil: 0.13 });
       H.tube([[X, 2.52, -1.03], [X, 2.52, -0.8]], 0.066, ...HW.rubber, { cap: 0.5 });
       // seat rail, turning down in front into the footrest hanger
-      H.tube([[X, 1.02, -0.56], [X, 1.02, 0.5], [s * 0.44, 0.6, 0.78]], T, ...HW.steel, { fil: 0.16, cap: 0.5 });
+      H.tube([[X, 1.02, -0.56], [X, 1.02, 0.5], [s * 0.44, 0.285, 1.08]], T, ...HW.steel, { fil: 0.16, cap: 0.5 });
       // lower rail and the front post, which carries the caster housing
       H.tube([[X, 0.62, -0.53], [X, 0.62, CAS[1]], [X, 1.0, CAS[1]]], T, ...HW.steel, { fil: 0.1, cap: false });
       H.lathe([[0, 0.45], [0.07, 0.45], [0.078, 0.47], [0.078, 0.68], [0.06, 0.7]], hAt(X, 0, CAS[1]), ...HW.black, 18);
@@ -11210,9 +11218,9 @@ function buildWheelchair(g, color) {
       H.tube([[s * 0.68, 1.02, -0.3], [s * 0.68, 1.48, -0.3], [s * 0.68, 1.48, 0.34], [s * 0.68, 1.02, 0.34]], 0.034, ...HW.steel, { fil: 0.1, cap: false });
       for (const z of [-0.3, 0.34]) H.box(0.17, 0.09, 0.1, 0.03, hAt(s * 0.64, 1.02, z), ...HW.black);
       // footplate, clamped to the end of the hanger, with a heel loop's worth of grip
-      H.box(0.4, 0.05, 0.42, 0.022, hAt(s * 0.23, 0.585, 0.83, 0.08), ...HW.black);
-      if (H.k < 2) for (const z of [-0.12, -0.04, 0.04, 0.12]) H.box(0.3, 0.016, 0.03, 0.007, hAt(s * 0.23, 0.614 - z * 0.08, 0.83 + z, 0.08), ...HW.grey);
-      H.disc(0.06, 0.06, 0.015, hAt(s * 0.43, 0.6, 0.78, 0, 0, H_X), ...HW.dark, 16);
+      H.box(0.4, 0.05, 0.42, 0.022, hAt(s * 0.23, 0.27, 1.13, 0.08), ...HW.black);
+      if (H.k < 2) for (const z of [-0.12, -0.04, 0.04, 0.12]) H.box(0.3, 0.016, 0.03, 0.007, hAt(s * 0.23, 0.299 - z * 0.08, 1.13 + z, 0.08), ...HW.grey);
+      H.disc(0.06, 0.06, 0.015, hAt(s * 0.43, 0.285, 1.08, 0, 0, H_X), ...HW.dark, 16);
       // the cross-brace that folds it
       H.tube([[-X, 0.66, -0.08 - s * 0.045], [X, 0.99, -0.08 - s * 0.045]], 0.036, ...HW.dark, { cap: false });
     }
@@ -11353,11 +11361,11 @@ function buildCopilotChair(g, color, base) {
       H.lathe([[0.19, 0.17], [0.215, 0.18], [0.222, 0.21], [0.205, 0.24], [0.17, 0.235], [0.15, 0.17]], M, ...HW.steel, 28);
       H.lathe([[0.206, -0.02], [0.212, -0.01], [0.212, 0.05], [0.206, 0.06]], M, ...ORANGE, 28);
       // the footrest's two arms, out of the puck
-      H.tube([[s * 0.24, 0.6, 0.2], [s * 0.24, 0.52, 0.5], [s * 0.24, 0.53, 0.85]], 0.075, ...HW.steel, { fil: 0.15, flat: [1.2, 0.6], up: [0, 1, 0], cap: false });
-      H.box(0.4, 0.03, 0.4, 0.014, hAt(s * 0.24, 0.63, 0.8, 0.06), ...INK);
-      if (H.k < 2) for (const z of [-0.12, -0.04, 0.04, 0.12]) H.box(0.3, 0.014, 0.028, 0.006, hAt(s * 0.24, 0.648 - z * 0.06, 0.8 + z, 0.06), ...HW.grey);
+      H.tube([[s * 0.24, 0.6, 0.2], [s * 0.24, 0.3, 0.62], [s * 0.24, 0.23, 1.12]], 0.075, ...HW.steel, { fil: 0.15, flat: [1.2, 0.6], up: [0, 1, 0], cap: false });
+      H.box(0.4, 0.03, 0.4, 0.014, hAt(s * 0.24, 0.33, 1.1, 0.06), ...INK);
+      if (H.k < 2) for (const z of [-0.12, -0.04, 0.04, 0.12]) H.box(0.3, 0.014, 0.028, 0.006, hAt(s * 0.24, 0.348 - z * 0.06, 1.1 + z, 0.06), ...HW.grey);
     }
-    H.box(1.04, 0.16, 0.54, 0.075, hAt(0, 0.55, 0.81, 0.06), ...PAPER);
+    H.box(1.04, 0.16, 0.54, 0.075, hAt(0, 0.25, 1.11, 0.06), ...PAPER);
     H.box(0.2, 0.03, 0.34, 0.014, hAt(0.82, 1.645, 0.3), ...INK);
     H.box(0.17, 0.03, 0.46, 0.014, hAt(-0.82, 1.645, 0.36), ...INK);
   }));
@@ -11377,7 +11385,7 @@ function buildCopilotChair(g, color, base) {
     const th = new THREE.Group(); TH(s).decompose(th.position, th.quaternion, th.scale); g.add(th);
     const jet = new THREE.Mesh(CylG(0.16, 0.16, 0.02, 28), glow); jet.rotation.x = Math.PI / 2; jet.position.z = -0.19; th.add(jet);
   }
-  const lip = new THREE.Mesh(RBoxG(0.62, 0.05, 0.04, 0.018), glow); lip.position.set(0, 0.535, 1.07); g.add(lip);
+  const lip = new THREE.Mesh(RBoxG(0.62, 0.05, 0.04, 0.018), glow); lip.position.set(0, 0.235, 1.37); g.add(lip);
 
   // The hover glow on the floor. It stays on the ground in the base group while
   // the seat bobs above it.
@@ -11421,8 +11429,8 @@ function throneShell(lod) {
       const body = SDF.rbox(x, y, z, 0, 0.58, -0.22, 0.93, 0.46, 0.72, 0.04);
       const lip = SDF.rbox(x, y, z, 0, 1.06, -0.22, 0.98, 0.05, 0.77, 0.035);
       const foot = SDF.rbox(x, y, z, 0, 0.13, -0.22, 0.98, 0.09, 0.77, 0.035);
-      const step = SDF.rbox(x, y, z, 0, 0.33, 0.78, 0.6, 0.25, 0.33, 0.04);
-      const tread = SDF.rbox(x, y, z, 0, 0.585, 0.78, 0.64, 0.04, 0.36, 0.03);
+      const step = SDF.rbox(x, y, z, 0, 0.2, 0.84, 0.6, 0.13, 0.38, 0.04);
+      const tread = SDF.rbox(x, y, z, 0, 0.335, 0.84, 0.64, 0.04, 0.41, 0.03);
       let seat = SH.pillow(x, y - 1.18, z + 0.12, 0.76, 0.11, 0.63, 0.08, 0.04);
       for (const bx of [-0.3, 0.3]) for (const bz of [-0.42, 0.12]) seat = SH.seam(seat, Math.hypot(x - bx, z - bz), 0.13, 0.035);
       let arm = SDF.rbox(ax, y, z, 0.86, 1.36, -0.22, 0.07, 0.28, 0.66, 0.035);
@@ -11434,7 +11442,7 @@ function throneShell(lod) {
       if (out) { out[0] = Math.min(body, arm, step); out[1] = Math.min(slab, lip, foot, tread, plate); out[2] = Math.min(seat, pad); }
       return Math.min(SDF.smin(SDF.smin(slab, SDF.smin(body, foot, 0.05), 0.04), lip, 0.05), SDF.smin(step, tread, 0.02), seat, SDF.smin(arm, plate, 0.03), pad);
     };
-    return { f: (x, y, z) => ev(x, y, z, null), lo: [-1.12, -0.03, -1.15], hi: [1.12, 2.5, 1.25], cell: 0.045,
+    return { f: (x, y, z) => ev(x, y, z, null), lo: [-1.12, -0.03, -1.15], hi: [1.12, 2.5, 1.33], cell: 0.045,
       paint: (x, y, z) => { ev(x, y, z, part); return SH.zones([[-part[0], THRONE_IRON, 1.35], [-part[1], THRONE_DARK, 1.3], [-part[2], RED, 0.12]]); },
       keepOut: [-1, 1].map(s => ({ c: [s * 0.86, 1.55, -0.1], h: [0.14, 0.33, 0.8], a: 0 })) };
   }, lod);
@@ -11464,11 +11472,11 @@ function buildChairOfThrones(g) {
       for (const q of [-1, 1]) {
         H.lathe([[0, 0], [0.115, 0], [0.115, 0.016], [0.09, 0.028], [0.075, 0.014], [0.05, 0.014], [0.04, 0.035], [0, 0.042]], hAt(s * 0.86 + q * 0.148, 1.6, 0.56, 0, 0, -q * H_X), ...BR, 24);
       }
-      for (const y of [0.24, 0.42]) H.bolt(0.026, hAt(s * 0.5, y, 1.11, H_X), ...BR);
+      H.bolt(0.026, hAt(s * 0.52, 0.22, 1.215, H_X), ...BR);
     }
     // the step's front: a brass-edged panel, and the edge the feet cross
-    H.tube([[-0.36, 0.2, 1.115], [0.36, 0.2, 1.115], [0.36, 0.46, 1.115], [-0.36, 0.46, 1.115]], 0.018, ...BR, { closed: true, fil: 0.05, sides: 8 });
-    H.tube([[-0.6, 0.595, 1.14], [0.6, 0.595, 1.14]], 0.02, ...BR, { sides: 8 });
+    H.tube([[-0.4, 0.17, 1.22], [0.4, 0.17, 1.22], [0.4, 0.275, 1.22], [-0.4, 0.275, 1.22]], 0.018, ...BR, { closed: true, fil: 0.05, sides: 8 });
+    H.tube([[-0.6, 0.345, 1.25], [0.6, 0.345, 1.25]], 0.02, ...BR, { sides: 8 });
 
     // The fan. Kept narrow: about as wide as the body, rising rather than spreading.
     const N = 11;
@@ -11508,10 +11516,12 @@ function buildChair(spec, riderCfg, lod) {
   // travelling while the seat, and whoever is in it, keeps pointing where they
   // steer. Folding chairs and wheelchairs are one rigid frame, so base is empty.
   const g = new THREE.Group();
-  const top = new THREE.Group(), base = new THREE.Group();
-  top.userData.anim = base.userData.anim = true;
+  // top holds the rider at their own size and shell, the chair at CHAIR_K.
+  const seat = new THREE.Group(), top = new THREE.Group(), base = new THREE.Group();
+  seat.userData.anim = top.userData.anim = base.userData.anim = true;
   top.userData.shellLod = lod ? 1 : 0;
-  g.add(base); g.add(top);
+  top.scale.setScalar(CHAIR_K); base.scale.setScalar(CHAIR_K);
+  g.add(base); g.add(seat); seat.add(top);
   if (key === 'gaming') buildGamingChair(top, color, base);
   else if (key === 'folding') buildFoldingChair(top, color);
   else if (key === 'wheelchair') buildWheelchair(top, color);
@@ -11520,24 +11530,24 @@ function buildChair(spec, riderCfg, lod) {
   else if (key === 'throne') buildChairOfThrones(top, color);
   else buildErgoRacer(top, color, base);
   const ud = g.userData;
-  ud.top = top; ud.base = base;
+  ud.top = seat; ud.shell = top; ud.base = base;
   // The hover chair's base holds only its floor glow, which must not swivel.
   ud.swivel = base.children.length > 0 && key !== 'copilot';
   ud.hover = key === 'copilot';
   if (ud.hover) { ud.cpGlow = top.userData.cpGlow; ud.cpPool = base.userData.cpPool; ud.cpDots = top.userData.cpDots; }
   RayLook.glossChair(g);
   if (riderCfg) {
-    const rider = buildRider(riderCfg); top.add(rider); seatFit(rider, key); ud.rest = rider.userData.rest; ud.legRig = rider.userData.legRig; ud.joints = rider.userData.joints;
+    const rider = buildRider(riderCfg); seat.add(rider); seatFit(rider, key); ud.rest = rider.userData.rest; ud.legRig = rider.userData.legRig; ud.joints = rider.userData.joints;
     ud.legs = rider.userData.legs; ud.upper = rider.userData.upper;
     ud.arms = rider.userData.arms; ud.head = rider.userData.head; ud.torso = rider.userData.torso;
-    ud.keepOut = chairKeepOut(top, rider);
-    ud.backLim = chairBackLimit(top, rider);
+    ud.keepOut = chairKeepOut(seat, rider);
+    ud.backLim = chairBackLimit(seat, rider);
   }
   ud.casters = []; ud.rollers = [];
   g.traverse(o => {
     if (o.isMesh) o.castShadow = true;
     if (o.userData.caster) ud.casters.push(o);
-    if (o.userData.roll) ud.rollers.push(o);
+    if (o.userData.roll) { o.userData.roll *= CHAIR_K; ud.rollers.push(o); }
   });
   if (ud.cpPool) ud.cpPool.castShadow = false;
   bakeStatic(g);
@@ -12131,11 +12141,11 @@ function wearTouch(fig, key, touch) {
   const c = touchChair(fig), ud = c.userData, was = ud.touch;
   touch = TOUCHES[touch] ? touch : '';
   if ((was ? was.key : '') === touch) return;
-  if (was) { ud.top.remove(was.grp); was.grp.traverse(o => { if (o.isMesh && !o.userData.shared) o.geometry.dispose(); }); ud.touch = null; }
+  if (was) { ud.shell.remove(was.grp); was.grp.traverse(o => { if (o.isMesh && !o.userData.shared) o.geometry.dispose(); }); ud.touch = null; }
   if (!touch) return;
-  const back = chairBack(key, ud.top), t = TOUCH_BUILD[touch](back, new ChairCuts(key, ud.top, back)), grp = new THREE.Group();
+  const back = chairBack(key, ud.shell), t = TOUCH_BUILD[touch](back, new ChairCuts(key, ud.shell, back)), grp = new THREE.Group();
   grp.userData.touch = true; for (const m of t.meshes) grp.add(m);
-  ud.top.add(grp);
+  ud.shell.add(grp);
   ud.touch = Object.assign(t, { key: touch, grp, T: 0, at: new THREE.Vector3(), vel: new THREE.Vector3(), acc: new THREE.Vector3(), fresh: true, puff: 0 });
   for (let i = 0; i < 40; i++) touchStep(ud.touch, 1 / 60, STILL);          // hanging as it will hang
   t.bend(0, 0, STILL, 1 / 60);
@@ -12213,7 +12223,7 @@ function makeDesk() {
   g.add(kitScreens('desk', [['mail', -0.4, 2.16, -0.256, 0, 1.18, 0.68], ['desk2', 0.95 - 0.0012, 2.06, -0.236, -0.3, 0.86, 0.5]]));
   g.userData.radius = 2.9;
   g.userData.paper = true;
-  return g;
+  return tall(g, 0.93);
 }
 // A small bushy plant, soil at y0: for the props that still stand one on themselves.
 function addLeafClumps(g, s, y0) { const m = kitMesh('sprig', H => kitPlant(H, 'bush', 0, 0, 0, 1)); m.position.y = y0 - s * 0.1; m.scale.setScalar(s * 1.45); g.add(m); }
@@ -13781,13 +13791,13 @@ const MenuStage = (() => {
       g.x = g.tx = W > 760 ? -3.1 : 0; g.y = 2.9; g.z = 7.6; g.ty = 1.9; g.tz = -0.2; g.ox = 0;
       g.oy = W < H && !['about', 'story'].every(k => document.getElementById(k).classList.contains('hidden')) ? H * 0.09 : 0; return;   // up into view over the card
     }
-    const map = stepIdx === 2, h = Math.max(60, free.b - free.t), w = Math.max(60, free.r - free.l);
-    const need = map ? [2.3, free.wide ? 5.1 : 3.45] : [free.wide ? 5.0 : 4.6, 3.0];
+    const map = stepIdx === 2, chair = stepIdx === 0, h = Math.max(60, free.b - free.t), w = Math.max(60, free.r - free.l);
+    const need = map ? [2.3, free.wide ? 5.1 : 3.45] : chair ? [free.wide ? 3.9 : 3.6, 2.5] : [free.wide ? 5.0 : 4.6, 3.0];
     let d = Math.max(need[0] * H / (2 * TAN * h), need[1] * H / (2 * TAN * w));
     d = Math.max(4.6, Math.min(11.5, d));
     const tilt = map ? Math.min(0.66, Math.asin(3.35 / d)) : 0.1;
     g.tx = g.x = map && free.wide ? -0.35 : 0;
-    g.ty = map ? 1.95 : (free.wide ? 2.15 : 2.0); g.tz = map ? BOARD.z + 0.1 : SPOT_Z;
+    g.ty = map ? 1.95 : (free.wide ? 2.15 : 2.0) - (chair ? 0.5 : 0); g.tz = map ? BOARD.z + 0.1 : SPOT_Z;
     g.y = g.ty + Math.sin(tilt) * d; g.z = g.tz + Math.cos(tilt) * d;
     g.ox = W / 2 - (free.l + free.r) / 2; g.oy = H / 2 - (free.t + free.b) / 2;
   }
@@ -14595,7 +14605,7 @@ function makeSeatScreen() {
   _at(g, part.box(0.17, 0.14, 0.09, lam(PAL.terracotta)), 0, 0.4, 0.13);
   const tie = part.box(0.2, 0.44, 0.07, lam(PAL.terracotta)); _at(g, tie, 0, 0.14, 0.17); tie.rotation.x = -0.12;
   g.userData.head = head; g.userData.eyes = eyes; g.userData.radius = 0.8;
-  return g;
+  const k = new THREE.Group(); k.scale.setScalar(0.75); k.add(...g.children.slice()); g.add(k); return g;
 }
 
 function buildBreakRoom() {
@@ -14744,7 +14754,7 @@ const Lounge = (() => {
     if (fresh) { s = newSitter(id, 0); s.fig = buildChair(PAL.stone, null, 1); s.g.add(s.fig); }
     if (!!s.ai !== ai) {
       s.ai = ai; s.pop = 0;
-      if (ai && !s.scr) { s.scr = makeSeatScreen(); s.scr.position.y = 1.34; s.scr.traverse(o => { if (o.isMesh) o.castShadow = true; }); s.g.add(s.scr); }
+      if (ai && !s.scr) { s.scr = makeSeatScreen(); s.scr.position.y = 0.97; s.scr.traverse(o => { if (o.isMesh) o.castShadow = true; }); s.g.add(s.scr); }
       if (s.tag) { s.tag.remove(); s.tag = null; }
       if (ai) { s.tag = document.createElement('li'); s.tag.className = 'ai'; s.tag.innerHTML = '<span class="nm">AI rival</span>'; el('lobbyTags').appendChild(s.tag); }
     }
@@ -14934,7 +14944,7 @@ const Lounge = (() => {
   function toScreen(x, y, z) { v.set(x, y, z).project(mCam); return [(v.x + 1) / 2 * box.W, (1 - v.y) / 2 * box.H, v.z]; }
   function pin() {
     for (const s of [...sitters.values()]) if (s.tag) {
-      const p = s.g.position, h = s.person ? 3.42 : s.ai ? 3.05 : 2.7, [x, y, z] = toScreen(p.x, h, p.z);
+      const p = s.g.position, h = s.person ? 3.08 : s.ai ? 2.7 : 2.35, [x, y, z] = toScreen(p.x, h, p.z);
       s.tag.style.visibility = z < 1 && p.z > BACK_Z + 0.3 && s.g.visible && (s.person || !s.move) ? 'visible' : 'hidden'; s.tag.style.transform = 'translate(-50%,-100%) translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
     }
     const a = toScreen(TV.x - TV.w / 2, TV.y + TV.h / 2, BACK_Z + 0.2), b = toScreen(TV.x + TV.w / 2, TV.y - TV.h / 2, BACK_Z + 0.2), t = el('lobbyTv').style;
@@ -15314,10 +15324,8 @@ function mapModel(key) {
 const menuSteps = [
   { title: 'Choose a chair', keys: CHAIR_MENU,
     info: k => CHAIRS[k],
-    // The hover chair and the throne stand a head taller than the rest, so they
-    // are shown a little smaller to keep them inside the frame.
-    build: k => { const c = buildChair(k, null); const sc = CHAIRS[k].menuScale; if (!sc) return c; const w = new THREE.Group(); c.scale.setScalar(sc); w.add(c); return w; },
-    scale: 1.25,
+    build: k => buildChair(k, null),
+    scale: 1.1,      // the same as the people on the next step: the camera comes closer instead (see aim)
     get: () => selChair, set: k => selChair = k },
   { title: 'Choose a character', keys: CHARACTER_MENU,
     info: k => CHARACTERS[k],
@@ -15726,7 +15734,7 @@ function makeBreakSofa() {
     }
     H.pad(0.52, 0.5, 0.16, 0.09, hAt(0.86, 1.04, 0.03, H_X - 0.32, 0, 0.16), PAL.oat, 0.04, { crown: 0.06 });
   }, hex));
-  g.userData.radius = 1.5; return sized(g, 1.35);   // 2.1 m wide, its seat as high as a desk chair's
+  g.userData.radius = 1.5; return sized(g, 1.3, 1.08);   // 2.1 m wide, its seat as high as a desk chair's
 }
 function makeCoatRack() { const g = new THREE.Group(); g.add(kitMesh('coatStand', H => H.at(new THREE.Matrix4().makeScale(1.2, 1.2, 1.2), () => coatStandKit(H)))); g.userData.radius = 0.7; return g; }
 function makeRecycleBins() {
@@ -15770,13 +15778,13 @@ function makeStandingFan() {
 // makeTaskChair is the racing ergo chair brought down to desk height. A loose
 // chair on the circuit takes it back up to racing scale, so it is the same chair
 // as the one you are driving, at the same size.
-const STRAY_CHAIR_SCALE = 1 / CUBE_SCALE;
+
 function makeStrayChair() {
   const g = new THREE.Group();
   const c = makeTaskChair(); c.rotation.y = Math.random() * Math.PI * 2; g.add(c);
-  g.scale.setScalar(STRAY_CHAIR_SCALE);
+
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.radius = 0.7 * STRAY_CHAIR_SCALE; g.userData.hr = true; return g;
+  g.userData.radius = 0.72; g.userData.hr = true; return g;
 }
 
 // ---------- The Startup: textures + modular props ----------
@@ -15839,7 +15847,7 @@ function makePingPong() {
     for (const s of [-1, 1]) { const q = [[-0.76, 0.03], [0.76, 0.03], [0.76, 0.22], [-0.76, 0.22]]; H.add(q.flatMap(([z, y]) => [s * 0.004, T + y, z]), q.flatMap(() => [s, 0, 0]), [0, 1, 2, 0, 2, 3], PAL.stone, KIT_WEAVE, null, q.flatMap(([z, y]) => [z * 1.6, y * 1.6])); }
     H.slab(1.52, 0.02, 0.03, 0, hAt(0, T + 0.235, 0, 0, H_X), PAL.white, 0.2, { sharp: true }); H.ball(0.035, hAt(-0.5, T + 0.065, -0.2), PAL.signal, 0.5);
   }));
-  g.userData.radius = 1.8; sized(g, 1.6, 1.15); g.userData.radius = 2.6; return g;   // 2.35 m by 1.4 m; the top at 0.84 m, level with the desks
+  g.userData.radius = 1.8; sized(g, 1.6, 1.05); g.userData.radius = 2.6; return g;   // 2.35 m by 1.4 m; the top at 0.84 m, level with the desks
 }
 function makeArcade() {
   const g = new THREE.Group();
@@ -15885,7 +15893,7 @@ function makeBeanBag(hex) {
     const paint = () => [h, 0];
     return { f, paint, lo: [-0.9, -0.05, -0.9], hi: [0.9, 1.0, 0.9], cell: 0.08 };
   }), shellMatte(clothTexture(0xffffff), 'cloth')));
-  g.userData.radius = 0.8; return sized(g, 1.4);   // 1.1 m across, big enough to lie back in
+  g.userData.radius = 0.8; return sized(g, 1.2);   // 1.1 m across, big enough to lie back in
 }
 function makeStandingDesk() {
   // Two telescopic columns on long feet, a beam between them, the up and down button on the edge.
@@ -15923,7 +15931,7 @@ function makeRobotVacuum() {
   const g = new THREE.Group();
   const body = new THREE.Mesh(CylG(0.55, 0.55, 0.22, 20), lam(0x2b2e34)); body.position.y = 0.12; g.add(body);
   const top = new THREE.Mesh(CylG(0.5, 0.5, 0.04, 20), new THREE.MeshBasicMaterial({ color: 0x5ce8f2 })); top.position.y = 0.24; g.add(top);
-  g.userData.radius = 0.6; return g;
+  g.userData.radius = 0.6; return sized(g, 0.65);
 }
 // The office dog, a golden retriever, looking along +z: one skin over chest, belly, haunches and
 // jointed legs, then ears, eyes, nose, tongue and a collar with a tag. Pose 0 stands; 1 and 2 are
@@ -16102,7 +16110,7 @@ function makeCafeSet(withLaptop) {
 }
 function makeParasol(hex) { const g = new THREE.Group(); g.add(kitWood('parasol', parasolWood)); g.add(kitMesh('parasol', parasolKit, hex || PAL.linen)); g.userData.radius = 0.5; return sized(g, 1.15, 1.25); }   // people walk under it
 function makeBench() {
-  const g = new THREE.Group(); g.add(kitWood('parkBench', parkBenchWood)); g.add(kitMesh('parkBench', parkBenchKit)); g.userData.radius = 1.4; return sized(g, 1.25);
+  const g = new THREE.Group(); g.add(kitWood('parkBench', parkBenchWood)); g.add(kitMesh('parkBench', parkBenchKit)); g.userData.radius = 1.4; return sized(g, 1.15, 0.98);
 }
 function makeWaterFeature(r) {
   const g = new THREE.Group();
@@ -16585,7 +16593,7 @@ function makePartyBar(len) {
 }
 // A tall table with a stretched cloth, which is what every hired party has.
 function makeHighTable(hue) { const g = new THREE.Group(); g.add(kitMesh('highTable', highTableKit, PAL[hue || 'paper'])); g.userData.radius = 1.05; return g; }
-function makePicnicTable(hue) { const g = new THREE.Group(); g.add(kitWood('picnic', picnicWood)); g.add(kitMesh('picnic', picnicKit, PAL[hue || 'terracotta'])); g.userData.radius = 2.3; return g; }
+function makePicnicTable(hue) { const g = new THREE.Group(); g.add(kitWood('picnic', picnicWood)); g.add(kitMesh('picnic', picnicKit, PAL[hue || 'terracotta'])); g.userData.radius = 2.3; return tall(g, 0.93); }
 // The pop-up gazebo. Its valance carries the name of whoever booked it.
 function makeGazebo(hue, key, lines) {
   const g = new THREE.Group(), S = 8; g.add(kitMesh('gazebo', gazeboKit, PAL[hue || 'paper']));
@@ -16594,8 +16602,8 @@ function makeGazebo(hue, key, lines) {
 }
 // A drum grill on legs, with what is left of the sausages.
 function makePartyGrill() { const g = new THREE.Group(); g.add(kitWood('grill', grillWood)); g.add(kitMesh('grill', grillKit)); g.userData.radius = 2.2; g.userData.amb = 'grill'; return g; }
-function makeGiantJenga() { const g = new THREE.Group(); g.add(kitWood('jenga', jengaWood)); g.userData.radius = 1.9; return g; }
-function makeCornhole(hue) { const g = new THREE.Group(); g.add(kitWood('cornhole', cornholeWood)); g.add(kitMesh('cornhole', cornholeKit, PAL[hue || 'terracotta'])); g.userData.radius = 1.8; return g; }
+function makeGiantJenga() { const g = new THREE.Group(); g.add(kitWood('jenga', jengaWood)); g.userData.radius = 1.9; return sized(g, 0.6); }
+function makeCornhole(hue) { const g = new THREE.Group(); g.add(kitWood('cornhole', cornholeWood)); g.add(kitMesh('cornhole', cornholeKit, PAL[hue || 'terracotta'])); g.userData.radius = 1.8; return sized(g, 0.72); }
 // A striped canvas deckchair, looking the way it faces.
 function makeDeckChair(hue) { const g = new THREE.Group(); g.add(kitWood('deckChair', deckChairWood)); g.add(kitMesh('deckChair', deckChairKit, PAL[hue || 'terracotta'])); g.userData.radius = 1.0; return g; }
 const partyWater = () => _sharedMat('partyWater', () => new THREE.MeshPhongMaterial({ color: palStep('water-10'), emissive: palStep('denim+10'), emissiveIntensity: 0.55, specular: 0xffc890, shininess: 60, map: _roomTex('partyWater', 256, 256, (g, w, h, R) => {
@@ -16621,9 +16629,9 @@ function makeAwardPodium() {
   [['1', 0, 1.0, 1.53, 1.2], ['2', -3.2, 0.58, 1.43, 0.9], ['3', 3.2, 0.36, 1.43, 0.58]].forEach(([t, x, y, z, s]) => _at(g, partyBoard('pod' + t, s * 0.8, s * 0.8, [t], 'terracotta', 'paper'), x, y, z));
   const p = makePrinter(); p.scale.setScalar(1.35); _at(g, p, 0, 1.92, 0); _at(g, makePlant(), -3.2, 1.22, 0);
   _at(g, partyBoard('award', 9.5, 1.5, ['EMPLOYEE OF THE YEAR'], 'burgundy', 'paper'), 0, 5.7, -1.82);
-  g.userData.radius = 5; return g;
+  g.userData.radius = 5; return sized(g, 0.8);
 }
-function makeIceCreamCart() { const g = new THREE.Group(); g.add(kitMesh('iceCart', iceCartKit)); g.userData.radius = 2; return g; }
+function makeIceCreamCart() { const g = new THREE.Group(); g.add(kitMesh('iceCart', iceCartKit)); g.userData.radius = 2; return sized(g, 0.82); }
 // A coin telescope for looking at the offices across the road.
 function makeTelescope() { const g = new THREE.Group(); g.add(kitMesh('telescope', telescopeKit)); g.userData.radius = 0.6; return g; }
 // The pad: a raised deck with a painted ring, and lights round the rim.
@@ -16793,8 +16801,8 @@ function themeRooftop(batcher, CHUNK, people) {
 
   // --- the pool, with the sun going down behind it, and the hot tub by the lane ---
   sheet(-150, 90, 96, 70, turf, 0, 0.04); put(makeRoofPool(46, 30), -146, 88, 0); for (let k = 0; k < 6; k++) for (const s of [-1, 1]) solid(-146 - 22 + k * 8.8, 88 + s * 13, 5.2); for (const s of [-1, 1]) for (const z of [80, 96]) solid(-146 + s * 20, z, 5.6);
-  put(makeFlamingo(), -138, 84, 0.9, 0, 0.3); { let c; do c = pickSpectator(); while (c.janitor || c.skirt); const s = makeSeated(c, undefined, 'phone'); put(s, -138, 84, 0.9, 0, -0.3); }
-  put(makeFlamingo(), -157, 95, -2.1, 0, 0.3); { const c = makeTaskChair(PAL.denim); c.rotation.z = 0.12; put(c, -147, 97, 2.2, 0, -0.35); }
+  put(makeFlamingo(), -138, 84, 0.9, 0, 0.3); { let c; do c = pickSpectator(); while (c.janitor || c.skirt); const s = makeSeated(c, undefined, 'phone'); put(s, -138, 84, 0.9, 0, -0.06); }
+  put(makeFlamingo(), -157, 95, -2.1, 0, 0.3); { const c = makeTaskChair(PAL.denim); c.rotation.z = 0.12; put(c, -147, 97, 2.2, 0, -0.25); }
   sheet(-142, 114, 60, 12, deck); sheet(-84, 60, 30, 26, deck, 0.3);
   for (let k = 0; k < 6; k++) put(makeLoungers(), -166 + k * 9, 113.5, Math.PI, 1.9);
   { const x = -85, z = 57, f = facing(x, z, -106, 62), t = makeHotTub(); put(t, x, z, f, 4.1);
@@ -16870,7 +16878,7 @@ function themeRooftop(batcher, CHUNK, people) {
     g.userData.reach = 14; put(g, w.x, w.z, Math.atan2(d.x, d.z)); }
 
   // --- what moves ---
-  const heli = makeHelicopter(); heli.traverse(m => { if (m.isMesh && !m.material.transparent) m.castShadow = !lite; }); { const ceo = makeSeated(CHARACTERS.ceo, 1); ceo.position.set(0, 1.45, 2.0); heli.add(ceo); } scene.add(heli);
+  const heli = makeHelicopter(); heli.traverse(m => { if (m.isMesh && !m.material.transparent) m.castShadow = !lite; }); { const ceo = makeSeated(CHARACTERS.ceo, 1); ceo.position.set(0, 1.69, 2.0); heli.add(ceo); } scene.add(heli);
   const dj = buildStanding(Object.assign({}, CHARACTERS.itguy, { headphones: true }), 'dance', 0); dj.position.set(13, 1.24, -142.9); scene.add(dj);
   const lead = buildStanding({ shirt: W_.white, vest: PAL.signal, pants: W_.navy, headphones: true, skin: SKIN_TONES[2], hairStyle: 'short', hair: 0x2a2a2a }, 'cheer', 0); { const f = facing(PAD.x, PAD.z, 104, 34); lead.position.set(PAD.x + Math.sin(f + 0.75) * 15.6, 0, PAD.z + Math.cos(f + 0.75) * 15.6); lead.rotation.y = f + 0.75 + Math.PI; lead.userData.face = lead.rotation.y; } scene.add(lead);
   for (const a of lead.userData.arms) setHand(a, 'fist'), holdInHand(a, new THREE.Mesh(CylG(0.09, 0.09, 0.9, 8), glowMat(0xff9a4a, 1.9)), 0.3, 0);
@@ -17179,7 +17187,7 @@ function triggerEvent(type) {
     // an empty office chair rolls across the track — a hard hazard that spins you out
     let i = (p.nextWp + 24) % WP_COUNT; for (let t = 0; t < WP_COUNT && !laneRuns(i, 13); t++) i = (i + 1) % WP_COUNT;   // never over an edge
     const n = wpNormal(i), side = Math.random() < 0.5 ? 1 : -1;
-    const chair = makeStrayChair(); chair.userData.radius = 1.15; chair.userData.crash = true; chair.userData.hr = true;
+    const chair = makeStrayChair(); chair.userData.radius = 0.95; chair.userData.crash = true; chair.userData.hr = true;
     chair.position.copy(waypoints[i]).addScaledVector(n, side * (TRACK_HALF + 7)).setY(0);
     scene.add(chair); obstacles.push(chair);
     const dir = n.clone().multiplyScalar(-side); let travelled = 0; const total = (TRACK_HALF + 7) * 2;
@@ -17507,7 +17515,7 @@ function fireTrap(idx, by) {
   } else if (tp.kind === 'chair') {
     // Shoved across the road, angled back the way you came.
     tp.mesh.visible = false;
-    const c = makeStrayChair(); c.userData.radius = 1.15;
+    const c = makeStrayChair(); c.userData.radius = 0.95;
     const from = lane(2, 0.85), to = lane(16, -1.25);
     trapRoller(c, 2.6, (o, t) => { o.position.lerpVectors(from, to, t / 2.6); o.rotation.y += 0.25; });
   } else if (tp.kind === 'bucket') {
@@ -18935,10 +18943,10 @@ function makeFireDoors(n = 4) {   // how many leaves
     H.slab(n * 2.7 + 0.1, 5.9, 0.04, 0, hAt(0, 2.95, -0.08, H_X), ...HW.black, { open: true, sharp: true });      // the dark in the gaps
     for (let i = 0; i < n; i++) {
       const x = (i - (n - 1) / 2) * 2.7, s = i % 2 ? -1 : 1;                                                       // hung in pairs, so handles meet
-      H.slab(2.66, 5.72, 0.14, 0.01, hAt(x, 2.9, 0, H_X), palStep('forest-22'), 0.35, { b: 0.014 });
-      H.slab(0.5, 1.9, 0.03, 0.03, hAt(x + s * 0.62, 3.75, 0.08, H_X), ...HW.dark, { b: 0.012 }); H.slab(0.34, 1.74, 0.02, 0.02, hAt(x + s * 0.62, 3.75, 0.1, H_X), palStep('denim-45'), 1.0, { open: true });
+      H.slab(2.66, 4.42, 0.14, 0.01, hAt(x, 2.25, 0, H_X), palStep('forest-22'), 0.35, { b: 0.014 }); if (s < 0) H.slab(5.36, 1.24, 0.1, 0.01, hAt(x - 1.35, 5.14, 0, H_X), palStep('forest-15'), 0.35, { b: 0.014 });   // 2.3 m leaves, a fixed panel over each pair
+      H.slab(0.5, 1.5, 0.03, 0.03, hAt(x + s * 0.62, 3.2, 0.08, H_X), ...HW.dark, { b: 0.012 }); H.slab(0.34, 1.34, 0.02, 0.02, hAt(x + s * 0.62, 3.2, 0.1, H_X), palStep('denim-45'), 1.0, { open: true });
       H.slab(2.4, 0.62, 0.02, 0.01, hAt(x, 0.42, 0.08, H_X), ...HW.steel, { open: true });
-      H.slab(2.1, 0.1, 0.07, 0.03, hAt(x, 2.2, 0.2, H_X), ...HW.steel, { b: 0.02 }); for (const q of [-0.95, 0.95]) H.slab(0.16, 0.22, 0.2, 0.02, hAt(x + q, 2.2, 0.13, H_X), ...HW.dark, { b: 0.02 });
+      H.slab(2.1, 0.1, 0.07, 0.03, hAt(x, 1.98, 0.2, H_X), ...HW.steel, { b: 0.02 }); for (const q of [-0.95, 0.95]) H.slab(0.16, 0.22, 0.2, 0.02, hAt(x + q, 1.98, 0.13, H_X), ...HW.dark, { b: 0.02 });
     }
   }));
   return g;
@@ -19044,7 +19052,7 @@ function makeMeetingTable(len) {
     }
   }));
   if (scr.length) g.add(kitScreens('meet' + len, scr));
-  g.userData.radius = len / 2; return g;
+  g.userData.radius = len / 2; return tall(g, 0.92);
 }
 // An open laptop, its picture (see kitScreens) towards +z. (x, y, z) is the middle of its base.
 function kitLaptop(H, x, y, z, ry) {
@@ -19086,7 +19094,7 @@ function makeKitchenUnit(kind) {
       H.slab(0.42, 0.6, 0.02, 0.05, hAt(-0.74, 3.42, 1.09, H_X), ...HW.black, { open: true, b: 0.008 }); if (H.lv < 2) { H.slab(0.3, 0.1, 0.01, 0, hAt(-0.74, 3.62, 1.105, H_X), 0xffd9a0, KIT_GLOW, { open: true, sharp: true }); H.slab(0.32, 0.12, 0.05, 0.02, hAt(-0.74, 3.16, 1.13), ...HW.grey, { b: 0.01 }); }
       [['honey', -0.86, 2.72], ['blush', -0.5, 2.55], ['terracotta', 0.75, 3.3], ['paper', 0.62, 2.85], ['sage', 0.92, 2.6]].forEach(([c, x, y], k) => H.at(hAt(x, y, 1.09, 0, 0, (k % 3 - 1) * 0.12), () => { H.slab(0.3, 0.34, 0.012, 0, hAt(0, 0, 0, H_X), PAL[c], 0.05, { open: true, sharp: true }); if (H.lv < 2) H.disc(0.035, 0.015, 0.006, hAt(0, 0.13, 0.015, H_X), PAL.brick, 0.7, 12); }));
     }));
-    g.userData.radius = 1.6; return g;
+    g.userData.radius = 1.6; return tall(g, 0.84);
   }
   g.add(kitMesh('kit_' + kind, H => {
     const F = PAL.forest, z = 0.95;
@@ -19178,7 +19186,7 @@ function makeKitchenIsland(len) {
     for (let k = 0; k < (H.lv ? 2 : 4); k++) kitPlate(H, -1.3, T + k * (H.lv ? 0.05 : 0.03), 0.5, 0.26, PAL.paper); kitMug(H, 2.6, T, 0.7, PAL.sage, 0.4); kitMug(H, 2.95, T, 0.55, PAL.terracotta, 2.2);
     if (len > 10) { kitPot(H, 4.4, T, -0.2, 0.28, 0.42, PAL.sage, true); kitPlant(H, 'broad', 4.4, T + 0.38, -0.2, 0.75, 2); kitBooks(H, -4.6, T, 0.3, [[0.72, 0.54, 0.09, 'forest'], [0.6, 0.46, 0.07, 'honey']], 0.3); }
   }));
-  g.userData.radius = len / 2; return g;
+  g.userData.radius = len / 2; return tall(g, 0.95);
 }
 // A long oak trough of plants: the low divider that marks the edge of a room's lane.
 // A long oak trough of plants: the low divider that marks the edge of a room's lane.
@@ -19218,7 +19226,7 @@ function makeCanteenTable() {
     kitMug(H, 0.75, 1.53, 0.5, PAL.sage, 1.4); kitPlate(H, -0.7, 1.53, 0.5, 0.36); if (H.lv < 2) { H.pad(0.34, 0.28, 0.12, 0.09, hAt(-0.72, 1.61, 0.5, 0, 0.5), PAL.camel, 0.05, { crown: 0.03 }); H.slab(0.3, 0.24, 0.03, 0.05, hAt(-0.72, 1.6, 0.5, 0, 0.5), PAL.moss, 0.1); } if (!H.lv) for (const [x, h] of [[-0.24, 'fork'], [-1.12, 'knife']]) H.slab(0.045, 0.36, 0.012, 0.02, hAt(x, 1.536, 0.5, 0, 0.1), ...HW.chrome, { open: true, b: 0.003 });
     for (const [x, c] of [[0.42, 'brick'], [0.54, 'honey']]) H.lathe([[0.045, 0], [0.05, 0.16], [0.02, 0.21], [0.02, 0.25], [0, 0.25]], hAt(x, 1.53, -0.28), PAL[c], 0.5, H.round(12));
   }));
-  g.userData.radius = 1.6; return g;
+  g.userData.radius = 1.6; return tall(g, 0.93);
 }
 function makeDomePendant(hex, drop, r, off) {
   // Hung from its own origin, so it is placed at ceiling height. One shade and one cord,
@@ -19311,7 +19319,7 @@ function makeDeskBank(n, k) {
   g.add(kitScreens(key, seats.map(([x, s, j]) => ['desk' + j % 4, x, 2.12, s * 0.504, s > 0 ? 0 : Math.PI, 1.24, 0.72])));
   for (const [x, s, j] of seats) if (j === 3) _at(g, kitMesh('pot', H => { kitPot(H, 0, 0, 0, 0.17, 0.27, PAL.terracotta, true); kitPlant(H, 'coin', 0, 0.24, 0, 0.78, 4); }), x + s * 1.0, 1.49, s * 0.5);
   if (k % 4 > 1) for (const c of g.children) { c.position.x *= -1; c.position.z *= -1; c.rotation.y += Math.PI; }
-  g.userData.radius = L / 2; return g;
+  g.userData.radius = L / 2; return tall(g, 0.95);
 }
 // Waist-high storage with something growing on it: what lines the lane.
 function makeLowCabinet(len) {
@@ -19694,7 +19702,7 @@ function makeHackDesk(n, k) {
     });
   }));
   g.add(kitScreens(key, scr));
-  g.userData.radius = L / 2; return g;
+  g.userData.radius = L / 2; return tall(g, 0.95);
 }
 // Cold brew, by the tonne.
 function makeBrewTank() { const g = new THREE.Group(); g.add(kitMesh('brewTank', brewTankKit)); g.userData.radius = 1.7; return g; }
@@ -19797,11 +19805,13 @@ const tbox = (w, h, d, c) => { const m = part.box(w, h, d, lam(0xffffff)); m.use
 const tflat = (w, h, d, c) => { const m = part.flat(w, h, d, lam(0xffffff)); m.userData.tint = _ink(c); m.userData.flat = true; return m; };
 // A chair as stock: a handful of blocks, meant to be seen by the hundred.
 // One to sit on beside a desk or a table, as big as the desk chairs there.
-function makeSeatChair(col) { const g = new THREE.Group(), c = makeStockChair(col); c.scale.setScalar(0.8); g.add(c); g.userData.radius = 0.8; return g; }
+// The warehouse's own chair. It is modelled 1.96 m tall; this is what it is in the world.
+const STOCK_K = 0.62;
+function makeSeatChair(col) { const g = makeStockChair(col); g.userData.radius = 0.7; return g; }
 function makeStockChair(col, plain) {
   const g = new THREE.Group(); g.add(kitMesh('stock' + (plain === true ? 1 : 0), H => stockChairKit(H, plain === true), col));
-  g.children[0].geometry.userData.many = 1.4;   // a warehouse full of them: simpler sooner
-  g.userData.radius = 1; return g;
+  g.children[0].geometry.userData.many = 1.7;   // a warehouse full of them: simpler sooner
+  g.userData.radius = 1; return sized(g, STOCK_K);
 }
 // The house chair, as it comes off the line: two cushions on a bent steel back bar, arms in one
 // loop, a star base. `plain` is the one high up in the racks, without the arms and the headrest.
@@ -19858,7 +19868,7 @@ function makeGiantChair() {
 }
 // Chairs people sent back, in a heap. Only the outside is chairs.
 function makeChairHeap(r, h, seed) {
-  const g = new THREE.Group(), R = _srng('heap' + seed), n = Math.round(r * (r + h) * 0.42), at = (t, k) => r * (1 - t) * k;
+  const g = new THREE.Group(), R = _srng('heap' + seed), n = Math.round(r * (r + h) * 0.72), at = (t, k) => r * (1 - t) * k;
   _at(g, new THREE.Mesh(CylG(r * 0.06, r * 0.74, h * 0.82, 20), lam(PAL.soot)), 0, h * 0.41, 0);
   for (let k = 0; k < n; k++) {
     const t = 1 - Math.sqrt(1 - k / n * 0.99), a = k * 2.39996, d = at(t, 0.94) + (R() - 0.5) * 1.4, c = makeStockChair(PAL[STOCK_HUES[Math.floor(R() * 6)]], 'heap');
@@ -19871,7 +19881,7 @@ function makeAssemblyLine(len, stage, seed) {
   const g = new THREE.Group(), R = _srng('line' + seed), n = Math.floor(len / 2.6);
   g.add(kitMesh('line' + len, H => lineKit(H, len)));
   for (let k = 0; k < n; k++) { const s = stage + (k / n - 0.5) * 0.2, q = s > 0.7 ? 3 : s > 0.45 ? 2 : s > 0.2 ? 1 : 0;
-    const c = kitMesh('build' + q, H => buildKit(H, q), PAL[STOCK_HUES[seed % 3]]); c.geometry.userData.many = 1.3; _at(g, c, (k + 0.5) * len / n - len / 2, 1.5, 0, R() * 0.5); }
+    const c = kitMesh('build' + q, H => buildKit(H, q), PAL[STOCK_HUES[seed % 3]]); c.geometry.userData.many = 1.3; c.scale.setScalar(STOCK_K); _at(g, c, (k + 0.5) * len / n - len / 2, 1.5, 0, R() * 0.5); }
   g.userData.radius = len / 2; return g;
 }
 // A lorry backed up to an open dock door, seen from inside. Origin on the wall, faces +z.
@@ -19973,7 +19983,7 @@ function makePond(w, d) {
   for (const [s, y, c] of [[1.08, 0.03, 'stone'], [1, 0.05, 'water-26'], [0.66, 0.065, 'water-40']]) { const m = new THREE.Mesh(geo, lam(palStep(c))); m.rotation.x = -Math.PI / 2; m.scale.set(s, s, 1); m.position.y = y; m.receiveShadow = true; g.add(m); }
   g.add(kitMesh('pond' + w + '_' + d, H => pondKit(H, w, d))); g.userData.radius = w; return g;
 }
-function makeDuck() { const g = new THREE.Group(); g.add(kitMesh('duck', duckKit)); g.userData.radius = 0.5; return g; }
+function makeDuck() { const g = new THREE.Group(); g.add(kitMesh('duck', duckKit)); g.userData.radius = 0.5; return sized(g, 0.7); }
 // The gardeners' masterpiece: an office chair, clipped out of a hedge.
 function makeTopiaryChair() {
   const g = new THREE.Group(); g.add(kitMesh('topiary', topiaryKit)); g.userData.radius = 7; return g;
@@ -19994,7 +20004,7 @@ function makeSheeted(kind) {
   }, 'sheet' + kind, []);
   const g = new THREE.Group(), cloth = _at(g, new THREE.Mesh(geo, lam(palStep('linen-20'))), 0, kind === 'chair' ? 0.62 : 0, 0);
   // it is supposed to be a secret what is under there
-  if (kind === 'chair') { cloth.scale.y = 0.86; g.add(kitMesh('sheetBase', H => { for (let k = 0; k < 5; k++) { const a = k * 1.2566 + 0.3, c = Math.cos(a), t = -Math.sin(a); H.tube([[c * 0.1, 0.62, t * 0.1], [c * 0.8, 0.52, t * 0.8], [c * 1.45, 0.42, t * 1.45]], 0.1, ...HW.dark, { fil: 0.3, cap: 0.5, sides: 14 }); kitCaster(H, c * 1.45, t * 1.45, 0.19, 0.44, k); } H.tube([[0, 0.4, 0], [0, 1.4, 0]], 0.15, ...HW.dark, { cap: false, sides: 14 }); })); } g.userData.radius = kind === 'desk' || kind === 'pair' ? 3 : 1.8; return g;
+  if (kind === 'chair') { cloth.scale.y = 0.86; g.add(kitMesh('sheetBase', H => { for (let k = 0; k < 5; k++) { const a = k * 1.2566 + 0.3, c = Math.cos(a), t = -Math.sin(a); H.tube([[c * 0.1, 0.62, t * 0.1], [c * 0.8, 0.52, t * 0.8], [c * 1.45, 0.42, t * 1.45]], 0.1, ...HW.dark, { fil: 0.3, cap: 0.5, sides: 14 }); kitCaster(H, c * 1.45, t * 1.45, 0.19, 0.44, k); } H.tube([[0, 0.4, 0], [0, 1.4, 0]], 0.15, ...HW.dark, { cap: false, sides: 14 }); })); } g.userData.radius = kind === 'desk' || kind === 'pair' ? 3 : 1.8; return sized(g, kind === 'chair' ? 0.72 : 0.9);
 }
 // A long white desk with nothing on it but what is allowed. Three each side, sat along x.
 function makeClearDesk() {
@@ -20010,7 +20020,7 @@ function makeClearDesk() {
     for (const x of [-2.9, 0, 2.9]) for (const s of [-1, 1]) H.at(hAt(x, 0, 0, 0, s > 0 ? 0 : Math.PI), () => { kitMonitor(H, 0, 2.46, 0.47, 0, 1.42, 0.82, 1.55, [PAL.putty, 0.6]); kitKeys(H, -0.05, 1.55, 1.25, 0, [PAL.putty, 0.5], [PAL.paper, 0.3], 0.8); });
   }, PAL.sage));
   g.add(kitScreens('clear', scr));
-  g.userData.radius = 4.6; return g;
+  g.userData.radius = 4.6; return tall(g, 0.92);
 }
 // Half a drum of oak slats round a small table: the meeting room of a company with no corners.
 function makeRoundPod() {
@@ -20095,7 +20105,7 @@ function makeBoat() {
 // Where the CEO's horse goes. It is in a meeting.
 function makeHorseBay() { const g = new THREE.Group(); g.add(kitMesh('horseBay', horseBayKit)); g.userData.radius = 2.4; return g; }
 // What the Employee of the Month drives.
-function makeTrike() { const g = new THREE.Group(); g.add(kitMesh('trike', trikeKit)); g.userData.radius = 1; return g; }
+function makeTrike() { const g = new THREE.Group(); g.add(kitMesh('trike', trikeKit)); g.userData.radius = 1; return sized(g, 0.62); }
 // A car under a sheet, for however long it has been.
 function makeCoveredCar(hue) { const g = new THREE.Group(); g.add(kitMesh('carCover', carCoverKit, PAL[hue || 'oat'])); g.userData.radius = 3.4; return g; }
 // The tube on every ceiling down here, hung from its own origin. `off` has gone.
@@ -20115,7 +20125,7 @@ function makeCageRun(len) {
   _at(g, m, 0, 2.7, 0); g.userData.radius = len / 2; return g;
 }
 // A monitor from when they were furniture.
-function makeCRT(on) { const g = new THREE.Group(); g.add(kitMesh('crt' + (on ? 1 : 0), H => crtKit(H, on))); g.userData.radius = 0.9; return g; }
+function makeCRT(on) { const g = new THREE.Group(); g.add(kitMesh('crt' + (on ? 1 : 0), H => crtKit(H, on))); g.userData.radius = 0.9; return sized(g, 0.6); }
 // What Facilities did with the last office: desks, drawers, screens and chairs in one pile.
 function makeOldPile(seed) {
   const g = new THREE.Group(), R = _srng('pile' + seed), hues = ['walnut', 'camel', 'oat', 'heather', 'olive', 'grey'], hue = () => PAL[hues[Math.floor(R() * 6)]];
@@ -20154,7 +20164,7 @@ function makeOldDesk(k) {
     H.slab(0.5, 0.62, 0.14, 0.06, hAt(-1.7, 1.67, -0.3, 0.12), PAL.burgundy, 0.5); if (!H.lv) H.disc(0.13, 0.02, 0.01, hAt(-1.7, 1.75, -0.36, 0.12), PAL.linen, 0.3, 18); H.tube([[-1.93, 1.79, -0.1], [-1.9, 1.86, -0.1], [-1.5, 1.86, -0.1], [-1.47, 1.79, -0.1]], 0.05, PAL.burgundy, 0.5, { fil: 0.06, sides: 12 });
   }, PAL[['olive', 'camel', 'plum'][k % 3]]));
   const c = makeCRT(true); c.rotation.y = Math.PI; _at(g, c, -0.2, 1.6, 0.35);
-  g.userData.radius = 2.4; return g;
+  g.userData.radius = 2.4; return tall(g, 0.9);
 }
 // One of the pumps keeping Level -3 from being Level -4.
 function makePump() { const g = new THREE.Group(); g.add(kitMesh('pump', pumpKit)); g.userData.radius = 2.3; return g; }
@@ -20170,14 +20180,14 @@ function makeTollBooth() {
 function makeRaisedBarrier() { const g = new THREE.Group(); g.add(kitMesh('barrier', barrierKit)); g.userData.radius = 0.9; return g; }
 function makeBusStop() {
   const g = new THREE.Group(), k = lam(PAL.graphite); for (const x of [-3, 3]) for (const z of [-1, 1]) _at(g, part.box(0.24, 5.2, 0.24, k), x, 2.6, z); _at(g, part.box(6.8, 0.3, 2.9, k), 0, 5.3, 0.1);
-  const gl = new THREE.Mesh(PlaneG(6, 4.2), roomGlass(0)); _at(g, gl, 0, 2.9, -1); _at(g, part.box(4.6, 0.2, 0.8, wood(PAL.oak)), 0.4, 1.2, -0.5); for (const x of [-1.6, 2.4]) _at(g, part.box(0.2, 1.1, 0.6, k), x, 0.6, -0.5);
+  const gl = new THREE.Mesh(PlaneG(6, 4.2), roomGlass(0)); _at(g, gl, 0, 2.9, -1); _at(g, part.box(4.6, 0.2, 0.8, wood(PAL.oak)), 0.4, 0.84, -0.5); for (const x of [-1.6, 2.4]) _at(g, part.box(0.2, 0.76, 0.6, k), x, 0.38, -0.5);
   _at(g, part.box(0.2, 7, 0.2, k), -4.2, 3.5, 1); _at(g, new THREE.Mesh(PlaneG(2.6, 1.5), printMat('busstop', 256, 148, (x, w, h) => { x.fillStyle = hexCss(PAL.brick); x.fillRect(0, 0, w, h); x.fillStyle = hexCss(PAL.paper); _font(x, 62, 850); x.fillText('BUS', w / 2, 46); _font(x, 36, 800); x.fillText('12  40  86', w / 2, 108, w - 20); })), -4.2, 6.6, 1.2); _at(g, part.box(2.8, 1.7, 0.2, k), -4.2, 6.6, 1.08); g.userData.radius = 3.4; return g;
 }
 function makeStreetLamp() {
   const g = new THREE.Group(), k = lam(PAL.graphite); _at(g, part.cyl(0.34, 0.44, 0.9, k), 0, 0.45, 0); _at(g, part.cyl(0.13, 0.17, 9, k), 0, 4.9, 0); _at(g, part.box(0.2, 0.2, 2.4, k), 0, 9.3, 1.0); _at(g, part.box(0.8, 0.3, 1.5, k), 0, 9.3, 2.2); _at(g, part.flat(0.56, 0.06, 1.2, glowMat(0xffdca8, 1.7)), 0, 9.12, 2.2); g.userData.radius = 0.5; return g;
 }
 // Somebody's umbrella, up. Held over whoever stands at its origin.
-function makeUmbrella(hue) { const g = new THREE.Group(); g.add(kitMesh('umbrella', umbrellaKit, PAL[hue])); g.userData.radius = 0.8; return g; }
+function makeUmbrella(hue) { const g = new THREE.Group(); g.add(kitMesh('umbrella', umbrellaKit, PAL[hue])); g.userData.radius = 0.8; return sized(g, 0.76, 1); }
 // ---- Paris, at the top of the car park ----
 // The buildings are drawn a street block at a time: every wall, window, balcony and roof of a
 // block goes into a few long lists of quads (streetKit) and each list is one draw. Colours
@@ -20415,7 +20425,7 @@ function makeMorrisColumn() {
   g.userData.radius = 1.5; g.userData.reach = 11; return g;
 }
 // The little green drinking fountain with four figures holding up its dome.
-function makeWallaceFountain() { const g = new THREE.Group(); g.add(kitMesh('wallace', wallaceKit)); g.userData.radius = 1.5; g.userData.amb = 'water'; return g; }
+function makeWallaceFountain() { const g = new THREE.Group(); g.add(kitMesh('wallace', wallaceKit)); g.userData.radius = 1.5; g.userData.amb = 'water'; return sized(g, 0.85); }
 // Steps down to the trains: green iron, two amber lamps on stalks, a sign between them. Opens towards +z.
 function makeMetroEntrance() {
   const g = new THREE.Group(); g.add(kitMesh('metro', metroKit));
@@ -20429,12 +20439,12 @@ function makeNewsKiosk() {
   g.userData.radius = 2.6; return g;
 }
 // Terrace furniture: a woven chair and a round marble table with two coffees on it.
-function makeBistroChair(hue) { const g = new THREE.Group(), c = hue || 'burgundy'; g.add(kitMesh('bistro' + c, H => bistroChairKit(H, c))); g.userData.radius = 0.7; return g; }
-function makeBistroTable() { const g = new THREE.Group(); g.add(kitMesh('gueridon', gueridonKit)); g.userData.radius = 1; return g; }
+function makeBistroChair(hue) { const g = new THREE.Group(), c = hue || 'burgundy'; g.add(kitMesh('bistro' + c, H => bistroChairKit(H, c))); g.userData.radius = 0.7; return sized(g, 0.66); }
+function makeBistroTable() { const g = new THREE.Group(); g.add(kitMesh('gueridon', gueridonKit)); g.userData.radius = 1; return sized(g, 0.68); }
 // Cast-iron lamp post with a glass lantern.
 function makeParisLamp() { const g = new THREE.Group(); g.add(kitMesh('parisLamp', parisLampKit)); g.userData.radius = 0.6; return g; }
 // The slatted double bench of the boulevards.
-function makeParisBench() { const g = new THREE.Group(); g.add(kitMesh('banc', bancKit)); g.userData.radius = 1.6; return g; }
+function makeParisBench() { const g = new THREE.Group(); g.add(kitMesh('banc', bancKit)); g.userData.radius = 1.6; return sized(g, 0.7); }
 // A small round-shouldered city car, 7.4 long, nose to +z. `taxi` puts the light on its roof.
 function makeCityCar(hue, taxi) { const g = new THREE.Group(); g.add(kitMesh('carCity' + (taxi ? 1 : 0), H => kitCar(H, CARS.city, taxi), PAL[hue || 'denim'])); g.scale.y = 0.92; g.userData.radius = 3.6; return g; }
 // Buckets of flowers on a stepped stand, for outside the florist. Faces +z.
@@ -20553,10 +20563,10 @@ function makeConsoleDesk(n, k) {
     }
   }));
   g.add(kitScreens(key, scr));
-  g.userData.radius = L / 2; return g;
+  g.userData.radius = L / 2; return tall(g, 0.94);
 }
 // The light that goes round when it is all going wrong.
-function makeBeacon() { const g = new THREE.Group(); g.add(kitMesh('beacon', beaconKit)); _at(g, new THREE.Mesh(SphG(0.4, 14, 10), dcBeaconMat()), 0, -0.45, 0); g.userData.radius = 0.5; return g; }
+function makeBeacon() { const g = new THREE.Group(); g.add(kitMesh('beacon', beaconKit)); _at(g, new THREE.Mesh(SphG(0.4, 14, 10), dcBeaconMat()), 0, -0.45, 0); g.userData.radius = 0.5; return sized(g, 0.7); }
 // Cable, before anybody has untidied it.
 function makeCableDrum(col) {
   const g = new THREE.Group(), c = col || 'plum'; g.add(kitWood('cableDrum', drumWood)); g.add(kitMesh('cableDrum' + c, H => drumKit(H, PAL[c])));
@@ -20823,7 +20833,7 @@ function buildRooms(batcher, people) {
     block(18.4, 38.8, 5.75, 6.1, r.z1 - 1.5, r.z1 - T, wood(PAL.oak), true);
     letters('lift', 'LIFTS', 2.6, 0.7, PAL.graphite, 28.6, 6.75, r.z1 - T - 0.03, Math.PI);
     put(makeWallArt('hills', 6.4, 4.4), 8.2, 4.4, r.z1 - T, Math.PI); put(makeWallArt('arcs', 3.2, 4.2), 45.6, 4.2, r.z1 - T, Math.PI); put(makeWallArt('chair', 3.2, 4.2), 49.8, 4.2, r.z1 - T, Math.PI);
-    put(makeWallClock(1.25), 14.6, 6.6, r.z1 - T, Math.PI);
+    put(makeWallClock(0.7), 14.6, 6.6, r.z1 - T, Math.PI);
     put(makeBreakSofa(), 8.2, 0, r.z1 - 1.5, Math.PI, true); put(makeBreakSofa(), 47.7, 0, r.z1 - 1.5, Math.PI, true); solid(6.1, 10.3, r.z1 - 2.5, r.z1, true); solid(45.6, 49.8, r.z1 - 2.5, r.z1, true);
     people.push([24, -96, Math.PI + 0.4, 'stand'], [25.7, -95.4, Math.PI - 0.5, 'coffee'], [34.6, -95.6, Math.PI, 'cheer'], [13.4, -96.2, Math.PI + 0.3, 'selfie'], [42, -96, Math.PI, 'airplane'], [57, -96.4, Math.PI, 'cheer'], [61, -96.2, Math.PI - 0.3, 'sign']);
     // the lounge by the windows: two rugs, sofas facing each other
@@ -20958,7 +20968,7 @@ function buildRooms(batcher, people) {
     block(-196, -154, 0.34, 8.6, 30 - T - 0.05, 30 - T, wallPaint(palStep('forest-22'))); letters('fin', 'FINANCE', 9, 1.5, PAL.paper, -186, 6.0, 30 - T - 0.09, Math.PI);
     for (const [k, x, w] of [['hills', -191, 5], ['arcs', -184, 2.6], ['chair', -180, 2.6]]) put(makeWallArt(k, w, 3.2), x, 3.0, 30 - T - 0.05, Math.PI);
     for (const x of [-169, -161]) { put(makeLibraryShelf(6.4), x, 0, 30 - T - 0.6, Math.PI, true); solid(x - 3.2, x + 3.2, 28.4, 30, true); } claim(-165, 28, 9, 3);
-    slats('x', 30 - T, -261, -218, 0.34, 3.4, -1); put(makeWallScreen(1), -238, 5.6, 30 - T, Math.PI); put(makeWallClock(1.1), -230, 5.8, 30 - T, Math.PI);
+    slats('x', 30 - T, -261, -218, 0.34, 3.4, -1); put(makeWallScreen(1), -238, 5.6, 30 - T, Math.PI); put(makeWallClock(0.65), -230, 5.8, 30 - T, Math.PI);
     slats('z', -150 - T, -74, 29, 0.34, 3.4, -1); put(makeWallArt('dusk', 3, 4), -150 - T, 5.6, -52, -E); put(makeWallArt('hills', 7, 3.6), -150 - T, 5.7, -20, -E); put(makeWallArt('arcs', 3, 3.6), -150 - T, 5.7, 10, -E);
     lounge(-236, -112, 0.7, PAL.denim); lounge(-168, -56, 0.3, PAL.terracotta); lounge(-242, 14, 0, PAL.sage);
     for (const [x, z] of [[-254, -124], [-226, -124], [-158, -124], [-254, 24], [-156, -68], [-156, 22], [-222, 26], [-195, 26]]) plant(x, z);
@@ -21010,7 +21020,7 @@ function buildRooms(batcher, people) {
     people.push([cx + 5, 65, 0.1, 'cheer'], [cx - 6, 65.4, 0.2, 'stand']);
     for (const x of [-148, -115, -82]) { put(makeBleachers(30), x, 0, 112.9, Math.PI, true); solid(x - 15, x + 15, 108.2, 118, true); contactSpots.push({ x, z: 108.4, r: 5 }); }
     // rows of people who came for the cake
-    const taken = new Set(); for (let r = 0; r < 4; r++) for (let x = -160; x < -68; x += 2.3) { const q = (Math.round(x * 7) + r * 5 & 7); if (q > 4 || Math.abs((x + 164) % 33) < 1.6) continue; let c; do c = pickSpectator(); while (c.janitor); const bx = x < -131.5 ? -148 : x < -98.5 ? -115 : -82, sx = bx + benchAt(30, x - bx), id = r + ':' + sx.toFixed(1); if (taken.has(id)) continue; taken.add(id); const g = makeSeated(c, undefined, sitAs('crowd', sx, r * 2.3)); CH = patch('town', sx, 110); put(g, sx, 0.95 * (r + 1) - 0.93, 109.0 + r * 2.3, Math.PI + (q - 2) * 0.05); }
+    const taken = new Set(); for (let r = 0; r < 4; r++) for (let x = -160; x < -68; x += 2.3) { const q = (Math.round(x * 7) + r * 5 & 7); if (q > 4 || Math.abs((x + 164) % 33) < 1.6) continue; let c; do c = pickSpectator(); while (c.janitor); const bx = x < -131.5 ? -148 : x < -98.5 ? -115 : -82, sx = bx + benchAt(30, x - bx), id = r + ':' + sx.toFixed(1); if (taken.has(id)) continue; taken.add(id); const g = makeSeated(c, undefined, sitAs('crowd', sx, r * 2.3), false, 1.2); CH = patch('town', sx, 110); put(g, sx, 0.95 * r, 109.0 + r * 2.3, Math.PI + (q - 2) * 0.05); }
     CH = 'rm:town';
     // chairs down the front, some of them knocked about already
     for (let r = 0; r < 2; r++) for (let x = -134; x < -95; x += 2.6) { const z = 68.6 + r * 3; if (pt(x, z) < TRACK_HALF + 3.4) continue; if ((Math.round(x) + r) % 3) seated(x, z, Math.PI, 'meet'); else chair(x, z, Math.PI + 0.5); ob(x, z, 0.9); }
@@ -21063,7 +21073,7 @@ function buildRooms(batcher, people) {
     lounge(60, 98, 0, PAL.terracotta); lounge(80, 99, 0, PAL.denim); lounge(100, 97, 0, PAL.sage);
     for (const [x, z, c] of [[36, 97, 'honey'], [40, 100, 'sage'], [33, 101, 'denim'], [44, 97, 'terracotta'], [80, 28, 'terracotta'], [84, 31, 'honey'], [87, 27, 'plum']]) { put(makeBeanBag(PAL[c]), x, 0, z, x, true); ob(x, z, 1.1); }
     put(makeLibraryShelf(9.6), 16.9, 0, 101, E, true); solid(16, 17.8, 96, 106, true); put(makeVendingMachine(), 110.8, 0, 30, -E, true); put(makeVendingMachine(), 110.8, 0, 27.8, -E, true); solid(110, 112, 26, 32, true);
-    put(makeWallArt('chair', 3.4, 4.2), 78, 4.6, 22 + T, 0); put(makeWallArt('arcs', 3.4, 4.2), 84, 4.6, 22 + T, 0); put(makeWallArt('hills', 7, 4.2), 98, 4.6, 22 + T, 0); put(makeWallArt('hills', 6, 3.6), 16 + T, 4.8, 64, E); put(makeWallClock(1.1), 112 - T, 6, 59, -E);
+    put(makeWallArt('chair', 3.4, 4.2), 78, 4.6, 22 + T, 0); put(makeWallArt('arcs', 3.4, 4.2), 84, 4.6, 22 + T, 0); put(makeWallArt('hills', 7, 4.2), 98, 4.6, 22 + T, 0); put(makeWallArt('hills', 6, 3.6), 16 + T, 4.8, 64, E); put(makeWallClock(0.65), 112 - T, 6, 59, -E);
     for (const [x, z] of [[19, 26], [109, 25], [19, 94.6], [109, 105], [109, 57], [19, 73]]) plant(x, z);
     lineLane('game', 2.6, [[() => makePlanterRun(6), 6], [() => makeFoosball(), 3.4], [() => makeLowCabinet(6), 6], [() => makeBeanBag(PAL.terracotta), 2.3, 0, 0.3], [() => makeLibraryShelf(5), 5]], 4);
     beamsX('game', 5.4, 0.6, wood(PAL.oak));
@@ -21324,7 +21334,7 @@ const HOURS_DRESS = {
       side('S', palStep('navy-10')); side('N', palStep('navy-10')); side('E', PAL.linen); windows('W', PAL.linen, 0.9, 7.0, 5.33, 13);
       [18, 31, 44, 57, 70, 83].forEach((z, i) => part(Math.floor(i / 2), () => { bank(-18.4, z, 3, i); if (i !== 2 && i !== 3) bank(17.4, z, 3, i + 2); put(makeBaffleLight(7.2), -18.4, h, z, 0); put(makeBaffleLight(7.2), 17.4, h, z, 0); }));
       for (const z of [44, 57]) set(makeLowCabinet(6), 21.8, z, -E, 0.9, 3.1); art('hills', R.x1 - 0.3, 4.6, 50.5, -E, 7, 3.6); art('arcs', R.x1 - 0.3, 4.4, 24, -E, 3, 3.6); art('dusk', R.x1 - 0.3, 4.4, 78, -E, 3, 3.6);
-      put(makeWallClock(1.1), -13, 5.4, p.d - 0.3, Math.PI); for (const [x, z] of [[-23.4, 8], [21.4, 7], [-23.4, 92.6], [21.6, 92.4], [11.4, 48]]) plant(x, z);
+      put(makeWallClock(0.65), -13, 5.4, p.d - 0.3, Math.PI); for (const [x, z] of [[-23.4, 8], [21.4, 7], [-23.4, 92.6], [21.6, 92.4], [11.4, 48]]) plant(x, z);
       pend(-6, 34, PAL.terracotta, 2.2, 1.2, true, 19); pend(7, 62, PAL.honey, 2.2, 1.2, true, 19); pend(3, 12, PAL.sage, 2.2, 1.2, false); pend(4, 88, PAL.terracotta, 2.2, 1.2, false);
       R.beams(12, 0.5, oak);
     });
@@ -21365,7 +21375,7 @@ const HOURS_DRESS = {
       for (const z of [12, 14.2, 16.4]) put(makeVendingMachine(), R.x0 + 0.9, 0, z, E, true); solid(R.x0, R.x0 + 1.5, 10.6, 17.6); R.decal(R.x0 + 2.6, 14.2, 7, 9, poolGlow(0xbcd0ff, 0.5), 0.08); R.lamp(R.x0 + 2.4, 2.2, 14.2, 0.8, 16, 0xc4d4ff);
       put(makeWaterCooler(), R.x0 + 1, 0, 20, E, true); ob(R.x0 + 1, 20, 0.7); put(makeRecycleBins(), R.x0 + 0.8, 0, 23.4, E, true); ob(R.x0 + 0.8, 23.4, 1.35);
       R.bunch(12, () => { set(makeKitchenIsland(9), 11, 47, 0, 4.7, 1.6); for (let i = 0; i < 4; i++) { put(makeBarStool(), 8 + i * 2, 0, 44.6, 0, true); ob(8 + i * 2, 44.6, 0.4); } pend(8.6, 47, PAL.terracotta, 1.9, 1, true, 13); pend(13.4, 47, PAL.terracotta, 1.9, 1, false); });
-      art('hills', -11.4, 4, T, 0, 5, 3); art('dusk', 13, 4, T, 0, 2.6, 3.2); put(makeWallClock(1), 11, 5, p.d - T, Math.PI); plant(17, 57); plant(17, 3.4); plant(-20.6, 3.6); R.beams(5, 0.5, R.oak);
+      art('hills', -11.4, 4, T, 0, 5, 3); art('dusk', 13, 4, T, 0, 2.6, 3.2); put(makeWallClock(0.6), 11, 5, p.d - T, Math.PI); plant(17, 57); plant(17, 3.4); plant(-20.6, 3.6); R.beams(5, 0.5, R.oak);
     });
     const table = (x, z, q) => R.bunch(x, () => { put(makeCanteenTable(), x, 0, z, q, true); ob(x, z, 1.7); touch(x, z, 2.3); for (let s = 0; s < 3; s++) { const a = q + s * 2.094; R.chair(x + Math.sin(a) * 2.45, z + Math.cos(a) * 2.45, a + Math.PI + (s - 1) * 0.3); } });
     scope('v0', () => { table(15, 14, 0.4); table(15, 28, 1.3); table(-15.4, 28, 2.2); litter('puddle', -1.4, 27, { r: 3 }); spot('cleaner', -7, 21, 1.0); });
@@ -21404,7 +21414,7 @@ const HOURS_DRESS = {
     scope('b', () => {
       lay(surfaceTexture('lino', PAL.oat), 10, 'lino', [0.11, 0.094, 0.086]); side('S', PAL.honey); side('E', PAL.linen); side('N', PAL.linen); windows('W', PAL.linen, 2.0, 5.6, 5, 9);
       for (const z of [8, 11.6, 15.2, 18.8, 22.4]) { put(makePhotocopier(), R.x1 - 1.3, 0, z, -E, true); } solid(R.x1 - 2.4, R.x1, 6.6, 24); for (const x of [-9.4, -2.9, 3.6]) R.bunch(0, () => set(makePaperShelf(6.2), x, p.d - 1, Math.PI, 3.1, 0.7, false));
-      for (const z of [8, 15, 50]) set(makeLowCabinet(6), R.x0 + 1.3, z, E, 0.9, 3.1); art('chair', -13, 3.8, T, 0, 3, 3.6); art('arcs', 13, 3.8, T, 0, 3, 3.6); art('dusk', R.x1 - T, 3.8, 30, -E, 2.4, 3); put(makeWallClock(1), 14.4, 5.2, p.d - T, Math.PI); plant(-17, 57); plant(17, 56.6); plant(9.8, 3);
+      for (const z of [8, 15, 50]) set(makeLowCabinet(6), R.x0 + 1.3, z, E, 0.9, 3.1); art('chair', -13, 3.8, T, 0, 3, 3.6); art('arcs', 13, 3.8, T, 0, 3, 3.6); art('dusk', R.x1 - T, 3.8, 30, -E, 2.4, 3); put(makeWallClock(0.6), 14.4, 5.2, p.d - T, Math.PI); plant(-17, 57); plant(17, 56.6); plant(9.8, 3);
       pend(6, 16, PAL.sage, 1.7, 1, true, 17); pend(0, 44, PAL.sage, 1.7, 1, false); R.beams(6, 0.4, lam(PAL.graphite));
     });
     scope('v0', () => { litter('paper', 1, 25, { n: 44, w: 12, l: 20 }); set(makeSortingTable(7), -10.6, 30, E, 1.3, 3.6); set(makeRecycleBins(), -9.4, 40, 0.3, 1.4, 0.85); });
@@ -21665,11 +21675,11 @@ function buildLoft(K) {
     set(makeStage(24), -6, 117.4, Math.PI, 12, 4.1, true); people.push([-11, 114.4, Math.PI, 'stand'], [-3, 114.8, Math.PI + 0.2, 'cheer']);
     let q = 0; for (let z = 50; z < 88; z += 4.8) for (let x = -41; x < 34; x += 4.6) {     // the audience, on beanbags
       q++; const X = x + (Math.round(z) % 2) * 1.6; if (!free(X, z, 1, 1, 1.7) || q % 5 === 2) continue;
-      const a = Math.atan2(-6 - X, 120 - z); bag(X, z, PAL[['terracotta', 'honey', 'sage', 'denim', 'plum'][q % 5]], a + Math.PI); if (q % 3 && !(lowDetailWorld() && q % 2)) { let c; do c = pickSpectator(); while (c.janitor); const s = makeSeated(c, undefined, sitAs('rest', X, z)); put(s, X, -0.36, z + 0.1, a); }
+      const a = Math.atan2(-6 - X, 120 - z); bag(X, z, PAL[['terracotta', 'honey', 'sage', 'denim', 'plum'][q % 5]], a + Math.PI); if (q % 3 && !(lowDetailWorld() && q % 2)) { let c; do c = pickSpectator(); while (c.janitor); const s = makeSeated(c, undefined, sitAs('rest', X, z), false, 0.7); put(s, X, 0, z + 0.1, a); }
     }
     lineLane(k, 2.6, [[() => makePlanterRun(6), 6], [() => makeLowTable(), 2.8, 0.3, 0.6]], 5);
     for (const [x, z] of [[-43, 119], [33, 119], [33, 45], [-43, 45], [-43, 98], [33, 100]]) plant(x, z);
-    set(makeKitchenIsland(9), -30, 117, 0, 4.6, 1.5); for (const x of [-32, -28.6]) for (let j = 0; j < 5; j++) put(part.box(1.5, 0.2, 1.5, lam(PAL.cork)), x, 1.98 + j * 0.22, 117, j * 0.2); people.push([-33, 113.6, 0, 'coffee'], [-27.6, 113.8, 0.2, 'cheer'], [18, 113, Math.PI * 0.9, 'cheer'], [25, 110, -2.4, 'sign']);
+    set(makeKitchenIsland(9), -30, 117, 0, 4.6, 1.5); for (const x of [-32, -28.6]) for (let j = 0; j < 5; j++) put(part.box(1.5, 0.2, 1.5, lam(PAL.cork)), x, 1.89 + j * 0.22, 117, j * 0.2); people.push([-33, 113.6, 0, 'coffee'], [-27.6, 113.8, 0.2, 'cheer'], [18, 113, Math.PI * 0.9, 'cheer'], [25, 110, -2.4, 'sign']);
     neon('ALL HANDS', 17, 3.4, PAL.blush, -20, 8.0, 42 + T + 0.12, 0); neon('*chair', 4.4, 4.4, PAL.honey, -46 + T + 0.12, 8.8, 77, E);
     put(makeWallArt('arcs', 4, 5), 36 - T, 5.6, 56, -E); put(makeWallArt('hills', 8, 5), 36 - T, 5.6, 68, -E); put(makeStickyWall(9, 5), 36 - T, 3, 84, -E);
     truss(k, 13.6, 'z'); for (const x of [-32, -6, 20]) bulbs(x, 9.8, 82, 76, E, 2.4); for (const [x, z] of [[-34, 62], [-16, 60], [2, 66], [-24, 78], [-34, 106], [24, 104]]) pend(k, x, z, PAL.terracotta, 4.6, 1.3, 20);
@@ -21914,7 +21924,7 @@ function buildCampus(K) {
     // the audience, on log benches, facing the screen across the lane
     for (let r = 0; r < 4; r++) for (let u = -21; u <= 21; u += 7) { const [x, z] = spot(u, 12.4 + r * 5.2); if (!u || pt(x, z) < TRACK_HALF + 3) continue;   // an aisle up the middle
       yard(x, z); const b = kitWood('logSeat', logSeatWood); long(b, x, z, f, 6, 0.8); b.position.y = 0.72; b.scale.set(1, 1.3, 1.3);
-      for (let k = 0; k < 4; k++) { if (mod(k * 3 + r * 5 + Math.round(u), 7) < (lite ? 5 : 2)) continue; let q; do q = pickSpectator(); while (q.janitor); const o = (k - 1.5) * 1.45, s = makeSeated(q, undefined, sitAs('crowd', x + k * 1.45, z)); put(s, x + Math.cos(f) * o, -0.42, z - Math.sin(f) * o, f + Math.PI, false); } }
+      for (let k = 0; k < 4; k++) { if (mod(k * 3 + r * 5 + Math.round(u), 7) < (lite ? 5 : 2)) continue; let q; do q = pickSpectator(); while (q.janitor); const o = (k - 1.5) * 1.45, s = makeSeated(q, undefined, sitAs('crowd', x + k * 1.45, z), false, 0.76); put(s, x + Math.cos(f) * o, 0, z - Math.sin(f) * o, f + Math.PI, false); } }
     for (const u of [-15, -8, 8, 15]) { const [x, z] = spot(u, 8.9); people.push([x, z, f + Math.PI, u % 2 ? 'cheer' : 'selfie']); }
   }
   // the orchard, in rows
@@ -21936,7 +21946,7 @@ function buildCampus(K) {
   across(340, lam(PAL.charcoal), oak, true);
   {
     const inside = (x, z) => { const r = Math.hypot(x, z); return r > 125 && r < 167; }, kinds = ['chair', 'desk', 'chair', 'tall', 'pair', 'chair']; let j = 0;
-    { const [x, z] = pol(161, 353), g = makeSheeted('chair'); g.scale.setScalar(2.9); if (clear(x, z, 5, 0.8)) { go(cell(353)); set(g, x, z, inw(353), 5.4); } }
+    { const [x, z] = pol(161, 353), g = makeSheeted('chair'); g.scale.setScalar(4); if (clear(x, z, 5, 0.8)) { go(cell(353)); set(g, x, z, inw(353), 5.4); } }
     for (const [r, a, k] of [[130, 12, 0], [129, 34, 2], [162, 30, 4], [131, 52, 3], [161, 44, 1]]) { const [x, z] = pol(r, a); if (!clear(x, z, 1.9, 0.7)) continue; go(cell(a)); set(makePrototype(k), x, z, r > 146 ? inw(a) : outw(a), 2, 1.7); people.push([x + 2.6, z + 1.2, -2, 'stand']); }
     for (let a = 343; a < 422; a += 3.4) for (const r of [127.4, 132.6, 138, 143.6, 149.2, 155, 160.6, 165.6]) { const [x, z] = pol(r, a + (j % 3) * 0.5), k = kinds[j % 6], R = k === 'desk' || k === 'pair' ? 3.1 : 1.9; if (!inside(x, z) || !clear(x, z, R, 1.4)) continue; j++; go(cell(a)); set(makeSheeted(k), x, z, j * 1.7, R + 1.1, R * 0.8);
       if (j % 3 === 0) { decal(x, z, 11, 11, poolGlow(0xffd9a4, 0.7), 0.07); put(makeDomePendant(PAL.graphite, 2.4, 1), x, 10.9, z); } }
@@ -22212,7 +22222,7 @@ function buildDeck(K) {
     // the corner the lane goes round: au chômage studios
     { const [x0, x1, z0, z1] = [33, 50, -5, 14], S = streetKit(); at(k, 41, 5); parisStudio(S, x0, x1, z0, z1); S.frame(x1 + 0.02, 0, (z0 + 6) / 2, E); parisFront(S, 6 - z0, { seed: 6, tone: 'linen+30' }); S.wall((z0 - 6) / 2, (6 - z0) / 2, 0, 6.6, 0, palStep('linen+22'), 2, 0.8, 0.95); S.build(loose);
       solid(x0, x1, z0, z1); taken.push([x0 - 1, x1, z0 - 1, z1 + 1]);
-      const sm = (o, x, z, ry, s) => { if (s) o.scale.setScalar(s); put(o, x, 0.15, z, ry); }; sm(makeStockChair(PAL.terracotta), 36.4, 10.6, -0.8, 0.9); sm(makeStockChair(PAL.honey), 36.4, -1.6, -2.3, 0.9);
+      const sm = (o, x, z, ry, s) => { if (s) o.scale.setScalar(s); put(o, x, 0.15, z, ry); }; sm(makeStockChair(PAL.terracotta), 36.4, 10.6, -0.8); sm(makeStockChair(PAL.honey), 36.4, -1.6, -2.3);
       for (const [x, z, ry, hue] of [[43.4, 11.4, 0, 'denim'], [47.4, 11.4, 0, 'forest'], [37, 4.5, -E, 'plum'], [43.4, -2.4, Math.PI, 'brick'], [47.4, -2.4, Math.PI, 'mustard']]) { put(part.box(2.9, 0.16, 1.4, wood(PAL.oak)), x + Math.sin(ry) * 1.1, 1.65, z + Math.cos(ry) * 1.1, ry); for (const s of [-1, 1]) put(part.box(0.14, 1.5, 1.2, lam(PAL.paper)), x + Math.sin(ry) * 1.1 + Math.cos(ry) * 1.3 * s, 0.85, z + Math.cos(ry) * 1.1 - Math.sin(ry) * 1.3 * s, ry); if (lite && hue !== 'plum') put(makeSeatChair(PAL[hue]), x, 0.15, z, ry); else seated(x - Math.sin(ry) * 0.7, z - Math.cos(ry) * 0.7, ry); }
       for (const [x, z] of [[43.4, 11.6], [47.4, 11.6], [35.6, 4.5], [43.4, -2.6], [47.4, -2.6]]) { put(part.rod(0.05, 1.3, lam(PAL.soot)), x, 4.4, z); put(new THREE.Mesh(SphG(0.42, 14, 10), glowMat(0xffd9a0, 1.35)), x, 3.6, z); }
       for (const [x, z, w, ry] of [[(x0 + x1 + 5) / 2, z1, x1 - x0 - 5, 0], [x0, (z0 + z1) / 2, z1 - z0 - 10, -E], [(x0 + x1 + 5) / 2, z0, x1 - x0 - 5, Math.PI]]) { const g = new THREE.Mesh(PlaneG(1, 1), roomGlass(0)); g.scale.set(w, 4.6, 1); put(g, x, 2.8, z, ry); }
@@ -22223,7 +22233,7 @@ function buildDeck(K) {
     const off = (x, z) => { let d = 1e9, q = 0; for (let i = 0; i < WP_COUNT; i++) { const w = waypoints[i], e = Math.hypot(w.x - x, w.z - z); if (wpArea(i) === k && e < d) { d = e; q = w.x; } } return d - wide(q); };
     const stand = (o, x, z, ry, r) => { if (!free(x, z, r * 0.8, r * 0.8, 0.8) || off(x, z) < 0.6) return false; at(k, x, z); low(o, x, z, ry, r); return true; };
     // the café, its terrace under the awning
-    { const cx = -13.4, hues = ['burgundy', 'forest']; for (const [z, a] of [[-0.4, 0], [4.6, 0], [9.6, 1], [14.4, 0], [2.2, 2], [7.2, 1], [12, 2]]) { const x = cx + (a === 2 ? 5.2 : a === 1 && z === 7.2 ? 5.2 : 0); at(k, x, z); const low1 = o => (o.scale.y = 0.84, o); put(low1(makeBistroTable()), x, 0, z, z); contactSpots.push({ x, z, r: 1.4 }); for (const s of [-1, 1]) { const px = x - 0.5, pz = z + s * 1.55, ry = s > 0 ? Math.PI - 0.5 : 0.5, full = !(lite && s > 0) && (Math.round(z * 3) + s) % 3; put(low1(makeBistroChair(hues[a % 2])), px, 0, pz, ry); if (full) { let c; do c = pickSpectator(); while (c.janitor); const g = new THREE.Group(); g.add(makeSeated(c, undefined, sitAs('rest', px, pz))); put(g, px, -0.05, pz, ry); } } } solid(-17, -6.6, -2.6, 16.6, true); claim(-11.6, 7, 6, 10); }
+    { const cx = -13.4, hues = ['burgundy', 'forest']; for (const [z, a] of [[-0.4, 0], [4.6, 0], [9.6, 1], [14.4, 0], [2.2, 2], [7.2, 1], [12, 2]]) { const x = cx + (a === 2 ? 5.2 : a === 1 && z === 7.2 ? 5.2 : 0); at(k, x, z); put(makeBistroTable(), x, 0, z, z); contactSpots.push({ x, z, r: 1.4 }); for (const s of [-1, 1]) { const px = x - 0.45, pz = z + s * 1.4, ry = s > 0 ? Math.PI - 0.5 : 0.5, full = !(lite && s > 0) && (Math.round(z * 3) + s) % 3; put(makeBistroChair(hues[a % 2]), px, 0, pz, ry); if (full) { let c; do c = pickSpectator(); while (c.janitor); const g = new THREE.Group(); g.add(makeSeated(c, undefined, sitAs('rest', px, pz))); put(g, px, -0.02, pz, ry); } } } solid(-17, -6.6, -2.6, 16.6, true); claim(-11.6, 7, 6, 10); }
     at(k, -8, -24); put(makeMetroEntrance(), -9.6, 0, -25, E, true); solid(-14, -5.4, -28, -22, true); claim(-9.6, -25, 5, 4);
     at(k, 16, -48); put(makeNewsKiosk(), 14, 0, -45, 0.35, true); solid(11.4, 16.6, -46.8, -42.8); claim(14, -45, 3.4, 3); for (const [x, h2] of [[12.4, 'forest'], [16.2, 'burgundy']]) { people.push([x, -40.6, Math.PI + 0.3, 'coffee']); put(makeUmbrella(h2), x, 0, -40.6); }
     stand(makeWallaceFountain(), 1, -12, 0.4, 1.6); stand(makeMorrisColumn(), 7, 24, 0, 1.6); stand(makeMorrisColumn(), 60, -2.4, 1.4, 1.6); stand(makeMorrisColumn(), 150, -34.5, 2, 1.6); stand(makeFlowerStand(), 118, 2.4, Math.PI, 2);
@@ -22747,7 +22757,7 @@ function buildShed(K) {
     paint('RETURNS', 60, 9, PAL.paper, -232 + 1.5, 16.5, 46, E); paint('INSPECTION', 50, 4.6, PAL.paper, -164, 16, AREAS.ret[3] - 1.5, Math.PI); paint('REPAIRS', 74, 4.2, PAL.paper, -164, 14.5, -76 + 1.5, 0);
     const [hx, hz2, hr] = [-151, 38, 25]; put(makeChairHeap(hr, 19, 0), hx, 0, hz2, 0, true); ob(hx, hz2, hr - 1); solid(hx - 16, hx + 16, hz2 - 16, hz2 + 16); claim(hx, hz2, hr, hr); contactSpots.push({ x: hx, z: hz2, r: hr + 3 });
     // the crane that is meant to be sorting them
-    { const y = h - 5; for (const s of [-1, 1]) block(-231, -101, y, y + 1.2, hz2 + s * 3 - 0.4, hz2 + s * 3 + 0.4, hz, true); block(hx - 13, hx - 7, y + 1, y + 2.6, hz2 - 4, hz2 + 4, blk, true); block(hx - 10.12, hx - 9.88, y - 4.4, y + 1, hz2 - 0.12, hz2 + 0.12, steel); const c = makeStockChair(PAL.terracotta); c.scale.setScalar(1.3); put(c, hx - 10, y - 8.2, hz2, 0.6); }
+    { const y = h - 5; for (const s of [-1, 1]) block(-231, -101, y, y + 1.2, hz2 + s * 3 - 0.4, hz2 + s * 3 + 0.4, hz, true); block(hx - 13, hx - 7, y + 1, y + 2.6, hz2 - 4, hz2 + 4, blk, true); block(hx - 10.12, hx - 9.88, y - 4.4, y + 1, hz2 - 0.12, hz2 + 0.12, steel); const c = makeStockChair(PAL.terracotta); c.scale.setScalar(1.3); put(c, hx - 10, y - 7.4, hz2, 0.6); }
     for (const [x, z, r, q] of [[-220, 122, 9, 1], [-116, -44, 10, 2], [-138, -58, 8, 3], [-118, 126, 7, 4], [-222, -58, 7, 5], [-162, -46, 8, 6]]) if (free(x, z, r, r, 2.6)) { put(makeChairHeap(r, r * 0.85, q), x, 0, z, 0, true); ob(x, z, r - 0.6); claim(x, z, r, r); contactSpots.push({ x, z, r: r + 1 }); }
     let j = 0; for (let z = -66; z < 130; z += 8) for (const x of [-227, -219, -210, -186, -176, -146, -130, -114, -106]) if (j++ % 2 && free(x, z, 2.4, 2.4, 3)) { at(k, x, z); j % 5 ? low(makeChairPallet(j), x, z, j, 2.1) : low(makeForklift(), x, z, j, 2.3); }
     go(k); lineLane(k, 3.5, [[() => makeCrateStack(), 3], [() => makeSortingTable(5), 5], [() => makePallet(), 2, 0], [() => makeStrayChair(), 1.4, 0]], 4, true);
@@ -22788,7 +22798,7 @@ function buildCarousel(cx, cz, r, y, block, put, steel, loose) {
   mat2.customProgramCacheKey = () => 'carousel2';
   // each chair hangs from a trolley on the rail, by a rod clamped to its back bar
   const M = [], C = [], n = 40;
-  for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, c = makeStockChair(PAL[STOCK_HUES[k % 6]], true); const b = -0.76; for (const [w, h, d, y, z, hue] of [[0.09, 2.1, 0.09, 4.42, b, 'steel'], [0.5, 0.34, 0.5, 3.24, b, 'graphite'], [0.7, 0.3, 0.62, 5.3, b, 'graphite']]) c.add(_at(new THREE.Group(), tflat(w, h, d, PAL[hue]), 0, y, z)); for (const s of [-1, 1]) for (const e of [-0.24, 0.24]) c.add(_at(new THREE.Group(), tflat(0.2, 0.26, 0.1, PAL.soot), e, 5.52, b + s * 0.32)); c.position.set(cx + Math.sin(a) * r, y - 1.9, cz + Math.cos(a) * r); c.rotation.y = a + Math.PI / 2; c.updateMatrixWorld(true); c.traverse(o => { if (o.isMesh) { M.push([o.geometry.userData.lods ? o.geometry.userData.lods[1] : o.geometry, o.matrixWorld.clone()]); C.push(o.userData.tint.color); } }); }
+  for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, c = makeStockChair(PAL[STOCK_HUES[k % 6]], true); c.children[0].scale.setScalar(1); c.scale.setScalar(STOCK_K); const b = -0.76; for (const [w, h, d, y, z, hue] of [[0.09, 2.1, 0.09, 4.42, b, 'steel'], [0.5, 0.34, 0.5, 3.24, b, 'graphite'], [0.7, 0.3, 0.62, 5.3, b, 'graphite']]) c.add(_at(new THREE.Group(), tflat(w, h, d, PAL[hue]), 0, y, z)); for (const s of [-1, 1]) for (const e of [-0.24, 0.24]) c.add(_at(new THREE.Group(), tflat(0.2, 0.26, 0.1, PAL.soot), e, 5.52, b + s * 0.32)); c.position.set(cx + Math.sin(a) * r, y + 3.4 - 5.3 * STOCK_K, cz + Math.cos(a) * r); c.rotation.y = a + Math.PI / 2; c.updateMatrixWorld(true); c.traverse(o => { if (o.isMesh) { M.push([o.geometry.userData.lods ? o.geometry.userData.lods[1] : o.geometry, o.matrixWorld.clone()]); C.push(o.userData.tint.color); } }); }
   const byG = new Map(); M.forEach(([g, m], i) => { if (!byG.has(g)) byG.set(g, []); byG.get(g).push([m, C[i]]); });
   for (const [g, L] of byG) { const im = new THREE.InstancedMesh(g, g.attributes.color ? mat2 : mat, L.length), c = new THREE.Color(); L.forEach(([m, h], i) => { im.setMatrixAt(i, m); im.setColorAt(i, c.setHex(h)); }); im.frustumCulled = false; loose(im); }
 }
@@ -23395,7 +23405,7 @@ function makeRacer(chairKey, charCfg, isPlayer, gridSlot, charKey, touch) {
   const patch = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contactMaterial(0.7));
   patch.rotation.x = -Math.PI / 2;
   patch.position.y = CONTACT_Y;
-  patch.scale.setScalar(4.4);
+  patch.scale.setScalar(3.4);
   mesh.add(patch);
   const n = wpNormal(0), d = wpDir(0);
   const lateral = (gridSlot % 2 === 0 ? -1 : 1) * 3;
@@ -24057,7 +24067,7 @@ const StandIns = (() => {
     else if ((type === 'cheer' || type === 'fistup') && s.who) { const b = Math.abs(Math.sin(elapsed * s.spd + s.phase)); const n = Math.floor(T / 3) % 5; P = n === (R.k % 5) ? both({ hx: -0.1, face: 'cheer' }, [-0.35, 0, 2.45 - 0.35 * b, -0.7 + 0.5 * b]) : PASSES[['clap', 'whoop', 'roll', 'fist', 'clap'][n]](T); }
     else { const u = T % 6.5; if (u < 4) { const n = R.k + Math.floor(T / 6.5); P = IDLES[n % 2 ? place.idle[n % place.idle.length] : pickOf(M.idle, n >> 1)](u); } if (!P && type !== 'stand' && !IDLE_HOLD[type]) P = { a0x: 0, a0z: -0.12, a1x: 0, a1z: 0.12, e0: -0.14, e1: -0.14 }; }
     setFace(head, P && P.face || face);
-    head.userData.eyes = s.who ? R.eyes = (R.eyes || new THREE.Vector3()).set(s.who.pos.x, 2.6, s.who.pos.z) : s.pal ? R.eyes = (R.eyes || new THREE.Vector3()).set(s.pal.px, 3.05, s.pal.pz) : null;
+    head.userData.eyes = s.who ? R.eyes = (R.eyes || new THREE.Vector3()).set(s.who.pos.x, 2.25, s.who.pos.z) : s.pal ? R.eyes = (R.eyes || new THREE.Vector3()).set(s.pal.px, 3.05, s.pal.pz) : null;
     // One arm can't stay folded, or up in the air, without the other: when one has something to do, the other comes down.
     if (P && !calm && ONE_ARMED[type]) { if (P.a0x === undefined && P.a1x !== undefined) armL(P, 'side'); else if (P.a1x === undefined && P.a0x !== undefined) armR(P, 'side'); }
     if (P && P.hy !== undefined) P.hy += s.hy * 0.4;
@@ -24094,13 +24104,13 @@ const SitIns = (() => {
   function reset() { for (const s of made) drop(s); all = new Map(); on = []; made = []; near = []; }
   function add(r, im, i, m) {
     let s = all.get(r);
-    if (!s) { const e = r.matrixWorld.elements; all.set(r, s = { px: e[12], pz: e[14], M: r.matrixWorld.clone(), rotY: Math.atan2(e[8], e[10]), cfg: r.userData.sitter.cfg, sit: r.userData.sitter.sit, parts: [], head: null, heat: 0, close: -9, who: null, ax: 0, az: 0, live: false, rig: null }); }
+    if (!s) { const e = r.matrixWorld.elements; all.set(r, s = { px: e[12], pz: e[14], M: r.matrixWorld.clone(), rotY: Math.atan2(e[8], e[10]), cfg: r.userData.sitter.cfg, sit: r.userData.sitter.sit, seat: r.userData.sitter.seat, parts: [], head: null, heat: 0, close: -9, who: null, ax: 0, az: 0, live: false, rig: null }); }
     s.parts.push({ im, i, m });
   }
   function heads(H) { for (const [r, s] of all) if (!s.head) { s.head = H.get(r.userData.head) || null; } }
   const arm = (i, q) => { const k = i ? 1 : -1; return [q[0], k * q[1], k * q[2], q[3]]; };
   function make(s) {
-    const g = makeSeated(s.cfg, 2, s.sit, true), r = g.userData.rider, ud = r.userData, J = ud.joints;
+    const g = makeSeated(s.cfg, 2, s.sit, true, s.seat), r = g.userData.rider, ud = r.userData, J = ud.joints;
     r.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = false; });
     s.M.decompose(r.position, r.quaternion, r.scale);
     const S = SITS[s.sit], up = S && S.up || 0;
@@ -24182,7 +24192,7 @@ const SitIns = (() => {
     J.chest.rotation.x = R.cx + N.up + breath; J.chest.rotation.y = R.cy + N.tw; J.neck.rotation.x = R.nx - N.up - breath;
     ud.head.rotation.set(N.hx, N.hy, N.hz);
     setFace(ud.head, face);
-    ud.head.userData.eyes = s.who && Math.abs(look) > 0.05 ? (R.eyes || (R.eyes = new THREE.Vector3())).set(s.who.pos.x, 2.4, s.who.pos.z) : null;
+    ud.head.userData.eyes = s.who && Math.abs(look) > 0.05 ? (R.eyes || (R.eyes = new THREE.Vector3())).set(s.who.pos.x, 2.25, s.who.pos.z) : null;
     swingOut(R.r, dt);
   }
   return { add, heads, tick, reset, get on() { return on; }, get all() { return all; } };
@@ -24223,7 +24233,7 @@ function watchRace(p, yaw, dt) {
   const at = _watchP.setFromMatrixPosition(p.matrixWorld); let who = null, bd = 484;
   for (const r of racers) { if (!r.pos || Math.abs(r.speed) < 6) continue; const d2 = (r.pos.x - at.x) ** 2 + (r.pos.z - at.z) ** 2; if (d2 < bd) { bd = d2; who = r; } }
   const W = p.userData.watch || (p.userData.watch = { k: 0, hy: 0, eyes: new THREE.Vector3() });
-  if (who) { const a = normAngle(Math.atan2(who.pos.x - at.x, who.pos.z - at.z) - yaw); if (Math.abs(a) > 2.6) who = null; else { W.to = Math.max(-1.2, Math.min(1.2, a)); W.eyes.set(who.pos.x, 2.6, who.pos.z); } }
+  if (who) { const a = normAngle(Math.atan2(who.pos.x - at.x, who.pos.z - at.z) - yaw); if (Math.abs(a) > 2.6) who = null; else { W.to = Math.max(-1.2, Math.min(1.2, a)); W.eyes.set(who.pos.x, 2.25, who.pos.z); } }
   head.userData.eyes = who ? W.eyes : null;
   W.k += ((who ? 1 : 0) - W.k) * Math.min(1, dt * 6 * place.quick);
   if (W.k > 0.01) { W.hy += ((W.to || 0) - W.hy) * Math.min(1, dt * 9); head.rotation.y += (W.hy - head.rotation.y) * W.k; } else W.hy = head.rotation.y;
@@ -24780,7 +24790,7 @@ function raceSense(r, dt) {
     // On the grid they size each other up between looks at the line; racing, a rival alongside
     // gets a look every so often rather than a stare.
     const T = elapsed + (r.legPhase || 0), look = near && (grid ? T * 0.42 % 1 < 0.45 : F.keep % 3.4 < 1.5);
-    if (look) eyes = F.at.set(near.pos.x, 2.5, near.pos.z);
+    if (look) eyes = F.at.set(near.pos.x, 2.3, near.pos.z);
     else if (!grid && r.nextWp !== undefined && spd > 4) { const w = waypoints[(r.nextWp + 5) % WP_COUNT]; eyes = F.at.set(w.x, 2.2, w.z); }
   }
   if (head) head.userData.eyes = eyes;
@@ -25019,7 +25029,7 @@ function fidgetProps(fig, key, seated) {
   // Held things sit against the palm with the fingers round them (see HANDS), not through the hand.
   if (key === 'intern') { pr.cup = holdInHand(arms[1], makeCup(), -0.05, 0.03); pr.cup.position.x = -0.122; pr.cup.rotation.x = Math.PI / 2; }
   if (key === 'ceo') { pr.phone = holdInHand(arms[1], makePhone(), -0.075, 0.05); pr.phone.position.x = -0.108; pr.phone.rotation.x = -Math.PI / 2; }
-  if (key === 'freelancer') { pr.laptop = makeLaptop(); pr.laptop.position.set(0, seated ? 1.66 : 2.08, seated ? 0.8 : 0.68); fig.add(pr.laptop); }
+  if (key === 'freelancer') { pr.laptop = makeLaptop(); pr.laptop.position.set(0, seated ? 1.29 : 2.08, seated ? 0.8 : 0.68); fig.add(pr.laptop); }
   for (const k in pr) pr[k].visible = false;
 }
 
@@ -25361,9 +25371,9 @@ function chairKeepOut(top, rider) {
   function keep(o, m) {
     const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox();
     bb.copy(g.boundingBox).applyMatrix4(m);
-    if (bb.max.y < 1.4 || bb.min.y > 3.3 || bb.max.z < -0.7 || bb.min.z > 1.2) return;   // below the seat, above the head, off the back or front
+    if (bb.max.y < 1.02 || bb.min.y > 2.95 || bb.max.z < -0.7 || bb.min.z > 1.2) return;   // below the seat, above the head, off the back or front
     if (bb.min.x < -0.3 && bb.max.x > 0.3) return;                                        // seat and back run under/behind the body
-    if (Math.max(Math.abs(bb.min.x), Math.abs(bb.max.x)) < 0.42) return;
+    if (Math.max(Math.abs(bb.min.x), Math.abs(bb.max.x)) < 0.32) return;
     // an oriented box, so a tilted armrest stays a tilted box
     const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
     m.decompose(p, q, sc);
@@ -25397,7 +25407,7 @@ function chairBackLimit(top, rider) {
     for (let i = 0; i < pa.count; i++) {
       v.fromBufferAttribute(pa, i).applyMatrix4(m);
       // the back and headrest only: armrests are the arm guard's job, the seat is below
-      if (Math.abs(v.x) > 0.45 || v.y < 1.75 || v.y > 3.8 || v.z > 0.2) continue;
+      if (Math.abs(v.x) > 0.45 || v.y < 1.36 || v.y > 3.45 || v.z > 0.2) continue;
       const k = cell(v.x, v.y);
       if (!front.has(k) || v.z > front.get(k)) front.set(k, v.z);
       if (!rear.has(k) || v.z < rear.get(k)) rear.set(k, v.z);
@@ -25778,7 +25788,8 @@ function bpKick(r) {
   if (r.isPlayer) { Sound.bpKick(r.bpKicks); camKick = Math.max(camKick, 0.03); Haptics.pickup(); }
 }
 
-const PERSON_R = 0.55 + 1.1;   // somebody standing, plus the chair
+const CHAIR_R = 0.95;            // a racer's chair, and the feet in front of it, as obstacles meet it
+const PERSON_R = 0.55 + CHAIR_R;   // somebody standing, plus the chair
 function updateRacer(r, dt, controlsOn) {
   const S = r.stats;
   if (r.driftBoostT > 0) r.driftBoostT -= dt;
@@ -26033,7 +26044,7 @@ function updateRacer(r, dt, controlsOn) {
         if (!rad) continue;
         const ox = c * infieldCell, oz = rr * infieldCell;
         const dx = r.pos.x - ox, dz = r.pos.z - oz;
-        const hit = rad + 1.1, d2 = dx * dx + dz * dz;
+        const hit = rad + CHAIR_R, d2 = dx * dx + dz * dz;
         if (d2 < hit * hit && d2 > 0.0001) {
           const d = Math.sqrt(d2);
           r.pos.x = ox + dx / d * hit;
@@ -26047,7 +26058,7 @@ function updateRacer(r, dt, controlsOn) {
 
   if (!airborne && !ghost) for (const o of obstacles) {
     const dx = r.pos.x - o.position.x, dz = r.pos.z - o.position.z;
-    const rad = o.userData.radius + 1.1;
+    const rad = o.userData.radius + CHAIR_R;
     const d2 = dx*dx + dz*dz;
     if (d2 < rad*rad && d2 > 0.0001) {
       const d = Math.sqrt(d2);
@@ -26307,14 +26318,14 @@ function abilityRig(r) {
   rig.plateT = 0;
 
   if (r.charKey === 'intern') {
-    const cup = makeCup(); cup.position.set(0.6, 1.95, 0.3);
+    const cup = makeCup(); cup.position.set(0.6, 1.56, 0.3);
     cup.visible = false; r.mesh.add(cup); rig.cup = cup; rig.props.push([cup, 1, 0]);
     // Two light trails off the back casters, coffee-hot.
-    rig.trails = [fxTrail(0xe0913f, 'streak', 0.32, 0.16, -0.62, 0.38, 0.75),
-                  fxTrail(0xe0913f, 'streak', 0.32, 0.16, 0.62, 0.38, 0.75)];
+    rig.trails = [fxTrail(0xe0913f, 'streak', 0.26, 0.12, -0.46, 0.38, 0.6),
+                  fxTrail(0xe0913f, 'streak', 0.26, 0.12, 0.46, 0.38, 0.6)];
     rig.steamT = 0;
   } else if (r.charKey === 'founder') {
-    const w = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.075, 8, 26),
+    const w = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.075, 8, 26),
       new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.9, depthWrite: false }));
     w.rotation.x = Math.PI / 2; w.position.y = 0.4; w.visible = false; r.mesh.add(w); rig.wheelRing = w; rig.props.push([w, 1, 0.05]);
     rig.shell = fxShell(0xffd34d); r.mesh.add(rig.shell); rig.props.push([rig.shell, 1, 0.12]);
@@ -26328,7 +26339,7 @@ function abilityRig(r) {
   } else if (r.charKey === 'manager') {
     const card = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9),
       new THREE.MeshBasicMaterial({ map: calTex(), transparent: true, depthWrite: false }));
-    card.position.set(0, 3.35, 0); card.visible = false; r.mesh.add(card); rig.card = card; rig.props.push([card, 1, 0.1]);
+    card.position.set(0, 2.98, 0); card.visible = false; r.mesh.add(card); rig.card = card; rig.props.push([card, 1, 0.1]);
   } else if (r.charKey === 'ceo') {
     // A stream of gold arcing from whoever she is taking over back to her: a
     // camera-facing ribbon rebuilt along a curve each frame, its streaks
@@ -26343,7 +26354,7 @@ function abilityRig(r) {
     rig.beamL = 0; rig.beamEnd = new THREE.Vector3(); rig.beamHad = false;
   } else if (r.charKey === 'freelancer') {
     // An afterimage: a mint curtain left hanging where she just was.
-    rig.trails = [fxTrail(0x7fd1a8, 'wall', 0.1, 2.7, 0, 0.5, 0.4)];
+    rig.trails = [fxTrail(0x7fd1a8, 'wall', 0.1, 2.35, 0, 0.5, 0.4)];
   } else if (r.charKey === 'consultant' && r.isPlayer) {
     // The racing line, dotted on the floor ahead of her. Only the person
     // playing her sees it: it is her inside knowledge, so rivals (AI or online)
@@ -26961,7 +26972,7 @@ function updateRig(r, rig, dt) {
     }
     if (rig.card) {
       rig.card.rotation.y = -r.mesh.rotation.y + Math.sin(elapsed * 2.4) * 0.12;   // keep the invite facing out, swaying
-      rig.card.position.y = 3.35 + Math.sin(elapsed * 3.1) * 0.08;
+      rig.card.position.y = 2.98 + Math.sin(elapsed * 3.1) * 0.08;
     }
     if (rig.wheelRing) {
       rig.wheelRing.material.opacity = (0.62 + Math.sin(elapsed * 5) * 0.2) * fade;
@@ -26985,9 +26996,9 @@ function updateRig(r, rig, dt) {
       // It shoots out from her to the mark, and its far end glides when the
       // mark changes instead of jumping.
       rig.beamL = clamp01(rig.beamL + (t ? dt / 0.24 : -dt / 0.22));
-      _beamA.set(r.pos.x, 3.3, r.pos.z);
+      _beamA.set(r.pos.x, 2.95, r.pos.z);
       if (t) {
-        _beamT.set(t.pos.x, 2.5, t.pos.z);
+        _beamT.set(t.pos.x, 2.15, t.pos.z);
         if (!rig.beamHad) rig.beamEnd.copy(_beamT);
         else rig.beamEnd.lerp(_beamT, 1 - Math.exp(-dt * 14));
         rig.beamHad = true;
@@ -27228,7 +27239,7 @@ function racerCollisions() {
     if ((abilityOf(a) || {}).ghost || (abilityOf(b) || {}).ghost) continue;
     if (crossing && Math.abs(airY(a) - airY(b)) > 1.8) continue;   // one of them is jumping the other
     const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
-    const d2 = dx*dx + dz*dz, min = 2.1;
+    const d2 = dx*dx + dz*dz, min = 1.8;
     if (d2 >= min*min || d2 <= 0.0001) continue;
 
     const d = Math.sqrt(d2), overlap = min - d;
@@ -27712,11 +27723,11 @@ const Curtain = (() => {
     updateAbilities(dt, false); updateParticles(dt); updatePapers(dt);
     crowdTick(dt, false);
     const W = innerWidth, H = innerHeight, f = free(), w = f.r - f.l, h = f.b - f.t, still = REDUCED_MOTION ? 1 : 0;
-    const need = Math.max(4.75 * H / (2 * TAN * h), 4.4 * H / (2 * TAN * w));
+    const need = Math.max(4.3 * H / (2 * TAN * h), 4 * H / (2 * TAN * w));
     const d = Math.min(15, need) * (1 + 0.16 * Math.exp(-t * 1.6) * (1 - still)), a = dir + 0.34 + (1 - still) * Math.sin(t * 0.22) * 0.07;
-    camera.position.set(at.x + Math.sin(a) * d, at.y + 2 + d * 0.09, at.z + Math.cos(a) * d);
+    camera.position.set(at.x + Math.sin(a) * d, at.y + 1.75 + d * 0.09, at.z + Math.cos(a) * d);
     if (ROOMS) roomCamera(at);
-    camera.up.set(0, 1, 0); camera.lookAt(at.x, at.y + 1.7, at.z);
+    camera.up.set(0, 1, 0); camera.lookAt(at.x, at.y + 1.45, at.z);
     camera.fov = FOV;
     camera.setViewOffset(W, H, W / 2 - (f.l + f.r) / 2, H / 2 - (f.t + f.b) / 2, W, H);
   }
@@ -28163,9 +28174,9 @@ function updateCamera(dt) {
     const a = p.dir + swing;
     const back = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
     // drift outward and up a little as it comes round, so the shot opens up
-    target = p.pos.clone().addScaledVector(back, -(5.4 + e * 1.8))
-                          .add(new THREE.Vector3(0, 2.7 + e * 0.9, 0));
-    lookTarget = p.pos.clone().add(new THREE.Vector3(0, 1.85, 0));
+    target = p.pos.clone().addScaledVector(back, -(4.9 + e * 1.6))
+                          .add(new THREE.Vector3(0, 2.4 + e * 0.85, 0));
+    lookTarget = p.pos.clone().add(new THREE.Vector3(0, 1.5, 0));
     targetFov = 62 + speedK * 8;
     lerpPos = 4.5; lerpLook = 6;
   } else if (seat) {
@@ -28177,8 +28188,8 @@ function updateCamera(dt) {
     // Bob in time with the legs pumping rather than an arbitrary sine, so the
     // motion agrees with what the rider is doing.
     const bob = Math.sin(p.legPhase * 2) * 0.05 * speedK;
-    target = new THREE.Vector3(p.pos.x, baseY + 2.9 + bob, p.pos.z).addScaledVector(f, 0.62);
-    lookTarget = new THREE.Vector3(p.pos.x, baseY + 2.62, p.pos.z).addScaledVector(f, 16);
+    target = new THREE.Vector3(p.pos.x, baseY + 2.53 + bob, p.pos.z).addScaledVector(f, 0.62);
+    lookTarget = new THREE.Vector3(p.pos.x, baseY + 2.25, p.pos.z).addScaledVector(f, 16);
     targetFov = 80 + speedK * 18 + (boosting ? 10 : 0);
     // Tight tracking: any lag here reads as the head detaching from the body.
     lerpPos = 20; lerpLook = 18;
@@ -28194,7 +28205,7 @@ function updateCamera(dt) {
     // back in slowly, which is what makes the kick read.
     const pullTo = boosting ? 1 : 0;
     camPull += (pullTo - camPull) * Math.min(dt * (pullTo > camPull ? 3.2 : 1.4), 1);
-    let dist = 5.8 + speedK * 1.4 + camPull * 1.5;
+    let dist = 4.95 + speedK * 1.3 + camPull * 1.5;
     // On the grid it sits in front of whoever waits behind you, not on top of their head.
     const still = 1 - _smoothstep(0.12, 0.4, speedK);
     if (still > 0) {
@@ -28202,14 +28213,14 @@ function updateCamera(dt) {
       for (const o of racers) {
         if (o === p || !o.mesh) continue;
         const dx = p.pos.x - o.pos.x, dz = p.pos.z - o.pos.z, back = dx * fwd.x + dz * fwd.z;
-        if (back > 2.5 && back < dist + 2 && Math.abs(dx * fwd.z - dz * fwd.x) < 1.9) room = Math.min(room, Math.max(3.9, back - 0.6));
+        if (back > 2.5 && back < dist + 2 && Math.abs(dx * fwd.z - dz * fwd.x) < 1.9) room = Math.min(room, Math.max(3.6, back - 0.6));
       }
       dist += (room - dist) * still;
     }
     // A tall chair (the throne) lifts the camera a little so its back doesn't fill the view.
-    const height = 3.9 - speedK * 0.35 - camPull * 0.25 + (p.stats.camLift || 0);
+    const height = 3.42 - speedK * 0.35 - camPull * 0.25 + (p.stats.camLift || 0);
     target = p.pos.clone().addScaledVector(fwd, -dist).add(new THREE.Vector3(0, height, 0));
-    lookTarget = p.pos.clone().addScaledVector(fwd, 6).add(new THREE.Vector3(0, 2.35, 0));
+    lookTarget = p.pos.clone().addScaledVector(fwd, 6).add(new THREE.Vector3(0, 2.05, 0));
     targetFov = 72 + speedK * 15 + (boosting ? 9 : 0);
     lerpPos = 6.5; lerpLook = 8;
     // Before the start: from in front of the grid, round to behind the chair.
@@ -28218,7 +28229,7 @@ function updateCamera(dt) {
       const side = Math.sin(p.dir) * (waypoints[0].z - p.pos.z) - Math.cos(p.dir) * (waypoints[0].x - p.pos.x) > 0 ? 1 : -1;   // over the lane, never past its edge
       const a = p.dir + side * g * 2.15, d = dist + g * 1.5 - 2.7 * Math.exp(-Math.pow((g - 0.73) / 0.22, 2));   // tucked in while it passes between you and the next chair
       target.set(p.pos.x - Math.sin(a) * d, p.pos.y + height - g * 1.5, p.pos.z - Math.cos(a) * d);
-      lookTarget.lerp(new THREE.Vector3(p.pos.x, p.pos.y + 3.1, p.pos.z), Math.min(1, g * 1.6));
+      lookTarget.lerp(new THREE.Vector3(p.pos.x, p.pos.y + 2.75, p.pos.z), Math.min(1, g * 1.6));
       targetFov -= g * 16;
       camera.fov = targetFov; camInit = false;
     }
@@ -28840,7 +28851,7 @@ const Story = (() => {
     el('stScroll').classList.toggle('hasScene', !!el('stStages').querySelector('.stWatch'));
     Photos.fill(el('story'));
     const kit = [S.chair, S.touch, lookOf('intern')].join();
-    if (kit !== shown) { shown = kit; const f = buildChair(S.chair, dressed('intern', lookOf('intern'))); wearTouch(f, S.chair, S.touch); setShowcase(f, 1.35 * (CHAIRS[S.chair].menuScale || 1)); }
+    if (kit !== shown) { shown = kit; const f = buildChair(S.chair, dressed('intern', lookOf('intern'))); wearTouch(f, S.chair, S.touch); setShowcase(f, 1.35); }
   }
   // The scenes of a stage you have already seen, to watch again. Nothing says there are others.
   const EYE = '<svg viewBox="0 0 24 24" width="0.8em" height="0.8em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg>';
@@ -29402,7 +29413,7 @@ const Cut = (() => {
     if (!h) return; const arm = f.userData.arms[1], put = (k, o, tip, up) => { const p = f.userData.props[k] = holdInHand(arm, o, -0.08, 0.09); p.position.x = -0.115; p.rotation.set(tip, 0, Math.PI); if (up) p.translateY(up); p.visible = false; };   // upright, tipped to their face
     if (h.phone) put('phone', phoneMessage(makePhone(), h.phone), -0.95, 0.1); if (h.badge) put('badge', makeStaffBadge(...[].concat(h.badge)), -0.65, 0.1);   // held by the foot: the thumb stays off the words
     if (h.cup) { const c = f.userData.props.cup = holdInHand(arm, makeCup(), -0.05, 0.03); c.position.x = -0.122; c.rotation.x = Math.PI / 2; c.visible = false; }
-    if (h.page) { const g = new THREE.Group(), q = makeLoosePage().children[0]; q.position.set(0, 0, 0); q.rotation.set(0, 0, 0); q.scale.setScalar(0.62); g.add(q); put('page', g, -0.65, 0.22); }
+    if (h.page) { const g = new THREE.Group(), q = makeLoosePage().children[0]; q.position.set(0, 0, 0); q.rotation.set(0, 0, 0); q.scale.setScalar(0.5); g.add(q); put('page', g, -0.65, 0.22); }
   }
 
   // `line` is what is being said, and by whom: they lean on its words, the others listen.
@@ -29415,7 +29426,7 @@ const Cut = (() => {
     const look = typeof a.look === 'function' ? a.look(t) : a.look;
     let P = Object.assign({}, a.pose ? a.pose(t) : null); const way = Math.sin(g.rotation.y) * dx + Math.cos(g.rotation.y) * dz < 0 ? -1 : 1;
     if (look) {
-      const L = Array.isArray(look) ? _e.set(look[0], look[1], look[2]) : _e.set(look.g.position.x, look.sit ? 2.75 : 3.1, look.g.position.z);
+      const L = Array.isArray(look) ? _e.set(look[0], look[1], look[2]) : _e.set(look.g.position.x, look.sit ? 2.38 : 3.1, look.g.position.z);
       const yaw = normAngle(Math.atan2(L.x - g.position.x, L.z - g.position.z) - g.rotation.y);
       if (P.hy === undefined || P.hy === null) P.hy = Math.max(-0.74, Math.min(0.74, yaw * 0.54)); if (P.ty === undefined && a.sit) P.ty = P.hy * 0.15;   // the eyes do the rest, and we still see the face
       a.eyes.copy(L);
@@ -29671,19 +29682,19 @@ const SCENES = {
       // you have no idea, and she comes round to see it from behind
       { d: 3.4, loc: 1, cast: ['me', 'ceo'], fx: [[1.1, 'step'], [1.6, 'step'], [2.1, 'step'], [2.6, 'step']],
         set: C => C.me.at(-0.6, 0.9, 0.35).do(beats([0, { sh: 0.02, face: 'worry' }], [0.5, () => pose(null, null, null, null, null, null, { shrug: 1.1, tilt: 0.1, face: 'smile' })], [1.8, { hx: 0.02, sh: 0.03, face: 'worry' }]), C.ceo),
-        on: (t, dt, C) => C.ceo.go(t, 0.9, 3.2, [1.6, 0.55, -1.0], [0.22, -0.42, -0.95]).do(t < 1.0 ? still({ hx: 0.1, tilt: 0.05, face: 'soft' }) : still({ hx: 0.2, face: 'soft' }), t < 0.9 ? C.me : [-0.6, 2.3, 0.1]),
+        on: (t, dt, C) => C.ceo.go(t, 0.9, 3.2, [1.6, 0.55, -1.0], [0.04, 0.0, -1.4]).do(t < 1.0 ? still({ hx: 0.1, tilt: 0.05, face: 'soft' }) : still({ hx: 0.2, face: 'soft' }), t < 0.9 ? C.me : [-0.6, 2.3, 0.1]),
         cam: { at: [0.3, 2.1, 0.5], az: 0.1, el: 0.04, w: 4.6, v: 3.8, push: 0.1 } },
       // One hand along the top of its back, the way you touch something you used to own.
       { d: 6.4, loc: 1, cast: ['me', 'ceo'], say: [[2.2, 4.8, 'ceo', 'I thought these were all gone.']],
         set: C => C.me.at(-0.6, 0.9, 0.35).do(beats([0, { hx: 0.04, sh: 0.03, face: 'worry' }], [1.6, { hy: 0.7, hx: 0.02, face: 'calm' }], [4.9, { hy: 0.7, tilt: 0.05, face: 'soft' }]), null),
         on: (t, dt, C) => {
-          const k = _sm((t - 1.3) / 2.4), T = [-0.35 - 0.26 * k, 2.52 - 0.02 * k, -0.06 + 0.06 * k];
-          C.ceo.at(0.22, -0.42, -0.95).do(t < 5.2 ? () => armR({ hx: 0.22, lean: 0.05, tilt: t > 1.5 ? 0.06 : 0, face: 'soft', h1: 'cup', r1: T, grab: 0.9 }, [-0.7, -0.2, 0.1, -1]) : still({ hx: 0.06, face: 'calm' }), t < 5.1 ? T : C.me); },
+          const k = _sm((t - 1.3) / 2.4), T = [-0.38 - 0.2 * k, 1.8, 0.25 + 0.07 * k];
+          C.ceo.at(0.04, 0.0, -1.4).do(t < 5.2 ? () => armR({ hx: 0.22, lean: 0.11, tilt: t > 1.5 ? 0.06 : 0, face: 'soft', h1: 'cup', r1: T, grab: 0.9 }, [-0.7, -0.2, 0.1, -1]) : still({ hx: 0.06, face: 'calm' }), t < 5.1 ? T : C.me); },
         cam: { at: [-0.15, 2.45, 0.1], az: -1.98, el: 0.06, w: 3.6, v: 3.0, push: 0.12 } },
       // and she goes, without saying why
       { d: 3.0, loc: 1, cast: ['me', 'ceo'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step'], [1.8, 'step'], [2.3, 'step']],
         set: C => C.me.at(-0.6, 0.9, 0.35).do(beats([0, { tilt: 0.05, face: 'soft' }], [1.4, { hx: 0.05, face: 'wow' }]), C.ceo),
-        on: (t, dt, C) => C.ceo.go(t, 0, 2.9, [0.22, -0.42, 0.9], [6.5, 3.0, 1.05]).do(still({ hx: 0.02, face: 'calm' })),
+        on: (t, dt, C) => C.ceo.go(t, 0, 2.9, [0.04, 0.0, 0.9], [6.5, 3.0, 1.05]).do(still({ hx: 0.02, face: 'calm' })),
         cam: { at: [0.3, 2.1, 0.5], az: 0.1, el: 0.04, w: 4.6, v: 3.8, push: 0.08 } },
       // her news
       { d: 5.2, music: 'stage', loc: 2, cast: ['ceo', 'throne'], fx: [[3.7, 'gasp']], say: [[1.5, 3.6, 'ceo', 'This is my last quarter.']],
@@ -29814,9 +29825,9 @@ const SCENES = {
         cam: { at: [0, 2.2, 0.6], az: 0.0, el: 0.03, w: 3.8, v: 3.1, push: 0.14 } },
       { d: 7.4, music: 'hope', cast: ['me', 'him', 'chair'], fx: [[0.3, 'step'], [0.8, 'step'], [1.3, 'step'], [1.7, 'thud']], say: [[2.2, 3.1, 'him', 'Take it.'], [3.8, 5.8, 'him', 'It\'s a proper chair.']],
         set: C => C.me.at(-1.9, 0.9, 1.2).do(beats([0, { face: 'calm' }], [1.6, { hx: 0.04, sh: 0.02, face: 'wow' }], [3.2, { hx: -0.02, sh: 0.02, face: 'worry' }], [5.4, { tilt: 0.06, face: 'soft' }]), sees([0, C.him], [1.7, C.chair], [3.0, C.him])), on: (t, dt, C) => {
-          C.him.go(t, 0, 1.8, [4.43, 1.05, -Math.PI / 2 + 0.1], [1.65, 1.05, -Math.PI / 2 + 0.1]); C.chair.go(t, 0, 1.8, [3.08, 1.05, -Math.PI / 2], [0.3, 1.05, -Math.PI / 2]);
-          const x = C.chair.g.position.x + 0.76, pat = 0.09 * _win(t, 4.0, 5.0, 0.15) * Math.abs(Math.sin((t - 4) * 7));
-          C.him.do(() => Object.assign(both({}, [-0.7, -0.2, 0.05, -0.9]), { h0: 'cup', h1: 'cup', r0: t < 3.4 ? [x, 2.12, 0.46] : null, r1: t < 6.0 ? [x, 2.12 + pat, 1.66] : null }, t < 1.9 ? { hx: 0.12, lean: 0.06, face: 'sad' } : t < 3.6 ? { hx: 0.06, face: 'brave' } : t < 5.9 ? { hx: 0.14, tilt: 0.05, face: 'soft' } : { a0x: null, a0y: null, a0z: null, e0: null, a1x: null, a1y: null, a1z: null, e1: null, hx: 0.05, face: 'sad' }), t < 2 ? C.chair : t < 3.6 ? C.me : t < 5.9 ? C.chair : C.me); },
+          C.him.go(t, 0, 1.8, [4.23, 1.05, -Math.PI / 2 + 0.1], [1.45, 1.05, -Math.PI / 2 + 0.1]); C.chair.go(t, 0, 1.8, [3.08, 1.05, -Math.PI / 2], [0.3, 1.05, -Math.PI / 2]);
+          const x = C.chair.g.position.x + 0.5, pat = 0.09 * _win(t, 4.0, 5.0, 0.15) * Math.abs(Math.sin((t - 4) * 7));
+          C.him.do(() => Object.assign(both({}, [-0.7, -0.2, 0.05, -0.9]), { h0: 'cup', h1: 'cup', r0: t < 3.4 ? [x, 2.06, 0.6] : null, r1: t < 6.0 ? [x, 2.06 + pat, 1.5] : null }, t < 1.9 ? { hx: 0.12, lean: 0.06, face: 'sad' } : t < 3.6 ? { hx: 0.06, face: 'brave' } : t < 5.9 ? { hx: 0.14, tilt: 0.05, face: 'soft' } : { a0x: null, a0y: null, a0z: null, e0: null, a1x: null, a1y: null, a1z: null, e1: null, hx: 0.05, face: 'sad' }), t < 2 ? C.chair : t < 3.6 ? C.me : t < 5.9 ? C.chair : C.me); },
         cam: { at: [-0.25, 2.0, 1.0], az: 0.0, el: 0.05, w: 6.6, v: 4.0, push: 0.06 } },
       { d: 5.2, cast: ['me', 'him', 'chair'], say: [[1.5, 3.9, 'him', 'What was your name again?']],
         set: C => { C.chair.at(0.3, 1.05, -Math.PI / 2); C.me.at(-2.0, 0.9, 1.2).do(still({ face: 'wow' }), C.him);
@@ -29836,7 +29847,7 @@ const SCENES = {
       // later, by the lifts
       { d: 6.2, music: 'doubt', loc: 1, alone: true, cast: ['seat', 'ceo'], fx: [[0.3, 'ding'], [1.4, 'step'], [1.9, 'step'], [2.4, 'step'], [2.9, 'step']], set: C => C.seat.at(1.2, 4.4, 0.45), on: (t, dt, C) => C.ceo.go(t, 0.9, 3.4, [-0.2, 0.5, 0.1], [-0.5, 3.6, 0.75]).do(beats([0, { face: 'calm' }], [2.4, { hx: 0.14, face: 'calm' }], [3.5, { hx: 0.24, curl: 0.03, face: 'soft' }], [4.9, { hy: -0.8, hx: 0, face: 'calm' }]), t < 1.8 ? null : [1.2, 1.4, 4.4]),
         cam: { at: [0.5, 1.9, 3.2], az: 0.32, el: 0.05, w: 5.4, v: 4.5, push: 0.12 } },
-      { d: 7.0, loc: 1, alone: true, cast: ['seat', 'ceo'], fx: [[1.5, 'squeak']], set: C => { C.seat.at(1.2, 4.4, 0.45); C.ceo.at(-0.12, 3.75, 0.95); }, on: (t, dt, C) => C.ceo.do(t < 0.7 ? still({ hx: 0.2, face: 'calm' }) : t < 5.0 ? () => armR({ hx: 0.22, lean: 0.05, tilt: t > 2 ? 0.07 : 0, face: t < 1.6 ? 'calm' : 'soft', h1: 'cup', r1: [0.48 + 0.32 * _sm((t - 1.8) / 1.8), 2.49, 3.88 - 0.16 * _sm((t - 1.8) / 1.8)], grab: 0.8 }, [-0.7, -0.2, 0.1, -1]) : still({ hx: -0.02, face: t < 5.9 ? 'soft' : 'calm' }), t < 4.9 ? [1.2, 1.7, 4.4] : [2.4, 3.4, 14]),
+      { d: 7.0, loc: 1, alone: true, cast: ['seat', 'ceo'], fx: [[1.5, 'squeak']], set: C => { C.seat.at(1.2, 4.4, 0.45); C.ceo.at(0.18, 3.93, 0.95); }, on: (t, dt, C) => C.ceo.do(t < 0.7 ? still({ hx: 0.2, face: 'calm' }) : t < 5.0 ? () => armR({ hx: 0.22, lean: 0.11, tilt: t > 2 ? 0.07 : 0, face: t < 1.6 ? 'calm' : 'soft', h1: 'cup', r1: [0.68 + 0.23 * _sm((t - 1.8) / 1.8), 1.8, 4.03 - 0.12 * _sm((t - 1.8) / 1.8)], grab: 0.8 }, [-0.7, -0.2, 0.1, -1]) : still({ hx: -0.02, face: t < 5.9 ? 'soft' : 'calm' }), t < 4.9 ? [1.2, 1.7, 4.4] : [2.4, 3.4, 14]),
         cam: { at: [0.5, 2.4, 4.0], az: 0.24, el: 0.02, w: 3.4, v: 3.0, push: 0.2 } },
       // After six. Nobody is on it.
       { d: 6.4, music: 'dread', dusk: 0.2, loc: 1, alone: true, cast: ['seat', 'ai'], fx: [[0.8, 'ding'], [4.3, 'ding']], set: C => C.seat.at(1.2, 4.4, 0.45),
@@ -29926,7 +29937,7 @@ const SCENES = {
     const read = o => armR(Object.assign({ hx: 0.34, props: { phone: 1 } }, o), [-0.3, -0.4, -0.1, -1.5]), down = [0.85, 2.0, 2.0];
     // The bag on its way to the back of the chair: up in both hands, over the top edge, and let down onto it.
     const bag = (t, C) => { const u = _sm((t - 0.5) / 1.5), T = C.mine.ud.touch; T.grp.position.set(0.5 * (1 - u), -0.62 * (1 - _sm(u * 1.6)) + 0.2 * Math.sin(Math.PI * Math.min(1, Math.max(0, u * 1.5 - 0.5))), -0.3 * (1 - _sm(u * 1.25))); };
-    const hold = (C, x, y, z) => { const T = C.mine.ud.touch, v = _v3(0, 0, 0).copy(T.lines[0][0].p[0]).add(T.grp.position); C.mine.ud.top.updateWorldMatrix(true, false); C.mine.ud.top.localToWorld(v); C.mine.g.parent.worldToLocal(v); return [v.x + x, v.y + y, v.z + z]; };
+    const hold = (C, x, y, z) => { const T = C.mine.ud.touch, v = _v3(0, 0, 0).copy(T.lines[0][0].p[0]).add(T.grp.position); C.mine.ud.shell.updateWorldMatrix(true, false); C.mine.ud.shell.localToWorld(v); C.mine.g.parent.worldToLocal(v); return [v.x + x, v.y + y, v.z + z]; };
     const M = [-0.03, 2.2, 0.98], knock = t => 0.026 + 0.09 * (1 - _sm((t - 3.75) / 0.2)) + 0.05 * _sm((t - 4.02) / 0.25);      // where their fists meet, and how far each is from it
     return { cast, locs: [cutLane(8, 0)], shots: [
       { d: 6.2, music: 'warm', cast: ['me', 'freelancer'], fx: [[0.2, 'cheer'], [0.9, 'squeak'], [1.5, 'squeak']], say: [[3.0, 6.0, 'freelancer', 'Okay. That was worth losing for.']],
@@ -30767,7 +30778,7 @@ const SCENES = {
       // and what became of the chairs
       { d: 8.6, music: 'warm', loc: 1, cast: ['itguy', 'h1', 'h2', 'tray'], fx: [[0.6, 'ding'], [7.4, 'ding']], say: [[1.0, 3.6, 'itguy', 'They only bring the coffee now.'], [4.6, 7.2, 'itguy', 'And they go home at six.']],
         set: C => C.itguy.at(0, 0.4, 0.1).do(beats([0, () => cupUp(0, { face: 'soft' })], [3.8, () => cupUp(0.6, { face: 'smile' })], [4.6, () => cupUp(0, { tilt: 0.05, face: 'wry' })], [7.3, { tilt: 0.06, face: 'win' }]), sees([0, C.h1], [1.0, [0, 2.7, 12]], [4.6, C.h2], [5.8, [0, 2.7, 12]], [7.3, C.h1])),
-        on: (t, dt, C) => { C.h1.go(t, 0, 2.2, [-7, -2.4, 0.9], [-2.2, -0.3, 0.45]); C.tray.at(C.h1.g.position.x + 0.17, C.h1.g.position.z + 0.42); C.tray.g.position.y = 1.42; C.h2.go(t, 0.3, 2.8, [7.5, -2.8, -0.9], [2.3, -0.4, -0.45 + 0.18 * Math.sin((t - 7.2) * 9) * _win(t, 7.2, 8.1, 0.15)]); },
+        on: (t, dt, C) => { C.h1.go(t, 0, 2.2, [-7, -2.4, 0.9], [-2.2, -0.3, 0.45]); C.tray.at(C.h1.g.position.x + 0.12, C.h1.g.position.z + 0.3); C.tray.g.position.y = 1.02; C.h2.go(t, 0.3, 2.8, [7.5, -2.8, -0.9], [2.3, -0.4, -0.45 + 0.18 * Math.sin((t - 7.2) * 9) * _win(t, 7.2, 8.1, 0.15)]); },
         cam: { at: [0, 2.3, 0], az: 0.08, el: 0.03, w: 6.8, v: 4.2, far: 22, push: 0.1 } },
       { d: 6.0, loc: 1, cast: ['kid', 'me', 'e1', 'e2', 'e3', 'e4'], say: [[0.6, 2.7, 'kid', 'Which chair is mine?'], [3.1, 5.4, 'me', 'Any one you like.']],
         set: C => {
@@ -32593,7 +32604,7 @@ function makeRemoteRacer(peer, slot) {
   r.name = peer.name;
   r.buf = [];            // {t,x,y,z,ry,sp,f} in local receive time
   r.tag = nameTagSprite(peer.name);
-  r.tag.position.y = Math.max(3.4, chairBack(chairKey, r.mesh.userData.top || r.mesh.children[0].userData.top).y, chairKey === 'throne' ? 3.6 : 0) + 0.45;      // clear of the head and of what hangs on the chair
+  r.tag.position.y = Math.max(3.03, chairBack(chairKey, touchChair(r.mesh).userData.shell).y * CHAIR_K) + 0.45;      // clear of the head and of what hangs on the chair
   r.mesh.add(r.tag);
   return r;
 }
