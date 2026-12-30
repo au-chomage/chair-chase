@@ -31,6 +31,10 @@ game is the size it would be beside that person: chairs, furniture, doors, vehic
   `ud.shell` is the chair at that scale and `ud.top` holds the rider at full size, so anything fixed to the
   chair goes in `ud.shell` and anything a person touches is in world units. They are the same size in races,
   scenes, menus, the lobby and After hours: move the camera closer, don't enlarge the chair.
+- **A chair fits the body in it**, not only its height: the seat ends just behind the calves, the armrests are
+  0.2 m above the seat so that a forearm lies on them, the back holds the shoulders, and a headrest is at
+  `HEAD_REST`, behind the widest part of the head. `SEAT_FIT` says how somebody sits in each chair: hands, feet, how
+  far they lean back (`up`), and `rest`, the front of its headrest, where everybody's own head and hair then lies.
 - **Desks and tables** are 0.72 to 0.76 m high, bars and high tables 1.05 to 1.25 m, doors about 2.3 m.
 - Set a prop's size once, inside its builder: `sized(group, k)` for all of it, `tall(group, k)` for its height
   only, `STOCK_K` for warehouse and visitors' chairs. Never scale it where it is placed: the same prop must
