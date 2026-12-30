@@ -3335,7 +3335,7 @@ const CHAIRS = {
   // the line and wide in the bends, but it holds a high top speed and mass makes
   // bumps from other chairs barely move it (see chairMass). Appended last for the
   // same reason as the copilot: online kits send this object's index.
-  throne:     { name:'Chair of Thrones', desc:'Heavy iron. Slow to start, impossible to shove', color:0x8e2330, maxSpeed:46.5, accel:22, steer:1.7, grip:0.6, mass:2.4, glide:true, camLift:0.3 }
+  throne:     { name:'Chair of Thrones', desc:'Heavy iron. Slow to start, impossible to shove', color:0x8e2330, maxSpeed:46.5, accel:22, steer:1.7, grip:0.6, mass:2.4, glide:true, camLift:0.55 }
 };
 // Menu order only. New chairs sit among the old ones rather than trailing at
 // the end; online code still uses Object.keys(CHAIRS), which must never reorder.
@@ -7790,7 +7790,7 @@ const SEAT_FIT = {
   folding:    { foot: [0.03, 0.82], hand: [0.3, 1.15, 0.36], up: 0.18, sink: 0.05, on: -0.05 },
   wheelchair: { foot: [0.215, 0.76], hand: [0.49, 1.365, 0.2], up: -0.08, on: 0.05 },
   copilot:    { foot: [0.25, 0.68], hand: [0.59, 1.445, 0.24], up: -0.05, on: 0.07 },
-  throne:     { foot: [0.24, 0.6], hand: [0.62, 1.33, 0.2], up: -0.04, on: 0.14 }
+  throne:     { foot: [0.24, 0.6], hand: [0.62, 1.33, 0.2], up: -0.04, rest: -0.41 }
 };
 // Two bones from the hip to the ankle: the thigh's and the knee's angles.
 const LEG_BACK = 0.16;   // how far back a racer's shin may swing from rest
@@ -11436,7 +11436,8 @@ function copilotPoolMat() {
 // throne: the Chair of Thrones. A compact, chunky iron throne after Ayush's
 // reference model: a low box body strapped with riveted crosses, a velvet
 // cushion, rolled scroll armrests, and a closed, rounded fan of ground blades
-// behind, with three sword hilts crossed on its front. No wheels: the body
+// behind, with three sword hilts crossed on its front like a crown over the headrest: a
+// buttoned velvet pillow in a brass-edged iron frame, on a post up from the back. No wheels: the body
 // sits on a flat slab on the floor and simply slides. The rider's feet rest on its
 // step, so the body stops behind their knees.
 const THRONE_IRON = 0x5b5e66, THRONE_DARK = 0x3d4048;
@@ -11459,12 +11460,20 @@ function throneShell(lod) {
       arm = SDF.smin(arm, SDF.rbox(ax, y, z, 0.86, 1.68, -0.14, 0.14, 0.07, 0.72, 0.06), 0.04);
       arm = SDF.smin(arm, SH.cylX(ax, y, z, 0.86, 1.6, 0.56, 0.15, 0.15, 0.03), 0.05);
       const [py, pz] = SH.tilt(y, z, 1.72, -0.78, -0.05);
-      let plate = SDF.rbox(x, py, pz, 0, 0, 0, 0.78, 0.66, 0.06, 0.04);
-      const pad = SH.pillow(x, pz - 0.05, py - 0.02, 0.5, 0.05, 0.42, 0.05, 0.03);
+      // the back holds the shoulders, and narrows above the armrests
+      let plate = SDF.smin(SDF.rbox(x, py, pz, 0, 0, 0, 0.78, 0.66, 0.06, 0.04), SDF.rbox(x, py, pz, 0, 0.72, 0, 0.6, 0.32, 0.06, 0.05), 0.08);
+      let pad = SH.pillow(x, pz - 0.06, py - 0.22, 0.46, 0.1, 0.66, 0.08, 0.03);
+      for (const bx of [-0.22, 0.22]) for (const by of [0.02, 0.46]) pad = SH.seam(pad, Math.hypot(x - bx, py - by), 0.1, 0.025, _smoothstep(0, 0.05, pz));
+      // the headrest, as high as the back of a head (HEAD_REST)
+      const post = SDF.rbox(x, y, z, 0, 2.86, -0.8, 0.17, 0.3, 0.045, 0.03);
+      const frame = SDF.rbox(x, y, z, 0, 3.23, -0.77, 0.44, 0.25, 0.05, 0.05);
+      let head = SH.pillow(x, z + 0.67, y - 3.23, 0.37, 0.1, 0.18, 0.09, 0.03);
+      head = SH.seam(head, Math.hypot(x, y - 3.23), 0.1, 0.03, _smoothstep(-0.67, -0.6, z));
+      plate = Math.min(SDF.smin(plate, post, 0.06), frame); pad = Math.min(pad, head);
       if (out) { out[0] = Math.min(body, arm, step); out[1] = Math.min(slab, lip, foot, tread, plate); out[2] = Math.min(seat, pad); }
       return Math.min(SDF.smin(SDF.smin(slab, SDF.smin(body, foot, 0.05), 0.04), lip, 0.05), SDF.smin(step, tread, 0.02), seat, SDF.smin(arm, plate, 0.03), pad);
     };
-    return { f: (x, y, z) => ev(x, y, z, null), lo: [-1.12, -0.03, -1.15], hi: [1.12, 2.5, 1.33], cell: 0.045,
+    return { f: (x, y, z) => ev(x, y, z, null), lo: [-1.12, -0.03, -1.15], hi: [1.12, 3.56, 1.33], cell: 0.045,
       paint: (x, y, z) => { ev(x, y, z, part); return SH.zones([[-part[0], THRONE_IRON, 1.35], [-part[1], THRONE_DARK, 1.3], [-part[2], RED, 0.12]]); },
       keepOut: [-1, 1].map(s => ({ c: [s * 0.86, 1.55, -0.1], h: [0.14, 0.33, 0.8], a: 0 })) };
   }, lod);
@@ -11500,11 +11509,14 @@ function buildChairOfThrones(g) {
     H.tube([[-0.4, 0.17, 1.22], [0.4, 0.17, 1.22], [0.4, 0.275, 1.22], [-0.4, 0.275, 1.22]], 0.018, ...BR, { closed: true, fil: 0.05, sides: 8 });
     H.tube([[-0.6, 0.345, 1.25], [0.6, 0.345, 1.25]], 0.02, ...BR, { sides: 8 });
 
+    // the headrest's brass edge
+    H.tube([[-0.41, 3.01, -0.72], [0.41, 3.01, -0.72], [0.41, 3.45, -0.72], [-0.41, 3.45, -0.72]], 0.024, ...BR, { closed: true, fil: 0.07, sides: 10 });
+
     // The fan. Kept narrow: about as wide as the body, rising rather than spreading.
     const N = 11;
     for (let i = 0; i < N; i++) {
       const u = i / (N - 1) * 2 - 1, back = i % 2;
-      H.blade(2.6 - Math.abs(u) * 0.75 - back * 0.12, 0.25, 0.05, hAt(0, 1.13, -0.88 - back * 0.075, 0, 0, -u * 0.5), ...(back ? BL2 : BL), leafW);
+      H.blade(2.8 - Math.abs(u) * 0.75 - back * 0.12, 0.26, 0.05, hAt(0, 1.13, -0.88 - back * 0.075, 0, 0, -u * 0.44), ...(back ? BL2 : BL), leafW);
     }
     // Shorter blades low on each side, filling the back corners between the fan
     // and the armrests so the cushion doesn't show from behind.
@@ -11521,7 +11533,7 @@ function buildChairOfThrones(g) {
       H.lathe([[0.03 * k, 0], [0.075 * k, 0.03 * k], [0.09 * k, 0.08 * k], [0.075 * k, 0.13 * k], [0.03 * k, 0.16 * k], [0, 0.165 * k]], at(0, 0.34 * k, 0), ...BR, 24);
       H.blade(len, bw, 0.045 * k, at(0, 0, 0, Math.PI), ...col, swordW);
     };
-    for (const [x, rz] of [[-0.42, 0.32], [0, 0], [0.42, -0.32]]) sword(hAt(x, 2.95 + (x === 0 ? 0.12 : 0), -0.76, 0, 0, rz), 0.95, 0.75, 0.065, BL);
+    for (const [x, rz] of [[-0.42, 0.32], [0, 0], [0.42, -0.32]]) sword(hAt(x * 0.95, 3.5 + (x === 0 ? 0.1 : 0), -0.79, 0, 0, rz), 0.86, 0.75, 0.065, BL);
     // and one big sword down the back of the fan, its point running down the base
     // between the crosses, so the chase camera has something to look at
     // all race. Dark iron with a brass fuller, so it stands out against the fan.
