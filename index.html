@@ -5374,28 +5374,82 @@ const hairHidesEars = cfg => ['bob', 'long'].includes(cfg.hairStyle) || (cfg.hai
 // ---------- smooth heads and hair ----------
 // The head and the hair are shapes too (see meshSDF), not a ball with a shell
 // laid over it. The ears melt into the side of the head and the chin is a
-// touch fuller, so nothing looks stuck on. The hair is solid, cut along the
+// soft one (see HEAD), so nothing looks stuck on. The hair is solid, cut along the
 // hairline with a soft rounded edge, so it reads as a mass of hair rather
 // than a helmet, and a bun grows out of it instead of sitting on it.
 // The head keeps the sphere's own texture mapping, so faceMat, every
-// expression and the painted glasses land exactly where they did.
+// expression and the painted glasses all land on it the same way (faceUV).
 const _smax = (a, b, k) => -SDF.smin(-a, -b, k);
 const _ell = (x, y, z, cx, cy, cz, rx, ry, rz) => {
   const px = (x - cx) / rx, py = (y - cy) / ry, pz = (z - cz) / rz;
   return (Math.sqrt(px * px + py * py + pz * pz) - 1) * Math.min(rx, ry, rz);
 };
+// The shape of everybody's face: a round toy head whose cheeks turn in to a small soft chin.
+// `w` is how wide the lower half is as a share of the ball and `z` how far it comes forward,
+// at `at` of the way down from the eyes to the chin; `drop` is how far the chin hangs below the
+// ball. `down` and `big` place the drawing on it (pixels down the face, and its size), for the
+// living face, the crowd's painted one and the glasses alike. No nose: it stops being our toy.
+const HEAD = {
+  at: [0, 0.25, 0.5, 0.75, 0.92, 1],
+  w:  [1, 0.988, 0.928, 0.832, 0.76, 0.744],
+  z:  [0, 0, 0.0064, 0.024, 0.0416, 0.048],
+  drop: 0.008, down: 2, big: 1.1
+};
+// One of those rows at s of the way down, as a smooth curve through its numbers.
+function headCurve(A, s) {
+  const K = HEAD.at, n = K.length - 1; s = Math.max(0, Math.min(1, s));
+  let i = 0; while (i < n - 1 && s > K[i + 1]) i++;
+  const h = K[i + 1] - K[i], t = (s - K[i]) / h, a = t * t * t, b = t * t;
+  const m = j => j <= 0 ? (A[1] - A[0]) / (K[1] - K[0]) * 0.5 : j >= n ? (A[n] - A[n - 1]) / (K[n] - K[n - 1]) : (A[j + 1] - A[j - 1]) / (K[j + 1] - K[j - 1]);
+  return (2 * a - 3 * b + 1) * A[i] + (a - 2 * b + t) * h * m(i) + (3 * b - 2 * a) * A[i + 1] + (a - b) * h * m(i + 1);
+}
+// The same shape as a distance, for the smooth heads up close.
+function headDist(x, y, z) {
+  const R = HAIR_R; let d;
+  if (y >= 0) d = Math.sqrt(x * x + y * y + z * z) - R;
+  else {
+    const s = -y / (R + HEAD.drop), w = headCurve(HEAD.w, s), X = x / w, Z = z - headCurve(HEAD.z, s);
+    d = (Math.sqrt(X * X + s * s * R * R + Z * Z) - R) * Math.min(1, w);
+  }
+  return SDF.smin(d, _ell(x, y, z, 0, -0.02, -0.085, 0.235, 0.27, 0.222), 0.03);   // the back of the skull stays full, down to the nape
+}
+// Where a point of the ball's own map (u, v) reads the drawing.
+const faceUV = (u, v) => [((u * 256 - 64) / HEAD.big + 64) / 256, 1 - (((1 - v) * 128 - 60 - HEAD.down) / HEAD.big + 60) / 128];
+// A piece of a ball bent to that shape: the light heads of the crowd, and beards.
+function bendToHead(src, R) {
+  const g = src.clone(), P = g.attributes.position, U = g.attributes.uv, N = g.attributes.normal;
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), back = _smoothstep(0.05, -0.15, z);
+    if (y < 0) { const s = -y / R; P.setXYZ(i, x * (headCurve(HEAD.w, s) * (1 - back) + back * (1 - 0.1 * s)), y * (1 + HEAD.drop / R), z + headCurve(HEAD.z, s) * (1 - back)); }
+    const uv = faceUV(U.getX(i), U.getY(i)); U.setXY(i, uv[0], uv[1]);
+  }
+  // normals: work them out afresh, then join up the ones that share a spot (the seam and the poles)
+  g.computeVertexNormals();
+  const at = new Map(), v = new THREE.Vector3(), k = i => Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4);
+  for (let i = 0; i < P.count; i++) { const q = k(i); if (!at.has(q)) at.set(q, new THREE.Vector3()); at.get(q).add(v.fromBufferAttribute(N, i)); }
+  for (let i = 0; i < P.count; i++) { v.copy(at.get(k(i))).normalize(); N.setXYZ(i, v.x, v.y, v.z); }
+  g.computeBoundingSphere();
+  return g;
+}
+const _farHead = {}, _beard = {};
+// Down the cheeks from the ears, below the mouth and round under the chin, thinning out at its edges.
+function beardGeo(lod) {
+  if (_beard[lod]) return _beard[lod];
+  const g = new THREE.PlaneGeometry(1, 1, [22, 12, 8][lod], [8, 4, 3][lod]), P = g.attributes.position, U = g.attributes.uv;
+  for (let i = 0; i < P.count; i++) {
+    const a = (U.getX(i) * 2 - 1) * 1.36, t = 1 - U.getY(i), top = -0.54 + 0.5 * _smoothstep(0.3, 1.15, Math.abs(a)), e = top + (-1.4 - top) * t;
+    const r = HAIR_R * ([1, 1.015, 1.02][lod] + 0.05 * Math.sqrt(Math.max(0, Math.min(1, Math.min(t, (1.36 - Math.abs(a)) * 1.2) * 5))));
+    P.setXYZ(i, r * Math.cos(e) * Math.sin(a), r * Math.sin(e), r * Math.cos(e) * Math.cos(a));
+  }
+  return (_beard[lod] = bendToHead(g, HAIR_R));
+}
+const farHeadGeo = lod => _farHead[lod] || (_farHead[lod] = bendToHead(lod === 2 ? SphG(HAIR_R, 10, 7) : SphG(HAIR_R, 12, 9), HAIR_R));
 const _headGeo = {};
 function headGeo(ears) {
   const key = ears ? 'e' : 'n';
   if (_headGeo[key]) return _headGeo[key];
-  const R = HAIR_R;
-  const f = (x, y, z) => {
-    let d = Math.sqrt(x * x + y * y + z * z) - R;
-    // a little fuller round the jaw and chin
-    d = SDF.smin(d, _ell(x, y, z, 0, -0.12, 0.08, 0.2, 0.17, 0.2), 0.08);
-    return d;
-  };
-  const m = meshSDF(f, [-0.42, -0.42, -0.42], [0.42, 0.42, 0.42], 0.04);
+  const f = headDist;
+  const m = meshSDF(f, [-0.42, -0.42, -0.42], [0.42, 0.42, 0.42], 0.035);
   // An ear: a rim leaning back, a lobe, and the hollow inside it. Finer than the head, so meshed apart.
   if (ears) for (const s of [-1, 1]) {
     const e = meshSDF((x, y, z) => {
@@ -5405,8 +5459,8 @@ function headGeo(ears) {
     const o = m.pos.length / 3;
     m.pos = Array.from(m.pos).concat(Array.from(e.pos)); m.nrm = Array.from(m.nrm).concat(Array.from(e.nrm)); m.idx = Array.from(m.idx).concat(Array.from(e.idx, i => i + o));
   }
-  // UVs as SphereGeometry lays them, so the face texture fits: u round from
-  // the left side through the face (u 0.25) and v from the crown down.
+  // UVs as SphereGeometry lays them: u round from the left side through the
+  // face (u 0.25) and v from the crown down. faceUV then sets the drawing in place.
   const n = m.pos.length / 3, uv = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) {
     const x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2], r = Math.hypot(x, y, z) || 1;
@@ -5426,12 +5480,13 @@ function headGeo(ears) {
       idx[t + q] = dup.get(v);
     }
   }
+  for (let i = 0; i < uvs.length; i += 2) { const q = faceUV(uvs[i], uvs[i + 1]); uvs[i] = q[0]; uvs[i + 1] = q[1]; }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   g.setIndex(idx); g.computeBoundingSphere();
-  g.userData.lowPoly = SphG(0.31, 12, 9);   // what the shadow is cast from
+  g.userData.lowPoly = farHeadGeo(1);   // what the shadow is cast from
   return (_headGeo[key] = g);
 }
 // The hair as a solid shape: everything within the cut's thickness of the
@@ -5638,7 +5693,7 @@ function specsGeo(shades) {
   if (_partGeo[key]) return _partGeo[key];
   const at = (px, py, off) => { const u = px / 256 * Math.PI * 2, v = py / 128 * Math.PI, r = HAIR_R + off; return new THREE.Vector3(Math.sin(u) * Math.sin(v) * r, Math.cos(v) * r, Math.cos(u) * Math.sin(v) * r); };
   const parts = [], tube = (pts, r, closed) => parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, !!closed), closed ? 28 : 16, r, 6, !!closed));
-  const cx = shades ? 11.6 : 11, cy = shades ? 61 : 60, rx = shades ? 10 : 9, ry = shades ? 7.6 : 9;
+  const fit = 1 + (HEAD.big - 1) * 0.8, cx = (shades ? 11.6 : 11) * HEAD.big, cy = (shades ? 61 : 60) + HEAD.down, rx = (shades ? 10 : 9) * fit, ry = (shades ? 7.6 : 9) * fit;
   for (const s of [-1, 1]) {
     // a flat lens standing just clear of the face, turned to follow it
     const c = at(s * cx, cy, 0.035), n = at(s * cx * 0.62, cy, 0).normalize(), X = new THREE.Vector3(0, 1, 0).cross(n).normalize(), Y = n.clone().cross(X), k = HAIR_R * Math.PI / 128;
@@ -5651,7 +5706,7 @@ function specsGeo(shades) {
       g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); parts.push(g);
     }
     const h = rim(s > 0 ? 0.25 : Math.PI - 0.25);      // the hinge, then back over the ear and down behind it
-    tube([h, new THREE.Vector3(s * 0.31, 0.048, 0.13), new THREE.Vector3(s * 0.342, 0.056, 0.03), new THREE.Vector3(s * 0.338, 0.05, -0.05), new THREE.Vector3(s * 0.322, 0.0, -0.085)], 0.0085);
+    tube([h, new THREE.Vector3(s * 0.316, 0.036, 0.13), new THREE.Vector3(s * 0.342, 0.056, 0.03), new THREE.Vector3(s * 0.338, 0.05, -0.05), new THREE.Vector3(s * 0.322, 0.0, -0.085)], 0.0085);
     if (s > 0) { const l = c.clone().addScaledVector(X, -rx * k).addScaledVector(Y, 0.012), m = l.clone(); m.x = 0; m.y += 0.012; m.z += 0.012; const o = l.clone(); o.x *= -1; tube([o, m, l], 0.0085); }
   }
   let nv = 0, ni = 0; for (const g of parts) { nv += g.attributes.position.count; ni += g.index.count; }
@@ -5707,9 +5762,8 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
     }
   }
   if (cfg.beard) {
-    // Round the jaw and chin, below the mouth, ear to ear.
-    const bd = hairMesh(SphG(hr * 1.045, seg(8, 10, 16), seg(3, 4, 5), Math.PI / 2 - 1.3, 2.6, Math.PI * 0.6, Math.PI * 0.26), cfg);
-    bd.position.set(0, headY, headZ);
+    const bd = hairMesh(beardGeo(lod), cfg);
+    bd.position.set(0, headY, headZ); bd.scale.setScalar(sc);
     g.add(bd);
   }
   if (cfg.cap) {
@@ -5794,7 +5848,7 @@ function personHead(parent, cfg, y, z, lod, live) {
   head.userData.anim = true;
   parent.add(head);
   // one smooth shape with the ears grown on (see headGeo)
-  const geo = lod === 2 ? SphG(0.31, 10, 7) : lod ? SphG(0.31, 12, 9) : headGeo(!hairHidesEars(cfg));
+  const geo = lod ? farHeadGeo(lod) : headGeo(!hairHidesEars(cfg));
   const face = !lod || live ? liveFace(cfg, geo, head) : new THREE.Mesh(geo, faceMat(cfg));
   head.add(face);
   head.userData.face = face;   // for setFace
