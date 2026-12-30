@@ -510,7 +510,9 @@
   .stKit .ch { flex:none; font-size:14px; color:var(--honey); }
   .stEnd { flex:none; }
   .stFoot { display:flex; align-items:center; justify-content:space-between; gap:10px; flex:none; margin-top:14px; }
-  .stFoot .go { width:auto; min-width:120px; }
+  .stFoot .go { width:auto; min-width:0; margin:0; padding-inline:18px; white-space:nowrap; }
+  #stTrailer { margin-right:auto; }
+  @media (max-width:600px) { .stFoot { gap:8px; } .stFoot .go { font-size:14px; padding-inline:13px; } }
   #stReset { font:inherit; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; padding:10px 4px; color:var(--muted-hi); background:none; border:0; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
   /* what you won */
   #resultPrize { display:flex; align-items:center; gap:13px; padding:9px 14px 9px 9px; margin-bottom:12px; border-radius:var(--r-m); background:var(--paper); color:var(--paper-ink); }
@@ -547,6 +549,11 @@
   #cutTail { position:absolute; left:0; top:0; width:26px; height:30px; margin:0 0 0 -13px; transform-origin:50% 0; background:var(--paper); clip-path:polygon(0 0, 100% 0, 50% 100%); }
   #cutRead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   #cutSkip { position:absolute; top:calc(7vh + 12px + var(--sat)); right:calc(14px + var(--sar)); width:auto; margin:0; padding:9px 20px; min-height:0; font-size:15px; pointer-events:auto; }
+  #trailer { position:fixed; inset:0; z-index:30; }
+  #trailer.hidden { display:none; }
+  #trailer video { position:absolute; left:0; top:0; transform-origin:0 0; opacity:0; transition:opacity .3s; pointer-events:none; }
+  #trailer video.on { opacity:1; }
+  #trailerSkip { position:absolute; right:calc(16px + var(--sar)); bottom:calc(16px + var(--sab)); width:auto; margin:0; padding:9px 20px; min-height:0; font-size:15px; }
   /* the one question a scene asks you, if you never typed a name */
   #cutName { position:absolute; left:50%; bottom:calc(7vh + 22px + var(--sab)); transform:translateX(-50%); display:flex; gap:10px; pointer-events:auto; }
   #cutName.hidden { display:none; }
@@ -1671,6 +1678,10 @@ const Loader = (() => {
     <button id="tPov" aria-label="Toggle camera view">POV</button>
   </div>
 </div>
+<!-- The story's trailer. The picture is laid over the laptop on the cubicle desk (see Trailer). -->
+<div id="trailer" class="hidden">
+  <button class="go alt" id="trailerSkip">Skip</button>
+</div>
 <!-- A scene from the story: the picture runs between the two bars. -->
 <div id="cut" class="hidden">
   <div class="cutBar top"></div>
@@ -1836,6 +1847,7 @@ const Loader = (() => {
     <button class="go wide" id="stGo"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg></span><span class="lbl">Play</span></button>
     <div class="stFoot">
       <button class="go alt" id="stBack"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Back</button>
+      <button class="go alt" id="stTrailer"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg></span>Watch trailer</button>
       <button type="button" id="stReset" class="hidden">Start over</button>
     </div>
     </div>
@@ -2867,7 +2879,7 @@ const Sound = (() => {
       applyTheme(th); step = 0;
       try { Tone.Transport.bpm.rampTo(th.bpm, 0.02); crowdGain.gain.rampTo(SCORES[k] ? 0.01 : 0.03, 0.4); } catch (e) {}
     },
-    duck(on) { if (master) try { master.gain.rampTo(on ? 0.3 : 0.85, 0.3); } catch (e) {} },
+    duck(on, to = 0.3) { if (master) try { master.gain.rampTo(on ? to : 0.85, 0.3); } catch (e) {} },
     nav() { if (ready) try { click.triggerAttackRelease('C6', '16n'); } catch (e) {} },
     select() { if (ready) try { blip.triggerAttackRelease('E5', '16n'); blip.triggerAttackRelease('B5', '16n', '+0.08'); } catch (e) {} },
     back() { if (ready) try { blip.triggerAttackRelease('B4', '16n'); blip.triggerAttackRelease('E4', '16n', '+0.08'); } catch (e) {} },
@@ -13658,6 +13670,7 @@ const MenuStage = (() => {
   const goal = { x: 0, y: 2.9, z: 7.6, tx: 0, ty: 1.9, tz: -0.2, ox: 0, oy: 0 }, cam = Object.assign({}, goal);
   function aim() {
     const W = innerWidth, H = innerHeight, g = goal;
+    if (Trailer.on) { Trailer.aim(g, TAN); return; }
     if (mode === 'title') {
       // pan the scene right on the title so the hero clears the text column
       g.x = g.tx = W > 760 ? -3.1 : 0; g.y = 2.9; g.z = 7.6; g.ty = 1.9; g.tz = -0.2; g.ox = 0;
@@ -13968,6 +13981,8 @@ const MenuStage = (() => {
   // The corner by the window, before the night ride: the town outside and one lamp. The person
   // you are picking still has to be easy to see, so the lamp does the work and the room stays low.
   const NIGHT = { hemi: 0xb0a4bc, ground: 0x4c3c38, hi: 0.5, sun: 0xffcf9c, si: 0.5, at: [-4, 6.5, 7], lamp: 0xffb468, li: 1.35, panel: 0xfff0d2 };
+  // The lights go down for the trailer on the laptop.
+  const DARK = { hemi: 0xb0a4bc, ground: 0x3a3234, hi: 0.2, sun: 0xffcf9c, si: 0.06, at: [4, 8, 6], lamp: 0xffb468, li: 0.35, panel: 0x4a453e };
   let to = HOME; const L = {}, _c = new THREE.Color();
   function mood(key) { to = (key && MOODS[key]) || HOME; }
   function lightTick(dt, snap) {
@@ -14009,7 +14024,7 @@ const MenuStage = (() => {
 
   function update(dt) {
     clockT += dt;
-    if (mode === 'title') to = HOME;
+    if (mode === 'title') to = Trailer.on ? DARK : HOME;
     lightTick(dt);
     for (const a of [...cache.values()]) if (a.state !== 'off') pose1(a, dt);
     // neighbours are built while nothing is moving, so the next press has them ready
@@ -14036,7 +14051,7 @@ const MenuStage = (() => {
     if (jolt > 0) { jolt = Math.max(0, jolt - dt * 2.4); for (const o of jumpy) { if (o.userData.jy === undefined) o.userData.jy = o.position.y; o.position.y = o.userData.jy + Math.abs(Math.sin((1 - jolt) * 9.4)) * 0.16 * jolt; } }
     if (glowRing) glowRing.visible = mode === 'title' || stepIdx < 2;
     // camera
-    aim(); const q = Math.min(dt * 5, 1); for (const n in goal) cam[n] += (goal[n] - cam[n]) * q;
+    aim(); const q = Trailer.on && REDUCED_MOTION ? 1 : Math.min(dt * 5, 1); for (const n in goal) cam[n] += (goal[n] - cam[n]) * q;
     shake = Math.max(0, shake - dt * 2.8);
     mCam.position.set(cam.x, cam.y + Math.sin(clockT * 55) * 0.07 * shake * shake, cam.z); mCam.lookAt(cam.tx, cam.ty, cam.tz);
     if (Math.abs(cam.ox) + Math.abs(cam.oy) > 0.5) mCam.setViewOffset(innerWidth, innerHeight, cam.ox, cam.oy, innerWidth, innerHeight); else if (mCam.view && mCam.view.enabled) mCam.clearViewOffset();
@@ -14245,6 +14260,85 @@ function pinBoard(root) {
     [['terracotta', 0.2], ['sage', 0.42], ['navy', 0.62], ['honey', 0.82]].forEach(([k, x], i) => { const X = a + x * w, Y = a + h * (0.6 + 0.04 * (i % 2)); bar(g, k, X - 17, Y + 12, 34, 80, 13); g.fillStyle = css(['brown-30', 'soot', 'honey-20', 'soot'][i]); g.beginPath(); g.arc(X, Y - 2, 12.5, 0, 7); g.fill(); g.fillStyle = css(['tan+30', 'brown+15', 'tan+45', 'brown+8'][i]); g.beginPath(); g.ellipse(X, Y + 3, 9, 9.5, 0, 0, 7); g.fill(); }); g.restore();
   });
 }
+// The laptop on the desk plays the story's trailer (Watch trailer, in the story menu). The camera
+// moves in square on to its screen, the lights go down, and the film is laid exactly over the picture,
+// so it is as sharp as the player's own screen and nothing is decoded until somebody asks for it.
+const Trailer = (() => {
+  const PW = 1.12, PH = 0.63, LEAN = 0.2, AT = [-0.98, 1.72, -1.95];      // the picture, how far the lid leans back, where it stands
+  const el = id => document.getElementById(id), _v = new THREE.Vector3();
+  let lap = null, pic = null, film = null, state = '', t = 0, aside = 0, still = null;
+  function shape(H) {
+    H.slab(1.24, 0.84, 0.05, 0.06, hAt(0, 0.032, 0), PAL.steel, 0.5, { b: 0.014 });
+    H.slab(1.08, 0.36, 0.01, 0.02, hAt(0, 0.055, -0.11), PAL.graphite, 0.2, { open: true, b: 0.003 });      // the keys lie in a well
+    for (let r = 0; r < 4; r++) for (let k = 0, n = r === 3 ? 7 : 12, x = -0.51; k < n; k++) { const w = r === 3 && k === 3 ? 0.42 : r === 3 ? 0.1 : 0.085; H.slab(w - 0.012, 0.07, 0.014, 0.008, hAt(x + w / 2, 0.064, -0.235 + r * 0.084), ...HW.black, { open: true, sharp: true }); x += w; }
+    H.slab(0.36, 0.22, 0.006, 0.02, hAt(0, 0.057, 0.235), PAL.stone, 0.4, { open: true, b: 0.002 });
+    for (const x of [-0.4, 0.4]) H.tube([[x - 0.12, 0.06, -0.41], [x + 0.12, 0.06, -0.41]], 0.026, ...HW.dark, { sides: 12 });      // two hinges
+    for (const x of [-0.52, 0.52]) for (const z of [-0.33, 0.33]) H.lathe([[0.03, 0], [0.03, 0.012]], hAt(x, 0, z), ...HW.rubber, 12);
+    H.at(hAt(0, 0.07, -0.41, -LEAN), () => {
+      H.slab(1.24, 0.76, 0.034, 0.05, hAt(0, 0.38, -0.012, H_X), PAL.steel, 0.5, { b: 0.012 }); H.slab(1.2, 0.72, 0.006, 0.035, hAt(0, 0.38, 0.007, H_X), ...HW.black, { open: true, b: 0.002 });
+      H.lathe([[0, 0.003], [0.008, 0.003], [0.009, 0]], hAt(0, 0.722, 0.01, H_X), ...HW.grey, 12);      // its camera
+    });
+  }
+  function furnish(sc, own) {
+    lap = new THREE.Group(); lap.position.set(...AT); lap.add(own(kitMesh('menuLaptop', shape)));
+    pic = new THREE.Mesh(PlaneG(PW, PH), new THREE.MeshBasicMaterial({ color: PAL.soot, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+    const lid = new THREE.Group(); lid.position.set(0, 0.07, -0.41); lid.rotation.x = -LEAN; pic.position.set(0, 0.375, 0.013); lid.add(pic); lap.add(lid); sc.add(lap);
+  }
+  // Until it plays it shows one picture from the film. Fetched the first time the story menu opens.
+  function poster() {
+    if (still) return;
+    still = new THREE.TextureLoader().load('media/story-trailer.jpg', () => { pic.material.map = still; pic.material.color.setScalar(state ? 0 : 1); pic.material.needsUpdate = true; }); still.anisotropy = 4;
+  }
+  // Square on to the picture, as near as shows a rim of the laptop round it.
+  function aim(g, TAN) {
+    const W = innerWidth, H = innerHeight, d = Math.max(PH * H / (2 * TAN * H * 0.8), PW * H / (2 * TAN * W * 0.93));
+    pic.updateWorldMatrix(true, false); pic.getWorldPosition(_v); g.tx = g.x = _v.x; g.ty = _v.y; g.tz = _v.z; g.y = _v.y + Math.sin(LEAN) * d; g.z = _v.z + Math.cos(LEAN) * d; g.ox = g.oy = 0;
+  }
+  function lay() {
+    mCam.updateMatrixWorld(); const c = (x, y) => { _v.set(x * PW / 2, y * PH / 2, 0); pic.localToWorld(_v); _v.project(mCam); return [(_v.x + 1) / 2 * innerWidth, (1 - _v.y) / 2 * innerHeight]; };
+    const a = c(-1, 1), b = c(1, -1); film.style.transform = 'translate(' + a[0].toFixed(1) + 'px,' + a[1].toFixed(1) + 'px)'; film.style.width = (b[0] - a[0]).toFixed(1) + 'px'; film.style.height = (b[1] - a[1]).toFixed(1) + 'px';
+  }
+  const roll = () => { const p = film && film.play(); if (p) p.catch(() => {}); };
+  function open() {
+    if (state) return;
+    film = document.createElement('video'); film.playsInline = true; film.preload = 'auto'; film.muted = !soundOn; film.setAttribute('aria-label', 'Story trailer');
+    for (const [ext, type] of [['mp4', 'video/mp4'], ['webm', 'video/webm']]) { const s = document.createElement('source'); s.src = 'media/story-trailer.' + ext; s.type = type; film.append(s); if (ext === 'webm') s.onerror = () => end(); }      // neither will play
+    const f = film; f.onended = () => end(); f.onerror = () => end();
+    f.addEventListener('playing', () => { if (f === film && state === 'in') { f.pause(); try { f.currentTime = 0; } catch (e) {} } });
+    el('trailer').prepend(f); roll();      // a phone lets it play with sound only if it starts on the tap itself; it waits at its first picture for the camera
+    state = 'in'; t = 0; el('story').classList.add('hidden'); el('trailer').classList.remove('hidden'); el('trailerSkip').focus({ preventScroll: true });
+    Sound.duck(true, 0); if (still) pic.material.color.setScalar(0);
+  }
+  // Over, or skipped: the lights come up, the camera goes back, and the menu is where it was.
+  function end() {
+    if (state !== 'in' && state !== 'play') return;
+    state = 'out'; t = 0; film.classList.remove('on'); film.pause(); Sound.duck(false);
+  }
+  function drop() {
+    if (film) { film.onended = film.onerror = null; film.pause(); film.remove(); film = null; }
+    if (state) { state = ''; Sound.duck(false); el('trailer').classList.add('hidden'); }
+    if (still) pic.material.color.setScalar(1);
+  }
+  function tick(dt) {
+    if (!lap) return;
+    lap.visible = !(mode === 'menu' && stepIdx === 2);      // the map models stand there
+    const go = state === 'in' || state === 'play';
+    if (showcase && (go || aside > 0)) {                    // whoever sits in front rolls out of the picture, and back
+      const was = aside; aside = Math.max(0, Math.min(1, aside + (go ? dt : -dt) / 0.9));
+      const x = _sm(aside) * 3.1, d = x - _sm(was) * 3.1; showcase.position.x = x;
+      for (const w of showcase.userData.rollers || []) w.rotation.x += d / w.userData.roll;
+    }
+    if (!state) return;
+    t += dt; film.muted = !soundOn;
+    if (state === 'in' && t > (REDUCED_MOTION ? 0.3 : 1.5) && film.readyState > 2) { state = 'play'; t = 0; film.classList.add('on'); roll(); }
+    else if (state === 'in' && t > 15) end();               // it is not coming
+    if (state === 'out' && t > 0.35) { drop(); el('story').classList.remove('hidden'); el('stTrailer').focus({ preventScroll: true }); return; }
+    lay();
+  }
+  document.addEventListener('visibilitychange', () => { if (state === 'play') document.hidden ? film.pause() : roll(); });
+  el('trailer').addEventListener('click', e => { if (e.target.closest('#trailerSkip')) { Sound.click(); end(); } else if (state === 'play' && film.paused) roll(); });      // a phone that will not go on by itself
+  return { furnish, poster, open, end, drop, tick, aim, get on() { return state === 'in' || state === 'play'; }, get state() { return state; }, get film() { return film; } };
+})();
 function buildMenuScene() {
   mScene = new THREE.Scene();
   mScene.background = new THREE.Color(0xd8d2c4);
@@ -14340,6 +14434,7 @@ function buildMenuScene() {
   monitorPost = own(kitMesh('menuPost', H => H.tube([[0, 0, 0], [0, 1, 0]], 0.036, ...HW.steel, { flat: [1.9, 1], across: [1, 0, 0], cap: false, sides: 20 })));
   monitorPost.scale.y = MONITOR_POST; monitorFoot.add(monitorPost);
   const kb = own(kitMesh('menuKeys', cubicleKeys), -2.75, 1.66, -1.75); mScene.add(kb);
+  Trailer.furnish(mScene, own);
   const mug = own(kitMesh('menuMug', H => kitMug(H, 0, 0, 0, PAL.terracotta, 0.4, 56)), -1.86, 1.66, -1.5); mug.scale.setScalar(1.35); mScene.add(mug);
   const phone = own(kitMesh('menuPhone', deskPhone), -4.3, 1.715, -0.8); phone.rotation.y = 0.35; phone.add(keypadDigits()); mScene.add(phone);
   // The same potted plant that lines the Open Office, tucked into the far corner.
@@ -14835,7 +14930,7 @@ function layNightCorner() {
 // Swap rooms. The showcase turntable belongs to the office corner; the break
 // room has actual people in it instead.
 function menuRoom(kind) {
-  menuRoomKind = kind;
+  Trailer.drop(); menuRoomKind = kind;
   const brk = kind === 'break';
   if (brk) {
     buildBreakRoom();
@@ -28617,7 +28712,7 @@ const Story = (() => {
     showTitle(); enter();
     at = where || next() || [STORY.length - 1, 2];
     shown = ''; el('start').classList.add('hidden'); el('story').classList.remove('hidden');
-    draw(); el('stScroll').scrollTop = 0; reveal();
+    draw(); el('stScroll').scrollTop = 0; reveal(); Trailer.poster();
   }
   // On a small screen the list scrolls: the stage you picked and its scenes are always in view.
   function reveal() {
@@ -30783,7 +30878,7 @@ function gameFrame(unseen) {
     if (hoursFlow) Sound.rain(0.45, 1);
     if (glowRing) glowRing.material.opacity = 0.5 + Math.sin(elapsed * 4) * 0.25;
     if (xmasLights) updateXmas(elapsed);
-    MenuStage.update(dt);
+    MenuStage.update(dt); Trailer.tick(dt);
     WallBoard.frame();
     RayLook.before(mScene, mCam); Post.render(mScene, mCam);
     Photos.tick(); LookPics.tick(); TouchPics.tick();
@@ -30922,6 +31017,7 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'KeyF' && mode === 'race') { setPov(!povMode); e.preventDefault(); return; }
   if (e.code === 'KeyC' && mode === 'race' && !paused) { Webcam.toggle(); refreshCamBtn(); Sound.click(); e.preventDefault(); return; }
+  if (e.code === 'Escape' && Trailer.on) { Trailer.end(); e.preventDefault(); return; }
   if (e.code === 'Escape' && shareSheetOpen()) { closeShareSheet(); e.preventDefault(); return; }
   if (e.code === 'Escape' && trackSheetOpen()) { closeTrackSheet(); e.preventDefault(); return; }
   if (e.code === 'Escape' && abilityCardOpen()) { closeAbilityCard(); e.preventDefault(); return; }
@@ -31729,6 +31825,7 @@ document.getElementById('storyBtn').onclick = () => {
 document.getElementById('stGo').onclick = () => { Sound.select(); Story.playNow(); };
 document.getElementById('stKit').onclick = () => { Sound.click(); Story.kit(); };
 document.getElementById('stBack').onclick = () => { Sound.back(); showTitle(); };
+document.getElementById('stTrailer').onclick = () => { Sound.click(); Trailer.open(); };
 document.getElementById('stReset').onclick = () => { Sound.click(); Story.reset(); };
 document.getElementById('aboutBtn').onclick = () => {
   Sound.unlock(); Sound.click();

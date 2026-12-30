@@ -158,6 +158,10 @@ rules, `Cut` plays the scenes in `SCENES`.
 - **An empty chair is a rival too**: `'ai'` in `rivals` is ChairGPT with nobody on it.
 - **The race display gets one short goal** over the order list and, for a stage with its own rule, one meter.
 - The story has its own chair, person and personal touch. It never changes the quick race's picks or the leaderboard.
+- **The trailer plays on the laptop on the cubicle desk** (`Trailer`). Watch trailer moves the camera in on its screen, the lights go
+  down, and the film (`media/story-trailer.mp4`, with a `.webm` and a still) is laid exactly over the picture. It is fetched only when asked for.
+  The Employee of the Month's monitor is never used for it. The film shows chapter 1 and raises questions; what comes later is at most
+  an image nobody explains. It is filmed from the real scenes, so film it again when the people or the opening change.
 
 ## After hours
 
