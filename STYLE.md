@@ -192,7 +192,9 @@ hands the last back and sets it down again far ahead, so nothing loads during th
   town and the rain are painted on the panes (`hoursPane`), so a room behind a window never shows.
 - **Puddles and the mop only on hard floors.** Carpet gets paper, wood and stone get anything.
 - **The floor is the music.** A room names its floor (`carpet`, `wood`, `tile`, `lino`) and how far apart its joints
-  tick (`tap`); each chair has its own voice (`RIDE_VOICE`). The tune (`THEMES.hours`) has no beat and stays under the wheels.
+  tick (`tap`); each chair has its own voice (`RIDE_VOICE`). The tune (`THEMES.hours`) has no beat.
+- **The rain stays under the tune**, even with your ear to the glass (about 8 dB). It is made of separate drops
+  (`rainBuild`), swells with the wind and comes from the side the window is on. Thunder is far off and slow, never a crack.
 - **The board counts time, distance and sunrises** (`Hours.bank`), never while paused. A new chair or person must be
   on the score server's lists too.
 
