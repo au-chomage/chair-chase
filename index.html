@@ -508,12 +508,22 @@
   .stKit .tx { flex:1; min-width:0; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; line-height:1.4; }
   .stKit .tx b { display:block; font-family:var(--f-display); font-stretch:inherit; font-size:15px; color:var(--text); }
   .stKit .ch { flex:none; font-size:14px; color:var(--honey); }
-  .stEnd { flex:none; }
+  .stEnd { position:relative; flex:none; }
   .stFoot { display:flex; align-items:center; justify-content:space-between; gap:10px; flex:none; margin-top:14px; }
-  .stFoot .go { width:auto; min-width:0; margin:0; padding-inline:18px; white-space:nowrap; }
-  #stTrailer { margin-right:auto; }
-  @media (max-width:600px) { .stFoot { gap:8px; } .stFoot .go { font-size:14px; padding-inline:13px; } }
-  #stReset { font:inherit; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; padding:10px 4px; color:var(--muted-hi); background:none; border:0; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+  /* the three share the width of Play above them */
+  .stFoot .go { flex:1 1 auto; width:auto; min-width:0; margin:0; padding-inline:10px; gap:8px; font-size:14px; white-space:nowrap; }
+  @media (max-width:600px) { .stFoot { gap:7px; } .stFoot .go { font-size:13px; padding-inline:6px; gap:6px; } }
+  @media (max-width:380px) { .stFoot { gap:6px; } .stFoot .go { font-size:12px; padding-inline:4px; } .stFoot .ico { display:none; } }
+  /* Start over asks first, in the place of the buttons, so the card keeps its size.
+     Keep lies where Start over was: a double tap can't erase anything. */
+  #stAsk { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:space-between; }
+  .stEnd:not(.asking) #stAsk { display:none; }
+  .stEnd.asking > :not(#stAsk), .stEnd.asking .stFoot > * { visibility:hidden; }
+  #stAsk p { margin:0; text-align:center; text-wrap:balance; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; line-height:1.4; color:var(--text-2); }
+  #stAsk p b { display:block; font-family:var(--f-display); font-size:18px; line-height:1.3; color:var(--text); }
+  #stAsk div { display:flex; gap:10px; }
+  #stAsk .go { flex:1; width:auto; min-width:0; margin:0; padding-inline:12px; font-size:15px; white-space:nowrap; }
+  #stAsk #stKeep { flex:2; }
   /* what you won */
   #resultPrize { display:flex; align-items:center; gap:13px; padding:9px 14px 9px 9px; margin-bottom:12px; border-radius:var(--r-m); background:var(--paper); color:var(--paper-ink); }
   #resultPrize .face { width:74px; height:74px; background-color:var(--cork); }
@@ -679,7 +689,8 @@
     .stWatch { margin-bottom:4px; } .stWatch button { min-height:32px; padding:3px 8px; font-size:12px; }
     .stKit { margin:4px 0 8px; padding:4px 12px 4px 4px; } .stKit .face { width:32px; height:32px; } .stKit .tx b { display:inline; font-size:13px; margin-right:7px; } .stKit .tx { font-size:12px; }
     #story .card { width:min(480px,62vw); }
-    .stEnd { display:flex; align-items:center; gap:10px; } .stFoot { display:contents; } #stGo { flex:1; width:auto; padding:10px 12px; } #stBack { order:-1; min-width:0; padding:10px 14px; } #stReset { padding:4px; font-size:12px; max-width:92px; }
+    .stEnd { display:flex; align-items:center; gap:10px; } .stFoot { display:contents; } #stGo { flex:1; width:auto; padding:10px 12px; } #stBack { order:-1; } .stFoot .go { flex:none; padding:10px 11px; font-size:13px; } .stFoot .ico { display:none; }
+    #stAsk { flex-direction:row; align-items:center; gap:12px; } #stAsk div { display:contents; } #stErase { order:-1; } #stAsk p { flex:1; text-align:center; font-size:12px; line-height:1.25; } #stAsk p b { font-size:14px; } #stAsk .go { flex:none !important; padding:10px 14px; font-size:13px; }
     #resultPrize { padding:6px 10px 6px 6px; gap:10px; margin-bottom:8px; } #resultPrize .face { width:52px; height:52px; } #resultPrize span { font-size:12px; line-height:1.3; } #resultPrize b { font-size:14px; }
     #cutBubble { max-width:17.5em; font-size:15px; line-height:1.27; padding:5px 13px 7px; }
   }
@@ -1848,7 +1859,11 @@ const Loader = (() => {
     <div class="stFoot">
       <button class="go alt" id="stBack"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Back</button>
       <button class="go alt" id="stTrailer"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg></span>Watch trailer</button>
-      <button type="button" id="stReset" class="hidden">Start over</button>
+      <button type="button" class="go alt hidden" id="stReset"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20 11 a8 8 0 1 0 -1.6 5.6"/><path d="M20 4 v6 h-6"/></svg></span>Start over</button>
+    </div>
+    <div id="stAsk" role="alertdialog" aria-labelledby="stAskT" aria-describedby="stAskD">
+      <p><b id="stAskT">Erase your progress?</b><span id="stAskD">You go back to chapter 1 and lose what you won.</span></p>
+      <div><button type="button" class="go alt" id="stErase">Erase</button><button type="button" class="go" id="stKeep">Keep</button></div>
     </div>
     </div>
   </div>
@@ -28743,12 +28758,12 @@ const Story = (() => {
     const q = (J.coda ? [[J.pre, 'Before'], [J.post, 'After'], [J.coda, 'Monday']] : [[J.pre, 'Scene before'], [J.post, 'Scene after']]).filter(k => S.seen[k[0]]); if (!q.length) return '';
     return '<div class="stWatch">' + q.map(k => '<button type="button" data-scene="' + k[0] + '">' + EYE + (q.length > 1 ? k[1] : 'Watch scene') + '</button>').join('') + '</div>';
   }
-  // Starting over takes two taps on the same words.
-  let sure = false;
-  function ask(on) { sure = on; el('stReset').textContent = on ? 'Tap again to erase your progress' : 'Start over'; }
+  // Starting over asks first, with Keep and Erase in the place of the other buttons.
+  const asking = () => el('stReset').closest('.stEnd').classList.contains('asking');
+  function ask(on) { el('stReset').closest('.stEnd').classList.toggle('asking', on); }
+  function wonder(on) { ask(on); el(on ? 'stKeep' : 'stReset').focus({ preventScroll: true }); }
   function reset() {
-    if (!sure) { ask(true); return; }
-    Object.assign(S, { done: {}, seen: {}, fails: {}, chair: 'folding', touch: '' }); save(); enter(); at = [0, 0]; draw();
+    Object.assign(S, { done: {}, seen: {}, fails: {}, chair: 'folding', touch: '' }); save(); enter(); at = [0, 0]; draw(); el('stScroll').scrollTop = 0; el('stGo').focus({ preventScroll: true });
   }
   // Picking a chair or a person uses the usual screens, with only what you have earned.
   function kit() { storyFlow = true; el('story').classList.add('hidden'); selChair = S.chair; selChar = 'intern'; openMenu(0); }
@@ -28976,7 +28991,7 @@ const Story = (() => {
   }
   sub();
   return {
-    get on() { return !!kept; }, get job() { return job; }, get ok() { return !!(R && R.ok); }, get state() { return R; }, S,
+    wonder, asking, get on() { return !!kept; }, get job() { return job; }, get ok() { return !!(R && R.ok); }, get state() { return R; }, S,
     chairs, touches, enter, leave, show, kit, keep, setMyTouch, play, kick, field, ready, opening, line, pace, eager, rest, tick, hudRow, clockLeft, where, over, card, wayOut, loading, again, back: () => show(at),
     playNow: () => play(at[0], at[1]), watch, reset
   };
@@ -31034,7 +31049,7 @@ addEventListener('keydown', e => {
     if (board && !board.classList.contains('hidden')) {
       document.getElementById('boardBackBtn').click(); e.preventDefault(); return;
     }
-    if (!document.getElementById('story').classList.contains('hidden')) { document.getElementById('stBack').click(); e.preventDefault(); return; }
+    if (!document.getElementById('story').classList.contains('hidden')) { document.getElementById(Story.asking() ? 'stKeep' : 'stBack').click(); e.preventDefault(); return; }
     if (mode === 'menu') { document.getElementById('backBtn').click(); e.preventDefault(); return; }
     // Nothing to pause when it is not your race.
     if (netSpectate) { e.preventDefault(); return; }
@@ -31826,7 +31841,9 @@ document.getElementById('stGo').onclick = () => { Sound.select(); Story.playNow(
 document.getElementById('stKit').onclick = () => { Sound.click(); Story.kit(); };
 document.getElementById('stBack').onclick = () => { Sound.back(); showTitle(); };
 document.getElementById('stTrailer').onclick = () => { Sound.click(); Trailer.open(); };
-document.getElementById('stReset').onclick = () => { Sound.click(); Story.reset(); };
+document.getElementById('stReset').onclick = () => { Sound.click(); Story.wonder(true); };
+document.getElementById('stKeep').onclick = () => { Sound.back(); Story.wonder(false); };
+document.getElementById('stErase').onclick = () => { Sound.click(); Story.reset(); };
 document.getElementById('aboutBtn').onclick = () => {
   Sound.unlock(); Sound.click();
   document.getElementById('start').classList.add('hidden');
