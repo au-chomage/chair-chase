@@ -54,7 +54,7 @@ const SCALE = {
   'makeStandingDesk()': [1.45, 1.75], 'makeWhiteboard()': [1.75, 2.1], 'makeRecycleBins()': [0.6, 0.9], 'makeTicketMachine()': [1.5, 1.8], 'makeParasol(0xd29a3a)': [2.2, 2.6],
   'makeBikeRack()': [0.8, 1.05], "makeBicycle('denim')": [0.9, 1.1], 'makeSeatChair(PAL.denim)': [1.1, 1.3],
   // the racers' chairs and the people
-  gaming: [1.2, 1.4], ergo: [1.05, 1.25], boardroom: [1.1, 1.35], folding: [0.85, 1.05], wheelchair: [0.88, 1.1], copilot: [1.1, 1.5], throne: [1.3, 1.6], manager: [1.65, 1.85],
+  gaming: [1.2, 1.4], ergo: [1.05, 1.25], boardroom: [1.1, 1.4], folding: [0.85, 1.05], wheelchair: [0.88, 1.1], copilot: [1.1, 1.5], throne: [1.3, 1.6], manager: [1.65, 1.85],
   // held in a hand: close to the real thing
   'makeCoffeeTray()': [0.08, 0.13], "makeStaffBadge('INTERN')": [0.12, 0.18], 'makeCup()': [0.11, 0.16], 'makePhone()': [0.13, 0.17]
 };
