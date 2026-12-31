@@ -565,14 +565,11 @@ One body for everyone: `BODY` holds the skeleton's lengths, `TORSO` the clothes 
 rivals, staff and crowd all use it, so change a proportion there and nowhere else.
 
 - **Proportions.** The legs are half the height. The torso is short, slim and narrows to the waist
-  (`bodyTaper`), the shoulders slope, and the head is a little bigger than life (`BODY.headK`), no more.
-- **The head has a real face on it.** High cheekbones, cheeks that run in to a small chin, a jaw line that climbs back to the
-  ear, a short nose with a round tip, lips that stand out a little, and ears you can see from the front. `HEAD` holds the one shape
-  everybody has, near and far: how wide, how deep and how square it is on the way down, and where the drawn face sits on it. Change
-  it there and the smooth heads, the crowd, the glasses and the beards follow. Soft edges, never a crease: it is still a toy.
-  Above the eyes it stays a ball, because hair and hats are built round one. The eyes are set wide, white with a big dark iris
-  under a firm lid line, the brows are thick and in the hair's own colour, and the colour in the cheeks runs over the nose and
-  fades at its edges. What tells people apart is hair, brows, glasses, hats and how they pull a face.
+  (`bodyTaper`), the shoulders slope, and the head is a little big (`BODY.headK`): the face is what people recognise.
+- **The head is a round toy head with a hint of a chin.** `HEAD` holds the one shape everybody has, near and far: how the
+  cheeks turn in, how far the chin comes forward, and where the drawn face sits on it. Change it there and the smooth heads, the
+  crowd, the glasses and the beards follow. No nose and no pointed chin: tried, and it stops being our own look. What tells people
+  apart is hair, brows, glasses, hats and how they pull a face.
 - **Nothing dangles or hovers.** `SEAT_FIT` says where each chair wants the soles and the fists; `poseLegs`
   and `seatFit` work out every joint from that. A new chair needs a row there.
 - **A resting arm goes round the body, never through it.** `seatFit` swings the elbow out until the forearm clears the
