@@ -679,13 +679,13 @@ what is there and what happens.
 
 ## The drones
 
-Every 20 seconds or so a small camera drone visits the race (`Drones`, `DRONE` holds the numbers).
+Every 30 seconds or so a small camera drone visits the race (`Drones`, `DRONE` holds the numbers).
 It is one of three visits, never the same one twice running: a parcel dropped ahead of the leader, a
 coffee dropped the same way, or three drones coming down the lane at head height.
 
 - Our own drone: a cream shell, honey tips, four dark arms, a camera on a gimbal that looks at the racer. No real maker's name or shape.
 - About 1.3 m from tip to tip. That is bigger than a real camera drone, so that it reads at racing speed.
-- It is heard before it is seen, and it tells you what it will do by moving, not by text. The spot on the floor shows where the load will land.
+- It is heard before it is seen, and it tells you what it will do by moving, not by text. Only a low drone that hits you gets a card at the top (`noteDrone`), like a rival's trap. The spot on the floor shows where the load will land.
 - Forgiving: a parcel turns the chair round once and it rolls on the way it was going, a little slower. Nobody is thrown off the track. A low drone only makes the chair wobble.
 - It hovers above and to one side of the chair it is after, clear of the rider's head. Under a doorway it has to pass below 5.4.
 - None in After hours.

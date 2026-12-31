@@ -17342,7 +17342,7 @@ function updateEvents(dt) {
 // s|d frames: a visit, where and when the cargo falls, and what somebody has hit.
 // Each screen flies the drone itself, but the drop and the swarm are worked out
 // from the room's clock, so they are in the same place for everybody.
-const DRONE = { first: 13, gap: [17, 24], ahead: [-4, 0.08], size: 1.55, load: 1.4, high: 4.1, low: 1.45, fall: 0.55, warn: 1.5, slack: 0.35, spin: 0.95, boxFor: 9, cupFor: 14, pace: 13, from: 175, swarmFor: 10 };
+const DRONE = { first: 13, gap: [27, 33], ahead: [-4, 0.08], size: 1.55, load: 1.4, high: 4.1, low: 1.45, fall: 0.55, warn: 1.5, slack: 0.35, spin: 0.95, boxFor: 9, cupFor: 14, pace: 13, from: 175, swarmFor: 10 };
 function droneKit(H) {
   const lv = H.lv, S = [PAL.linen, 0.55], D = [PAL.graphite, 0.5], n = [26, 16, 10][lv];
   const ov = ([z, y, a, b]) => Array.from({ length: n }, (_, i) => { const t = i / n * 6.2832, c = Math.cos(t), s = Math.sin(t); return [Math.sign(c) * Math.pow(Math.abs(c), 0.75) * a, y + Math.sign(s) * Math.pow(Math.abs(s), 0.75) * b, z]; });
@@ -17602,7 +17602,7 @@ const Drones = (() => {
         const a = [v.id, k, +(Math.sin(r.dir) * r.speed * 0.5 - dx * 2.5).toFixed(1), +(Math.cos(r.dir) * r.speed * 0.5 - dz * 2.5).toFixed(1)]; say('k', ...a); knock(...a);
         if (ab && ab.impact === 1) continue;
         r.wobbleT = Math.max(r.wobbleT || 0, 0.9); r.speed *= 0.92;
-        if (r.isPlayer) { camKick = Math.max(camKick, 0.04); Haptics.hit(); }
+        if (r.isPlayer) { camKick = Math.max(camKick, 0.04); Haptics.hit(); noteDrone(); }
       }
     });
     return left > 0;
@@ -26845,6 +26845,8 @@ const AbilNotes = (() => {
   let rt = null, cam = null, buf = null, cvs = null, cx = null, warmI = 0;
   const _h = new THREE.Vector3();
   const COPILOT_ICON = '<svg viewBox="0 0 24 24" width="62%" height="62%" aria-hidden="true"><path d="M6 4 H18 A3 3 0 0 1 21 7 V14 A3 3 0 0 1 18 17 H11 L6 21 V17 A3 3 0 0 1 3 14 V7 A3 3 0 0 1 6 4 Z" fill="none" stroke="#5ce8f2" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="8" cy="10.5" r="1.5" fill="#5ce8f2"/><circle cx="12" cy="10.5" r="1.5" fill="#5ce8f2"/><circle cx="16" cy="10.5" r="1.5" fill="#5ce8f2"/></svg>';
+  // from above: four arms, four turning props and a body
+  const DRONE_ICON = '<svg viewBox="0 0 24 24" width="68%" height="68%" aria-hidden="true" fill="none" stroke="var(--honey)" stroke-width="2" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"/><circle cx="5.5" cy="5.5" r="3.6"/><circle cx="18.5" cy="5.5" r="3.6"/><circle cx="5.5" cy="18.5" r="3.6"/><circle cx="18.5" cy="18.5" r="3.6"/><rect x="9" y="8" width="6" height="8" rx="2.4" fill="var(--honey)"/></svg>';
   const ACES = v => { const a = v * (v + 0.0245786) - 0.000090537, b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; };
 
   // A still headshot from the front, taken once per racer and kept. The far
@@ -26917,6 +26919,7 @@ const AbilNotes = (() => {
     const toEl = el.querySelector('.to');
     const pf = el.querySelector('.pf');
     if (o.icon === 'copilot') { pf.innerHTML = COPILOT_ICON; pf.style.background = '#1d3a3d'; }
+    if (o.icon === 'drone') pf.innerHTML = DRONE_ICON;
     const n = { el, key: o.key, minor: !!o.minor, life: o.life || LIFE, full: o.life || LIFE, out: 0, who: o.who, pf, to: '', tm: el.querySelector('.tm'),
       setTo(t) { if (t && t !== n.to) { n.to = t; toEl.textContent = '\u2192 ' + t; toEl.classList.toggle('you', t === 'you'); } },
       say(o) { say(el, o); } };
@@ -26957,7 +26960,7 @@ const AbilNotes = (() => {
       const widest = (list, font) => { c.font = font + ' ' + f; let w = -1, best = ''; for (const t of list) { const m = c.measureText(t).width; if (m > w) { w = m; best = t; } } return best; };
       const names = []; for (const n of AI_NAMES) for (const d of AI_DEPTS) names.push(n + ' from ' + d);
       const name = widest(names, '800 14px');
-      const label = widest(Object.values(ABILITIES).map(a => a.name).concat(Object.values(TRAP_NOTE), Object.values(COPILOT_SAYS), DRIFT_TIERS.map(t => t.label), REIGN), '700 13px');
+      const label = widest(Object.values(ABILITIES).map(a => a.name).concat(Object.values(TRAP_NOTE), Object.values(COPILOT_SAYS), DRIFT_TIERS.map(t => t.label), REIGN, FLYBY), '700 13px');
       const probes = [{ rival: true, name, label, to: 'you' }, { name: 'You', label: ABILITIES.ceo.name, to: name }].map(o => {
         const el = card(o); el.querySelector('.to').textContent = '\u2192 ' + o.to;
         el.style.cssText = 'position:absolute;visibility:hidden;width:max-content;max-width:none'; return el;
@@ -27053,6 +27056,11 @@ let trapOwner = null, trapOwnerKind = null;
 function noteTrapHit(by, kind) {
   if (!by || by.isPlayer) return;
   AbilNotes.push({ who: by, rival: true, name: by.name || 'Rival', label: TRAP_NOTE[kind] || 'Trap', css: UI.honey, to: 'you', key: 'trap:' + (by.name || '') + kind });
+}
+// One of the low drones flying into you.
+const FLYBY = 'Low flyby';
+function noteDrone() {
+  AbilNotes.push({ icon: 'drone', rival: true, name: 'Drone', label: FLYBY, css: UI.honey, to: 'you', key: 'drone' });
 }
 // Everything ChairGPT can say on its card (AbilNotes sizes cards from these).
 const COPILOT_SAYS = { takeover: "I'll take it from here!", sorry: "You're absolutely right!" };
