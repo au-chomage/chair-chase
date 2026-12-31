@@ -332,6 +332,10 @@ one, and build the parts that hold it up.
 - **An arrow on the floor is made of what the floor is made of** (`WAY`, `wayMat`): green terrazzo edged in brass in the office, a
   stencil in the warehouse, tape at the Startup, slate at Headquarters, road paint on Level -3, line paint on the Rooftop,
   lights under glass in the data centre. One on the start line, and at most five more, each before a bend. A new map needs its own.
+- **The start line is never a racing line**: no checks, flags or hazard stripes, here or anywhere. Colleagues have just made it
+  out of what was lying about (`START_LINES`, `makeStartLine`): sticky notes in the office, parcel tape in the warehouse, masking tape
+  at the Startup, an opening ribbon at Headquarters, parking bays on Level -3, chalk and streamers on the Rooftop, patch cables in the
+  data centre. It is one clear band across the whole lane, lit by the room, and what stands up is beside the lane. No writing on it.
 
 ## Checks
 
