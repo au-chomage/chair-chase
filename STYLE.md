@@ -617,6 +617,12 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   Draw on what French fashion is known for (a trench, a work jacket, bouclé, a scarf), never on one label's own design or
   logo. `ATELIER` holds three colours only clothes may use. A new look goes at the end of
   `LOOK_SLOTS` (online sends its position). A back print needs a jacket or gilet; a top can only take a front `print`.
+- **One piece you would know the outfit by from behind.** `wear` in `LOOKS` gives an outfit one real thing (`wearPiece`: a poster
+  tube, headphones, a baguette in a canvas bag, a checked blanket, an umbrella). One per outfit, in the brand's world, never copied from a
+  label. In a chair the backrest hides the back, so it stands up over a shoulder, sits on the head or hangs out at the side, clear of
+  the face; nothing is pressed between a back and a backrest. It is its real size (a metre is about 1.95) and moves: `Dangle` swings what hangs, by its own
+  weight. Tell the arms about anything in front of the chest (`keep`), so they go round it. Check it on every chair from
+  behind and the front, on every head, and in the `SHOW` poses.
 - **The wardrobe draws itself.** The outfit tiles are photos of the real outfits (`LookPics`), so a new look needs no artwork.
 - **Clothes have to survive the poses.** Arms are bound held out (`BODY.bindOut`), and anything that hangs (a coat's
   tails) is melted into the body before the arms are, or a raised arm pulls it out like a wing. A coat is cut in at the
