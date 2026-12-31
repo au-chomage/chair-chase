@@ -5948,7 +5948,7 @@ function holdInHand(arm, obj, dy, dz) {
 // at the top of the neck so it can turn.
 function personHead(parent, cfg, y, z, lod, live) {
   const head = new THREE.Group();
-  head.position.set(0, y, z);
+  head.position.set(0, y, z); head.scale.setScalar(BODY.headK);
   head.userData.anim = true;
   parent.add(head);
   // one smooth shape with the ears grown on (see headGeo)
@@ -5960,7 +5960,7 @@ function personHead(parent, cfg, y, z, lod, live) {
   // Long hair falls onto the back, so it hangs from the body rather than
   // turning with the head.
   const pn = head.children.find(o => o.userData.panel);
-  if (pn) { head.remove(pn); pn.position.add(head.position); parent.add(pn); }
+  if (pn) { head.remove(pn); pn.position.multiplyScalar(BODY.headK).add(head.position); pn.scale.multiplyScalar(BODY.headK); parent.add(pn); }
   return head;
 }
 
@@ -6295,7 +6295,7 @@ function meshSDF(f, lo, hi, c) {
 const BODY = {
   hipY: 1.68, hipX: 0.2, kneeDrop: 0.78, shinLen: 0.73,
   shY: 2.535, armLen: 0.886, armR: [0.106, 0.095, 0.083], bindOut: 0.6,
-  neckY: 2.65, neckTop: 2.88, headUp: 0.4,
+  neckY: 2.65, neckTop: 2.88, headUp: 0.36, headK: 0.85,   // headK: the head's size, with everything worn on it
   pelvis: { y: 1.74, hx: 0.345, hy: 0.17, hz: 0.2, r: 0.145 },
   hemY: 1.77,          // where a jacket ends at the hip
   waistY: 1.83, cuff: 0.764, tieTop: 2.7, tieKnot: 2.59, tieEnd: 1.9,
@@ -26000,7 +26000,7 @@ function _armPen(arm, Tinv, sh, head) {
     const qx = Math.abs(_kP.x) / taperAt(sh.k, _kP.y) - (sh.hx - sh.r), qy = Math.abs(_kP.y - sh.cy) - (sh.hy - sh.r), qz = Math.abs(_kP.z) - (sh.hz - sh.r);
     const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - sh.r;
     pen = Math.max(pen, rad - d);
-    if (head) pen = Math.max(pen, 0.34 - _kQ.copy(_kPts[i]).distanceTo(head));   // into hair is fine, not into the skull
+    if (head) pen = Math.max(pen, 0.03 + HAIR_R * BODY.headK - _kQ.copy(_kPts[i]).distanceTo(head));   // into hair is fine, not into the skull
     if (_kBox) {
       _kQ.copy(_kPts[i]).applyMatrix4(_kU);
       for (const B of _kBox) {
@@ -26138,6 +26138,7 @@ function chairBackLimit(top, rider) {
     if (pony && under(o, pony)) return;
     const inHead = head && under(o, head), frame = inHead ? head : upper;
     m.multiplyMatrices(inv.copy(frame.matrixWorld).invert(), o.matrixWorld);
+    if (inHead) m.premultiply(_kM.makeScale(BODY.headK, BODY.headK, BODY.headK));      // turned as the head is, at its real size
     const pa = o.geometry.attributes.position, out = inHead ? hp : body;
     for (let i = 0; i < pa.count; i++) {
       v.fromBufferAttribute(pa, i).applyMatrix4(m);
@@ -30269,7 +30270,7 @@ const Cut = (() => {
     a.ud.head.getWorldPosition(_e); _e.y += HEAD_UP; const y = _e.y; _e.project(camera); const x = (_e.x + 1) / 2 * innerWidth, sy = (1 - _e.y) / 2 * innerHeight;
     a.ud.head.getWorldPosition(_e); _e.y = y + HEAD_R; _e.project(camera); return { x, y: sy, r: Math.abs(sy - (1 - _e.y) / 2 * innerHeight) };
   }
-  const HEAD_UP = 0.03, HEAD_R = 0.44;
+  const HEAD_UP = 0.03, HEAD_R = 0.52 * BODY.headK;
   function speak(line, t, dt) {
     const C = cur.S.cast, W = innerWidth, H = innerHeight;
     if (line !== cur.line) {
