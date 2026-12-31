@@ -324,6 +324,21 @@ one, and build the parts that hold it up.
 - **Detail must not cost speed.** Measure draw calls and triangles round the lap on all seven maps, before and after,
   since pieces are shared. If a map got heavier, trim it. A change of level must not be noticeable from the lane.
 
+## Loose paper and arrows on the floor
+
+- **Every loose sheet is one of `Papers`**: one mesh for all of them, whatever the map. `Papers.lay(x, z)` leaves a
+  page on the floor for the whole race, `spawnPapers` throws a handful, and `sheetMesh` makes the same pages for After hours.
+  Never add a flat plane with a page on it.
+- **Paper comes from somewhere** (a copier's tray, a box somebody hit), bends as it falls, slides the last bit, and lies
+  with a corner or two up. A chair going by lifts it. It never hangs in the air, shrinks away or crosses the lens.
+- **An arrow on the floor is made of what the floor is made of** (`WAY`, `wayMat`): green terrazzo edged in brass in the office, a
+  stencil in the warehouse, tape at the Startup, slate at Headquarters, road paint on Level -3, line paint on the Rooftop,
+  lights under glass in the data centre. One on the start line, and at most five more, each before a bend. A new map needs its own.
+- **The start line is never a racing line**: no checks, flags or hazard stripes, here or anywhere. Colleagues have just made it
+  out of what was lying about (`START_LINES`, `makeStartLine`): sticky notes in the office, parcel tape in the warehouse, masking tape
+  at the Startup, an opening ribbon at Headquarters, parking bays on Level -3, chalk and streamers on the Rooftop, patch cables in the
+  data centre. It is one clear band across the whole lane, lit by the room, and what stands up is beside the lane. No writing on it.
+
 ## Checks
 
 Run before every PR that touches art or the interface (needs Playwright). GitHub
