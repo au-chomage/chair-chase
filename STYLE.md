@@ -404,6 +404,9 @@ factory at night:
 - Neon on the brick (`neon`) names the room, or is a wordless shape (`NEON_SHAPES`: chair, cup,
   bolt, moon, arrows). Colours come from `PAL`, never pure pink or green.
 - Areas may be L-shaped: give them `parts`, and build each wall face with `face`.
+- Inside the hairpin is the robot test area (`buildRobotLab`, its numbers in `LAB`): prototypes on a taped course
+  behind low plywood boards, no signs. One drives into the same cone, backs up and tries again, and its two engineers
+  suffer with it. It runs on the clock (`robotTick`) and takes no `Math.random`. Chairs cannot get in.
 
 The Warehouse is the opposite: one enormous shed full of chairs, not rooms.
 
