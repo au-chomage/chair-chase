@@ -5948,7 +5948,7 @@ function holdInHand(arm, obj, dy, dz) {
 // at the top of the neck so it can turn.
 function personHead(parent, cfg, y, z, lod, live) {
   const head = new THREE.Group();
-  head.position.set(0, y, z);
+  head.position.set(0, y, z); head.scale.setScalar(BODY.headK);
   head.userData.anim = true;
   parent.add(head);
   // one smooth shape with the ears grown on (see headGeo)
@@ -5960,7 +5960,7 @@ function personHead(parent, cfg, y, z, lod, live) {
   // Long hair falls onto the back, so it hangs from the body rather than
   // turning with the head.
   const pn = head.children.find(o => o.userData.panel);
-  if (pn) { head.remove(pn); pn.position.add(head.position); parent.add(pn); }
+  if (pn) { head.remove(pn); pn.position.multiplyScalar(BODY.headK).add(head.position); pn.scale.multiplyScalar(BODY.headK); parent.add(pn); }
   return head;
 }
 
@@ -6295,7 +6295,7 @@ function meshSDF(f, lo, hi, c) {
 const BODY = {
   hipY: 1.68, hipX: 0.2, kneeDrop: 0.78, shinLen: 0.73,
   shY: 2.535, armLen: 0.886, armR: [0.106, 0.095, 0.083], bindOut: 0.6,
-  neckY: 2.65, neckTop: 2.88, headUp: 0.4,
+  neckY: 2.65, neckTop: 2.88, headUp: 0.373, headK: 0.9,   // headK: the head's size, with everything worn on it
   pelvis: { y: 1.74, hx: 0.345, hy: 0.17, hz: 0.2, r: 0.145 },
   hemY: 1.77,          // where a jacket ends at the hip
   waistY: 1.83, cuff: 0.764, tieTop: 2.7, tieKnot: 2.59, tieEnd: 1.9,
@@ -7371,6 +7371,7 @@ vec3 bodyPaint() {
     }
   }
   col = mix(col, turtle > 0.5 ? shirt : uSkin, edgeW(neck - 0.5, gWPart.w));
+  shade = mix(shade, vec3(1.0), edgeW(neck - 0.5, gWPart.w));      // the jacket's lines stop at the neck
   col *= shade * vRestN.w;
 #ifdef BODY_CLOTH
   float skinArea = max(edgeW(neck - 0.5, gWPart.w) * (1.0 - turtle), under * edgeW(arm - 0.5, gWPart.x) * edge(0.05 - cuff));
@@ -26000,7 +26001,7 @@ function _armPen(arm, Tinv, sh, head) {
     const qx = Math.abs(_kP.x) / taperAt(sh.k, _kP.y) - (sh.hx - sh.r), qy = Math.abs(_kP.y - sh.cy) - (sh.hy - sh.r), qz = Math.abs(_kP.z) - (sh.hz - sh.r);
     const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - sh.r;
     pen = Math.max(pen, rad - d);
-    if (head) pen = Math.max(pen, 0.34 - _kQ.copy(_kPts[i]).distanceTo(head));   // into hair is fine, not into the skull
+    if (head) pen = Math.max(pen, 0.03 + HAIR_R * BODY.headK - _kQ.copy(_kPts[i]).distanceTo(head));   // into hair is fine, not into the skull
     if (_kBox) {
       _kQ.copy(_kPts[i]).applyMatrix4(_kU);
       for (const B of _kBox) {
@@ -26138,6 +26139,7 @@ function chairBackLimit(top, rider) {
     if (pony && under(o, pony)) return;
     const inHead = head && under(o, head), frame = inHead ? head : upper;
     m.multiplyMatrices(inv.copy(frame.matrixWorld).invert(), o.matrixWorld);
+    if (inHead) m.premultiply(_kM.makeScale(BODY.headK, BODY.headK, BODY.headK));      // turned as the head is, at its real size
     const pa = o.geometry.attributes.position, out = inHead ? hp : body;
     for (let i = 0; i < pa.count; i++) {
       v.fromBufferAttribute(pa, i).applyMatrix4(m);
@@ -26179,12 +26181,11 @@ function chairBackLimit(top, rider) {
   };
   // the most steps back (0..30) for which ok(steps) still holds; ok(0) is true
   const deepest = ok => { let lo = 0, hi = 31; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ok(mid)) lo = mid; else hi = mid; } return lo; };
-  if (!bodyClear(0)) return null;
   const nod = a => { const j = deepest(k => headClear(a, -k * BACK_STEP)); return j >= 30 ? -9 : -j * BACK_STEP; };
   // sitting forward there is room behind the head again: a step every BACK_FWD
   const fwd = [0, 1, 2, 3, 4].map(i => nod(i * BACK_FWD));
-  // A head that lies on its headrest (SEAT_FIT.rest) is as far back as it goes.
-  if (!headClear(0, 0)) return { upper: 0, headMin: [0], fwd };
+  // Shoulders against the back, or a head on its headrest (SEAT_FIT.rest), are as far back as they go.
+  if (!bodyClear(0) || !headClear(0, 0)) return { upper: 0, headMin: [0], fwd };
   const n = deepest(k => bodyClear(-k * BACK_STEP) && headClear(-k * BACK_STEP, 0));
   const headMin = [];
   for (let i = 0; i <= n; i++) {
@@ -30269,7 +30270,7 @@ const Cut = (() => {
     a.ud.head.getWorldPosition(_e); _e.y += HEAD_UP; const y = _e.y; _e.project(camera); const x = (_e.x + 1) / 2 * innerWidth, sy = (1 - _e.y) / 2 * innerHeight;
     a.ud.head.getWorldPosition(_e); _e.y = y + HEAD_R; _e.project(camera); return { x, y: sy, r: Math.abs(sy - (1 - _e.y) / 2 * innerHeight) };
   }
-  const HEAD_UP = 0.03, HEAD_R = 0.44;
+  const HEAD_UP = 0.03, HEAD_R = 0.52 * BODY.headK;
   function speak(line, t, dt) {
     const C = cur.S.cast, W = innerWidth, H = innerHeight;
     if (line !== cur.line) {
