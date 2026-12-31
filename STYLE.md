@@ -623,6 +623,8 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   the face; nothing is pressed between a back and a backrest. It is its real size (a metre is about 1.95) and moves: `Dangle` swings what hangs, by its own
   weight. Tell the arms about anything in front of the chest (`keep`), so they go round it. Check it on every chair from
   behind and the front, on every head, and in the `SHOW` poses.
+  Cloth round the shoulders is a `SHEETS` entry (`sheetGeo` lays it over any outfit). A long loose end is a `Trail`:
+  it flies behind the chair at speed and hangs over the backrest at rest. Something held hangs from `inHand`.
 - **The wardrobe draws itself.** The outfit tiles are photos of the real outfits (`LookPics`), so a new look needs no artwork.
 - **Clothes have to survive the poses.** Arms are bound held out (`BODY.bindOut`), and anything that hangs (a coat's
   tails) is melted into the body before the arms are, or a raised arm pulls it out like a wing. A coat is cut in at the
