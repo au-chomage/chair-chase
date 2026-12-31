@@ -212,6 +212,12 @@ hands the last back and sets it down again far ahead, so nothing loads during th
 - **A room is a box you enter at `x` 0 on the south side** and leave through `out`; the lane between is made from
   `via`. Keep 2 units clear of the lane, and lamps off it. Every room has the things that are always there (`b`) and
   two dressings (`v0`, `v1`) that take turns. Give each something to roll through, somebody asleep, or a different corner.
+- **Each of the twenty rooms is a place you could name in one word**, with one thing in it no other room has. A new room needs both.
+- **What you roll through** is a kind in `LITTER`: `reset` lays it out, `tick` moves it, and it makes one soft sound of its own. Balloons
+  and anything else that travels must be kept out of the walls, the furniture and the doorway.
+- **A glass roof** (`roof: true`, and `lay` with a null tint) leaves the ceiling to the room. The rain is then close wherever you are.
+- **Water glows, softly.** The tanks and the pool are the one cool light: `hoursTank` and `hoursPool` are painted on a flat pane and
+  follow your eye, `hoursRipple` is what they throw on the floor and ceiling. Denim blue, never teal, and dimmer by day.
 - **`in` draws the sides closer.** Things that belong together go in `bunch`, or they are squeezed into each other.
 - **Dark with pools of light.** Most lamps are off; one left on throws a pool, then there is dark until the next. The
   town and the rain are painted on the panes (`hoursPane`), so a room behind a window never shows.

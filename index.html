@@ -2571,6 +2571,11 @@ const Sound = (() => {
       wood: make(0.16, t => ring(t, 176, 42) + 0.5 * ring(t, 411, 70) + p3(white()) * Math.exp(-t * 420) * 0.6),
       tile: make(0.1, t => 0.6 * ring(t, 1240, 110) + 0.4 * ring(t, 2380, 160) + 0.6 * ring(t, 320, 80) + p4(white()) * Math.exp(-t * 700)),
       glide: make(3.4, t => { const u = t / 3.4; return (p8(p5(white())) * 5 + p2(white()) * 0.1 * (0.6 + 0.4 * Math.sin(t * 21))) * Math.sin(Math.PI * Math.pow(u, 0.8)) ** 1.4; }),      // felt wheels in a long track
+      // A felted piano on the D above middle C (played back faster or slower for the rest), the side of a balloon, a drop in a zinc pail, feathers.
+      key: make(2.6, t => { let v = 0; for (let h = 1; h < 7; h++) v += Math.sin(2 * Math.PI * 293.66 * h * (1 + 0.0004 * h * h) * t) * Math.exp(-t * (1.5 + h * 1.15)) / Math.pow(h, 1.9); return v * (1 - Math.exp(-t * 260)) + p2(white()) * Math.exp(-t * 70) * 0.12; }),
+      boop: make(0.26, t => ring(t, 168 - 90 * t, 26) + 0.35 * ring(t, 402, 44) + p4(white()) * Math.exp(-t * 60) * 0.22),
+      plink: make(0.9, t => 0.5 * Math.sin(2 * Math.PI * (760 * t + 1500 * t * t)) * Math.exp(-t * 34) * (1 - Math.exp(-t * 400)) + 0.34 * ring(t, 1318, 9) + 0.2 * ring(t, 2093, 14) + 0.1 * ring(t, 3170, 22)),
+      down: make(0.5, t => p5(white()) * Math.sin(Math.PI * t / 0.5) ** 2),
       door: make(0.3, t => ring(t, 82, 20) + 0.4 * ring(t, 190, 40) + p2(white()) * Math.exp(-t * 90)),
       soft: make(0.3, t => ring(t, 96, 22) + p5(white()) * Math.exp(-t * 26) * 2.4),
       creak: make(0.55, t => { const u = t / 0.55, f = 150 + 70 * Math.sin(u * 3.1), g = Math.pow(Math.max(0, Math.sin(2 * Math.PI * f * 0.33 * t + 2 * Math.sin(t * 40))), 14); return p7(white() * 0.4 + g) * Math.sin(Math.PI * u) ** 1.5; }),
@@ -3224,6 +3229,10 @@ const Sound = (() => {
       if (kind === 'pop') each(Math.min(5, a), 'pop', 0.34, 0.8, 1.5, 0.05);
       else if (kind === 'crunch') each(Math.min(4, 1 + a / 4 | 0), 'crunch', 0.2, 0.75, 1.35, 0.07);
       else if (kind === 'rustle') rideHit('rustle', Math.min(0.26, 0.1 + a * 0.05), rnd(0.8, 1.25), rnd(-0.6, 0.6), 0.15);
+      else if (kind === 'key') rideHit('key', 0.26 * b, Math.pow(2, (a - 12) / 12), (a - 12) / 30, 0.45);
+      else if (kind === 'boop') { rideHit('boop', 0.3 * Math.max(0.3, b), rnd(0.85, 1.3), rnd(-0.5, 0.5), 0.25); if (a > 1) rideHit('boop', 0.2 * Math.max(0.3, b), rnd(0.9, 1.4), rnd(-0.6, 0.6), 0.25, rnd(0.05, 0.13)); }
+      else if (kind === 'plink') { if (a > 0.01) rideHit('plink', 0.13 * a, [0.84, 1, 1.19][b % 3] * rnd(0.985, 1.015), rnd(-0.3, 0.3), 0.5); }
+      else if (kind === 'down') rideHit('down', 0.07, rnd(0.8, 1.2), rnd(-0.4, 0.4), 0.1);
       else if (kind === 'splash') rideHit('splash', rnd(0.13, 0.2), rnd(0.85, 1.25), rnd(-0.4, 0.4), 0.35);
       else if (kind === 'door') { rideHit('door', 0.4, 1, 0, 0.4); rideHit('door', 0.32, 1.08, 0, 0.4, 0.17); }
       else if (kind === 'glide') rideHit('glide', 0.3 * a, rnd(0.94, 1.06), 0, 0.5);
@@ -4337,7 +4346,7 @@ function styleProp(root) {
 // The props that styleProp runs on: every world prop. Wrapping the builders here
 // (function declarations are hoisted, so this runs before anything is built)
 // means callers need no change and a new prop only needs adding to this list.
-const STYLED_PROPS = ['makeDrone', 'makeTestRobot', 'makeTestBoard', 'makeTestCart', 'makeRobotDock', 'makeStartLine', 'makeSeatChair', 'makeFireDoors', 'makeSlidingDoor', 'makeReadingLamp', 'makeStaffBadge', 'makeLoosePage', 'makeSleepingDog', 'makeOfficeColumn', 'makeCoffeeTray', 'makeLaunchRamp', 'makeCopierClutter', 'makePlaneTree', 'makeMorrisColumn', 'makeWallaceFountain', 'makeMetroEntrance', 'makeNewsKiosk', 'makeBistroChair', 'makeBistroTable', 'makeParisLamp', 'makeParisBench', 'makeCityCar', 'makeFlowerStand', 'makeSeatScreen', 'makePartyArch', 'makeDJStage', 'makePartyBar', 'makeHighTable', 'makePicnicTable', 'makeGazebo', 'makePartyGrill', 'makeGiantJenga', 'makeCornhole', 'makeDeckChair', 'makeHotTub', 'makeRoofPool', 'makeFlamingo', 'makeAwardPodium', 'makeIceCreamCart', 'makeTelescope', 'makeHelipad', 'makeHelicopter', 'makePenthouseBay', 'makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeDeckRail', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeCarton', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
+const STYLED_PROPS = ['makeFishTank', 'makeLanePool', 'makeTinPail', 'makeGrandPiano', 'makeDrumKit', 'makeGuitar', 'makeGuitarAmp', 'makeRollingStack', 'makePartyTable', 'makeBalloonBunch', 'makeBunting', 'makeMirrorBall', 'makeDrone', 'makeTestRobot', 'makeTestBoard', 'makeTestCart', 'makeRobotDock', 'makeStartLine', 'makeSeatChair', 'makeFireDoors', 'makeSlidingDoor', 'makeReadingLamp', 'makeStaffBadge', 'makeLoosePage', 'makeSleepingDog', 'makeOfficeColumn', 'makeCoffeeTray', 'makeLaunchRamp', 'makeCopierClutter', 'makePlaneTree', 'makeMorrisColumn', 'makeWallaceFountain', 'makeMetroEntrance', 'makeNewsKiosk', 'makeBistroChair', 'makeBistroTable', 'makeParisLamp', 'makeParisBench', 'makeCityCar', 'makeFlowerStand', 'makeSeatScreen', 'makePartyArch', 'makeDJStage', 'makePartyBar', 'makeHighTable', 'makePicnicTable', 'makeGazebo', 'makePartyGrill', 'makeGiantJenga', 'makeCornhole', 'makeDeckChair', 'makeHotTub', 'makeRoofPool', 'makeFlamingo', 'makeAwardPodium', 'makeIceCreamCart', 'makeTelescope', 'makeHelipad', 'makeHelicopter', 'makePenthouseBay', 'makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeDeckRail', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeCarton', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
 for (const n of STYLED_PROPS) {
   const f = window[n];
   window[n] = function () { return styleProp(f.apply(this, arguments)); };
@@ -21688,6 +21697,235 @@ function buildRooms(batcher, people) {
   buildRoomCity(batcher);
 }
 
+// ---- After hours: what is in the newer rooms ----
+// Glass you look into. The vertex shader hands over where you are in the pane's own measures, so
+// the fragment can follow your eye into the water behind it, though there is only a flat pane.
+const LOOK_IN = `varying vec2 vP, vS; varying vec3 vE; void main() {
+#ifdef USE_INSTANCING
+  mat4 W = modelMatrix * instanceMatrix;
+#else
+  mat4 W = modelMatrix;
+#endif
+  vS = vec2(length(W[0].xyz), length(W[1].xyz)); vP = (uv - 0.5) * vS; vec3 o = cameraPosition - W[3].xyz; vE = vec3(dot(o, W[0].xyz) / vS.x, dot(o, W[1].xyz) / vS.y, dot(o, normalize(cross(W[0].xyz, W[1].xyz)))); gl_Position = projectionMatrix * viewMatrix * W * vec4(position, 1.0); }`;
+// The net of light that moving water throws.
+const CAUSTIC = `float caus(vec2 p, float t) { vec3 k = vec3(p * 0.36, t * 0.07); float m = 1.0; for (int i = 0; i < 3; i++) { k = mat3(0.62, 0.70, -0.35, -0.72, 0.68, 0.14, 0.34, 0.16, 0.93) * k * 1.32 + 0.37; m = min(m, length(fract(k) - 0.5)); } m = smoothstep(0.24, 0.66, m); return m * m * m * 1.5; }
+float h1(float p) { return fract(sin(p * 127.1) * 43758.5453); }`;
+const hoursTank = () => _sharedMat('hoursTank', () => { const c = _townC; return new THREE.ShaderMaterial({ uniforms: { uTime: ambientTime }, vertexShader: LOOK_IN, fragmentShader: `uniform float uTime; varying vec2 vP, vS; varying vec3 vE; ${CAUSTIC}
+void main() {
+  vec3 d = normalize(vec3(vP, 0.0) - vE); float far_ = length(vec3(vP, 0.0) - vE), aa = far_ * 0.0022; d.xy *= 0.75; d /= max(0.05, -d.z); vec2 S = vS * 0.5; float t = uTime, D = 3.4, tb = D, face = 0.0;
+  if (d.y < 0.0) { float k = (-S.y + 0.32 - vP.y) / d.y; if (k < tb) { tb = max(k, 0.0); face = 1.0; } }
+  if (abs(d.x) > 0.001) { float k = (sign(d.x) * S.x - vP.x) / d.x; if (k < tb) { tb = max(k, 0.0); face = 2.0; } }
+  vec2 q = vP + d.xy * tb; float up = clamp(q.y / S.y * 0.5 + 0.5, 0.0, 1.0);
+  vec3 deep = mix(${c('navy-25')}, ${c('denim-10')}, smoothstep(0.0, 1.0, up)), col = deep;
+  if (face == 1.0) col = mix(${c('camel-15')} * (0.62 + 0.1 * sin(q.x * 5.0 + sin(tb * 4.0) * 1.5)), deep, tb * 0.16) + ${c('sky')} * 0.22 * caus(vec2(q.x, tb) * 2.2, t);
+  else { float r = -S.y + 0.95 + 0.42 * sin(q.x * 0.9 + 0.5) + 0.22 * sin(q.x * 2.3 + 1.0) + 0.08 * sin(q.x * 6.1); if (face == 2.0) r = -9.0; col = mix(col, ${c('plum-35')} * 0.8, 0.75 * smoothstep(0.05, -0.05, q.y - r)); }
+  col += ${c('lightDenim')} * 0.16 * up * up * smoothstep(0.25, 1.0, sin(q.x * 0.8 + q.y * 0.35 + sin(t * 0.21) * 0.7) * 0.5 + 0.5 * sin(q.x * 1.9 + q.y * 0.35 - t * 0.13));
+  for (int i = 0; i < 4; i++) {
+    float n = float(i), z = 2.9 - n * 0.78; if (z > tb) continue; vec2 p = vP + d.xy * z; if (abs(p.x) > S.x) continue; float haze = z * 0.2, soft = aa + z * 0.004, lum = 0.45 + 0.55 * clamp(p.y / S.y * 0.5 + 0.5, 0.0, 1.0);
+    // weed, rooted in the sand, leaning with the current
+    float g = 0.62 + n * 0.13, id = floor(p.x / g), r = h1(id + n * 17.0), sway = p.y + S.y; if (r < 0.5) { float tall_ = 0.7 + 2.1 * h1(id * 1.7 + n * 5.0), x = p.x - (id + 0.5) * g - 0.1 * sin(sway * 1.8 + t * 0.7 + id) * sway * 0.45, w = 0.07 * (1.0 - sway / tall_) + 0.022 * sin(sway * 14.0 + id); col = mix(col, mix(mix(${c('forest')}, ${c('moss')}, r * 2.0) * lum * 1.1, deep, haze), smoothstep(soft, -soft, abs(x) - w) * step(sway, tall_)); }
+    // fish: a row of them to a layer, some one way, some the other
+    for (int j = 0; j < 2; j++) {
+      float m = n * 2.0 + float(j), way = h1(m + 3.0) > 0.5 ? 1.0 : -1.0, cell = 3.3 + 1.7 * h1(m), X = p.x * way - t * (0.22 + 0.3 * h1(m + 7.0)) + 40.0 * h1(m + 1.0), k = floor(X / cell), a = h1(k * 3.1 + m), s = 0.17 + 0.2 * h1(k + m * 9.0);
+      vec2 u = vec2((fract(X / cell) - 0.5) * cell - (a - 0.5) * 0.8, p.y - (h1(k * 5.3 + m * 2.0) * 1.35 - 0.6) * S.y - 0.14 * sin(t * 0.6 + k * 2.0)) / s; if (a > 0.78 || abs(u.x) > 2.0) continue; u.y += 0.2 * sin(t * 6.0 + u.x * 2.4 + k) * smoothstep(0.5, -1.6, u.x); float e = soft / s;
+      float body = smoothstep(e, -e, length(u * vec2(1.0, 2.0 + 0.5 * a)) - 1.0), tail = smoothstep(e, -e, abs(u.y) - 0.1 - (-0.75 - u.x) * 0.62) * step(-1.6 + 0.35 * (1.0 - abs(u.y)), u.x) * step(u.x, -0.72), fin = smoothstep(e, -e, abs(u.x + 0.15) * 0.9 + (u.y - 0.62) * 1.4) * step(0.2, u.y);
+      vec3 hue = a < 0.2 ? ${c('terracotta')} : a < 0.38 ? ${c('honey')} : a < 0.58 ? ${c('linen')} : ${c('lightDenim')}; if (a < 0.2) hue = mix(hue, ${c('paper')}, smoothstep(0.13, 0.09, abs(abs(u.x - 0.05) - 0.42))); else if (a < 0.38) hue = mix(hue, ${c('navy')}, smoothstep(0.1, 0.06, abs(u.x + 0.55))); hue *= 0.72 + 0.42 * smoothstep(-0.5, 0.5, u.y);
+      hue = mix(hue, ${c('soot')}, smoothstep(0.1 + e, 0.1, length(u - vec2(0.62, 0.09)))); col = mix(col, mix(mix(hue * 0.75, hue, body) * lum * 1.15, deep, haze), max(body, max(tail, fin)));
+    }
+  }
+  // air from the pump, and the surface seen from below
+  for (int i = 0; i < 2; i++) { float x0 = (float(i) - 0.5) * S.x * 1.25, z = 1.4; vec2 p = vP + d.xy * z; float y = p.y - t * 0.9, k = floor(y / 0.34); vec2 b = vec2(p.x - x0 - 0.16 * sin(p.y * 2.6 + t + k), (fract(y / 0.34) - 0.5) * 0.34); float r = 0.03 + 0.045 * h1(k + float(i) * 9.0), l = length(b); col += ${c('sky')} * 0.6 * smoothstep(r + aa, r, l) * smoothstep(r * 0.3, r, l) * step(-S.y + 0.4, p.y); }
+  float top = S.y - 0.16 + 0.03 * sin(vP.x * 2.4 + t * 1.3); col = mix(col, ${c('sky+30')} * 0.75, smoothstep(aa + 0.01, 0.0, abs(vP.y - top) - 0.018)); col = mix(col, ${c('navy-40')}, step(top, vP.y) * 0.7);
+  gl_FragColor = vec4(col * 0.95 + 0.035 * smoothstep(0.5, 0.0, abs(fract((vP.x + vP.y * 0.5) * 0.09) - 0.5)), 1.0);
+}` }); });
+// The pool, seen into: tiled, lit from its sides, with the town on top of it.
+const hoursPool = () => _sharedMat('hoursPool', () => { const c = _townC; return new THREE.ShaderMaterial({ uniforms: { uTime: ambientTime, uDay: HOURS_SKY.day, uGlow: HOURS_SKY.glow }, vertexShader: LOOK_IN, fragmentShader: `uniform float uTime, uDay, uGlow; varying vec2 vP, vS; varying vec3 vE; ${CAUSTIC}
+float grout(vec2 p) { vec2 g = abs(fract(p / 0.62) - 0.5) * 0.62, w = fwidth(p); float f = clamp(1.2 - max(w.x, w.y) * 3.0, 0.0, 1.0); vec2 l = smoothstep(0.31 - 0.03 - w, 0.31 - 0.03 + w * 0.5, g); return max(l.x, l.y) * f; }
+void main() {
+  vec3 v = normalize(vec3(vP, 0.0) - vE); float t = uTime; vec2 r = 0.035 * vec2(sin(vP.x * 1.7 + t * 0.9 + sin(vP.y * 1.1)) + 0.6 * sin(vP.x * 3.9 - t * 1.3 + vP.y * 2.0), sin(vP.y * 1.5 - t * 0.8 + sin(vP.x * 1.3)) + 0.6 * sin(vP.y * 4.3 + t * 1.1 - vP.x * 1.6)); r *= 1.0 / (1.0 + length(vec3(vP, 0.0) - vE) * 0.09);
+  vec2 S = vS * 0.5; vec3 n = normalize(vec3(r, 1.0)), d = refract(v, n, 0.75); d /= max(0.05, -d.z); float D = 2.7, kx = d.x == 0.0 ? 99.0 : (sign(d.x) * S.x - vP.x) / d.x, ky = d.y == 0.0 ? 99.0 : (sign(d.y) * S.y - vP.y) / d.y, k = min(D, min(kx, ky)); k = max(k, 0.0);
+  vec2 q = vP + d.xy * k; vec3 tile = mix(${c('denim+20')}, ${c('sky')}, 0.28) * 1.05; float g, lamp = 0.0; const float BAY = 8.0;
+  if (k >= D) { g = grout(q); float ln = abs(fract(q.x / 3.5) - 0.5) * 3.5; tile = mix(tile, ${c('navy')}, smoothstep(0.2, 0.17, ln) * step(abs(q.y), S.y - 2.0)); tile *= 0.72 + 0.55 * caus(q * 1.5, t); float e = S.x - abs(q.x); lamp = 0.45 * exp(-e * 0.32) * (0.55 + 0.45 * cos(q.y / BAY * 6.2832)); }
+  else { bool side = kx < ky; vec2 a = side ? vec2(q.y, k) : vec2(q.x, k); g = grout(a); tile *= 0.7; tile = mix(tile, ${c('navy')}, step(k, 0.34)); tile *= 0.8 + 0.35 * caus(a * 1.5 + 3.0, t); if (side) { vec2 b = vec2((fract(a.x / BAY + 0.5) - 0.5) * BAY, k - 1.35); float l = length(b); lamp = 1.3 * smoothstep(0.3, 0.24, l) + 0.8 * exp(-l * 1.1); } }
+  tile = mix(tile, ${c('linen')} * 0.62, g * 0.3); float path = k * length(vec3(d.xy, 1.0));
+  vec3 col = tile * (0.62 + 0.35 * uDay + 0.1 * uGlow) + mix(${c('sky')}, ${c('denim+30')}, 0.45) * lamp * (1.0 - 0.6 * uDay); col = mix(col, mix(${c('denim')} * 0.85, ${c('denim+20')}, uDay), 1.0 - exp(-path * 0.1));
+  float f = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(-v, n)), 5.0); vec3 o = reflect(v, normalize(vec3(r * 1.6, 1.0))); float w = smoothstep(0.1, -0.2, o.x), e = o.z / max(0.05, length(o.xy)), a = atan(o.y, -o.x) * 9.0;
+  vec3 sky = mix(mix(${c('plum-30')}, ${c('terracotta-10')}, uGlow), ${c('linen')}, uDay); sky += ${c('honey')} * 0.35 * (0.5 + 0.5 * sin(a)) * smoothstep(0.42, 0.0, e) * (1.0 - uDay); col = mix(col, mix(${c('walnut-45')} * (0.6 + uDay), sky, w), min(0.13, f));
+  gl_FragColor = vec4(col, 1.0);
+}` }); });
+// What the water throws on a ceiling, a wall or the floor beside it. Soft at its edges, so it needs no outline.
+const hoursRipple = (hex, k) => _sharedMat('hoursRipple' + hex + k, () => { const c = new THREE.Color(hex).multiplyScalar(k); return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: ambientTime, uDay: HOURS_SKY.day, uC: { value: c } }, vertexShader: LOOK_IN,
+  fragmentShader: `uniform float uTime, uDay; uniform vec3 uC; varying vec2 vP, vS; varying vec3 vE; ${CAUSTIC} void main() { vec2 e = 1.0 - smoothstep(0.15, 1.0, abs(vP) / (vS * 0.5)); gl_FragColor = vec4(uC * (0.16 + caus(vP * 1.05, uTime * 0.8)) * e.x * e.y * (1.0 - 0.75 * uDay), 1.0); }` }); });
+// The mirror ball's flecks. Every surface asks which tile of the ball would light it, so they bend
+// up a wall and spread with distance as the real ones do.
+const FLECKS = { at: { value: new THREE.Vector3() }, turn: { value: 0 } };
+const hoursFlecks = () => _sharedMat('hoursFlecks', () => { const c = _townC; return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uAt: FLECKS.at, uTurn: FLECKS.turn, uDay: HOURS_SKY.day },
+  vertexShader: `varying vec3 vB; void main() {
+#ifdef USE_INSTANCING
+  vec4 b = instanceMatrix * vec4(position, 1.0);
+#else
+  vec4 b = vec4(position, 1.0);
+#endif
+  vB = b.xyz; gl_Position = projectionMatrix * modelViewMatrix * b; }`,
+  fragmentShader: `uniform vec3 uAt; uniform float uTurn, uDay; varying vec3 vB; float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void main() { vec3 d = vB - uAt; float r = length(d), el = asin(clamp(d.y / r, -1.0, 1.0)), row = floor(el * 9.0), n = max(3.0, floor(56.0 * cos((row + 0.5) / 9.0))), a = (atan(d.x, d.z) + uTurn) / 6.2832; a = fract(a) * n; vec2 id = vec2(floor(a), row), f = vec2(fract(a), fract(el * 9.0)) - 0.5; float on = step(0.52, h2(id)), l = max(abs(f.x) * 1.15, abs(f.y));
+  vec3 k = mix(${c('honey+35')}, mix(${c('blush')}, ${c('lightDenim')}, step(0.5, h2(id + 9.0))), step(0.62, h2(id + 4.0))); gl_FragColor = vec4(k * on * smoothstep(0.24, 0.1, l) * 0.62 * smoothstep(34.0, 6.0, r) * (1.0 - 0.8 * uDay), 1.0); }` }); });
+// A night sky from a little projector: it turns so slowly that you only notice after a while.
+const hoursStars = () => _sharedMat('hoursStars', () => { const c = _townC; return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: ambientTime, uDay: HOURS_SKY.day }, vertexShader: LOOK_IN,
+  fragmentShader: `uniform float uTime, uDay; varying vec2 vP, vS; varying vec3 vE; float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void main() { float a = uTime * 0.006; vec2 p = mat2(cos(a), sin(a), -sin(a), cos(a)) * vP; vec3 k = vec3(0.0); float px = length(vec3(vP, 0.0) - vE) * 0.0016;
+  for (int i = 0; i < 3; i++) { float n = float(i), g = 2.6 - n * 0.85; vec2 u = p / g + n * 7.3, id = floor(u); vec2 o = (vec2(h2(id), h2(id + 5.0)) - 0.5) * 0.7; float r = (0.075 - n * 0.018) * (0.6 + 0.8 * h2(id + 2.0)), l = length((fract(u) - 0.5 - o) * g); k += mix(${c('linen')}, mix(${c('honey+30')}, ${c('sky+20')}, step(0.5, h2(id + 8.0))), 0.6) * (0.65 + 0.35 * sin(uTime * (0.6 + h2(id)) + 6.3 * h2(id + 3.0))) * smoothstep(r + px, r * 0.3, l); }
+  float cloud = 0.5 + 0.5 * sin(p.x * 0.22 + 1.6 * sin(p.y * 0.17 + 1.0)); cloud *= 0.5 + 0.5 * sin(p.y * 0.3 + sin(p.x * 0.24)); k += mix(${c('denim')}, ${c('plum')}, 0.5 + 0.5 * sin(p.x * 0.15)) * 0.42 * cloud; gl_FragColor = vec4(k * (1.0 - 0.9 * uDay), 1.0); }` }); });
+
+// A tank built into the wall: a cabinet below for the pump, a hood above for the light. Its back is
+// the wall's face, and it looks toward +z.
+function makeFishTank(w) {
+  const g = new THREE.Group(), n = Math.round(w / 2.4), q = w / n;
+  g.add(kitWood('fishTank' + w, H => {
+    H.slab(w + 0.7, 0.72, 0.14, 0.02, hAt(0, 1.03, 0.36), PAL.oak, 0.4, { b: 0.03 }); H.slab(w + 0.5, 0.56, 0.86, 0.01, hAt(0, 0.55, 0.28), PAL.walnut, 0.25, { b: 0.02, cs: 1 });
+    H.slab(w + 0.7, 0.66, 0.62, 0.03, hAt(0, 5.0, 0.33), PAL.oak, 0.4, { b: 0.035 }); for (const s of [-1, 1]) H.slab(0.35, 0.62, 3.65, 0.02, hAt(s * (w / 2 + 0.17), 2.9, 0.31), PAL.oak, 0.4, { b: 0.03, turn: true });
+    if (H.lv < 2) for (let k = 0; k < n; k++) kitFront(H, (k + 0.5) * q - w / 2, 0.55, 0.57, q - 0.06, 0.78, PAL.oak, 0.3);
+  }));
+  g.add(kitMesh('fishTank' + w, H => {
+    H.slab(w + 0.4, 0.5, 0.12, 0, hAt(0, 0.06, 0.24), ...HW.black, { sharp: true, open: true });
+    for (const y of [1.14, 4.66]) H.slab(w, 0.1, 0.09, 0.01, hAt(0, y, 0.45), ...HW.black, { b: 0.012, cs: 1 }); for (const s of [-1, 1]) H.slab(0.09, 0.1, 3.5, 0.01, hAt(s * (w / 2 - 0.045), 2.9, 0.45), ...HW.black, { b: 0.012, cs: 1 });
+    if (H.lv < 2) for (let k = 0; k < n; k++) H.slab(0.34, 0.05, 0.05, 0.01, hAt((k + 0.5) * q - w / 2, 0.82, 0.63), ...HW.brass, { sharp: H.lv > 0 });
+  }));
+  const m = new THREE.Mesh(PlaneG(1, 1), hoursTank()); m.scale.set(w, 3.6, 1); _at(g, m, 0, 2.9, 0.42); g.userData.radius = w / 2; g.userData.reach = w / 2 + 3; g.userData.amb = 'water'; return g;
+}
+// A lane pool set in the floor, w by d of water: a stone lip, ropes of floats, ladders and starting blocks.
+function makeLanePool(w, d) {
+  const g = new THREE.Group(), lanes = Math.round(w / 3.5), u = w / lanes;
+  g.add(kitMesh('lanePool' + w + '|' + d, H => {
+    const far = H.lv === 2, P = [PAL.linen, 0.35], run = (L, at) => { const n = far ? 1 : Math.round(L / 2), q = L / n; for (let k = 0; k < n; k++) at((k + 0.5) * q - L / 2, q - (far ? 0 : 0.03)); };
+    for (const s of [-1, 1]) { run(w + 1.6, (x, q) => H.slab(q, 0.8, 0.2, 0.03, hAt(x, 0.1, s * (d / 2 + 0.4)), ...P, { b: 0.05, cs: 1, open: true })); run(d, (z, q) => H.slab(0.8, q, 0.2, 0.03, hAt(s * (w / 2 + 0.4), 0.1, z), ...P, { b: 0.05, cs: 1, open: true })); }
+    for (const s of [-1, 1]) for (const e of [-0.42, 0.42]) { const z = s * (d / 2 - 5) + e, x = w / 2; H.tube([[x + 0.75, 0.16, z], [x + 0.75, 1.75, z], [x - 0.22, 1.75, z], [x - 0.22, 0.02, z]], 0.055, ...HW.steel, { fil: 0.42, sides: 12, cap: false }); H.lathe([[0.12, 0.2], [0.12, 0.23], [0.055, 0.25]], hAt(x + 0.75, 0, z), ...HW.steel, 14); }
+    for (let k = 0; k < lanes; k++) H.at(hAt((k + 0.5) * u - w / 2, 0, -d / 2 - 0.45), () => {   // blocks to dive from, sloping to the water, with their number
+      H.slab(0.7, 0.55, 0.95, 0.06, hAt(0, 0.65, 0), PAL.paper, 0.5, { b: 0.03 }); H.slab(1.05, 0.95, 0.12, 0.05, hAt(0, 1.2, 0.05, 0.14), PAL.denim, 0.2, { b: 0.03 }); if (!far) H.tube([[-0.34, 1.0, 0.36], [-0.34, 0.82, 0.62], [0.34, 0.82, 0.62], [0.34, 1.0, 0.36]], 0.035, ...HW.steel, { fil: 0.08, sides: 10 });
+    });
+  }));
+  // one length of rope and its floats, over and over: always the plain ones
+  const rope = H => { H.tube([[0, 0, -1], [0, 0, 1]], 0.035, ...HW.steel, { cap: false, sides: 6 }); for (let k = 0; k < 6; k++) H.lathe([[0.05, -0.14], [0.13, -0.1], [0.13, 0.1], [0.05, 0.14]], hAt(0, 0, -0.83 + k * 0.333, H_X), k % 6 < 3 ? PAL.brick : PAL.paper, 0.5, 12); }, n = Math.round(d / 2);
+  for (let k = 1; k < lanes; k++) for (let i = 0; i < n; i++) { const m = kitMesh('laneRope', rope); m.scale.z = d / n / 2; _at(g, m, k * u - w / 2, 0.13, (i + 0.5) * d / n - d / 2); }
+  const m = new THREE.Mesh(PlaneG(1, 1), hoursPool()); m.rotation.x = -Math.PI / 2; m.scale.set(w, d, 1); _at(g, m, 0, 0.09, 0);
+  g.userData.radius = w / 2; g.userData.reach = d / 2 + 4; g.userData.amb = 'water'; return g;
+}
+// A zinc pail, for under a leak. The water stands about two thirds up.
+function makeTinPail() {
+  const g = new THREE.Group(); g.add(kitMesh('tinPail', H => {
+    const n = H.round(28), Z = [PAL.steel, 1.2]; H.lathe([[0, 0.04], [0.3, 0.04], [0.31, 0], [0.34, 0], [0.34, 0.05], [0.47, 0.78], [0.5, 0.79], [0.5, 0.83], [0.45, 0.83], [0.4, 0.5]], hAt(0, 0.02, 0), ...Z, n); H.lathe([[0, 0.52], [0.41, 0.52], [0.41, 0.51]], hAt(0, 0.02, 0), PAL.denim, 0.9, n);
+    if (H.lv < 2) { for (const [y, r] of [[0.3, 0.386], [0.62, 0.443]]) kitRing(H, r, 0.014, hAt(0, y, 0), ...Z, 6, n); for (const s of [-1, 1]) H.slab(0.1, 0.16, 0.05, 0.02, hAt(s * 0.475, 0.72, 0, 0, 0, H_X), ...HW.steel, { sharp: true }); H.tube(Array.from({ length: 13 }, (_, i) => { const a = i / 12 * Math.PI; return [Math.cos(a) * 0.5, 0.7 - Math.sin(a) * 0.1, Math.sin(a) * 0.5]; }), 0.022, ...HW.steel, { fil: 0, sides: 8 }); }
+  })); g.userData.radius = 0.5; return g;
+}
+// A baby grand with its lid up. The keyboard looks toward +z, where the stool is.
+const bendy = (pts, n) => new THREE.SplineCurve(pts.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(n).map(v => [v.x, v.y]);      // the same outline, without its corners
+const PIANO_CASE = [[1.42, 1.5], ...bendy([[1.42, 0.55], [1.38, 0.2], [1.22, -0.1], [0.98, -0.4], [0.78, -0.78], [0.62, -1.2], [0.36, -1.62], [-0.06, -1.86], [-0.55, -1.92], [-1.02, -1.82], [-1.32, -1.5], [-1.42, -1.1]], 36), [-1.42, 0.2], [-1.42, 1.5]];
+function makeGrandPiano() {
+  const g = new THREE.Group(); g.add(kitMesh('grandPiano', H => {
+    const B = [PAL.soot, 1.5], far = H.lv === 2, ring = (y, k) => PIANO_CASE.map(([x, z]) => [x * k, y, (z + 0.2) * k - 0.2]), plate = (y0, y1, M) => H.at(M || new THREE.Matrix4(), () => kitLoft(H, [ring(y0, 1), ring(y1, 1)], ...B, { a: true, b: true }));
+    kitLoft(H, [ring(1.2, 0.97), ring(1.24, 1), ring(1.86, 1), ring(1.9, 0.985), ring(1.9, 0.95), ring(1.66, 0.945)], ...B, { a: true }); kitLoft(H, [ring(1.64, 0.95), ring(1.67, 0.95)], PAL.honey, 0.9, { b: true });      // the iron frame inside, gilded
+    if (!H.lv) { for (let k = 0; k < 22; k++) { const x = -1.2 + k * 0.105; H.tube([[x, 1.71, 0.62], [x - 0.12 + 0.02 * k, 1.71, -1.62 + Math.max(0, k - 7) * 0.13]], 0.007, ...HW.steel, { cap: false, sides: 4 }); } H.slab(2.5, 0.16, 0.06, 0.02, hAt(0, 1.74, 0.5), PAL.burgundy, 0.05, { b: 0.015, cs: 1 }); for (const [x, z, a] of [[-0.75, -0.55, 0.12], [-0.1, -0.5, 0.05], [0.45, -0.1, -0.1]]) H.slab(0.09, 1.7 - Math.abs(x) * 0.3, 0.07, 0.02, hAt(x, 1.76, z, 0, a), PAL.honey, 0.9, { b: 0.015, cs: 1 }); }
+    // the keyboard, between its cheeks
+    H.slab(2.84, 0.86, 0.16, 0.03, hAt(0, 1.26, 1.72), ...B, { b: 0.03 }); for (const s of [-1, 1]) H.slab(0.2, 0.86, 0.5, 0.05, hAt(s * 1.32, 1.5, 1.72), ...B, { b: 0.03 }); H.slab(2.46, 0.52, 0.07, 0.01, hAt(0, 1.385, 1.8), PAL.paper, 0.7, { sharp: true });
+    if (!H.lv) for (let k = 1; k < 52; k++) H.slab(0.006, 0.5, 0.003, 0, hAt(-1.23 + k * 2.46 / 52, 1.4215, 1.8), PAL.steel, 0.1, { sharp: true, open: true }); if (!far) for (let k = 0; k < 51; k++) if (![1, 4].includes(k % 7)) H.slab(0.026, 0.32, 0.05, 0.004, hAt(-1.23 + (k + 1) * 2.46 / 52, 1.445, 1.7), ...HW.black, { sharp: true, open: true });
+    H.slab(2.46, 0.1, 0.44, 0.02, hAt(0, 1.62, 1.5), ...B, { b: 0.02 }); H.slab(1.5, 0.05, 0.62, 0.04, hAt(0, 2.16, 1.02, -0.25), ...B, { b: 0.015 }); if (!far) { for (const s of [-1, 1]) H.slab(0.44, 0.012, 0.56, 0, hAt(s * 0.23, 2.19, 1.07, -0.25), PAL.paper, 0.05, { sharp: true }); }
+    plate(0, 0.07, hAt(-1.42, 1.92, 0, 0, 0, 0.62).multiply(hAt(1.42, 0, 0))); H.tube([[1.26, 1.84, 0.1], [0.98, 3.22, 0.02]], 0.035, ...B, { sides: 10 });      // hinged along its straight side
+    for (const [x, z] of [[-1.1, 1.3], [1.1, 1.3], [-0.45, -1.35]]) { H.lathe([[0.1, 0.18], [0.13, 0.3], [0.1, 0.36], [0.15, 0.78], [0.2, 1.02], [0.2, 1.22]], hAt(x, 0, z), ...B, H.round(20)); H.lathe([[0, 0], [0.09, 0], [0.09, 0.16], [0.05, 0.2]], hAt(x, 0, z), ...HW.brass, 14); }
+    for (const s of [-1, 1]) H.tube([[s * 0.13, 1.2, 0.95], [s * 0.19, 0.7, 0.98], [s * 0.13, 0.24, 1.02]], 0.035, ...B, { sides: 10 }); H.slab(0.5, 0.3, 0.1, 0.03, hAt(0, 0.22, 1.05), ...B, { b: 0.02 }); if (!far) for (const x of [-0.14, 0, 0.14]) H.slab(0.07, 0.3, 0.03, 0.02, hAt(x, 0.17, 1.28, 0.12), ...HW.brass, { sharp: true });
+    H.at(hAt(0.1, 0, 2.9, 0, 0.18), () => { H.pad(1.3, 0.66, 0.2, 0.08, hAt(0, 0.86, 0), PAL.burgundy, 0.25, { crown: 0.04 }); H.slab(1.26, 0.62, 0.12, 0.03, hAt(0, 0.72, 0), ...B, { b: 0.02 }); for (const x of [-1, 1]) for (const z of [-1, 1]) H.lathe([[0.045, 0], [0.06, 0.3], [0.075, 0.68]], hAt(x * 0.54, 0, z * 0.23), ...B, 12); });
+  })); g.userData.radius = 2.2; return g;
+}
+// Five drums, two cymbals and a hi-hat, set out for somebody sitting at +z.
+function makeDrumKit(hue) {
+  const g = new THREE.Group(); g.add(kitMesh('drumKit', H => {
+    const S = HW.steel, far = H.lv === 2, drum = (r, h, M) => H.at(M, () => { const n = H.round(30); H.lathe([[r, -h / 2 + 0.04], [r, h / 2 - 0.04]], null, KIT_TINT, 1.3, n); H.lathe([[0, h / 2 - 0.02], [r - 0.02, h / 2 - 0.02], [r - 0.02, h / 2 + 0.03], [r + 0.03, h / 2 + 0.03], [r + 0.03, h / 2 - 0.05], [r, h / 2 - 0.05]], null, ...S, n); H.lathe([[0, h / 2 - 0.015], [r - 0.03, h / 2 - 0.015]], null, PAL.paper, 0.15, n); H.lathe([[r, -h / 2 + 0.05], [r + 0.03, -h / 2 + 0.05], [r + 0.03, -h / 2 - 0.02], [0, -h / 2 - 0.02]], null, ...S, n);
+      if (!far) for (let k = 0; k < 6; k++) { const a = k * 1.0472 + 0.3; H.slab(0.045, 0.045, h * 0.5, 0.01, hAt(Math.cos(a) * (r + 0.025), 0, Math.sin(a) * (r + 0.025)), ...S, { sharp: true }); } });
+    const legs = (x, z, h, r) => { H.tube([[x, 0.3, z], [x, h, z]], 0.035, ...S, { sides: 10 }); for (let k = 0; k < 3; k++) { const a = k * 2.094 + x; H.tube([[x, 0.55, z], [x + Math.cos(a) * r, 0.03, z + Math.sin(a) * r]], 0.028, ...S, { sides: 8 }); } }, cym = (x, y, z, r, tx, tz) => H.lathe([[0, 0.05], [0.07, 0.045], [0.1, 0.02], [r, -0.03], [0.1, 0.0], [0, 0.03]], hAt(x, y, z, tx, 0, tz), PAL.honey, 1.5, H.round(32));
+    drum(0.55, 0.85, hAt(0, 0.6, -0.5, -H_X)); if (!far) for (const s of [-1, 1]) H.tube([[s * 0.5, 0.45, -0.75], [s * 0.72, 0.03, -0.95]], 0.03, ...S, { sides: 8 });
+    drum(0.31, 0.42, hAt(-0.36, 1.52, -0.42, 0.3)); drum(0.34, 0.46, hAt(0.4, 1.5, -0.42, 0.3)); H.tube([[-0.3, 1.32, -0.45], [0, 1.1, -0.48], [0.34, 1.3, -0.45]], 0.03, ...S, { sides: 8 }); H.tube([[0, 1.1, -0.48], [0, 1.2, -0.48]], 0.05, ...S, { sides: 10 });
+    drum(0.42, 0.72, hAt(1.02, 0.78, 0.35)); for (const a of [0.4, 2.5, 4.6]) H.tube([[1.02 + Math.cos(a) * 0.46, 0.85, 0.35 + Math.sin(a) * 0.46], [1.02 + Math.cos(a) * 0.46, 0.03, 0.35 + Math.sin(a) * 0.46]], 0.026, ...S, { sides: 8 });
+    drum(0.36, 0.28, hAt(-0.66, 1.18, 0.4, 0.08)); legs(-0.66, 0.4, 1.05, 0.36); legs(-1.24, 0.1, 1.72, 0.36); cym(-1.24, 1.66, 0.1, 0.36); cym(-1.24, 1.72, 0.1, 0.36); legs(-1.05, -0.85, 2.5, 0.42); cym(-0.98, 2.5, -0.8, 0.5, 0.2, -0.2); legs(1.2, -0.7, 2.35, 0.42); cym(1.14, 2.35, -0.66, 0.56, 0.2, 0.18);
+    H.at(hAt(0.1, 0, 1.3), () => { H.pad(0.68, 0.62, 0.18, 0.24, hAt(0, 0.98, 0), PAL.graphite, 0.2, { crown: 0.03 }); legs(0, 0, 0.92, 0.4); }); if (!far) for (const x of [-0.05, 0.06]) H.tube([[-0.86 + x, 1.35, 0.62], [-0.5 + x * 2, 1.37, 0.16]], 0.016, PAL.oak, 0.3, { sides: 8 });
+  }, PAL[hue || 'terracotta'])); g.userData.radius = 1.7; return g;
+}
+// An electric guitar leaning in its stand, facing +z.
+function makeGuitar(hue) {
+  const g = new THREE.Group(); g.add(kitMesh('guitar', H => {
+    const B = bendy([[0, 0], [0.2, 0.02], [0.33, 0.13], [0.34, 0.28], [0.25, 0.42], [0.23, 0.52], [0.29, 0.64], [0.28, 0.76], [0.2, 0.8], [0.12, 0.7], [0, 0.68]], 26), out = [...B, ...B.slice(1, -1).reverse().map(([x, y]) => [-x, y])], far = H.lv === 2, r = (z, k) => out.map(([x, y]) => [x * k, (y - 0.4) * k + 0.4, z]);
+    H.at(hAt(0, 0.36, 0.1, -0.2), () => {
+      kitLoft(H, [r(-0.055, 0.95), r(-0.035, 1), r(0.035, 1), r(0.055, 0.95)], KIT_TINT, 1.5, { a: true, b: true });
+      H.slab(0.1, 0.06, 1.22, 0.015, hAt(0, 1.3, 0.055), PAL.oak, 0.4, { b: 0.015, cs: 1 }); H.slab(0.105, 0.014, 1.2, 0, hAt(0, 1.24, 0.09), PAL.walnut, 0.3, { sharp: true }); H.slab(0.17, 0.05, 0.34, 0.03, hAt(0.01, 2.04, 0.03, -0.14), PAL.oak, 0.4, { b: 0.015, cs: 1 });
+      if (!far) { H.slab(0.36, 0.012, 0.32, 0.08, hAt(0.02, 0.36, 0.062), PAL.paper, 0.4, { sharp: true }); for (const y of [0.28, 0.42, 0.55]) H.slab(0.17, 0.03, 0.05, 0.02, hAt(0, y, 0.08), ...HW.black, { sharp: true }); H.slab(0.2, 0.05, 0.07, 0.01, hAt(0, 0.16, 0.08), ...HW.steel, { sharp: true }); for (let k = 0; k < 6; k++) { const s = k < 3 ? -1 : 1; H.disc(0.02, 0.035, 0.008, hAt(0.01 + s * 0.11, 1.95 + k % 3 * 0.09, 0.02, 0, 0, H_X), ...HW.steel, 8); if (!H.lv) H.tube([[-0.035 + k * 0.014, 0.16, 0.12], [-0.035 + k * 0.014, 1.86, 0.105]], 0.003, ...HW.steel, { cap: false, sides: 3 }); } for (const [x, y] of [[0.22, 0.2], [0.26, 0.32]]) H.disc(0.035, 0.02, 0.008, hAt(x, y, 0.075, H_X), ...HW.black, 12); }
+    });
+    const K = HW.black; H.tube([[0, 0.34, -0.16], [0, 1.3, -0.24]], 0.03, ...K, { sides: 10 }); for (const s of [-1, 1]) { H.tube([[0, 0.5, -0.17], [s * 0.36, 0.03, 0.26]], 0.028, ...K, { sides: 8 }); H.tube([[0, 0.34, -0.16], [s * 0.15, 0.32, -0.02], [s * 0.15, 0.33, 0.24]], 0.028, ...K, { fil: 0.05, sides: 8 }); H.tube([[0, 1.3, -0.24], [s * 0.1, 1.33, -0.2], [s * 0.1, 1.35, -0.1]], 0.022, ...K, { fil: 0.04, sides: 8 }); } H.tube([[0, 0.5, -0.17], [0, 0.03, -0.5]], 0.028, ...K, { sides: 8 });
+  }, PAL[hue || 'honey'])); g.userData.radius = 0.5; return g;
+}
+// A valve amplifier: cloth front, a strip of knobs, one small red light still on.
+function makeGuitarAmp() {
+  const g = new THREE.Group(); g.add(kitMesh('guitarAmp', H => {
+    H.slab(1.3, 0.62, 1.16, 0.06, hAt(0, 0.68, 0), PAL.brown, 0.15, { b: 0.05 }); H.slab(1.14, 0.03, 0.72, 0.03, hAt(0, 0.56, 0.315), PAL.oat, 0.05, { sharp: true }); H.slab(1.14, 0.04, 0.2, 0.02, hAt(0, 1.08, 0.315), PAL.linen, 0.5, { sharp: true });
+    if (H.lv < 2) { for (let k = 0; k < 6; k++) H.lathe([[0.045, 0], [0.04, 0.05], [0, 0.05]], hAt(-0.42 + k * 0.14, 1.08, 0.335, H_X), ...HW.black, 14); H.ball(0.028, hAt(0.46, 1.08, 0.34), PAL.brick, KIT_GLOW + 0.6); H.tube([[-0.24, 1.25, 0], [-0.22, 1.37, 0], [0.22, 1.37, 0], [0.24, 1.25, 0]], 0.035, ...HW.black, { fil: 0.06, sides: 10 }); for (const x of [-1, 1]) for (const z of [-1, 1]) H.lathe([[0.06, 0], [0.07, 0.12]], hAt(x * 0.52, 0, z * 0.2), ...HW.rubber, 10); }
+  })); g.userData.radius = 0.8; return g;
+}
+// One bay of rolling shelves, len long, its end panel and its wheel at +x. Boxes on one side, binders on the other.
+// With `shut` it stands between two others, where nobody sees what is on it.
+function makeRollingStack(len, k, shut) {
+  const g = new THREE.Group(), n = Math.round(len / 1.5), w = len / n, q = k % 3, Y = [0.42, 1.38, 2.34, 3.3];
+  g.add(kitMesh('stack' + len + q + (shut ? 'shut' : ''), H => {
+    const R = _srng('stack' + q), far = H.lv === 2, M = [PAL.putty, 0.4], hue = ['terracotta', 'denim', 'forest', 'honey', 'plum', 'navy'];
+    H.slab(len + 0.1, 1.7, 0.2, 0.02, hAt(0, 0.22, 0), ...HW.dark, { b: 0.02, cs: 1 }); if (!far) for (const x of [-1, 0, 1]) for (const z of [-0.62, 0.62]) H.disc(0.13, 0.06, 0.015, hAt(x * (len / 2 - 0.4), 0.13, z, H_X), ...HW.steel, 14);
+    if (shut) H.slab(len, 1.62, 3.98, 0, hAt(0, 2.32, 0), ...M, { sharp: true }); else {
+    for (const y of [...Y.map(v => v - 0.05), 4.28]) H.slab(len, 1.66, 0.06, 0.01, hAt(0, y, 0), ...M, { sharp: true }); H.slab(len, 0.03, 3.9, 0, hAt(0, 2.34, 0), PAL.stone, 0.2, { sharp: true }); for (let i = 0; i <= (far ? 0 : n); i++) H.slab(0.05, 1.62, 3.9, 0, hAt(i * w - len / 2 + 0.03, 2.34, 0), ...M, { sharp: true });
+    for (let i = 0; i < n; i++) Y.forEach((y, j) => { const x = (i + 0.5) * w - len / 2; if (R() < 0.12) return;
+      if (R() < 0.45) { const c = PAL[R() < 0.5 ? 'cork' : 'camel']; H.slab(w - 0.34, 0.7, 0.62, 0.01, hAt(x, y + 0.31, 0.42), c, 0.04, { b: 0.012, cs: 1, open: true }); if (!far) { H.slab(w - 0.28, 0.75, 0.13, 0.01, hAt(x, y + 0.6, 0.42), palStep('oat-8'), 0.04, { b: 0.012, cs: 1 }); H.slab(0.44, 0.012, 0.22, 0, hAt(x, y + 0.26, 0.775), PAL.paper, 0.05, { sharp: true, open: true }); } }
+      else { const m = far ? 1 : 7, d = (w - 0.14) / 7; for (let b = 0; b < m; b++) { if (!far && R() < 0.12) continue; const c = PAL[hue[Math.floor(R() * 6)]]; H.slab(far ? w - 0.2 : d - 0.015, 0.62, 0.72, 0, hAt(x + (far ? 0 : (b - 3) * d), y + 0.35, 0.45), c, 0.15, { sharp: true, open: true }); if (!H.lv) H.slab(d * 0.62, 0.01, 0.26, 0, hAt(x + (b - 3) * d, y + 0.46, 0.765), PAL.paper, 0.05, { sharp: true, open: true }); } }
+      H.slab(w - 0.3, 0.66, 0.6 + 0.1 * (j % 2), 0.01, hAt(x, y + 0.32, -0.42), PAL[['camel', 'cork', 'oat'][(i + j) % 3]], 0.04, { sharp: true, open: true }); });
+    }
+    // the end you see from the aisle: a pressed panel, a card saying what is inside, and the wheel that moves it
+    H.at(hAt(len / 2 + 0.06, 0, 0), () => {
+      H.slab(4.14, 1.72, 0.1, 0.03, hAt(0, 2.25, 0, 0, 0, H_X), KIT_TINT, 0.45, { b: 0.025 }); if (far) { H.lathe([[0.4, 0.06], [0.46, 0.06], [0.46, 0.14], [0.4, 0.14]], hAt(0.04, 1.95, 0, 0, 0, -H_X), ...HW.black, 24); return; }
+      H.slab(3.5, 1.32, 0.03, 0.05, hAt(0.055, 2.25, 0, 0, 0, H_X), palStep('linen-6'), 0.35, { sharp: true }); H.slab(0.62, 0.86, 0.03, 0.01, hAt(0.085, 3.3, 0, 0, 0, H_X), ...HW.steel, { sharp: true }); H.slab(0.52, 0.76, 0.014, 0, hAt(0.108, 3.3, 0, 0, 0, H_X), PAL.paper, 0.05, { sharp: true }); if (!H.lv) for (let i = 0; i < 3; i++) H.slab(0.05, 0.5 - i * 0.12, 0.006, 0, hAt(0.118, 3.42 - i * 0.12, 0.05 + i * 0.05, 0, 0, H_X), PAL.graphite, 0.05, { sharp: true });
+      H.at(hAt(0.1, 1.95, 0, 0, 0, -H_X), () => { kitRing(H, 0.44, 0.045, hAt(0, 0.17, 0), ...HW.black, 10, H.round(32)); H.disc(0.1, 0.12, 0.02, hAt(0, 0.1, 0), ...HW.steel, 18); for (let i = 0; i < 3; i++) { const a = i * 2.094 + q; H.tube([[Math.cos(a) * 0.06, 0.13, Math.sin(a) * 0.06], [Math.cos(a) * 0.43, 0.17, Math.sin(a) * 0.43]], 0.035, ...HW.steel, { sides: 8, cap: false }); H.ball(0.07, hAt(Math.cos(a) * 0.44, 0.25, Math.sin(a) * 0.44), ...HW.black); } });
+    });
+  }, PAL.sage)); g.userData.radius = len / 2; g.userData.reach = len / 2 + 2; return g;
+}
+// The long table after the party: cloth to the floor, most of a cake, glasses nobody took back.
+function makePartyTable(k) {
+  const g = new THREE.Group(); g.add(kitMesh('partyTable' + k % 2, H => {
+    const far = H.lv === 2, n = far ? 24 : 72, W = 1.95, D = 0.78, R = _srng('party' + k % 2), y = 1.44, rim = (yy, o, wave) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.2832, c = Math.cos(a), s = Math.sin(a), q = Math.pow(Math.pow(Math.abs(c), 9) + Math.pow(Math.abs(s), 9), -1 / 9), f = o + wave * Math.sin(i * 6.2832 / (far ? 6 : 5.143)); return [c * q * (W + f), yy, s * q * (D + f)]; });
+    kitLoft(H, [rim(y, -0.03, 0), rim(y - 0.02, 0, 0), rim(y - 0.4, 0.025, 0.025), rim(0.05, 0.075, 0.055)], KIT_TINT, 0.06, {}); kitLoft(H, [rim(y - 0.01, -0.03, 0), rim(y, -0.03, 0)], KIT_TINT, 0.06, { b: true });
+    // the cake: two tiers, three slices gone, a candle left
+    H.at(hAt(k % 2 ? 0.9 : -0.8, y, -0.08), () => { H.lathe([[0, 0], [0.24, 0], [0.24, 0.02], [0.06, 0.05], [0.05, 0.16], [0.42, 0.19], [0.42, 0.215], [0, 0.215]], null, PAL.paper, 0.6, H.round(28)); const cut = 1.15, m = far ? 10 : 26, sec = (r, yy) => [[0, yy, 0], ...Array.from({ length: m }, (_, i) => { const a = cut + i / (m - 1) * (6.2832 - cut); return [Math.cos(a) * r, yy, Math.sin(a) * r]; })];
+      kitLoft(H, [sec(0.34, 0.215), sec(0.34, 0.33)], PAL.camel, 0.1, {}); kitLoft(H, [sec(0.342, 0.33), sec(0.342, 0.365)], PAL.burgundy, 0.3, {}); kitLoft(H, [sec(0.34, 0.365), sec(0.34, 0.48)], PAL.camel, 0.1, {}); kitLoft(H, [sec(0.35, 0.48), sec(0.352, 0.53), sec(0.335, 0.55)], PAL.paper, 0.3, { b: true }); if (!far) for (let i = 0; i < 9; i++) { const a = cut + 0.25 + i * 0.57; H.ball(0.035, hAt(Math.cos(a) * 0.27, 0.57, Math.sin(a) * 0.27), PAL.brick, 0.8); } });
+    const glass = [PAL.honey, PAL.blush, PAL.burgundy], spots = [[0.1, 0.38], [0.36, -0.3], [-0.12, -0.42], [0.62, 0.3], [-0.2, 0.12], [1.62, 0.36], [1.45, -0.42], [-1.6, 0.4], [-1.55, -0.38]]; spots.forEach(([x, z], i) => { const X = k % 2 ? -x : x; if (far && i > 4) return; if (i % 4 === 3) kitBottle(H, X, y, z, 0.42, PAL.forest); else kitDrink(H, X, y, z, glass[i % 3]); });
+    if (!far) { for (const [x, z] of [[0.95, 0.1], [1.2, -0.12]]) { const X = k % 2 ? -x : x; kitPlate(H, X, y + (x > 1 ? 0 : 0), z, 0.17); H.slab(0.13, 0.1, 0.1, 0.01, hAt(X, y + 0.07, z, 0, x * 3), PAL.camel, 0.1, { b: 0.01, cs: 1 }); } H.slab(0.3, 0.3, 0.012, 0, hAt(k % 2 ? -0.5 : 0.62, y + 0.008, -0.05, 0, 0.5), PAL.terracotta, 0.05, { sharp: true }); }
+  }, PAL[['paper', 'blush'][k % 2]])); g.userData.radius = 2.1; return g;
+}
+// A balloon: fuller at the top, drawn in to a neck and a knot. Radius about 0.42, middle at the origin.
+const balloonGeo = () => _geo(function () { return new THREE.LatheGeometry([[0.001, -0.545], [0.052, -0.54], [0.03, -0.505], [0.06, -0.47], [0.17, -0.38], [0.3, -0.24], [0.385, -0.08], [0.42, 0.08], [0.395, 0.24], [0.31, 0.37], [0.17, 0.455], [0.001, 0.485]].map(p => new THREE.Vector2(p[0], p[1])), 20); }, 'balloon', []);
+const balloonMat = () => _sharedMat('hoursBalloon', () => new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x6a6460, shininess: 55 }));
+const BALLOONS = ['terracotta', 'honey', 'blush', 'paper', 'denim', 'sage'];
+// Balloons still up, on ribbons, tied to a weight.
+function makeBalloonBunch(k) {
+  const g = new THREE.Group(), P = [[0, 3.75, 0], [0.62, 3.3, 0.18], [-0.56, 3.38, 0.28], [0.1, 3.05, 0.6], [-0.15, 3.0, -0.52]];
+  g.add(kitMesh('balloonWeight', H => { H.lathe([[0, 0], [0.2, 0], [0.22, 0.05], [0.16, 0.24], [0.05, 0.27], [0, 0.27]], hAt(0, 0.02, 0), PAL.honey, 0.9, 18); for (const [x, y, z] of P) H.tube(kitCurve([[0, 0.27, 0], [x * 0.25, 1.3, z * 0.25], [x, y - 0.54, z]], H.lv ? 3 : 8), 0.009, PAL.paper, 0.3, { cap: false, sides: 4 }); }));
+  P.forEach(([x, y, z], i) => { const m = new THREE.Mesh(balloonGeo(), balloonMat()); m.userData.tint = { mat: balloonMat(), color: PAL[BALLOONS[(i + k * 2) % 6]] }; m.rotation.set(z * 0.25, i, -x * 0.25); _at(g, m, x, y, z).rotation.y = i; }); g.userData.radius = 0.6; return g;
+}
+// Paper flags on a cord, hung from both ends, along x.
+function makeBunting(span) {
+  const g = new THREE.Group(), n = Math.round(span / 0.95), y = t => -Math.sin(t * Math.PI) * span * 0.055, hue = ['terracotta', 'paper', 'honey', 'denim', 'blush'];
+  g.add(kitMesh('buntCord' + span, H => H.tube(Array.from({ length: 13 }, (_, i) => [(i / 12 - 0.5) * span, y(i / 12), 0]), 0.03, PAL.linen, 0.1, { fil: 0, cap: false, sides: 6 })));
+  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, m = kitMesh('buntFlag', H => { for (const s of [1, -1]) H.add([-0.36, 0, 0.01 * s, 0.36, 0, 0.01 * s, 0, -0.78, 0.05 + 0.01 * s], [0, 0, s, 0, 0, s, 0, 0, s], [0, 1, 2], KIT_TINT, 0.05); }, PAL[hue[i % 5]]); m.rotation.z = (y(t + 0.02) - y(t - 0.02)) / (0.04 * span); _at(g, m, (t - 0.5) * span, y(t), 0); }
+  g.userData.radius = span / 2; g.userData.reach = span / 2 + 1; return g;
+}
+// A mirror ball on its little motor. Hangs from the origin, `drop` below it.
+function makeMirrorBall(drop) {
+  const g = new THREE.Group(), r = 0.62; g.add(kitMesh('mirrorBall' + drop, H => {
+    H.lathe([[0, 0], [0.16, 0], [0.16, -0.14], [0, -0.16]].reverse(), null, ...HW.black, 18); H.tube([[0, -0.1, 0], [0, -drop + r, 0]], 0.02, ...HW.steel, { cap: false, sides: 6 }); H.lathe([[0, 0.12], [0.09, 0.1], [0.12, 0]].reverse(), hAt(0, -drop + r - 0.04, 0), ...HW.steel, 14); kitBall(H, r - 0.03, hAt(0, -drop, 0), PAL.graphite, 0.5);
+    const R = _srng('mirror'), rows = H.lv === 2 ? 0 : H.lv ? 9 : 14; for (let j = 0; j < rows; j++) { const e = (j + 0.5) / rows * Math.PI, m = Math.max(3, Math.round(2 * rows * Math.sin(e))), s = Math.PI * r / rows * 0.92; for (let i = 0; i < m; i++) { const c = [PAL.steel, PAL.linen, PAL.graphite, PAL.lightDenim, PAL.honey][Math.floor(R() * 4.3)]; H.at(hAt(0, -drop, 0, 0, i / m * 6.2832).multiply(hAt(0, 0, 0, e)), () => H.slab(Math.min(s, 6.2832 * r * Math.sin(e) / m * 0.92), s, 0.02, 0, hAt(0, r - 0.01, 0), c, 2.2, { sharp: true, open: true })); } }
+  })); g.userData.radius = r; return g;
+}
+
 // ---------- After hours: one long ride through an empty office at night ----------
 // There is no track and no end. The office is a pool of finished rooms (HOURS_ROOMS), all
 // built once on the loading screen. While you ride, the room behind you is picked up, turned
@@ -21713,14 +21951,22 @@ const HOURS_ROOMS = {
   lifts:   { in: 3, x0: -17, x1: 20, d: 52, h: 7.4, out: ['E', 34],   via: [[0, 12], [0, 21], [6, 32], [13, 34]],       floor: 'tile',   tap: 3.6 },
   garden:  { in: 6, x0: -22, x1: 22, d: 84, h: 9.0, out: ['N', -5],   via: [[0, 14], [6, 34], [-6, 62]],                floor: 'tile',   tap: 2.6 },
   games:   { in: 6.5, x0: -26, x1: 22, d: 68, h: 7.6, out: ['W', 50],   via: [[0, 14], [2, 32], [-5, 47], [-16, 50]],     floor: 'wood',   tap: 3.1 },
-  cinema:  { in: 5, x0: -22, x1: 28, d: 66, h: 9.4, out: ['E', 48],   via: [[0, 14], [-3, 32], [6, 45.5], [18, 48]],    floor: 'carpet', tap: 0 }
+  cinema:  { in: 5, x0: -22, x1: 28, d: 66, h: 9.4, out: ['E', 48],   via: [[0, 14], [-3, 32], [6, 45.5], [18, 48]],    floor: 'carpet', tap: 0 },
+  tank:    { in: 0, x0: -11, x1: 11, d: 86, h: 6.9, out: ['N', 0],    via: [[0, 14], [1.4, 34], [-1.4, 56], [0, 74]],   floor: 'carpet', tap: 0 },
+  pool:    { in: 0, x0: -25, x1: 12, d: 92, h: 9.2, out: ['N', 5],    via: [[0, 12], [2.6, 24], [3, 64], [5, 80]],      floor: 'tile',   tap: 1.7 },
+  music:   { in: 0, x0: -18, x1: 20, d: 64, h: 7.6, out: ['E', 47],   via: [[0, 12], [0, 32], [6, 44.5], [14, 47]],     floor: 'wood',   tap: 3.1 },
+  archive: { in: 0, x0: -14.2, x1: 14.2, d: 79, h: 6.9, out: ['W', 68], via: [[0, 12], [0.5, 30], [-0.4, 52], [-3.6, 65], [-9, 68]], floor: 'lino', tap: 0 },
+  skylight: { in: 0, x0: -15, x1: 15, d: 72, h: 6.9, out: ['N', 3],   via: [[0, 12], [-2, 30], [3, 54]],                floor: 'wood',   tap: 3.1, roof: true },
+  party:   { in: 0, x0: -19, x1: 18, d: 64, h: 8.8, out: ['W', 45],   via: [[0, 14], [2, 30], [-4, 42.5], [-13, 45]],   floor: 'wood',   tap: 3.1 },
+  maker:   { in: 0, x0: -17, x1: 17, d: 60, h: 7.8, out: ['E', 42],   via: [[0, 14], [-2, 26], [5, 39.5], [12, 42]],    floor: 'lino',   tap: 0 },
+  nap:     { in: 0, x0: -20, x1: 18, d: 66, h: 7.0, out: ['W', 47],   via: [[0, 14], [3, 30], [-4, 44.5], [-13, 47]],   floor: 'carpet', tap: 0 }
 };
 const HOURS_KEYS = Object.keys(HOURS_ROOMS);
 // The rooms are drawn up wide and then drawn in, so what lines the walls stands close to the
 // lane without any of it being squashed: everything past 12 from the middle moves in by p.in.
 const hoursX = (p, x) => { const a = Math.abs(x), s = Math.sign(x); return a <= 5 ? x : a >= 12 ? s * (a - p.in) : s * (5 + (a - 5) * (7 - p.in) / 7); };
 // Where each room is built: far enough apart that none of them can reach another.
-HOURS_KEYS.forEach((k, i) => { const p = HOURS_ROOMS[k]; p.wide = [p.x0, p.x1]; p.x0 = hoursX(p, p.x0); p.x1 = hoursX(p, p.x1); p.ox = (i % 4 - 1.5) * 220; p.oz = (Math.floor(i / 4) - 1) * 220; p.turn = { N: 0, W: -1, E: 1 }[p.out[0]]; p.to = p.out[0] === 'N' ? [p.out[1], p.d] : [p.out[0] === 'W' ? p.x0 : p.x1, p.out[1]]; });
+HOURS_KEYS.forEach((k, i) => { const p = HOURS_ROOMS[k]; p.wide = [p.x0, p.x1]; p.x0 = hoursX(p, p.x0); p.x1 = hoursX(p, p.x1); p.ox = (i % 4 - 1.5) * 220; p.oz = (Math.floor(i / 4) - 2) * 220; p.turn = { N: 0, W: -1, E: 1 }[p.out[0]]; p.to = p.out[0] === 'N' ? [p.out[1], p.d] : [p.out[0] === 'W' ? p.x0 : p.x1, p.out[1]]; });
 // The lane through a room, a point every unit or so, from the middle of one doorway to the other.
 function hoursLane(p) {
   const out = p.out[0] === 'N' ? [0, 1] : p.out[0] === 'W' ? [-1, 0] : [1, 0], pts = [[0, 0], [0, 5], ...p.via.map(q => [hoursX(p, q[0]), q[1]]), [p.to[0] - out[0] * 4, p.to[1] - out[1] * 4], p.to];
@@ -21864,7 +22110,8 @@ function buildHours(K) {
       p.suns.push([ROOMS.loose[k][n], { N: [0, 1], S: [0, -1], W: [-1, 0], E: [1, 0] }[sd]]);
     };
     const lay = (tex, per, surface, tint, day) => {
-      K.slab(X + p.x0, X + p.x1, Z, Z + p.d, 0.012, tex, per, surface, true); const c = K.slab(X + p.x0, X + p.x1, Z, Z + p.d, h, plankCeil(), 8, tint); hoursCeilings.push([c.material, new THREE.Color(...tint), new THREE.Color(...(day || [0.5, 0.45, 0.4]))]);
+      K.slab(X + p.x0, X + p.x1, Z, Z + p.d, 0.012, tex, per, surface, true); if (!tint) return;      // glass overhead: the room brings its own roof
+      const c = K.slab(X + p.x0, X + p.x1, Z, Z + p.d, h, plankCeil(), 8, tint); hoursCeilings.push([c.material, new THREE.Color(...tint), new THREE.Color(...(day || [0.5, 0.45, 0.4]))]);
     };
     const lamp = (x, y, z, k, r, c) => K.lampAt(mx(x) + X, y, z + Z, k, r, c), over = (x, z, drop) => K.pt(mx(x) + X, z + Z) < 5 ? Math.min(drop, h - 6.6) : drop;   // clear of your view when it hangs over the lane
     // Most of the lights are off. One left on throws a pool, and there is dark until the next.
@@ -21876,7 +22123,7 @@ function buildHours(K) {
     const spot = (who, x, z, ry) => (p.spots[who] || (p.spots[who] = [])).push([mx(x), z, ry, p.now]);
     // Desks people have gone home from: chairs pushed in, or not quite.
     const bank = (x, z, n, q) => bunch(x, () => { put(makeDeskBank(n, q % 4), x, 0, z, 0, true); solid(x - n * 1.45, x + n * 1.45, z - 1.9, z + 1.9, true); touch(x, z, 4.4); claim(x, z, n * 1.45 + 0.6, 3.6); for (let i = 0; i < n; i++) for (const s of [-1, 1]) if ((i * 3 + q + (s > 0 ? 1 : 0)) % 5) chair(x + (i - (n - 1) / 2) * 2.9, z + s * 2.45, (s > 0 ? Math.PI : 0) + ((i * 7 + q * 3) % 5 - 2) * 0.16); });
-    HOURS_DRESS[k]({ x0: p.wide[0], x1: p.wide[1], K, p, k, E, T, h, oak, steel, put, set, block, solid, decal, ob, plant, lounge, free, claim, wall, letters, art, touch, chair, side, windows, lay, pend, ring, floorLamp, beams, litter, spot, bank, bunch, scope, lamp, part: part_ });
+    HOURS_DRESS[k]({ x0: p.wide[0], x1: p.wide[1], K, p, k, E, T, h, oak, steel, put, set, block, solid, decal, ob, plant, lounge, free, claim, wall, letters, art, touch, chair, side, windows, lay, pend, ring, floorLamp, beams, litter, spot, bank, bunch, scope, lamp, part: part_, box: (...a) => { const m = part.box(...a); m.receiveShadow = true; return m; } });
   }
 }
 // What is in each room. R is the room's own tools, from buildHours.
@@ -22045,8 +22292,143 @@ const HOURS_DRESS = {
     const seats = (xs, zs) => { for (const x of xs) for (const z of zs) { if (R.free(x, z, 1.1, 1.1, 1.3)) { put(makeBeanBag(PAL[['terracotta', 'honey', 'denim', 'sage'][Math.abs(Math.round(x + z)) % 4]]), x, 0, z, x, true); ob(x, z, 1.1); touch(x, z, 1.4); } } };
     scope('v0', () => { seats([-17, -14.6, -11.6, 12.4, 15.4, 18.6], [12, 17, 22, 27]); spot('dog', 10.8, 32.6, -0.6); });
     scope('v1', () => { for (const z of [14, 22, 30]) { set(makeBreakSofa(), -15, z, 0, 2.05, 0.85); set(makeBreakSofa(), 13, z, 0, 2.05, 0.85); set(makeBreakSofa(), 18, z, 0, 2.05, 0.85); } litter('peanuts', -2.4, 27, { n: 220, r: 3.4 }); spot('vacuum', 2, 40, 0); });
+  },
+  // two walls of water, and the light that comes off it
+  tank(R) {
+    const { p, put, set, side, lay, plant, scope, part, E, T, h, spot, solid, decal, ob, touch, art, lamp } = R, blue = hoursRipple(PAL.lightDenim, 0.34), wash = poolGlow(palStep('lightDenim-10'), 0.62);
+    scope('b', () => {
+      lay(surfaceTexture('carpet', palStep('navy+8')), 6, 'carpet', [0.085, 0.085, 0.115], [0.36, 0.34, 0.36]); for (const s of 'SNWE') side(s, palStep('navy+10'));
+      [[-1, 18], [1, 28], [-1, 39], [1, 49], [-1, 60], [1, 70]].forEach(([s, z], i) => part(i, () => {
+        const x = s < 0 ? R.x0 + T : R.x1 - T, w = 12; put(makeFishTank(w), x, 0, z, -s * E, true); solid(Math.min(x, x - s * 0.75), Math.max(x, x - s * 0.75), z - w / 2 - 0.36, z + w / 2 + 0.36);
+        decal(x - s * 4.2, z, 8.5, 15, wash, 0.075); decal(x - s * 3.6, z, 7, 13, blue, 0.082); lamp(x - s * 2.6, 3.4, z, 0.95, 20, 0x9db8d8);
+        const c = new THREE.Mesh(PlaneG(1, 1), blue); c.rotation.x = E; c.scale.set(8, 13, 1); put(c, x - s * 4, h - 0.04, z);      // on the ceiling as well
+        const f = -s * (R.x1 - 1.6); set(makeBench(), f, z, E, 0.7, 1.7); art(['hills', 'arcs', 'dusk'][i % 3], -s * (R.x1 - T), 3.7, z, s * E, 3.4, 2.6);
+      }));
+      for (const [x, z] of [[8.6, 8], [-8.6, 79], [8.6, 79.6], [-8.6, 6]]) plant(x, z); R.beams(12, 0.4, lam(palStep('ink')));
+    });
+    scope('v0', () => { spot('dog', -6.6, 28, 1.3); for (const [x, z, c] of [[6.8, 39.6, 'denim'], [5.8, 36.6, 'honey']]) { put(makeBeanBag(PAL[c]), x, 0, z, -E, true); ob(x, z, 1.1); touch(x, z, 1.3); } });
+    scope('v1', () => { spot('vacuum', 1, 50, 0); set(makeBreakSofa(), 7.4, 60, -E, 0.85, 2.05); put(makeLowTable(), 7.4, 0, 56, 0.3, true); ob(7.4, 56, 1.4); touch(7.4, 56, 1.7); });
+  },
+  // nobody swims at this hour: the water is lit, and it moves over the ceiling
+  pool(R) {
+    const { p, put, set, side, windows, lay, plant, scope, part, E, T, h, spot, solid, decal, block, ob, touch, art, lamp, litter, oak } = R, cx = -13.5, cz = 47, W = 14, D = 64, blue = hoursRipple(PAL.lightDenim, 0.3);
+    scope('b', () => {
+      lay(poolTileTex(), 5, 'lino', [0.1, 0.098, 0.105], [0.66, 0.6, 0.53]); side('S', PAL.linen); side('N', palStep('denim-20')); side('E', PAL.linen); windows('W', PAL.linen, 1.0, 7.8, 5.75, 9);
+      put(makeLanePool(W, D), cx, 0, cz, 0, true); solid(cx - W / 2 - 0.8, cx + W / 2 + 0.8, cz - D / 2 - 1.3, cz + D / 2 + 0.8, true);
+      for (let i = 0; i < 4; i++) part(i, () => { const z = 23 + i * 16, c = new THREE.Mesh(PlaneG(1, 1), blue); c.rotation.x = E; c.scale.set(22, 24, 1); put(c, cx + 2, h - 0.04, z); decal(cx + W / 2 + 3, z, 6, 18, hoursRipple(PAL.lightDenim, 0.16), 0.08); lamp(cx, 1.6, z, 0.8, 22, 0xa9c4dc); });
+      const n = new THREE.Mesh(PlaneG(1, 1), blue); n.scale.set(20, 9, 1); put(n, cx + 1, 4.6, p.d - T - 0.03, Math.PI);
+      set(makeLifeguardChair(), -3.6, 50, E, 1.3, 1.2); part(1, () => { set(makeLockerRun(8), R.x1 - 1.1, 34, -E, 0.8, 4.1); }); for (const z of [24, 60, 72]) set(makeBench(), R.x1 - 1.4, z, E, 0.7, 1.7); art('hills', R.x1 - T, 4.4, 60, -E, 7, 3.6); art('arcs', R.x1 - T, 4.2, 24, -E, 3, 3.6); art('dusk', R.x1 - T, 4.2, 72, -E, 3, 3.6);
+      put(makeWallClock(0.7), -13.5, 6.6, p.d - T, Math.PI); for (const [x, z] of [[R.x0 + 2.4, 5], [9.6, 5], [9.4, 87], [R.x0 + 2.4, 88]]) plant(x, z); R.pend(1.6, 10, PAL.honey, 1.6, 1, true, 15); R.pend(5, 82, PAL.honey, 1.6, 1, true, 15); R.beams(9.2, 0.75, oak);
+    });
+    scope('v0', () => { litter('puddle', 2.4, 28, { r: 2.4 }); litter('puddle', 4.8, 62, { r: 2 }); spot('cleaner', 8.4, 48, -1.5); part('f', () => { put(makeFlamingo(), cx + 1.6, 0.16, 56, 0.9, true); }); });
+    scope('v1', () => { litter('puddle', 3.6, 44, { r: 2.6 }); spot('dog', 8.6, 47, -1.6); for (const [z, c] of [[17, 'terracotta'], [13.6, 'denim']]) { put(makeDeckChair(c), 8.4, 0, z, -E - 0.1, true); ob(8.4, z, 1.4); touch(8.4, z, 1.5); } });
+  },
+  // a conservatory at the top of the building: rain overhead, and pails where it gets in
+  skylight(R) {
+    const { p, K, put, set, side, windows, lay, plant, scope, part, E, T, h, spot, solid, decal, block, ob, touch, art, lamp, litter, oak, lounge, floorLamp, box } = R, rise = 5, half = R.x1, bays = 12, bay = p.d / bays, L = Math.hypot(half, rise), tip = Math.atan2(half, rise), iron = lam(PAL.graphite);
+    // Lies in the slope of the roof on side s: `t` runs from the eave (0) to the ridge (1).
+    const lean = (o, s, t, z, lift) => { const g = new THREE.Group(); o.rotation.x = tip; g.add(o); const a = Math.atan2(rise, half); put(g, s * (half * (1 - t)) - s * (lift || 0) * Math.sin(a), h + rise * t - (lift || 0) * Math.cos(a), z, -s * E); };
+    scope('b', () => {
+      lay(oakFloorTex(), 9, 'lino', null); side('S', palStep('forest-22')); side('N', palStep('forest-22')); side('E', palStep('forest-22')); windows('W', palStep('forest-22'), 0.8, 6.1, 6, 11);
+      for (const s of [-1, 1]) for (let i = 0; i <= bays; i++) part(Math.min(3, Math.floor(i / 3)), () => {
+        const z = Math.max(T + 0.24, Math.min(p.d - T - 0.24, i * bay)); lean(box(0.2, L, 0.34, iron), s, 0.5, z, 0.1); if (i === bays) return; const g = new THREE.Mesh(PlaneG(1, 1), roomGlass(0)); g.scale.set(bay, L, 1); lean(g, s, 0.5, z + bay / 2); for (const t of [0.34, 0.67]) lean(box(bay, 0.13, 0.18, iron), s, t, i * bay + bay / 2, 0.06);
+      });
+      block(-0.24, 0.24, h + rise - 0.5, h + rise + 0.05, 0, p.d, iron, true); for (const s of [-1, 1]) block(s * (half - 0.35) - 0.35, s * (half - 0.35) + 0.35, h - 0.34, h + 0.16, 0, p.d, oak, true);
+      for (let i = 2; i < bays; i += 2) part(Math.min(3, Math.floor(i / 3)), () => { block(-half + 0.4, half - 0.4, h + 0.02, h + 0.14, i * bay - 0.06, i * bay + 0.06, iron); block(-0.06, 0.06, h + 0.1, h + rise - 0.3, i * bay - 0.06, i * bay + 0.06, iron); });
+      for (const [z, q] of [[T + 0.05, 0], [p.d - T - 0.05, Math.PI]]) { const m = new THREE.Mesh(_geo(function () { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0, 0.5, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2)); g.setIndex([0, 1, 2]); return g; }, 'gable', []), roomGlass(0)); m.scale.set(half * 2, rise, 1); put(m, 0, h + rise / 2, z, q);
+        const u = q ? -0.1 : 0.1; for (const x of [-10, -5, 0, 5, 10]) block(x - 0.08, x + 0.08, h, h + rise * (1 - Math.abs(x) / half) - 0.1, z + u - 0.09, z + u + 0.09, iron); block(-half + 0.3, half - 0.3, h - 0.16, h + 0.12, z + u - 0.16, z + u + 0.16, oak, true); }
+      part(0, () => { put(makeLivingWall(9, 5), R.x1 - T, 0.9, 15, -E); block(R.x1 - 1.4, R.x1, 0, 0.9, 10.4, 19.6, lam(PAL.stone), true); solid(R.x1 - 1.6, R.x1, 10.2, 19.8, true); }); part(2, () => { set(makeLibraryShelf(8), R.x1 - 1.1, 46, -E, 0.8, 4.2, false); art('dusk', R.x1 - T, 3.9, 56, -E, 4, 3); });
+      for (const [x, z] of [[-12, 4], [11.8, 4], [-12, 67.6], [11.6, 67.4], [12, 36.6]]) plant(x, z); set(makePlanterRun(8), -12.8, 34, E, 1.2, 4.2); set(makeTelescope(), -11.4, 44, -E, 0.9, 0.9);
+    });
+    const pail = (x, z) => { put(makeTinPail(), x, 0, z, x, true); ob(x, z, 0.5); touch(x, z, 0.8); litter('drip', x, z, { top: h + rise * (1 - Math.abs(x) / half) - 0.3 }); };
+    scope('v0', () => { pail(3.4, 24); pail(-6.4, 20); pail(-1.6, 55); litter('puddle', 1.4, 38, { r: 2 }); lounge(9.2, 27.5, 0, PAL.sage); floorLamp(12.4, 22.6); spot('dog', -9, 53, 1.3); });
+    scope('v1', () => { pail(3.6, 34); pail(-7, 13); pail(8, 52); litter('puddle', -2.2, 22, { r: 2.4 }); for (const [z, c] of [[24, 'terracotta'], [27.6, 'honey']]) { put(makeDeckChair(c), 9.4, 0, z, -E, true); ob(9.4, z, 1.4); touch(9.4, z, 1.5); } floorLamp(12, 30.4); floorLamp(-11.6, 57); spot('cleaner', 7.4, 41, -1.7); });
+  },
+  // the band has gone home; the floor still plays
+  music(R) {
+    const { p, put, set, side, windows, lay, plant, scope, part, E, T, h, spot, solid, decal, block, ob, touch, art, lamp, litter, oak, pend, floorLamp, K } = R, X = p.ox, Z = p.oz, felt = c => lam(palStep(c));
+    // soft panels on the wall, no two rows alike, so the room does not ring
+    const baffles = (ax, at, a, b, s) => { const n = Math.round((b - a) / 2.2), w = (b - a) / n; for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const c = ['terracotta-12', 'plum', 'navy+12', 'camel'][(i * 3 + j * 2) % 4], d = 0.16 + (i + j) % 2 * 0.12, u0 = a + i * w + 0.05, u1 = u0 + w - 0.1, y = 1.5 + j * 2.2, q0 = Math.min(at, at + s * d), q1 = Math.max(at, at + s * d); if (ax === 'x') block(u0, u1, y, y + 2.1, q0, q1, felt(c), true); else block(q0, q1, y, y + 2.1, u0, u1, felt(c), true); } };
+    const rug = (x, z, w, d, c) => { const m = new THREE.Mesh(PlaneG(w, d), new THREE.MeshLambertMaterial({ map: surfaceTexture('felt', c) })); m.rotation.x = -E; m.position.set(x + X, 0.035, z + Z); m.receiveShadow = true; K.loose(m); };
+    scope('b', () => {
+      lay(oakFloorTex(), 9, 'lino', [0.1, 0.08, 0.076], [0.48, 0.4, 0.34]); side('S', palStep('burgundy-10')); side('W', palStep('burgundy-10')); side('E', PAL.linen); windows('N', PAL.linen, 1.2, 6.2, 5.4, 10);
+      baffles('z', R.x0 + T, 8, 52, 1); baffles('x', T, -16.6, -6.6, 1); baffles('x', T, 7, 18.4, 1);
+      rug(-11.4, 18, 9, 10, PAL.plum); put(makeGrandPiano(), -11.4, 0, 17, 0.5, true); ob(-11.4, 16.4, 1.7); ob(-10.4, 18.4, 1.5); ob(-9.9, 20, 0.8); touch(-11.2, 17.4, 2.8); decal(-11.2, 17.6, 14, 14, poolGlow(0xffc48a, 0.8), 0.08); put(makeDomePendant(PAL.honey, 2.0, 1, false), -11.2, h, 17.4); lamp(-11.2, 4.8, 17.4, 1.0, 24);
+      rug(-11, 38, 8, 8, PAL.terracotta); put(makeDrumKit('denim'), -11.4, 0, 38, 1.9, true); ob(-11.4, 38, 1.9); touch(-11.4, 38, 2.2); for (const [x, z, a] of [[-14.6, 32.6, 1.3], [-14.6, 43.6, 1.8]]) { put(makeGuitarAmp(), x, 0, z, a, true); ob(x, z, 0.75); touch(x, z, 0.9); }
+      ['honey', 'brick', 'sage'].forEach((c, i) => { const z = 9 + i * 2.6; put(makeGuitar(c), R.x1 - 1.6, 0, z, -E + 0.2, true); ob(R.x1 - 1.6, z, 0.6); touch(R.x1 - 1.6, z, 0.7); }); set(makeLibraryShelf(8), R.x1 - 1.1, 22, -E, 0.8, 4.2, false); set(makeLowCabinet(6), R.x1 - 1.3, 31, -E, 0.9, 3.1); art('arcs', R.x1 - T, 4.4, 31, -E, 3, 3); art('chair', R.x1 - T, 4.2, 12, -E, 3, 3.6);
+      litter('keys', 0, 23, { w: 5.2, l: 16.5 }); for (const [x, z] of [[-15.4, 59.6], [17, 59.4], [16.8, 4]]) plant(x, z); pend(1, 25, PAL.terracotta, 0.9, 1, true, 16); pend(5, 44, PAL.terracotta, 0.9, 1, false); R.beams(8, 0.5, oak);
+    });
+    scope('v0', () => { spot('dog', 10.4, 36.6, -2.0); set(makeBreakSofa(), 2, 59.6, Math.PI, 2.05, 0.85); floorLamp(6, 60); litter('paper', -3.4, 40, { n: 14, w: 5, l: 7 }); });
+    scope('v1', () => { for (const [x, z, c] of [[11.6, 18.6, 'honey'], [12.4, 27.6, 'denim'], [-6, 52, 'terracotta']]) { put(makeBeanBag(PAL[c]), x, 0, z, x, true); ob(x, z, 1.1); touch(x, z, 1.3); } spot('vacuum', 4, 38, 0); floorLamp(-12.6, 51); });
+  },
+  // a ceiling of stars, and somebody's pillow
+  nap(R) {
+    const { p, put, set, side, windows, lay, plant, scope, part, E, T, h, spot, solid, decal, block, ob, touch, art, lamp, litter } = R;
+    const low = (o, x, z, q, r) => { put(o, x, 0, z, q, true); ob(x, z, r); touch(x, z, r * 1.2); };
+    scope('b', () => {
+      lay(surfaceTexture('carpet', palStep('plum-12')), 6, 'carpet', [0.028, 0.026, 0.042], [0.3, 0.27, 0.3]); side('S', palStep('plum-14')); side('E', palStep('plum-14')); side('W', palStep('plum-14')); windows('N', palStep('plum-14'), 1.0, 5.4, 5.4, 9);
+      const sky = new THREE.Mesh(PlaneG(1, 1), hoursStars()); sky.rotation.x = E; sky.scale.set(R.x1 - R.x0, p.d, 1); put(sky, (R.x0 + R.x1) / 2, h - 0.03, p.d / 2);
+      for (const [i, z] of [9, 15, 21, 27, 33].entries()) part(i > 2 ? 1 : 0, () => { put(makeNapPod(), R.x0 + 2.9, 0, z, E, true); solid(R.x0 + 0.4, R.x0 + 5.3, z - 1.9, z + 1.9); touch(R.x0 + 2.9, z, 2.6); if (i % 2) { decal(R.x0 + 6.4, z, 6, 6, poolGlow(0xffb871, 0.5), 0.076); lamp(R.x0 + 5.4, 2, z, 0.5, 13, 0xffb871); } });
+      for (const [x, z] of [[-17, 62.4], [15, 62.6], [15.4, 4]]) plant(x, z); for (const z of [14, 40]) { put(makeBulbString(30, 1.0), -1, 6.7, z, 0.16); } decal(1, 14, 22, 12, poolGlow(0xffb871, 0.32), 0.075); lamp(0, 5.6, 14, 0.5, 22, 0xffb871);
+    });
+    scope('v0', () => { low(makeTent(0), 13.4, 14, -E - 0.2, 2.65); low(makeTent(2), 14, 21.4, -E + 0.15, 2.75); low(makeTent(1), 13.2, 41, -E - 0.4, 2.65); for (const [x, z, c] of [[10.6, 30.4, 'sage'], [13.6, 32.6, 'honey']]) low(makeBeanBag(PAL[c]), x, z, x, 1.1); put(makeReadingLamp(), 15.4, 0, 28.6, -1.2, true); ob(15.4, 28.6, 0.6); decal(13, 30, 9, 9, poolGlow(0xffb871, 0.6), 0.079); lamp(13.6, 3, 29.4, 0.7, 15, 0xffb871); litter('feathers', 1.6, 26, { n: 34, w: 7, l: 11 }); spot('dog', 9.6, 47.6, -1.6); });
+    scope('v1', () => { [[13.4, 12, 0], [13.4, 21, 1], [13.4, 30, 2], [13.4, 41, 0]].forEach(([x, z, k]) => { put(makeHammock(k), x, 0, z, E, true); for (const u of [-2, 0, 2]) ob(x, z + u, 1.1); touch(x, z, 2.6); }); litter('feathers', 0.4, 38, { n: 30, w: 8, l: 9 }); decal(12, 26, 9, 12, poolGlow(0xffb871, 0.45), 0.079); lamp(13.6, 4, 25.6, 0.6, 16, 0xffb871); spot('vacuum', 2, 20, 0); });
+  },
+  // sawdust, half a chair on every bench
+  maker(R) {
+    const { p, put, set, side, windows, lay, plant, scope, part, E, T, h, spot, solid, ob, touch, art, litter, pend, decal, lamp } = R;
+    scope('b', () => {
+      lay(surfaceTexture('lino', palStep('oat-14')), 10, 'lino', [0.108, 0.09, 0.08], [0.56, 0.48, 0.4]); side('S', PAL.linen); side('W', PAL.camel); side('E', PAL.linen); windows('N', PAL.linen, 2.2, 6.6, 6, 9);
+      for (const z of [12, 23, 34]) { put(makePegboard(9, 3.4), R.x0 + T, 2.7, z, E); set(makeWorkbench(8), R.x0 + 1.9, z, E, 1.3, 4.1); touch(R.x0 + 2, z, 4); } for (const z of [12, 34]) { decal(R.x0 + 3.4, z, 11, 13, poolGlow(0xffc48a, 0.75), 0.08); lamp(R.x0 + 3, 5, z, 0.9, 20); put(makeDomePendant(PAL.forest, 2.2, 0.9, false), R.x0 + 2.6, h, z); }
+      for (const z of [9, 12.4, 15.8]) set(makeMakerBot(), R.x1 - 1.5, z, -E, 1.0, 1.1); for (const x of [-11, -4, 3]) set(makePaperShelf(6.2), x, p.d - 1, Math.PI, 3.1, 0.7, false); set(makePaperShelf(7), R.x1 - 1.2, 24, -E, 0.7, 3.5, false);
+      [[11.6, 53.6, 0], [15, 55.4, 2], [-12.6, 45, 1]].forEach(([x, z, k]) => { put(makePrototype(k), x, 0, z, Math.PI + x * 0.05, true); ob(x, z, 1.7); touch(x, z, 2); }); art('chair', R.x1 - T, 4.2, 31.4, -E, 2.6, 3.2); put(makeStandingFan(), 14.6, 0, 4, -0.8, true); ob(14.6, 4, 0.6); plant(-14.8, 4); pend(-1, 27, PAL.forest, 1.2, 1, true, 17); R.beams(6, 0.5, R.oak);
+    });
+    scope('v0', () => { litter('shavings', -2, 26, { n: 260, r: 4.4 }); set(makeWorkbench(6), 7.6, 24, E, 1.3, 3.1); spot('dog', 7.4, 14.4, -1.9); });
+    scope('v1', () => { litter('shavings', 3.4, 36.6, { n: 220, r: 3.8 }); litter('paper', -1, 16, { n: 16, w: 6, l: 8 }); set(makeWorkbench(6), -7.4, 24, E, 1.3, 3.1); set(makeSortingTable(6), 9.4, 20, E, 1.4, 3.1); spot('vacuum', 0, 45, 0); });
+  },
+  // rolling shelves either side, shoulder to shoulder
+  archive(R) {
+    const { p, put, set, side, lay, plant, scope, part, E, T, h, spot, solid, ob, touch, art, litter, decal, lamp, block } = R, len = 9, xc = 9.4, steel = lam(PAL.steel);
+    // Two blocks a side, each with one aisle open and its light left on. Which one is up to the dressing.
+    const stacks = v => { for (const s of [-1, 1]) for (let q = 0; q < 2; q++) part(s + 'q' + q, () => {
+        const a = q ? 33.6 : 7.4, open = v ? (s > 0 ? 8 - q * 6 : 2 + q * 7) : (s > 0 ? 3 : 5) - q; let z = a; for (let i = 0; i < 12; i++) { if (i === open) { const c = z + 1.7; decal(s * xc, c, 10, 4.4, poolGlow(0xffd6a0, 0.9), 0.08); decal(s * 4, c, 6, 7, poolGlow(0xffd6a0, 0.5), 0.084); lamp(s * 7, 4.6, c, 1.0, 17); block(s * xc - 3, s * xc + 3, h - 0.5, h - 0.4, c - 0.14, c + 0.14, glowMat(0xffd6a0, 1.1)); block(s * xc - 3.1, s * xc + 3.1, h - 0.4, h - 0.26, c - 0.24, c + 0.24, lam(PAL.graphite), true); for (const x of [-xc]) if (q === 0 && s < 0) { put(makeBankerBoxes(), -10.6, 0, c, 0.3, true); ob(-10.6, c, 1.2); } z += 3.4; }
+          put(makeRollingStack(len, i * 5 + q + v + (s > 0 ? 1 : 0), i > 0 && i < 11 && i !== open && i !== open - 1), s * xc, 0, z + 0.88, s > 0 ? Math.PI : 0, true); z += 1.78; }
+        for (const x of [5.6, 9.4, 13.2]) block(s * x - 0.05, s * x + 0.05, 0.012, 0.045, a - 0.4, z + 0.2, steel); solid(Math.min(s * 4.75, s * 13.9), Math.max(s * 4.75, s * 13.9), a, a + open * 1.78); solid(Math.min(s * 4.75, s * 13.9), Math.max(s * 4.75, s * 13.9), a + open * 1.78 + 3.4, z);
+        for (let i = 0; i < 5; i++) touch(s * 5, a + 2 + i * 5, 2.4);
+      }); };
+    scope('b', () => {
+      lay(surfaceTexture('lino', palStep('sage-22')), 10, 'lino', [0.09, 0.084, 0.082]); side('S', PAL.linen); side('N', PAL.linen); side('W', PAL.linen); side('E', PAL.linen);
+      set(makeFrontDesk(), 7.4, 68, Math.PI, 4.75, 1.4); R.pend(7.4, 67, PAL.forest, 1.4, 1, true, 15); put(makeWallClock(0.6), 1, 5.2, p.d - T, Math.PI); art('arcs', 9, 4.4, p.d - T, Math.PI, 3, 2.6); for (const [x, z] of [[-11.6, 75], [11.8, 75.4], [-10.6, 4], [10.8, 4]]) plant(x, z);
+    });
+    scope('v0', () => { stacks(0); litter('paper', 0.4, 26, { n: 34, w: 7, l: 16 }); spot('cleaner', 3.6, 59.4, -2.6); });
+    scope('v1', () => { stacks(1); litter('paper', -0.6, 46, { n: 22, w: 7, l: 12 }); spot('vacuum', 0, 20, 0); put(makeMailTrolley(), 3.4, 0, 60.6, 0.6, true); ob(3.4, 60.6, 1.1); touch(3.4, 60.6, 1.3); });
+  },
+  // the morning after: the ball is still turning
+  party(R) {
+    const { p, put, set, side, windows, lay, plant, scope, part, E, T, h, spot, solid, ob, touch, art, litter, decal, lamp, block, floorLamp } = R, bx = 0.5, bz = 27, drop = 1.7;
+    scope('b', () => {
+      lay(oakFloorTex(), 9, 'lino', [0.09, 0.07, 0.076], [0.5, 0.42, 0.38]); side('S', palStep('terracotta-24')); side('W', PAL.linen); side('N', palStep('terracotta-24')); windows('E', PAL.linen, 0.9, 6.6, 5.33, 10);
+      FLECKS.at.value.set(p.ox + bx, h - drop, p.oz + bz); litter('mirror', bx, bz, { y: h, drop }); lamp(bx, h - 2.6, bz, 0.7, 30, 0xffd0a0); decal(bx, bz, 24, 24, poolGlow(0xffb890, 0.4), 0.075);
+      const F = hoursFlecks(), sheet = (x, y, z, w, hh, rx, ry) => { const m = new THREE.Mesh(PlaneG(1, 1), F); m.scale.set(w, hh, 1); m.rotation.x = rx; const g = new THREE.Group(); g.add(m); put(g, x, y, z, ry); m.renderOrder = 2; }, mid = (R.x0 + R.x1) / 2, wide = R.x1 - R.x0;
+      sheet(mid, 0.088, p.d / 2, wide, p.d, -E, 0); sheet(mid, h - 0.02, p.d / 2, wide, p.d, E, 0); sheet(R.x0 + T + 0.03, h / 2, p.d / 2 - 11, p.d - 22, h, 0, E); sheet(mid, h / 2, p.d - T - 0.03, wide, h, 0, Math.PI);
+      const c = new THREE.Mesh(PlaneG(1, 1), confettiMat()); c.rotation.x = -E; c.scale.set(22, 34, 1); c.receiveShadow = true; put(c, 0, 0.03, 27, 0);
+      set(makeStage(12), -4, p.d - 4.4, Math.PI, 6.2, 4.2); for (const x of [-8.4, 0.4]) put(makeGuitarAmp(), x, 0.98, p.d - 2.4, Math.PI, true); for (const [x, z, k] of [[-10.8, 52, 0], [2.9, 52, 1], [15.4, 4, 2], [-11.6, 4, 1]]) { put(makeBalloonBunch(k), x, 0, z, k, true); ob(x, z, 0.9); touch(x, z, 0.8); }
+      for (const [z, k] of [[14, 0], [18.4, 1]]) set(makePartyTable(k), 14.6, z, E, 0.95, 2.1); for (const [z, a] of [[12, 0.05], [30, -0.05], [44, 0.04]]) put(makeBunting(wide - 1), mid, h - 0.55, z, a); plant(R.x1 - 2.6, 60.6); plant(R.x0 + 2.6, 60.4); art('dusk', R.x0 + T, 4.4, 16, E, 5, 3.6); art('arcs', R.x0 + T, 4.4, 29, E, 3, 3.6);
+    });
+    scope('v0', () => { litter('balloons', 0, 24, { n: 26, w: 15, l: 26 }); for (const [x, z, c] of [[-13.4, 14, 'paper'], [-14, 24, 'blush'], [13.4, 33, 'paper']]) { put(makeHighTable(c), x, 0, z, x, true); ob(x, z, 1.05); touch(x, z, 1.3); } spot('cleaner', 9.6, 41.4, -2.0); });
+    scope('v1', () => { litter('balloons', 1.6, 32, { n: 24, w: 17, l: 24 }); for (const [x, z, c] of [[13.4, 30, 'blush'], [-13.4, 20, 'paper']]) { put(makeHighTable(c), x, 0, z, x, true); ob(x, z, 1.05); touch(x, z, 1.3); } spot('dog', -11.6, 33, 1.2); set(makeBreakSofa(), 15, 40, -E, 0.85, 2.05); floorLamp(15.6, 45); });
   }
 };
+// Small pale tiles round the pool, and what fell at midnight.
+const poolTileTex = () => _roomTex('poolTile', 512, 512, (g, n, _, R) => {
+  g.fillStyle = hexCss(palStep('stone-12')); g.fillRect(0, 0, n, n); const q = n / 8, c = ['linen', 'linen+20', 'linen-6', 'oat+14', 'putty'];
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { g.fillStyle = hexCss(palStep(c[Math.floor(R() * 5)])); g.beginPath(); g.roundRect(i * q + 2, j * q + 2, q - 4, q - 4, 5); g.fill(); }
+});
+const confettiMat = () => _sharedMat('hoursConfetti', () => new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, map: _roomTex('confetti', 1024, 1024, (g, n, _, R) => {
+  g.clearRect(0, 0, n, n); const c = ['terracotta', 'honey', 'paper', 'denim', 'blush', 'sage'].map(k => hexCss(PAL[k]));
+  for (let i = 0; i < 620; i++) { const a = R() * 6.28, r = Math.pow(R(), 0.6) * n * 0.48; g.save(); g.translate(n / 2 + Math.cos(a) * r, n / 2 + Math.sin(a) * r); g.rotate(R() * 6.28); g.fillStyle = c[i % 6]; if (i % 3) g.fillRect(-3, -2, 7, 3.4); else { g.beginPath(); g.arc(0, 0, 2.9, 0, 7); g.fill(); } g.restore(); }
+  for (let i = 0; i < 9; i++) { let x = n * (0.2 + 0.6 * R()), y = n * (0.15 + 0.6 * R()); const a = R() * 6.28; g.strokeStyle = c[i % 5]; g.lineWidth = 3.4; g.beginPath(); for (let k = 0; k < 90; k++) { const t = k * 0.24, u = k * 1.6; g.lineTo(x + Math.cos(a) * u + Math.cos(t) * 11, y + Math.sin(a) * u + Math.sin(t) * 8); } g.stroke(); }
+}) }));
 // What is on the screen: slow soft shapes, drifting over one another.
 const hoursFilm = () => _sharedMat('hoursFilm', () => { const c = h => { const k = new THREE.Color(h); return `vec3(${k.r.toFixed(3)}, ${k.g.toFixed(3)}, ${k.b.toFixed(3)})`; }; return new THREE.ShaderMaterial({ uniforms: { uTime: ambientTime },
   vertexShader: 'varying vec2 vU; void main() { vU = uv;\n#ifdef USE_INSTANCING\n mat4 M = instanceMatrix;\n#else\n mat4 M = mat4(1.0);\n#endif\n gl_Position = projectionMatrix * modelViewMatrix * M * vec4(position, 1.0); }',
@@ -31939,23 +32321,23 @@ const Hours = (() => {
     },
     // Loose sheets. The air you push along lifts them, and they rock back down behind you.
     paper(l, X, Z) {
-      const im = sheetMesh(l.n), bend = im.geometry.attributes.aSheet, P = [...Array(l.n).keys()].map(i => ({ cx: 0.12 + (i * 7 % 10) * 0.08, cy: i * 7 % 10 > 4 ? 0.1 : (i * 3 % 7) * 0.13, b0: 0, b1: 0 }));
-      const put = (p, i) => { im.setMatrixAt(i, M.compose(V.set(p.x, p.y, p.z), Q.setFromEuler(Eu.set(-Math.PI / 2 + p.a, p.b, p.r, 'YXZ')), S.set(1, 1, 1))); im.instanceMatrix.needsUpdate = true; bend.setXYZW(i, p.b0, p.b1, 0, i % 4); bend.needsUpdate = true; };
+      const down = l.kind === 'feathers', air_ = down ? 0.3 : 1, im = down ? featherMesh(l.n) : sheetMesh(l.n), bend = im.geometry.attributes.aSheet, P = [...Array(l.n).keys()].map(i => ({ cx: 0.12 + (i * 7 % 10) * 0.08, cy: i * 7 % 10 > 4 ? 0.1 : (i * 3 % 7) * 0.13, b0: 0, b1: 0 }));
+      const put = (p, i) => { im.setMatrixAt(i, M.compose(V.set(p.x, p.y, p.z), Q.setFromEuler(Eu.set(-Math.PI / 2 + p.a, p.b, p.r, 'YXZ')), S.set(1, 1, 1))); im.instanceMatrix.needsUpdate = true; bend.setXYZW(i, down ? 0 : p.b0, down ? 0 : p.b1, 0, i % 4); bend.needsUpdate = true; };
       for (let i = 0; i < l.n; i++) im.setMatrixAt(i, M.makeScale(0, 0, 0)); im.position.set(X, 0, Z);
       return { mesh: im, reset() { P.forEach((p, i) => { p.x = l.x + (R() - 0.5) * l.w; p.z = l.z + (R() - 0.5) * l.l; p.y = 0.135 + i * 0.0012; p.a = p.b = 0; p.b0 = p.cx; p.b1 = p.cy; p.r = R() * 6.3; p.vy = p.vx = p.vz = 0; p.up = false; put(p, i); }); }, tick(x, z, dt, sp, fx, fz) {
         let lifted = 0; for (let i = 0; i < l.n; i++) { const p = P[i], dx = p.x - x, dz = p.z - z, d = dx * dx + dz * dz;
-          if (!p.up) { if (sp < 2 || d > 3.6) continue; const q = Math.sqrt(d) || 1, k = 0.5 + 0.5 * R(); p.up = true; p.h = R() * 6; p.vx = dx / q * 1.6 * k + fx * sp * 0.34; p.vz = dz / q * 1.6 * k + fz * sp * 0.34; p.vy = 1.5 + sp * 0.2 * k; p.w = (R() - 0.5) * 3; lifted++; }
-          p.h += dt * 4.2; p.vy = Math.max(-0.95, p.vy - 4.6 * dt); const s = N(p.h), fall = p.vy < 0 ? 1 : 0.4; p.vx *= 1 - 1.3 * dt; p.vz *= 1 - 1.3 * dt; p.x += (p.vx + C(p.r) * s * fall * 0.9) * dt; p.z += (p.vz - N(p.r) * s * fall * 0.9) * dt; p.y += p.vy * dt * (1 - 0.4 * Math.abs(s) * fall); p.r += p.w * dt; p.b = s * 0.55; p.a = C(p.h * 0.7) * 0.22;
-          const lo = 0.135 + i * 0.0012, air = Math.min(1, (p.y - lo) * 2.5), kb = Math.min(1, dt * 8); p.b0 += (p.cx + (N(p.h * 1.3) * 1.5 - p.cx) * air - p.b0) * kb; p.b1 += (p.cy + (s * 2.2 - p.cy) * air - p.b1) * kb; if (p.y <= lo) { p.y = lo; p.a = p.b = 0; p.up = false; p.b0 = p.cx; p.b1 = p.cy; } put(p, i); } if (lifted) { Sound.ride('rustle', lifted); felt('rustle'); }
+          if (!p.up) { if (sp < 2 || d > 3.6) continue; const q = Math.sqrt(d) || 1, k = 0.5 + 0.5 * R(); p.up = true; p.h = R() * 6; p.vx = dx / q * 1.6 * k + fx * sp * 0.34; p.vz = dz / q * 1.6 * k + fz * sp * 0.34; p.vy = (1.5 + sp * 0.2 * k) * (down ? 0.8 : 1); p.w = (R() - 0.5) * 3; lifted++; }
+          p.h += dt * 4.2; p.vy = Math.max(-0.95 * air_, p.vy - 4.6 * air_ * dt); const s = N(p.h), fall = p.vy < 0 ? 1 : 0.4; p.vx *= 1 - 1.3 * dt; p.vz *= 1 - 1.3 * dt; p.x += (p.vx + C(p.r) * s * fall * 0.9) * dt; p.z += (p.vz - N(p.r) * s * fall * 0.9) * dt; p.y += p.vy * dt * (1 - 0.4 * Math.abs(s) * fall); p.r += p.w * dt; p.b = s * 0.55; p.a = C(p.h * 0.7) * 0.22;
+          const lo = 0.135 + i * 0.0012, air = Math.min(1, (p.y - lo) * 2.5), kb = Math.min(1, dt * 8); p.b0 += (p.cx + (N(p.h * 1.3) * 1.5 - p.cx) * air - p.b0) * kb; p.b1 += (p.cy + (s * 2.2 - p.cy) * air - p.b1) * kb; if (p.y <= lo) { p.y = lo; p.a = p.b = 0; p.up = false; p.b0 = p.cx; p.b1 = p.cy; } put(p, i); } if (lifted) { Sound.ride(down ? 'down' : 'rustle', lifted); felt('rustle'); }
       } };
     },
     // Packing peanuts: they skitter off the wheels, bump along and stop.
     peanuts(l, X, Z) {
-      let bean = _geoCache.hoursBean; if (!bean) {   // a stretched ball, bent, a little thin at the waist
+      const curl = l.kind === 'shavings'; let bean = curl ? curlGeo() : _geoCache.hoursBean; if (!bean) {   // a stretched ball, bent, a little thin at the waist
         bean = _geoCache.hoursBean = new THREE.SphereGeometry(1, 9, 9); const p = bean.attributes.position;
         for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = y * 0.1 + Math.sign(Math.round(y * 9)) * 0.13 * Math.min(1, Math.abs(y) * 2.2), w = 0.105 * (0.84 + 0.16 * Math.min(1, Math.abs(a) / 0.14)); p.setXYZ(i, a, p.getZ(i) * w, p.getX(i) * w + 0.05 - a * a * 2.4); } bean.computeVertexNormals();
       }
-      const im = new THREE.InstancedMesh(bean, _sharedMat('hoursBean', () => new THREE.MeshLambertMaterial({ color: 0xffffff })), l.n), k = new THREE.Color(), P = [...Array(l.n).keys()].map(i => { im.setColorAt(i, k.setHex(i % 5 ? PAL.paper : i % 2 ? palStep('blush+45') : palStep('sage+55'))); return {}; }); im.frustumCulled = false; im.receiveShadow = true; im.position.set(X, 0, Z);
+      const im = new THREE.InstancedMesh(bean, _sharedMat('hoursBean' + curl, () => new THREE.MeshLambertMaterial({ color: 0xffffff, side: curl ? THREE.DoubleSide : THREE.FrontSide })), l.n), k = new THREE.Color(), P = [...Array(l.n).keys()].map(i => { im.setColorAt(i, k.setHex(curl ? palStep(['oak', 'oak+22', 'camel', 'oak+40'][i % 4]) : i % 5 ? PAL.paper : i % 2 ? palStep('blush+45') : palStep('sage+55'))); return {}; }); im.frustumCulled = false; im.receiveShadow = true; im.position.set(X, 0, Z);
       const put = (p, i) => im.setMatrixAt(i, M.compose(V.set(p.x, p.y, p.z), Q.setFromEuler(Eu.set(p.a, p.r, p.b)), S.set(1, 1, 1)));
       return { mesh: im, reset() { P.forEach((p, i) => { const a = R() * 6.3, q = l.r * Math.pow(R(), 0.72); p.x = l.x + C(a) * q; p.z = l.z + N(a) * q; p.y = 0.2; p.a = (R() - 0.5) * 0.5; p.b = (R() - 0.5) * 0.4; p.r = R() * 6.3; p.vx = p.vy = p.vz = 0; put(p, i); }); im.instanceMatrix.needsUpdate = true; }, tick(x, z, dt, sp, fx, fz) {
         let k = 0, any = false; for (let i = 0; i < l.n; i++) { const p = P[i], dx = p.x - x, dz = p.z - z, d2 = dx * dx + dz * dz;
@@ -31965,6 +32347,56 @@ const Hours = (() => {
         if (any) im.instanceMatrix.needsUpdate = true; if (k) { Sound.ride('crunch', k); felt('crunch'); }
       } };
     },
+    // Feathers from somebody's pillow: loose sheets, only lighter.
+    feathers(l, X, Z, m) { return LITTER.paper(l, X, Z, m); },
+    // What a plane leaves: long curls of oak. They roll like the peanuts do, and crackle like them.
+    shavings(l, X, Z, m) { return LITTER.peanuts(l, X, Z, m); },
+    // A piano to roll over. The key under you goes down, lights up and sounds, and fades when you are off it.
+    keys(l, X, Z) {
+      const n = 15, kw = l.l / n, g = new THREE.Group(), SEMI = [0, 2, 4, 5, 7, 9, 11], black = []; for (let i = 0; i < n - 1; i++) if (i % 7 !== 2 && i % 7 !== 6) black.push(i);
+      const mat = new THREE.Mesh(BoxG(l.w + 0.7, 0.03, l.l + 0.7), _sharedMat('hoursKeyMat', () => new THREE.MeshLambertMaterial({ color: PAL.soot }))); mat.position.y = 0.045; mat.receiveShadow = true; g.add(mat);
+      const bank_ = (list, w, d, x, y, off) => { const im = new THREE.InstancedMesh(BoxG(w, 0.034, d), _sharedMat('hoursKey', () => new THREE.MeshLambertMaterial({ color: 0xffffff })), list.length); im.frustumCulled = false; im.receiveShadow = true; g.add(im); return { im, list, x, y, off, lit: list.map(() => 0) }; }, W = bank_([...Array(n).keys()], l.w, kw - 0.06, 0, 0.082, 0), B = bank_(black, l.w * 0.52, kw * 0.52, l.w * 0.24, 0.098, 0.5);
+      const c0 = new THREE.Color(PAL.linen), c1 = new THREE.Color(palStep('ink')), hot = new THREE.Color(PAL.honey).multiplyScalar(2.6), c = new THREE.Color();
+      const show = (b, i, dark) => { const v = b.lit[i]; b.im.setMatrixAt(i, M.makeTranslation(b.x, b.y - 0.014 * Math.min(1, v * 2), (b.list[i] + 0.5 + b.off) * kw - l.l / 2)); b.im.setColorAt(i, c.copy(dark ? c1 : c0).lerp(hot, v * v)); b.im.instanceMatrix.needsUpdate = b.im.instanceColor.needsUpdate = true; };
+      const all = () => { W.list.forEach((_, i) => show(W, i, false)); B.list.forEach((_, i) => show(B, i, true)); }; all(); g.position.set(X + l.x, 0, Z + l.z); let on = null;
+      return { mesh: g, reset() { W.lit.fill(0); B.lit.fill(0); on = null; all(); }, tick(x, z, dt, sp) {
+        const u = x - l.x, k = (z - l.z + l.l / 2) / kw; let b = null, i = -1; if (Math.abs(u) < l.w / 2 + 0.2 && k >= 0 && k < n) { const j = u > 0.9 ? black.findIndex(q => Math.abs(k - q - 1) < 0.27) : -1; b = j < 0 ? W : B; i = j < 0 ? Math.floor(k) : j; }
+        const id = b ? (b === B ? 100 : 0) + i : null; if (id !== on) { on = id; if (b) { const q = b.list[i]; b.lit[i] = 1; Sound.ride('key', SEMI[q % 7] + 12 * Math.floor(q / 7) + (b === B ? 1 : 0), Math.min(1, 0.55 + sp / 18)); felt('keys'); Haptics.tick(); } }
+        for (const q of [W, B]) for (let j = 0; j < q.lit.length; j++) { if (q.lit[j] <= 0) continue; const hold = q === b && j === i ? 0.6 : 0; if (q.lit[j] <= hold) continue; q.lit[j] = Math.max(hold, q.lit[j] - dt * 0.9); show(q, j, q === B); }
+      } };
+    },
+    // Balloons that have come down. They take their time: a nudge sends one off, and it rolls, bobs and turns back from whatever it meets.
+    balloons(l, X, Z, m) {
+      const r = 0.42, im = new THREE.InstancedMesh(balloonGeo(), balloonMat(), l.n), k = new THREE.Color(), P = [...Array(l.n).keys()].map(i => { im.setColorAt(i, k.setHex(PAL[BALLOONS[(i * 5 + 1) % 6]])); return { q: new THREE.Quaternion(), s: 0.86 + (i * 7 % 5) * 0.06 }; }), T = new THREE.Quaternion(), ax = new THREE.Vector3(), p = m.p; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.position.set(X, 0, Z); let walls = [], obs = [];
+      const put = (b, i) => im.setMatrixAt(i, M.compose(V.set(b.x, b.y, b.z), b.q, S.set(b.s, b.s, b.s)));
+      const keep = b => {   // out of the walls and the furniture; says whether it met any
+        let hit = false; const R_ = r * b.s, off = (nx, nz, d) => { b.x += nx * d; b.z += nz * d; const v = b.vx * nx + b.vz * nz; if (v < 0) { b.vx -= 1.5 * v * nx; b.vz -= 1.5 * v * nz; } hit = true; };
+        if (b.x < p.x0 + 0.4 + R_) off(1, 0, p.x0 + 0.4 + R_ - b.x); if (b.x > p.x1 - 0.4 - R_) off(-1, 0, b.x - p.x1 + 0.4 + R_); if (b.z < 1.4 + R_) off(0, 1, 1.4 + R_ - b.z); if (b.z > p.d - 1.4 - R_) off(0, -1, b.z - p.d + 1.4 + R_); const out_ = p.out[0] === 'W' ? 1 : p.out[0] === 'E' ? -1 : 0; if (out_ && Math.abs(b.z - p.out[1]) < 6) { const e = out_ > 0 ? b.x - p.x0 - 1.6 - R_ : p.x1 - 1.6 - R_ - b.x; if (e < 0) off(out_, 0, -e); }      // and out of the doorway
+        for (const w of walls) { const cx = Math.max(w[0], Math.min(w[1], b.x)), cz = Math.max(w[2], Math.min(w[3], b.z)), dx = b.x - cx, dz = b.z - cz, d = Math.hypot(dx, dz); if (d < R_ && d > 1e-4) off(dx / d, dz / d, R_ - d); else if (d <= 1e-4) { const s = [[b.x - w[0], -1, 0], [w[1] - b.x, 1, 0], [b.z - w[2], 0, -1], [w[3] - b.z, 0, 1]].sort((a, c) => a[0] - c[0])[0]; off(s[1], s[2], s[0] + R_); } }
+        for (const o of obs) { const dx = b.x - o[0], dz = b.z - o[1], d = Math.hypot(dx, dz) || 0.01, q = o[2] + R_; if (d < q) off(dx / d, dz / d, q - d); } return hit;
+      };
+      return { mesh: im, reset() {
+        walls = []; obs = []; for (const q of ['b', 'v' + m.v]) { const s = p.sets[q]; if (!s) continue; for (const w of s[0]) walls.push([w.x0 - X, w.x1 - X, w.z0 - Z, w.z1 - Z]); for (const o of s[1]) obs.push([o.position.x - X, o.position.z - Z, o.userData.radius]); }
+        P.forEach((b, i) => { b.x = l.x + (R() - 0.5) * l.w; b.z = l.z + (R() - 0.5) * l.l; b.y = 0.42 * b.s; b.vx = b.vy = b.vz = 0; b.q.setFromEuler(Eu.set(1.2 + R() * 0.9, R() * 6.3, R() * 0.6)); keep(b); keep(b); put(b, i); }); im.instanceMatrix.needsUpdate = true;
+      }, tick(x, z, dt, sp, fx, fz) {
+        let n = 0, any = false; for (let i = 0; i < l.n; i++) {
+          const b = P[i], R_ = r * b.s, dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz) || 0.01, near = 1.05 + R_; if (d < near) { const nx = dx / d, nz = dz / d, v = Math.max(0, (fx * nx + fz * nz) * sp - (b.vx * nx + b.vz * nz)); b.x += nx * (near - d); b.z += nz * (near - d); if (v > 0.15) { b.vx += nx * v * 1.15; b.vz += nz * v * 1.15; b.vy += 0.5 + v * 0.34 * R(); if (v > 1) n++; } any = true; }
+          for (let j = 0; j < i; j++) { const a = P[j], ex = b.x - a.x, ez = b.z - a.z, q = Math.hypot(ex, ez) || 0.01, w = r * (a.s + b.s) - q; if (w <= 0 || Math.abs(a.y - b.y) > 0.6) continue; const nx = ex / q, nz = ez / q, v = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; a.x -= nx * w * 0.5; a.z -= nz * w * 0.5; b.x += nx * w * 0.5; b.z += nz * w * 0.5; if (v > 0) { a.vx -= nx * v * 0.8; a.vz -= nz * v * 0.8; b.vx += nx * v * 0.8; b.vz += nz * v * 0.8; } any = true; }
+          const v = Math.hypot(b.vx, b.vz); if (v < 0.02 && !b.vy && b.y <= R_ + 0.001 && d > near) continue; any = true; b.vy -= 2.6 * dt; b.vy *= 1 - 0.7 * dt; const drag = Math.max(0, 1 - 0.75 * dt); b.vx *= drag; b.vz *= drag; b.x += b.vx * dt; b.z += b.vz * dt; b.y += b.vy * dt; if (b.y < R_) { b.y = R_; b.vy = b.vy < -0.5 ? -b.vy * 0.5 : 0; } if (v < 0.03 && !b.vy) b.vx = b.vz = 0; keep(b);
+          if (v > 0.01) b.q.premultiply(T.setFromAxisAngle(ax.set(b.vz / v, 0, -b.vx / v), v * dt / R_ * 0.7)); put(b, i);
+        } if (any) im.instanceMatrix.needsUpdate = true; if (n) { Sound.ride('boop', n, Math.min(1, sp / 8)); felt('boop'); }
+      } };
+    },
+    // The roof lets a little in. Each drop lets go of the glass, falls, and rings in the pail.
+    drip(l, X, Z) {
+      const g = new THREE.Group(), drop = new THREE.Mesh(dropGeo(), _sharedMat('hoursDrop', () => new THREE.MeshBasicMaterial({ color: palStep('sky-20') }))), ring = new THREE.Mesh(_geo(THREE.RingGeometry, 'dripRing', [0.8, 1, 24]), _sharedMat('hoursDripRing', () => new THREE.MeshBasicMaterial({ color: PAL.sky, transparent: true, opacity: 0.4, depthWrite: false }))); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.56; g.add(drop, ring); g.position.set(X + l.x, 0, Z + l.z); let wait = 0, y = 0, v = 0, hit = 9;
+      const show = () => { drop.visible = v > 0; drop.position.y = y; drop.scale.set(0.8, 1.5, 0.8); ring.visible = hit < 0.7; ring.scale.setScalar(0.04 + Math.min(1, hit / 0.7) * 0.34); drop.updateMatrix(); ring.updateMatrix(); };
+      return { mesh: g, reset() { wait = R() * 2.5; v = 0; hit = 9; show(); }, tick(x, z, dt) {
+        const wet = HOURS_SKY.rain.value; hit += dt; if (v > 0) { v += 18 * dt; y -= v * dt; if (y <= 0.58) { v = 0; hit = 0; wait = (1.3 + R() * 1.6) / Math.max(0.25, wet); const d = Math.hypot(x - l.x, z - l.z); Sound.ride('plink', Math.max(0, 1 - d / 34) ** 2, l.s); } } else if (wet > 0.12 && (wait -= dt) <= 0) { y = l.top; v = 0.01; } show();
+      } };
+    },
+    // The mirror ball and its little motor. The flecks on the walls ask it which way it is turned (see hoursFlecks).
+    mirror(l, X, Z) { const g = makeMirrorBall(l.drop); g.position.set(X + l.x, l.y, Z + l.z); return { mesh: g, reset() {}, tick() { FLECKS.turn.value = -elapsed * 0.16; g.rotation.y = elapsed * 0.16; g.updateMatrix(); } }; },
     // Where the mop has just been.
     puddle(l, X, Z) {
       const mat = _sharedMat('hoursPuddle', () => new THREE.MeshPhongMaterial({ color: palStep('denim-45'), specular: 0xe0c8b0, shininess: 45, transparent: true, depthWrite: false, opacity: 0.34, alphaMap: _roomTex('puddle', 128, 128, (g, q) => { g.fillStyle = '#000'; g.fillRect(0, 0, q, q); g.filter = 'blur(5px)'; g.fillStyle = '#fff'; for (const [x, y, a, b] of [[62, 64, 40, 34], [40, 52, 22, 18], [88, 78, 24, 20]]) { g.beginPath(); g.ellipse(x, y, a, b, 0.4, 0, 7); g.fill(); } }) }));
@@ -31975,12 +32407,18 @@ const Hours = (() => {
       } };
     }
   };
+  const featherMesh = n => {   // a vane either side of a quill, bowed along its length
+    const g = new THREE.PlaneGeometry(1, 1, 4, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) + 0.5, u = p.getX(i) * 2, w = 0.085 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.04 + t * 0.94)), 0.6) * (0.35 + 0.65 * Math.min(1, t * 3.4)); p.setXYZ(i, u * w + 0.05 * (t - 0.5) ** 2, (t - 0.5) * 0.52 - Math.abs(u) * 0.05, 0.02 + 0.07 * (1 - 4 * (t - 0.5) ** 2) - Math.abs(u) * 0.012); } g.computeVertexNormals();
+    const b = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('aSheet', b); const im = new THREE.InstancedMesh(g, _sharedMat('hoursFeather', () => new THREE.MeshLambertMaterial({ color: palStep('paper'), side: THREE.DoubleSide })), n); im.frustumCulled = false; im.receiveShadow = true; return im;
+  };
+  const curlGeo = () => _geo(function () {   // a ribbon wound a turn and a half, looser at one end
+    const n = 22, pos = [], idx = []; for (let i = 0; i <= n; i++) { const t = i / n, a = t * 9.4, r = 0.055 + 0.055 * t; for (const s of [-1, 1]) pos.push(s * 0.055 + (t - 0.5) * 0.16, 0.02 + Math.sin(a) * r, Math.cos(a) * r); if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }, 'hoursCurl', []);
   const fzW = s => s * C(me.dir), fxW = s => -s * N(me.dir), dropGeo = () => SphG(0.05, 6, 5);
 
   // ---- how it feels ----
   // The call shows your own face, so it answers the ride: pleased by the bubble wrap, caught by the sunrise, turning
   // to whoever is still about or out to the town.
-  const FELT = { pop: ['win', 1.3, 7], crunch: ['win', 1.2, 7], rustle: ['wow', 1, 9], splash: ['wow', 0.9, 9], bump: ['ouch', 0.5, 1.5] }, mind = { t: 0, cd: 0, k: '', look: 0, next: 6, up: false }, eyeAt = new THREE.Vector3();
+  const FELT = { pop: ['win', 1.3, 7], crunch: ['win', 1.2, 7], rustle: ['wow', 1, 9], splash: ['wow', 0.9, 9], keys: ['win', 1.4, 6], boop: ['win', 1.2, 8], bump: ['ouch', 0.5, 1.5] }, mind = { t: 0, cd: 0, k: '', look: 0, next: 6, up: false }, eyeAt = new THREE.Vector3();
   function felt(k) { const f = FELT[k]; if (mind.cd > 0 && !(k === 'bump' && mind.k !== 'ouch')) return; mind.k = f[0]; mind.t = f[1]; mind.cd = f[2]; }
   function feel(dt) {
     const r = me, p = r.pos, head = r.mesh.userData.head, m = rooms[wasIn], M_ = mind; M_.t -= dt; M_.cd -= dt; M_.next -= dt; M_.look -= dt;
@@ -32044,6 +32482,7 @@ const Hours = (() => {
     if (m.k !== wasIn) { if (wasIn) Sound.ride('door', 1); wasIn = m.k; Sound.surface(m.p.floor, me.chairKey); sinceTap = 0; }
     let d = 40, side = 0, all = 0; const E = camera.matrixWorld.elements;
     for (const [, n] of m.p.suns) { const [x, z] = into(m, p.x, p.z), a = n[0] ? Math.abs(x - (n[0] > 0 ? m.p.x1 : m.p.x0)) : Math.abs(z - (n[1] > 0 ? m.p.d : 0)), w = Math.max(0, 1 - a / 30) ** 2, nx = n[0] ? Math.sign(n[0]) : 0, nz = nx ? 0 : Math.sign(n[1]); d = Math.min(d, a); all += w; side += w * ((nx * m.c + nz * m.s) * E[0] + (nz * m.c - nx * m.s) * E[2]); }      // which ear the glass is on; windows both sides cancel out
+    if (m.p.roof) { d = Math.min(d, 2.4); side *= 0.4; }      // glass overhead: the rain is all round you
     nearWin += (Math.max(0.22, 1 - d / 30) - nearWin) * Math.min(1, dt * 1.6);
     sinceTap += sp * dt; if (m.p.tap && sinceTap > m.p.tap) { sinceTap -= m.p.tap; Sound.ride('tap', sp, m.p.floor, me.chairKey); }
     if ((voiceAt -= sp * dt * (1 + Math.abs(me.turnV || 0) * 2.4)) < 0) { voiceAt = 16 + R() * 26; Sound.ride('voice', sp, me.chairKey); }
@@ -32064,7 +32503,7 @@ const Hours = (() => {
     for (const k in rooms) {
       const m = rooms[k]; for (const q of m.every) { q.updateMatrix(); q.matrixAutoUpdate = false; m.group.add(q); }
       for (const s in m.p.sets) { contactSpots = m.p.sets[s][2]; if (!contactSpots.length) continue; const n = m.group.children.length; buildContactShadows(m.group); const q = m.group.children[n]; q.matrixAutoUpdate = false; m.shade[s] = q; }
-      for (const l of m.p.litter) { const o = LITTER[l.kind](l, m.p.ox, m.p.oz); o.v = l.v; o.x = l.x; o.z = l.z; o.mesh.traverse(q => { q.updateMatrix(); q.matrixAutoUpdate = false; }); m.group.add(o.mesh); m.litter.push(o); }
+      for (const l of m.p.litter) { const o = LITTER[l.kind](l, m.p.ox, m.p.oz, m); o.v = l.v; o.x = l.x; o.z = l.z; o.mesh.traverse(q => { q.updateMatrix(); q.matrixAutoUpdate = false; }); m.group.add(o.mesh); m.litter.push(o); }
       scene.add(m.group);
     }
     contactSpots = []; const cleaner = buildStanding(JANITOR_CFGS[0], 'stand'), dog = makeSleepingDog(), vacuum = makeRobotVacuum(); guests = { cleaner: { o: cleaner }, dog: { o: dog }, vacuum: { o: vacuum } };
@@ -32073,7 +32512,7 @@ const Hours = (() => {
     api.rooms = rooms; api.guests = guests;
   }
   function begin(at = 'gallery', v = 1) {
-    chain = []; recent = []; api.count = 0; guestAt = 0; li = 8; gone = 0; free_ = 9; wasIn = ''; api.t = 0; run.secs = run.dist = run.rise = run.part = 0; for (const k in rooms) { rooms[k].next = undefined; rooms[k].held = []; } for (const w in guests) { guests[w].room = null; scene.remove(guests[w].o); }
+    chain = []; recent = []; api.count = 0; guestAt = 0; li = 8; gone = 0; free_ = 9; wasIn = ''; api.t = 0; run.secs = run.dist = run.rise = run.part = 0; for (const k in rooms) { rooms[k].next = undefined; rooms[k].held = []; } for (const w in guests) { const o = guests[w].o; guests[w].room = null; if (o.parent) o.parent.remove(o); }
     const first = rooms[at]; set(at, 0, -54, 0, v); chain.push(first); recent.push(at); visit(first); while (chain.length < 5) grow(); front.k = front.to = 0; publish(); clockTo(0);
     const a = first.lane[8]; Object.assign(me, { easy: true, speed: 0, turnV: 0, push: 0.3 }); me.pos.set(a[0], 0, a[1]); me.dir = me.heading = 0; me.lastDir = undefined; camInit = false; Object.assign(mind, { t: 0, cd: 0, look: 0, next: 6, up: false });
   }
