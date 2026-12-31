@@ -606,7 +606,7 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
 - **Limbs stay out of the seat.** While racing, heels reach out, dig in and pull back, no further than
   `LEG_BACK`. Never swing a shin back past the seat's front edge.
 - **An outfit is a silhouette first, then cloth, then one detail.** Pick a trouser cut (`LEG_CUTS`: slim, straight,
-  wide), a trim (`BODY_TRIMS`: rib, tailored, work, hoodie) and shoes that go with it, then one accent
+  wide, and the looks' own ones below), a trim (`BODY_TRIMS`: rib, tailored, work, hoodie) and shoes that go with it, then one accent
   colour. Keep what marks a character out: the intern's cap, the AI engineer's glasses, the CEO's coat and shades.
 - **Labels come from this world.** `MARKS` holds them: au chômage studios (always lower case), swivel,
   roulette, Atelier Flâner, and the shops on Level -3's street. Small on the chest, large on the back, never both loud. No real brands.
@@ -617,6 +617,14 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
   Draw on what French fashion is known for (a trench, a work jacket, bouclé, a scarf), never on one label's own design or
   logo. `ATELIER` holds three colours only clothes may use. A new look goes at the end of
   `LOOK_SLOTS` (online sends its position). A back print needs a jacket or gilet; a top can only take a front `print`.
+- **No two looks share an outline.** Fill one in with black and you should still know which it is. `fit` names a row in `FITS`:
+  how far the top stands off the body, where it ends, how wide the chest, waist and sleeves are, how low the shoulder seam sits.
+  Cropped and boxy, a sweatshirt a size too big, a puffy gilet, a triangle, a cardigan to the thigh. The trousers answer it
+  (`LEG_CUTS`, with `LEG_ENDS` for how they end: in a heap on the shoe, gathered, cropped, down inside a boot), so a wide top
+  goes over a cuffed or very wide leg and a short one over a high waist. Whatever stands off the body, `fitRoom` tells the arms.
+- **Shoes finish the outfit** (`SHOES`, `shoeKind`): low, boot, trainer (big, with a second colour from `sole`), loafer (worn
+  with a sock that shows), tall and moon (the trousers `tucked` in). A new kind needs its shape in `_shoe`, its seams in `shoeMat`
+  and its sole in `soleGeo`; look at it from the front, side and back.
 - **The wardrobe draws itself.** The outfit tiles are photos of the real outfits (`LookPics`), so a new look needs no artwork.
 - **Clothes have to survive the poses.** Arms are bound held out (`BODY.bindOut`), and anything that hangs (a coat's
   tails) is melted into the body before the arms are, or a raised arm pulls it out like a wing. A coat is cut in at the
