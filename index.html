@@ -3437,8 +3437,8 @@ const TIGHTS = 0x2b2a33;   // dark tights under a skirt
 const CHARACTERS = {
   manager: { name:'The Manager',   desc:'Pinstripes and big deadlines',        shirt:W_.sky, cardigan:W_.navy, outerPat:'pin', trim:'tailored', collar:'shirt', trimCol:W_.white, pants:W_.navy, pantsPat:'pin', cut:'slim', tie:W_.burgundy, socks:W_.burgundy, shoes:W_.brown, hair:0x6b4a2f },
   intern:  { name:'The Intern',    desc:'Studio jacket, runs on free coffee',  shirt:W_.white, cardigan:W_.forest, outerSleeves:W_.ecru, trim:'rib', collar:'stand', trimCol:W_.forest, ink:W_.ecru, chest:'studioSmall', back:'studio', pants:W_.lightDenim, cut:'wide', turnup:true, socks:W_.white, cap:W_.brick, shoes:W_.sneaker, sole:W_.forest, hair:0x2a2a2a },
-  itguy:   { name:'Applied AI Engineer', short:'AI Engineer', desc:'Flannel, glasses, teaches chairs to think',  shirt:W_.charcoal, cardigan:W_.brick, outerPat:'plaid', trim:'work', trimCol:W_.ecru, collar:'stand', print:'prompt', pants:W_.denim, turnup:true, socks:W_.mustard, shoes:W_.brown, shoeKind:'boot', hair:0x1d1d1d, glasses:true },
-  founder: { name:'The Co-Founder', desc:'Hoodie, gilet, disrupting chairs',   shirt:W_.heather, vest:W_.navy, outerPat:'quilt', trim:'hoodie', collar:'hood', trimCol:W_.white, chest:'swivelSmall', back:'swivel', pants:W_.ink, cut:'slim', socks:W_.white, shoes:W_.sneaker, sole:W_.rust, airpods:true, hair:0x3a2a1a },
+  itguy:   { name:'Applied AI Engineer', short:'AI Engineer', desc:'Flannel, glasses, teaches chairs to think',  shirt:W_.charcoal, cardigan:W_.brick, outerPat:'plaid', trim:'work', trimCol:W_.ecru, collar:'stand', print:'prompt', pants:W_.denim, turnup:true, socks:W_.mustard, shoes:W_.brown, shoeKind:'boot', hairStyle:'fringe', hair:0x1d1d1d, glasses:true },
+  founder: { name:'The Co-Founder', desc:'Hoodie, gilet, disrupting chairs',   shirt:W_.heather, vest:W_.navy, outerPat:'quilt', trim:'hoodie', collar:'hood', trimCol:W_.white, chest:'swivelSmall', back:'swivel', pants:W_.ink, cut:'slim', socks:W_.white, shoes:W_.sneaker, sole:W_.rust, airpods:true, hairStyle:'quiff', hair:0x3a2a1a },
   // Three women, each with her own marker: the CEO's long coat and shades, the
   // freelancer's beanie and tote, the consultant's lanyard and tablet.
   ceo:        { name:'The CEO',        desc:'Long coat, dark shades, owns the room',  fem:true, skin:0xc68d62, shirt:W_.ink, shirtPat:'knit', turtle:true, cardigan:W_.camel, coat:true, trim:'tailored', pants:W_.ink, cut:'wide', shoes:W_.ink, shades:true, hairStyle:'bun', hair:0x1d1d1d },
@@ -5088,7 +5088,7 @@ function faceMat(cfg) {
   }
   // ---- brows: [outer y, inner y] ----
   const BR = { smile: [49, 48], boo: [45, 52.5], cheer: [46, 45] }[expr];
-  x.strokeStyle = BROW; x.lineWidth = cfg.fem ? 1.9 : 2.6;
+  x.strokeStyle = BROW; x.lineWidth = cfg.fem ? 2.5 : 3.4;
   for (const s of [-1, 1]) {
     x.beginPath(); x.moveTo(cx + s * 16, BR[0]);
     if (cfg.fem) x.quadraticCurveTo(cx + s * 11, Math.min(BR[0], BR[1]) - 2, cx + s * 6, BR[1]);   // a gentle arch
@@ -5178,7 +5178,7 @@ for (const k in FACES) { const f = FACES[k]; f.v = [...f.e, ...f.b, ...f.m, f.c]
 const FACE_HZ = [5, 4, 5, 5, 4.5, 6, 4.2, 4.2, 4.2, 4.2, 3.2, 3.2, 3.2, 3.4, 3.4, 3.6, 3.6, 3.2, 1.2];
 const FACE_GLSL = `
 varying vec2 vFace;
-uniform vec4 uE, uB, uM, uN, uG; uniform vec3 uSkin, uKit; uniform float uClench;
+uniform vec4 uE, uB, uM, uN, uG; uniform vec3 uSkin, uKit, uBrow; uniform float uClench;
 float fPx;
 float fIn(float d) { return clamp(0.5 - d / fPx, 0.0, 1.0); }
 float fLine(float d, float h) { return clamp((h - d) / fPx + 0.5, 0.0, 1.0) - clamp((-h - d) / fPx + 0.5, 0.0, 1.0); }
@@ -5226,7 +5226,7 @@ vec3 livingFace() {
   { vec2 b = p.x < 0.0 ? uB.xy : uB.wz; float t = clamp((16.0 - ax) / 10.0, 0.0, 1.0), arch = mix(0.35, 1.5, fem);
     float y = mix(b.x, b.y, t) - arch * 4.0 * t * (1.0 - t), sl = (b.y - b.x - arch * 4.0 * (1.0 - 2.0 * t)) / 10.0;
     float d = ax > 16.0 ? length(vec2(ax - 16.0, p.y - b.x)) : ax < 6.0 ? length(vec2(6.0 - ax, p.y - b.y)) : abs(p.y - y) / sqrt(1.0 + sl * sl);
-    c = mix(c, BROW, fLine(d, mix(1.3, 0.95, fem))); }
+    c = mix(c, uBrow, fLine(d, mix(0.75, mix(2.0, 1.55, fem), smoothstep(0.0, 0.6, t)))); }      // full by the nose, thin at the temple
   // mouth
   { vec3 LIP = mix(vec3(0.478, 0.227, 0.180), vec3(0.659, 0.259, 0.290), fem);
     float x = p.x, over = abs(x) - uM.x, o = uM.w;
@@ -5248,7 +5248,7 @@ vec3 livingFace() {
 }`;
 function liveFaceMat(cfg) {
   const v4 = () => ({ value: new THREE.Vector4() });
-  const U = { uE: v4(), uB: v4(), uM: v4(), uN: v4(), uG: v4(), uClench: { value: 0 }, uSkin: { value: new THREE.Color(cfg.skin || DEFAULT_SKIN) },
+  const U = { uE: v4(), uB: v4(), uM: v4(), uN: v4(), uG: v4(), uClench: { value: 0 }, uSkin: { value: new THREE.Color(cfg.skin || DEFAULT_SKIN) }, uBrow: { value: new THREE.Color(cfg.hair || 0x3a2a1a).multiplyScalar(0.8) },
     uKit: { value: new THREE.Vector3(cfg.fem ? 1 : 0, 0, cfg.shades ? 1 : 0) } };
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
   m.extensions = { derivatives: true };
@@ -5378,12 +5378,18 @@ function applyTints(im, cols) {
 //   bob     jaw length, with a fringe, hanging straight with a little flare.
 //   long    the bob's shape down past the jaw, plus a panel down the back.
 // Plus a knot (a bun, or stretched into a ponytail) and a beard band.
-// hairStyle: short (default) | curly | bald | bob | long | pony | bun
+// hairStyle: short (default) | fringe | quiff | curly | bald | bob | long | pony | bun
 const HAIR_R = 0.31;     // the head sphere these shells are built round
 const HAIR_CUTS = {
   // keys: [angle round from the face (0) to the back (PI), lowest elevation of the hair]
-  short:  { keys: [[0, 0.44], [0.6, 0.4], [0.95, 0.27], [1.08, 0.02], [1.36, 0.0], [1.46, 0.2], [1.8, 0.24], [2.25, -0.12], [Math.PI, -0.44]],
-            thick: 0.07, crown: 0.06, swoop: -0.2, taper: true },
+  short:  { keys: [[0, 0.44], [0.6, 0.4], [0.95, 0.27], [1.08, 0.02], [1.36, 0.0], [1.46, 0.2], [1.8, 0.2], [2.12, -0.2], [Math.PI, -0.54]],
+            thick: 0.09, crown: 0.08, swoop: -0.12, taper: true, n: 11, sweep: 0.34 },
+  // a mop: a full fringe in points, down to the brows
+  fringe: { keys: [[0, 0.4], [0.6, 0.38], [0.95, 0.27], [1.08, 0.02], [1.36, 0.0], [1.46, 0.2], [1.8, 0.2], [2.12, -0.2], [Math.PI, -0.56]],
+            thick: 0.11, crown: 0.08, swoop: 0, taper: true, n: 11, sweep: 0.2 },
+  // brushed up off the forehead and back
+  quiff:  { keys: [[0, 0.62], [0.55, 0.56], [0.9, 0.34], [1.08, 0.04], [1.36, 0.0], [1.46, 0.2], [1.8, 0.2], [2.12, -0.2], [Math.PI, -0.52]],
+            thick: 0.05, crown: 0.05, swoop: 0, taper: true, n: 12, sweep: 0.1, quiff: true },
   // what shows below a cap: sideburns and the nape, no fringe
   capped: { keys: [[0, 0.95], [0.9, 0.8], [0.98, 0.3], [1.1, -0.02], [1.36, -0.02], [1.46, 0.2], [1.8, 0.2], [2.25, -0.16], [Math.PI, -0.44]],
             thick: 0.06, crown: 0.02, swoop: 0, taper: true },
@@ -5488,16 +5494,16 @@ const _ell = (x, y, z, cx, cy, cz, rx, ry, rz) => {
   const px = (x - cx) / rx, py = (y - cy) / ry, pz = (z - cz) / rz;
   return (Math.sqrt(px * px + py * py + pz * pz) - 1) * Math.min(rx, ry, rz);
 };
-// The shape of everybody's face: a round toy head whose cheeks turn in to a small soft chin.
+// The shape of everybody's face: full cheeks and a long lower half that turns in to a small soft chin.
 // `w` is how wide the lower half is as a share of the ball and `z` how far it comes forward,
 // at `at` of the way down from the eyes to the chin; `drop` is how far the chin hangs below the
 // ball. `down` and `big` place the drawing on it (pixels down the face, and its size), for the
 // living face, the crowd's painted one and the glasses alike. No nose: it stops being our toy.
 const HEAD = {
   at: [0, 0.25, 0.5, 0.75, 0.92, 1],
-  w:  [1, 0.988, 0.928, 0.832, 0.76, 0.744],
-  z:  [0, 0, 0.0064, 0.024, 0.0416, 0.048],
-  drop: 0.008, down: 2, big: 1.1
+  w:  [1, 0.995, 0.955, 0.87, 0.79, 0.77],
+  z:  [0, 0, 0.006, 0.02, 0.034, 0.038],
+  drop: 0.055, down: 5, big: 1.18
 };
 // One of those rows at s of the way down, as a smooth curve through its numbers.
 function headCurve(A, s) {
@@ -5599,7 +5605,7 @@ function headGeo(ears) {
 // Hair up close is combed: fine strands run from the crown (or the parting, or into the bun)
 // down to the ends, cut as relief so they catch the light. Worked out per pixel from where
 // it is on the head, so it costs no triangles; it fades out before it could shimmer.
-const HAIR_FLOW = { short: [-0.42, 0.88, 0.1], pulled: [0, 0.3, -0.92], capped: [0, 0.8, -0.5], bob: [0.12, 0.97, 0.08], long: [0.12, 0.97, 0.08], curlyM: [0, 0.8, -0.4], curlyF: [0, 0.9, -0.1] };
+const HAIR_FLOW = { short: [-0.42, 0.88, 0.1], fringe: [0.1, 0.95, -0.25], quiff: [0, 0.8, -0.55], pulled: [0, 0.3, -0.92], capped: [0, 0.8, -0.5], bob: [0.12, 0.97, 0.08], long: [0.12, 0.97, 0.08], curlyM: [0, 0.8, -0.4], curlyF: [0, 0.9, -0.1] };
 function hairMat(hex, cut) {
   return _sharedMat('hair' + cut + hex, () => {
     const w = new THREE.Vector3(...(HAIR_FLOW[cut] || HAIR_FLOW.short)).normalize(), curl = cut.startsWith('curly') ? 1 : 0;
@@ -5607,9 +5613,14 @@ function hairMat(hex, cut) {
     m.extensions = { derivatives: true };
     m.onBeforeCompile = sh => {
       sh.uniforms.uWhorl = { value: w }; sh.uniforms.uCurl = { value: curl };
-      sh.vertexShader = 'varying vec3 vHair;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHair = position;');
-      sh.fragmentShader = `uniform vec3 uWhorl; uniform float uCurl; varying vec3 vHair;
+      sh.vertexShader = 'attribute vec3 aLock; varying vec3 vHair, vLock;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHair = position; vLock = aLock;');
+      sh.fragmentShader = `uniform vec3 uWhorl; uniform float uCurl; varying vec3 vHair, vLock;
 float gStrand;
+// along a lock its strands run with it: x is how far across, y a number of its own
+float lockStrands() {
+  float x = vLock.x + vLock.y, px = fwidth(vLock.x) * 260.0;
+  return 0.45 * clamp(1.3 - px * 1.3, 0.0, 1.0) * sin(x * 260.0) + 0.3 * clamp(1.3 - px * 3.1, 0.0, 1.0) * sin(x * 620.0 + 2.0 * sin(x * 90.0)) + 0.15 * clamp(1.3 - px * 6.8, 0.0, 1.0) * sin(x * 1370.0);
+}
 float strands(vec3 p) {
   vec3 q = normalize(p), a = normalize(cross(uWhorl, vec3(0.31, 0.12, 0.94))), b = cross(uWhorl, a);
   float x = dot(q, a), y = dot(q, b), s = sqrt(x * x + y * y), az = atan(y, x), d = acos(clamp(dot(q, uWhorl), -1.0, 1.0));
@@ -5618,9 +5629,9 @@ float strands(vec3 p) {
   float f1 = clamp(1.6 - px * 13.0, 0.0, 1.0), f2 = clamp(1.6 - px * 31.0, 0.0, 1.0), f3 = clamp(1.6 - px * 71.0, 0.0, 1.0);
   return smoothstep(0.02, 0.3, s) * (0.5 * f1 * sin(az * 13.0 + 1.3 * sin(az * 4.0)) + (1.0 - 0.6 * uCurl) * (0.32 * f2 * sin(az * 31.0 + 2.0 * sin(az * 5.0)) + 0.2 * f3 * sin(az * 71.0)));
 }
-` + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n gStrand = strands(vHair); diffuseColor.rgb *= 1.0 + 0.16 * gStrand;')
+` + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n gStrand = vLock.y > 0.0 ? lockStrands() * (1.0 - 0.5 * uCurl) : strands(vHair); diffuseColor.rgb *= (1.0 + 0.1 * gStrand) * vLock.z;')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
- { vec3 vp = -vViewPosition, sx = dFdx(vp), sy = dFdy(vp), r1 = cross(sy, normal), r2 = cross(normal, sx); float hh = gStrand * 0.0055, det = dot(sx, r1);
+ { vec3 vp = -vViewPosition, sx = dFdx(vp), sy = dFdy(vp), r1 = cross(sy, normal), r2 = cross(normal, sx); float hh = gStrand * 0.004, det = dot(sx, r1);
    vec3 o = abs(det) * normal - sign(det) * (dFdx(hh) * r1 + dFdy(hh) * r2); float L = length(o); normal = L > 1e-9 ? o / L : normal; }`);
     };
     m.customProgramCacheKey = () => 'combed';
@@ -5628,53 +5639,134 @@ float strands(vec3 p) {
     return m;
   });
 }
-function smoothHairGeo(cut, lod, bun) {
-  lod = lod || 0;
-  const key = 'sm' + cut + lod + (bun ? 'b' : '');
+// A lock: a ribbon with a rounded back that swells from its root and runs out in a point.
+// pts and out are its line and which way is up off the head; wide(t) and thick(t) its half
+// width and height along it. Everything goes into one list, so a haircut is one mesh.
+function addLock(G, pts, out, wide, thick, o) {
+  const n = pts.length - 1, S = o && o.round ? 7 : 8, base = G.pos.length / 3, T = new THREE.Vector3(), X = new THREE.Vector3(), N = new THREE.Vector3(), id = 1 + G.id++ * 0.618 % 1;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, w = Math.max(0.0015, wide(t)), h = Math.max(0.0015, thick(t));
+    T.copy(pts[Math.min(n, i + 1)]).sub(pts[Math.max(0, i - 1)]).normalize(); X.crossVectors(T, out[i]).normalize(); N.crossVectors(X, T).normalize();
+    for (let j = 0; j < S; j++) {
+      const a = j / S * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), u = c * w, v = s > 0 ? s * h : s * h * (o && o.round ? 1 : 0.45);
+      G.pos.push(pts[i].x + X.x * u + N.x * v, pts[i].y + X.y * u + N.y * v, pts[i].z + X.z * u + N.z * v);
+      G.lock.push(o && o.round ? t * 0.22 + a * 0.012 : u, id, (0.84 + 0.24 * Math.max(0, s)) * (0.88 + 0.12 * Math.min(1, t * 3)) * (0.96 + 0.12 * (id - 1)));      // dark between the locks and at the roots
+    }
+  }
+  for (let i = 0; i < n; i++) for (let j = 0; j < S; j++) { const a = base + i * S + j, b = base + i * S + (j + 1) % S; G.idx.push(a, b, a + S, b, b + S, a + S); }
+  for (const [r, f] of [[base, 1], [base + n * S, 0]]) for (let j = 1; j < S - 1; j++) f ? G.idx.push(r, r + j + 1, r + j) : G.idx.push(r, r + j, r + j + 1);
+}
+const lockPoint = t => (t < 0.3 ? 0.6 + 0.4 * _smoothstep(0, 0.3, t) : Math.pow(Math.max(0, 1 - Math.pow((t - 0.3) / 0.7, 2.4)), 0.85));
+const lockBlunt = t => (0.75 + 0.25 * _smoothstep(0, 0.3, t)) * (t > 0.94 ? 0.82 : 1);
+const lockBoth = t => Math.pow(Math.max(0, Math.sin(Math.PI * (0.1 + 0.86 * t))), 0.6);
+const lockList = () => ({ pos: [], lock: [], idx: [], id: 0 });
+function lockMesh(G, low) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3)); g.setAttribute('aLock', new THREE.Float32BufferAttribute(G.lock, 3)); g.setIndex(G.idx);
+  g.computeVertexNormals();
+  if (G.nrm) { const N = g.attributes.normal; for (let i = 0; i < G.nrm.length; i++) N.array[i] = G.nrm[i]; }
+  g.computeBoundingSphere(); if (low) g.userData.lowPoly = low;
+  return g;
+}
+// A haircut up close: a thin smooth layer on the skull, and over it locks that run from the
+// crown (or the parting, or the hairline when it is tied back) to the hairline, in two layers.
+function lockHairGeo(cut, bun, hat) {      // hat: pressed flat where a beanie covers it
+  const key = 'lk' + cut + (bun ? 'b' : '') + (hat ? 'h' : '');
   if (_hairGeo[key]) return _hairGeo[key];
-  const P = HAIR_CUTS[cut], R = HAIR_R, sm = t => t * t * (3 - 2 * t);
+  const P = HAIR_CUTS[cut], R = HAIR_R, hang = P.flare !== undefined, tied = cut === 'pulled', V = THREE.Vector3;
   const hairline = phi => {
     const a = Math.abs(phi), K = P.keys;
     let e = K[K.length - 1][1];
-    for (let k = 1; k < K.length; k++) {
-      if (a <= K[k][0]) { const t = (a - K[k - 1][0]) / (K[k][0] - K[k - 1][0]); e = K[k - 1][1] + (K[k][1] - K[k - 1][1]) * sm(t); break; }
-    }
+    for (let k = 1; k < K.length; k++) if (a <= K[k][0]) { e = K[k - 1][1] + (K[k][1] - K[k - 1][1]) * _smoothstep(K[k - 1][0], K[k][0], a); break; }
     return e + P.swoop * Math.exp(-Math.pow((phi - 0.35) / 0.42, 2));
   };
-  // far away the hair is thickened a little so a coarse grid still holds it
-  const minTh = [0.036, 0.05, 0.065][lod];
-  const fw = new THREE.Vector3(...(HAIR_FLOW[cut] || HAIR_FLOW.short)).normalize(), fa = new THREE.Vector3(0.31, 0.12, 0.94).cross(fw).normalize(), fb = fa.clone().cross(fw);
-  const f = (x, y, z) => {
-    const r = Math.sqrt(x * x + y * y + z * z) || 1e-6, phi = Math.atan2(x, z), e = Math.asin(Math.max(-1, Math.min(1, y / r)));
-    // it falls in locks: thicker down the middle of each, and each ends in a point of its own
-    const az = Math.atan2(x * fa.x + y * fa.y + z * fa.z, x * fb.x + y * fb.y + z * fb.z), side = lod || P.flare !== undefined ? 0 : _smoothstep(0.75, 0.95, Math.abs(phi)) * _smoothstep(1.95, 1.7, Math.abs(phi)), lock = lod || P.curl ? 0 : Math.abs(Math.sin(az * 4.5 + 0.7 * Math.sin(az * 3 + 1)));
-    const e0 = hairline(phi) - (lod || P.curl ? 0 : 0.1 * (lock - 0.62) * (P.flare === undefined || Math.abs(phi) < 0.8 ? 1 : 0.35) * (1 - side));
-    let th = P.thick + P.crown * Math.max(0, Math.sin(e)) ** 2 + (lod || P.curl ? 0 : 0.045 * (lock - 0.6) * _smoothstep(1.35, 0.7, e));
-    if (P.curl) th += P.curl * (0.6 * Math.sin(6 * phi + 1.3) * Math.sin(7 * e + 0.4) + 0.4 * Math.sin(10 * phi) * Math.cos(9 * e));
-    if (P.taper) th *= 0.75 + 0.25 * sm(Math.min(1, Math.max(0, (e - e0) / 0.3)));
-    // clipped close where it comes down in front of the ear
-    if (side) th *= 1 - 0.5 * side * _smoothstep(0.42, 0.12, e);
-    const T = Math.max(R * th, lod ? minTh : 0.022);
+  const th0 = P.thick * (P.curl ? 0.5 : 0.75), up = tied || hat && !hang ? 0 : hang ? (P.curl ? 0.22 : 0.02) : P.curl ? 0.1 : 0.07;
+  const base = meshSDF((x, y, z) => {
+    const r = Math.sqrt(x * x + y * y + z * z) || 1e-6, phi = Math.atan2(x, z), e = Math.asin(Math.max(-1, Math.min(1, y / r))), e0 = hairline(phi) + up;
+    const T = hat && e > -0.05 ? (P.curl ? 0.012 : 0.024) : Math.max(0.018, R * (th0 + (hat ? 0 : P.crown) * 0.7 * Math.max(0, Math.sin(e)) ** 2) * (P.taper ? 0.55 + 0.45 * _smoothstep(0, 0.35, e - e0) : 1));
     let dOut, dLine;
-    if (P.flare !== undefined && y < 0) {
-      const rh = Math.hypot(x, z);
-      dOut = rh - (R + T) * (1 + P.flare * Math.min(-e, 1.2) * 0.5);
-      dLine = e0 < 0 ? R * 1.05 * Math.sin(e0) - y : (e0 - e) * r;
-    } else {
-      dOut = r - (R + T);
-      dLine = (e0 - e) * r;
+    if (hang && y < 0) { dOut = Math.hypot(x, z) - (R + T) * (1 + P.flare * Math.min(-e, 1.2) * 0.4); dLine = e0 < 0 ? R * 1.05 * Math.sin(e0) - y : (e0 - e) * r; }
+    else { dOut = r - (R + T); dLine = (e0 - e) * r; }
+    return _smax(dOut, dLine, 0.04);
+  }, [-0.5, -0.5, -0.5], [0.5, 0.5, 0.5], 0.034);
+  const G = lockList(); G.pos = Array.from(base.pos); G.nrm = base.nrm; G.idx = Array.from(base.idx);
+  for (let i = 0; i < G.pos.length / 3; i++) G.lock.push(0, 0, 0.85);
+  // a line over the head from one direction to another, bowed sideways, standing `lift(t)` of the radius off it
+  const dir = (phi, e) => new V(Math.cos(e) * Math.sin(phi), Math.sin(e), Math.cos(e) * Math.cos(phi));
+  const nape = !hang && (hat || cut === 'capped');      // short hair under a hat: only the ends at the back come out
+  const below = d => _smoothstep(0.02, -0.3, d.y - 0.3 * d.z);      // 0 inside a beanie, 1 well clear of its cuff
+  const over = (a, b, bow, lift, m) => {
+    const pts = [], out = [], ang = Math.acos(Math.max(-1, Math.min(1, a.dot(b)))), side = new V().crossVectors(a, b).normalize();
+    for (let i = 0; i <= m; i++) {
+      const t = i / m, d = a.clone().multiplyScalar(Math.sin((1 - t) * ang)).addScaledVector(b, Math.sin(t * ang)).divideScalar(Math.sin(ang)).addScaledVector(side, bow * Math.sin(Math.PI * t)).normalize(), L = R * (1 + (nape ? 0.06 + 0.03 * t : hat ? Math.min(lift(t), 0.02 + 0.2 * below(d)) : lift(t)));
+      if (hang && d.y < 0) { const h = Math.hypot(d.x, d.z) || 1e-6; out.push(new V(d.x / h, 0, d.z / h)); pts.push(new V(d.x / h * L, R * 1.1 * Math.asin(d.y), d.z / h * L)); }
+      else { out.push(d); pts.push(d.clone().multiplyScalar(L)); }
     }
-    let d = _smax(dOut, dLine, 0.05);
-    if (bun) d = SDF.smin(d, _ell(x, y, z, 0, 0.21, -0.25, 0.155, 0.15, 0.155), 0.035);
-    return d;
+    return [pts, out];
   };
-  const m = meshSDF(f, [-0.5, -0.5, -0.5], [0.5, 0.56, 0.5], [0.025, 0.07, 0.1][lod]);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(m.nrm, 3));
-  g.setIndex(m.idx); g.computeBoundingSphere();
-  g.userData.lowPoly = hairGeo(cut, 1);
-  return (_hairGeo[key] = g);
+  const jit = i => { const q = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return q - Math.floor(q); };
+  const W = new V(...(HAIR_FLOW[cut] || HAIR_FLOW.short)).normalize(), n = P.n || (P.curl ? 14 : hang ? 11 : 13);
+  for (const layer of [0, 1]) {
+    const row = [];
+    for (let i = 0; i < n; i++) {
+      const j = jit(i + layer * 40 + cut.length * 7), phi = -Math.PI + (i + 0.5 * layer + 0.5 + (j - 0.5) * 0.35) / n * Math.PI * 2, a = Math.abs(phi), e0 = hairline(phi);
+      const ear = !hang && a > 1.0 && a < 2.0, face = a < 0.85, blunt = hang && !P.curl;
+      const e = tied ? e0 + 0.02 + layer * 0.05 + (ear ? 0.12 : 0) : e0 + (layer ? (hang ? 0.3 : 0.34) + 0.12 * j : (blunt ? 0.02 : 0.1) * (j - 0.6));
+      const tip = dir(phi, Math.max(-1.3, e)), root = W.clone().lerp(tip, tied ? 0.04 : hat ? 0.5 : 0.06).normalize(), th = th0 + P.crown * 0.6, flip = blunt && !face ? P.flare * 0.5 : 0;
+      const kick = face || ear ? 0.02 : hang ? flip : 0.05 + 0.09 * j, bow = (P.sweep || 0.08) * (nape ? 0 : cut === 'short' && !face ? 0.5 : 1);
+      // a twist is round, with a bead to it, thicker at its end; hair tied back lies flat at the hairline
+      const line = P.curl ? over(root, tip, 0.12 * (j - 0.5), t => th + 0.06 + 0.14 * Math.sin(Math.PI * Math.min(1, t * 1.05)) + (hang ? 0.12 * t : 0.02), 15)
+        : tied ? over(tip, root, 0.06, t => 0.02 + th * 0.8 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.8)) + layer * 0.025, 10)
+        : over(root, tip, bow, t => th * (1 - 0.35 * t) + layer * 0.035 + (ear ? 0 : 0.035 * Math.sin(Math.PI * t)) + kick * t * t * t, 11);
+      row.push({ i, j, e0, ear, blunt, p: line[0], o: line[1] });
+    }
+    for (const L of row) {
+      if (cut === 'capped' && layer || nape && L.e0 > -0.12) continue;      // under a hat only what hangs out of it
+      const { i, j, p, o } = L, m = p.length - 1;
+      if (P.curl) { const q = 0.056 * (0.92 + 0.2 * j), f = t => q * (0.8 + 0.28 * t) * (1 + 0.1 * Math.sin(t * 30 + i)) * (t > 0.97 ? 0.6 : 1) * (hat ? 0.25 + 0.75 * below(p[Math.round(t * m)].clone().divideScalar(R)) : 1); addLock(G, p, o, f, f, { round: true }); continue; }
+      // as wide as the room between its neighbours, a little over: slices round the crown that never cross
+      const A = row[(i + n - 1) % n].p, B = row[(i + 1) % n].p, room = t => { const k = Math.round(t * m); return Math.min(0.11, (p[k].distanceTo(A[k]) + p[k].distanceTo(B[k])) * 0.31); };
+      const shape = t => tied ? Math.min(1, 0.7 + t * 2) : L.blunt && !layer ? lockBlunt(t) : t < 0.3 ? 1 : lockPoint(t);
+      addLock(G, p, o, t => room(t) * shape(t), t => Math.min(L.ear ? 0.02 : 0.044, 0.004 + room(t) * 0.62) * Math.sqrt(shape(t)));
+    }
+  }
+  // the quiff: thick locks that stand up off the forehead and fold back over the crown
+  if (P.quiff && !hat) for (let i = 0; i < 9; i++) {
+    const j = jit(i + 90), row = i % 2, x = (i - 4) / 4, from = dir(x * 0.62, 0.66 + row * 0.16), to = dir(x * 0.7 + 0.25, 1.32 + 0.1 * j);
+    const [p, o] = over(from, to, 0.1 * (j - 0.5) - 0.12, t => 0.03 + (0.42 - 0.16 * x * x - 0.1 * row) * Math.pow(t, 0.75) + 0.05 * j * t, 10);
+    addLock(G, p, o, t => 0.085 * lockPoint(t), t => 0.04 * Math.sqrt(lockPoint(t)));
+  }
+  // the bun: a ball of locks wound round it
+  if (bun) {
+    const C = new V(0, 0.21, -0.25), A = new V(0, 0.62, -0.78).normalize(), B = new V(1, 0, 0), D = new V().crossVectors(A, B);
+    for (let i = 0; i < 9; i++) {
+      const p = [], o = [], k0 = i / 9 * Math.PI * 2;
+      for (let q = 0; q <= 12; q++) { const t = q / 12, a = k0 + 1.9 * t, b = -1.15 + 2.55 * t, d = B.clone().multiplyScalar(Math.cos(a)).addScaledVector(D, Math.sin(a)).multiplyScalar(Math.cos(b)).addScaledVector(A, Math.sin(b)); o.push(d); p.push(C.clone().addScaledVector(d, 0.128)); }
+      addLock(G, p, o, t => 0.068 * lockBoth(t), t => 0.034 * lockBoth(t));
+    }
+  }
+  return (_hairGeo[key] = lockMesh(G, hairGeo(cut === 'fringe' || cut === 'quiff' ? 'short' : cut, 1)));
+}
+// The tail of a ponytail, hanging from its band, and the long hair down a back.
+function lockTailGeo() {
+  if (_hairGeo.tail) return _hairGeo.tail;
+  const G = lockList(), V = THREE.Vector3;
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2 + 0.3, c = Math.cos(a), s = Math.sin(a), p = [], o = [], L = 0.46 + 0.05 * (i * 5 % 7) / 7;
+    for (let q = 0; q <= 10; q++) { const t = q / 10, r = 0.03 + 0.055 * Math.sin(Math.PI * Math.min(1, t * 1.1)); p.push(new V(c * r, 0.03 - L * t, s * r)); o.push(new V(c, 0, s)); }
+    addLock(G, p, o, t => 0.062 * lockPoint(t), t => 0.03 * lockPoint(t));
+  }
+  return (_hairGeo.tail = lockMesh(G));
+}
+function lockPanelGeo() {
+  if (_hairGeo.panel) return _hairGeo.panel;
+  const G = lockList(), V = THREE.Vector3;
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
+    const x = (i - 2) * 0.108 + (s > 0 ? 0 : 0.03), p = [], o = [], L = 0.82 + 0.06 * (i * 3 % 5) / 5 - (s > 0 ? 0.03 : 0);
+    for (let q = 0; q <= 9; q++) { const t = q / 9; p.push(new V(x * (1 + 0.12 * Math.sin(Math.PI * t) - 0.12 * t), 0.43 - L * t, s * 0.03 - 0.12 * _smoothstep(0, 0.45, t))); o.push(new V(x * 0.8, 0, s).normalize()); }
+    addLock(G, p, o, t => 0.078 * lockPoint(t * 0.97), t => 0.045 * Math.sqrt(lockPoint(t * 0.97)));
+  }
+  return (_hairGeo.panel = lockMesh(G));
 }
 // A real baseball cap. Six panels rise steeply off the forehead and round over to a button,
 // each seam a groove with a row of stitches either side. It sits high on the brow and low at
@@ -5830,21 +5922,23 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
     // Crowds get two cuts, short and hanging, so a stand of mixed haircuts is
     // two instanced batches. Curls there are the same shape scaled up fuller.
     let cut = cfg.cap ? 'capped' : hairCut(cfg), full = 1;
+    if (lod && (cut === 'fringe' || cut === 'quiff')) cut = 'short';
     if (lod && cut !== 'short' && cut !== 'bob') {
       if (cut.startsWith('curly')) full = 1.12;
       cut = cut === 'curlyM' || cut === 'pulled' ? 'short' : 'bob';
     }
     // up close the smooth solid hair; a crowd keeps the light shells, which read the same at that distance
-    const hair = hairMesh(lod ? hairGeo(cut, lod) : smoothHairGeo(cut, 0, style === 'bun' && !cfg.cap), cfg);
+    const hair = hairMesh(lod ? hairGeo(cut, lod) : lockHairGeo(cut, style === 'bun' && !cfg.cap, !!cfg.beanie), cfg);
     if (!lod && !EasyDraw.on) hair.material = hairMat(cfg.hair || 0x3a2a1a, cut);
     hair.position.set(0, headY, headZ); hair.scale.setScalar(sc * full);
     // Under a beanie the hair is pressed in to the cuff, so it shows below it
     // without bulging out past it at the sides.
-    if (cfg.beanie) { hair.scale.x *= 0.9; hair.scale.y *= 0.94; hair.scale.z *= 0.92; }
+    if (cfg.beanie && lod) { hair.scale.x *= 0.9; hair.scale.y *= 0.94; hair.scale.z *= 0.92; }
     g.add(hair);
   }
   if (style === 'long') {
-    const pn = hairMesh(lod === 2 ? BoxG(0.52, 0.86, 0.16) : RBoxG(0.52, 0.86, 0.16, 0.08, lod ? 3 : 4), cfg);
+    const pn = hairMesh(lod === 2 ? BoxG(0.52, 0.86, 0.16) : lod ? RBoxG(0.52, 0.86, 0.16, 0.08, 3) : lockPanelGeo(), cfg);
+    if (!lod && !EasyDraw.on) pn.material = hairMat(cfg.hair || 0x3a2a1a, 'long');
     pn.position.set(0, headY - 0.44 * sc, headZ - 0.24 * sc); pn.rotation.x = 0.1;
     pn.scale.setScalar(sc); pn.userData.panel = true;
     g.add(pn);
@@ -5852,15 +5946,16 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
   if (style === 'bun' || style === 'pony') {
     const kg = SphG(0.15, seg(6, 8, 12), seg(4, 6, 9));
     if (style === 'bun') {
-      // melted into the hair (see smoothHairGeo); under a cap it is a ball of its own
+      // melted into the hair (see lockHairGeo); under a cap it is a ball of its own
       if (cfg.cap || lod) { const bun = hairMesh(kg, cfg); bun.position.set(0, headY + 0.2 * sc, headZ - 0.24 * sc); bun.scale.setScalar(sc); g.add(bun); }
     } else {
       // On its own pivot at the back of the head, so a rider's can swing.
       const pv = new THREE.Group();
       pv.position.set(0, headY + 0.05 * sc, headZ - 0.3 * sc);
       pv.rotation.x = 0.45; pv.userData.rx = 0.45;
-      const tail = hairMesh(kg, cfg);
-      tail.scale.set(0.75 * sc, 1.9 * sc, 0.75 * sc); tail.position.y = -0.22 * sc;
+      const tail = hairMesh(lod ? kg : lockTailGeo(), cfg);
+      if (lod) { tail.scale.set(0.75 * sc, 1.9 * sc, 0.75 * sc); tail.position.y = -0.22 * sc; }
+      else { tail.scale.setScalar(sc); if (!EasyDraw.on) tail.material = hairMat(cfg.hair || 0x3a2a1a, 'pulled'); }
       pv.add(tail); g.add(pv);
       pv.userData.anim = true; g.userData.pony = pv;
     }
@@ -5948,7 +6043,7 @@ function holdInHand(arm, obj, dy, dz) {
 // at the top of the neck so it can turn.
 function personHead(parent, cfg, y, z, lod, live) {
   const head = new THREE.Group();
-  head.position.set(0, y, z); head.scale.setScalar(BODY.headK);
+  head.position.set(0, y, z); head.scale.set(...BODY.headK);
   head.userData.anim = true;
   parent.add(head);
   // one smooth shape with the ears grown on (see headGeo)
@@ -5960,7 +6055,7 @@ function personHead(parent, cfg, y, z, lod, live) {
   // Long hair falls onto the back, so it hangs from the body rather than
   // turning with the head.
   const pn = head.children.find(o => o.userData.panel);
-  if (pn) { head.remove(pn); pn.position.multiplyScalar(BODY.headK).add(head.position); pn.scale.multiplyScalar(BODY.headK); parent.add(pn); }
+  if (pn) { head.remove(pn); pn.position.multiply(head.scale).add(head.position); pn.scale.multiply(head.scale); parent.add(pn); }
   return head;
 }
 
@@ -6295,7 +6390,7 @@ function meshSDF(f, lo, hi, c) {
 const BODY = {
   hipY: 1.68, hipX: 0.2, kneeDrop: 0.78, shinLen: 0.73,
   shY: 2.535, armLen: 0.886, armR: [0.106, 0.095, 0.083], bindOut: 0.6,
-  neckY: 2.65, neckTop: 2.88, headUp: 0.36, headK: 0.85,   // headK: the head's size, with everything worn on it
+  neckY: 2.65, neckTop: 2.88, headUp: 0.42, headK: [0.8, 0.86, 0.86],   // headK: the head's size (narrower than deep), with everything worn on it
   pelvis: { y: 1.74, hx: 0.345, hy: 0.17, hz: 0.2, r: 0.145 },
   hemY: 1.77,          // where a jacket ends at the hip
   waistY: 1.83, cuff: 0.764, tieTop: 2.7, tieKnot: 2.59, tieEnd: 1.9,
@@ -26000,7 +26095,7 @@ function _armPen(arm, Tinv, sh, head) {
     const qx = Math.abs(_kP.x) / taperAt(sh.k, _kP.y) - (sh.hx - sh.r), qy = Math.abs(_kP.y - sh.cy) - (sh.hy - sh.r), qz = Math.abs(_kP.z) - (sh.hz - sh.r);
     const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - sh.r;
     pen = Math.max(pen, rad - d);
-    if (head) pen = Math.max(pen, 0.03 + HAIR_R * BODY.headK - _kQ.copy(_kPts[i]).distanceTo(head));   // into hair is fine, not into the skull
+    if (head) pen = Math.max(pen, 0.03 + HAIR_R * BODY.headK[1] - _kQ.copy(_kPts[i]).distanceTo(head));   // into hair is fine, not into the skull
     if (_kBox) {
       _kQ.copy(_kPts[i]).applyMatrix4(_kU);
       for (const B of _kBox) {
@@ -26138,7 +26233,7 @@ function chairBackLimit(top, rider) {
     if (pony && under(o, pony)) return;
     const inHead = head && under(o, head), frame = inHead ? head : upper;
     m.multiplyMatrices(inv.copy(frame.matrixWorld).invert(), o.matrixWorld);
-    if (inHead) m.premultiply(_kM.makeScale(BODY.headK, BODY.headK, BODY.headK));      // turned as the head is, at its real size
+    if (inHead) m.premultiply(_kM.makeScale(...BODY.headK));      // turned as the head is, at its real size
     const pa = o.geometry.attributes.position, out = inHead ? hp : body;
     for (let i = 0; i < pa.count; i++) {
       v.fromBufferAttribute(pa, i).applyMatrix4(m);
@@ -30270,7 +30365,7 @@ const Cut = (() => {
     a.ud.head.getWorldPosition(_e); _e.y += HEAD_UP; const y = _e.y; _e.project(camera); const x = (_e.x + 1) / 2 * innerWidth, sy = (1 - _e.y) / 2 * innerHeight;
     a.ud.head.getWorldPosition(_e); _e.y = y + HEAD_R; _e.project(camera); return { x, y: sy, r: Math.abs(sy - (1 - _e.y) / 2 * innerHeight) };
   }
-  const HEAD_UP = 0.03, HEAD_R = 0.52 * BODY.headK;
+  const HEAD_UP = 0.03, HEAD_R = 0.52 * BODY.headK[1];
   function speak(line, t, dt) {
     const C = cur.S.cast, W = innerWidth, H = innerHeight;
     if (line !== cur.line) {
