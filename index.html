@@ -1191,6 +1191,7 @@
   .aboutSec p, .tips li { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; line-height:1.5; color:var(--text-2); }
   .tips { list-style:none; margin:0; padding:0; display:grid; gap:7px; }
   .tips b { color:var(--text); }
+  .aboutSec .setRow { flex-direction:row; justify-content:space-between; font-size:13px; padding:7px 2px 7px 0; }
   .aboutFine { font-size:12px !important; color:var(--muted) !important; }
   .madeBy { margin-top:10px; }
   .madeBy a { display:inline-block; padding:4px 0; color:var(--text); text-underline-offset:3px; }
@@ -1945,6 +1946,10 @@ const Loader = (() => {
         <p>Chair Chase is free. Chipping in pays for new tracks, chairs and characters.</p>
         <a class="coffeeBtn" aria-label="Support the game" href="https://buymeacoffee.com/chairchase"
            target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm13 1.5h1.6a2.4 2.4 0 0 1 0 4.8H17M3 21h15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Support</a>
+      </section>
+      <section class="aboutSec">
+        <button class="setRow" id="countBtn" role="switch" aria-checked="true"><span>Count my visits</span><span class="sw" aria-hidden="true"><span class="kn"></span></span></button>
+        <p class="aboutFine">Helps us see how many people play, for how long, from which country and from which site they came. Nothing that says who you are, and nothing shared.</p>
       </section>
     </div>
     <button class="go alt cardBack" id="aboutBackBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Back</button>
@@ -35686,6 +35691,74 @@ function joinFromHash() {
 }
 
 addEventListener('pagehide', () => { if (mode === 'race') bankRun(true); });
+
+// ---------- Counting visits ----------
+// How many people play, for how long and from where, and nothing about who they are.
+// A visit has a random number that is never stored here, so two visits cannot be tied
+// together. The browser only remembers the last day it was counted, which is how one
+// person coming back in the evening is still one player. The leaderboard Worker works
+// out the country and does not keep the address. The switch is on the About screen.
+(() => {
+  const DAY = 'chairchase.counted', OFF = 'chairchase.nocount', IDLE = 300;
+  const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+  // The report's days are Paris days wherever the player is.
+  const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+  const live = /(^|\.)chairchase\.com$/.test(location.hostname) && !navigator.webdriver;
+  const btn = document.getElementById('countBtn');
+  const raced = !!get('chairchase.totals.v2');
+  let v = null, last = performance.now(), touched = last, sent = 0;
+
+  function begin() {
+    const day = today();
+    v = { id: Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''),
+      day, secs: 0, first: get(DAY) !== day, played: false,
+      // For the running total: 1 is somebody new, 2 somebody who raced here before visits were counted.
+      fresh: get(DAY) ? 0 : raced ? 2 : 1 };
+    sent = 0;
+  }
+  function send() {
+    if (!v || v.secs < 1 || !LEADERBOARD_URL) return;
+    let ref = '';
+    try { ref = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
+    if (/(^|\.)chairchase\.com$/.test(ref)) ref = '';
+    try { navigator.sendBeacon(LEADERBOARD_URL + '/visit', JSON.stringify({ id: v.id, secs: Math.round(v.secs), first: v.first, fresh: v.fresh, played: v.played, ref })); } catch (e) {}
+    if (v.first) put(DAY, v.day);
+    sent = v.secs;
+  }
+  // Only time with the game in view counts. A menu left open stops counting after five
+  // minutes without a touch; a race or an After hours ride does not need one.
+  function count() {
+    const now = performance.now(), step = Math.min(10, (now - last) / 1000); last = now;
+    if (!v) return;
+    const racing = mode === 'race' && running && !paused;
+    if (racing) v.played = true;
+    if (racing || now - touched < IDLE * 1000) v.secs += step;
+  }
+  function tick() {
+    if (document.hidden || get(OFF)) return;
+    count();
+    if (v && today() !== v.day && mode !== 'race') { send(); begin(); }   // a tab left open overnight
+    if (!sent || v.secs - sent >= 60) send();
+  }
+  function show() { btn.setAttribute('aria-checked', !get(OFF)); }
+  show();
+  btn.onclick = () => {
+    Sound.click();
+    const off = !get(OFF);
+    put(OFF, off ? '1' : null);
+    if (off) { put(DAY, null); v = null; } else if (live) { last = performance.now(); begin(); }
+    show();
+  };
+  if (!live) return;
+  if (!get(OFF)) begin();
+  for (const e of ['pointerdown', 'pointermove', 'keydown', 'touchstart']) addEventListener(e, () => { touched = performance.now(); }, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { count(); send(); } else { last = touched = performance.now(); }
+  });
+  addEventListener('pagehide', () => { if (!document.hidden) { count(); send(); } });
+  setInterval(tick, 5000);
+})();
 
 // Pasting the same link into a tab that is already on the page changes only the
 // fragment, and a fragment change does not reload anything. Without this, coming
