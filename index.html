@@ -8934,7 +8934,7 @@ function raceCaster(host, x, y, z, r, lod) {
   host.add(sw); return sw;
 }
 // The five-star base: legs that sweep out of a turned hub and end over their
-// casters, a gas lift with its sleeve and polished piston.
+// casters, and the gas lift's sleeve. The piston belongs to the seat (see seatMech).
 function raceBase(g, lod, leg) {
   leg = leg || HW.dark;
   g.add(hardMesh('star|' + leg.join(), lod, H => {
@@ -8945,13 +8945,16 @@ function raceBase(g, lod, leg) {
     }
     H.lathe([[0, 0.38], [0.15, 0.38], [0.2, 0.42], [0.21, 0.5], [0.17, 0.57], [0.125, 0.59], [0.125, 0.6]], null, ...leg, 24);
     H.lathe([[0.112, 0.58], [0.112, 0.79], [0.1, 0.81], [0.06, 0.81]], null, ...HW.black, 20);
-    H.lathe([[0.068, 0.79], [0.068, 1.02]], null, ...HW.chrome, 18);
+    H.lathe([[0, 0.33], [0.085, 0.33], [0.095, 0.345], [0.095, 0.39]], null, ...HW.black, 18);   // and its foot, showing under the hub
   }));
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; raceCaster(g, Math.cos(a) * 0.86, 0.16, Math.sin(a) * 0.86, 0.16, lod); }
 }
-// Under a swivel seat: the tilt mechanism the piston goes into, and the height
-// lever with its paddle.
+// Under a swivel seat: the tilt mechanism, the height lever with its paddle, and the
+// polished piston. The piston is fixed to the seat and slides in the base's sleeve, so
+// the seat can sink without the rod coming up through it. Its lower end stays inside
+// the sleeve and hub from the deepest dip to the highest bounce.
 function seatMech(H, y, z) {
+  H.lathe([[0.068, 0.68], [0.068, y]], null, ...HW.chrome, 18);
   H.box(0.46, 0.13, 0.62, 0.05, hAt(0, y, z), ...HW.black);
   H.lathe([[0.1, 0], [0.13, 0.05], [0.13, 0.09]], hAt(0, y - 0.13, 0), ...HW.black, 18);
   H.tube([[0.15, y, 0.08], [0.6, y - 0.01, 0.1]], 0.022, ...HW.steel, { cap: false, sides: 8 });
@@ -25539,7 +25542,9 @@ function animateRider(r, dt) {
   if (!r.legs) {                       // nobody on it: only the chair moves
     const ud = r.mesh.userData, a = r._aDir === undefined ? r.dir : r._aDir; r._aDir = r.dir;
     r._turn = (r._turn || 0) + (Math.max(-1, Math.min(1, normAngle(r.dir - a) / Math.max(dt, 1e-3) * 0.45)) - (r._turn || 0)) * Math.min(dt * 6, 1);
-    if (ud.top) { ud.top.position.y = 0; ud.top.rotation.z = r._turn * 0.12; ud.top.rotation.x = Math.min(1, Math.abs(r.speed) / 45) * 0.08; if (ud.hover) copilotHover(r, ud, elapsed + (r.legPhase || 0), dt); }
+    if (ud.top) { ud.top.position.y = 0; ud.top.rotation.z = r._turn * 0.12; ud.top.rotation.x = Math.min(1, Math.abs(r.speed) / 45) * 0.08;
+      if (ud.swivel) { const h = 0.8 * CHAIR_K; ud.top.position.x = h * Math.sin(ud.top.rotation.z); ud.top.position.z = -h * Math.sin(ud.top.rotation.x); }   // tips on top of its gas lift, not from the floor
+      if (ud.hover) copilotHover(r, ud, elapsed + (r.legPhase || 0), dt); }
     return;
   }
   const ud = r.mesh.userData, arms = ud.arms, head = ud.head, upper = r.upper;
