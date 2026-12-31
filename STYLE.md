@@ -679,7 +679,7 @@ what is there and what happens.
 
 ## The drones
 
-Every 20 seconds or so a small camera drone visits the race (`Drones`, `DRONE` holds the numbers).
+Every 30 seconds or so a small camera drone visits the race (`Drones`, `DRONE` holds the numbers).
 It is one of three visits, never the same one twice running: a parcel dropped ahead of the leader, a
 coffee dropped the same way, or three drones coming down the lane at head height.
 
