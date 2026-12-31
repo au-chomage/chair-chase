@@ -17263,7 +17263,7 @@ function triggerEvent(type) {
       m.position.copy(waypoints[i]).addScaledVector(n, side * (TRACK_HALF + 8 + k * 1.7));
       m.position.x += (Math.random() - 0.5) * 2.2; m.position.z += (Math.random() - 0.5) * 2.2;
       m.rotation.y = Math.atan2(dir.x, dir.z);
-      m.userData.radius = 0.8; m.userData.soft = true; m.userData.hr = true;
+      m.userData.radius = PERSON_R - CHAIR_R; m.userData.soft = true; m.userData.hr = true;
       scene.add(m); obstacles.push(m); group.push({ m, ph: Math.random() * 6 });
     }
     let travelled = 0; const total = (TRACK_HALF + 11) * 2;
@@ -23161,7 +23161,7 @@ function buildScene(mapKey) {
   setTrack(mapKey);
   ROOMS = M.rooms ? { walls: [], loose: {}, lamps: [], clear: [], building: enterBuilding(mapKey) } : null;
   resetStartupSystems();
-  warmHands(); StandIns.reset(); SitIns.reset(); deskHeads = []; place = PLACES[mapKey] || PLACES.office;
+  warmHands(); StandIns.reset(); SitIns.reset(); deskHeads = []; sitters = []; place = PLACES[mapKey] || PLACES.office;
   ambSpots = [];
   scene = new THREE.Scene();
   const L = LIGHTING[mapKey] || LIGHTING.office;
@@ -23568,6 +23568,8 @@ function buildScene(mapKey) {
     if (party) cfg = as || partyWear(cfg, x, z);
     addPerson(cfg, as ? type : placeType(type, x, z), x, z, face, party ? 'rt' + Math.floor((x + 212) / 108) + '_' + Math.floor((z + 195) / 108) : 'rm:' + (ROOMS.building.cell || areaAt)(x, z));
   }
+  sitters = [...SitIns.all.values()].filter(s => s.M.elements[13] < 1.2);
+  for (const s of sitters) { s.r = PERSON_R + 0.25; if (s.head) { s.px = s.head.x; s.pz = s.head.z; } }      // with the chair they sit in
   // Who is talking to whom: the nearest person in front of you, if you are in front of them.
   crowd.forEach((s, i) => {
     if (s.pal || s.type === 'dance') return;
@@ -24499,7 +24501,8 @@ const SitIns = (() => {
     const to = (l, r, hl, hr) => { A = [l ? arm(0, l) : R.base[0], r ? arm(1, r) : R.base[1]]; h = [hl || R.h[0], hr || R.h[1]]; };
     const sitLike = k => { const S = SITS[k]; to(S.l, S.r, S.h[0], S.h[1]); up = S.up || 0; hx = S.hx || 0; hz = S.hz || 0; };
     const talking = (a, b) => { to(null, _mix(ARM_AT.talkA, ARM_AT.talkB, 0.5 + 0.5 * Math.sin(T * 4.6)), null, 'talk'); hx = 0.05 * Math.sin(T * 5.7); face = 'talk'; };
-    if (crowdHypeT > 0) { sitLike('applaud'); z1 = 0.14 * Math.sin(T * 14); face = place.calm ? 'smile' : 'win'; quick = 1.5; }
+    if (elapsed - s.hitAt < 0.9) { to([-0.6, -0.3, 0.45, -1.7], [-0.6, -0.3, 0.45, -1.7], 'open', 'open'); up -= 0.2; face = 'ouch'; quick = 2.4; }       // run into
+    else if (crowdHypeT > 0) { sitLike('applaud'); z1 = 0.14 * Math.sin(T * 14); face = place.calm ? 'smile' : 'win'; quick = 1.5; }
     else if (hot && s.heat > 0.8 && since < 0.7 && M.key !== 'cool') { to([-0.6, -0.3, 0.45, -1.7], [-0.6, -0.3, 0.45, -1.7], 'open', 'open'); up -= 0.16; face = 'wow'; quick = 2; }       // whoa
     else if (hot || after) {
       const you = mine(s);
@@ -24554,6 +24557,7 @@ const SitIns = (() => {
 // Their bodies are part of the furniture's batches, but the head is a few instances of its
 // own, so it can come up from the screen and follow you past.
 let deskHeads = [];
+let sitters = [];      // whoever is sitting at floor level, as something to run into
 const _dhM = new THREE.Matrix4(), _dhR = new THREE.Matrix4(), _dhE = new THREE.Euler();
 function deskTick(dt) {
   if (!racers) return;
@@ -24608,12 +24612,13 @@ function clearStrip(i, side, off, n) {
 }
 function setupRoutines() {
   routines = [];
+  const offDuty = p => { const m = p.userData.mop; if (m) { p.remove(m); p.userData.mop = null; } return p; };      // a cleaner on their break has left the mop
   const off = CROSS_START - 0.8;
   // The pair stands by the start, so you see them during the countdown.
   for (let t = 0; t < 8; t++) {
     const side = Math.random() < 0.5 ? 1 : -1, i = WP_COUNT - 4 - Math.floor(Math.random() * 10);
     if (!clearStrip(i, side, off, 2)) continue;
-    const a = buildStanding(pickSpectator(), 'stand'), b = buildStanding(pickSpectator(), 'stand');
+    const a = offDuty(buildStanding(pickSpectator(), 'stand')), b = offDuty(buildStanding(pickSpectator(), 'stand'));
     for (const q of [a, b]) for (const arm of q.userData.arms) setHand(arm, 'talk');
     const g = new THREE.Group(); g.add(a); g.add(b);
     a.position.set(-0.85, 0, 0); a.rotation.y = Math.PI / 2;
@@ -24622,7 +24627,9 @@ function setupRoutines() {
     g.position.copy(trackStrip(i, side, off)); g.rotation.y = Math.atan2(d.x, d.z) + Math.PI / 2;
     g.traverse(o => { if (o.isMesh) o.castShadow = false; });
     scene.add(g);
-    routines.push({ kind: 'pair', g, a, b, ph: Math.random() * 9.6 });
+    g.updateMatrixWorld(true);
+    const who = [a, b].map(p => { const w = p.getWorldPosition(new THREE.Vector3()); return { px: w.x, pz: w.z }; });
+    routines.push({ kind: 'pair', g, a, b, who, ph: Math.random() * 9.6 });
     break;
   }
   // The coffee run walks a stretch of the edge somewhere else on the lap.
@@ -24632,12 +24639,12 @@ function setupRoutines() {
     const pts = []; for (let k = 0; k <= len; k++) pts.push(trackStrip(i0 + k, side, off));
     let L = 0; const acc = [0];
     for (let k = 1; k < pts.length; k++) { L += pts[k].distanceTo(pts[k - 1]); acc.push(L); }
-    const p = buildStanding(pickSpectator(), 'stand');
+    const p = offDuty(buildStanding(pickSpectator(), 'stand'));
     const cup = makeCup(); cup.rotation.x = Math.PI / 2;
     holdInHand(p.userData.arms[1], cup, -0.05, 0.03); cup.position.x = -0.122; setHand(p.userData.arms[1], 'cup');
     p.traverse(o => { if (o.isMesh) o.castShadow = false; });
     scene.add(p);
-    routines.push({ kind: 'run', p, pts, acc, L, ph: Math.random() * 20 });
+    routines.push({ kind: 'run', p, who: [{ px: pts[0].x, pz: pts[0].z }], pts, acc, L, ph: Math.random() * 20 });
     break;
   }
 }
@@ -24648,14 +24655,39 @@ function updateRoutines(dt) {
     if (camera && obj.position.distanceToSquared(camera.position) > 90 * 90) continue;   // nobody is watching
     if (R.kind === 'pair') {
       routinePair(R, elapsed + R.ph);
-      for (const p of [R.a, R.b]) if (watchRace(p, R.g.rotation.y + p.rotation.y, dt)) setFace(p.userData.head, 'wow');
+      for (const [i, p] of [R.a, R.b].entries()) if (!bumped(p, R.who[i], R.g.rotation.y, dt) && watchRace(p, R.g.rotation.y + p.rotation.y, dt)) setFace(p.userData.head, 'wow');
     } else {
-      routineRun(R, elapsed + R.ph);
+      // Somebody parked in the way, or just been run into: they stop where they are.
+      const w = R.who[0], p = R.p, yaw = p.rotation.y, hurt = elapsed - w.hitAt < BUMPED;
+      const shut = !hurt && racers.some(r => { const x = r.pos.x - w.px, z = r.pos.z - w.pz; return x * x + z * z < (PERSON_R + 0.35) ** 2 && x * Math.sin(yaw) + z * Math.cos(yaw) > 0; });
+      if (hurt || shut) R.ph -= dt; else routineRun(R, elapsed + R.ph);
+      if (shut) { p.position.y = 0; easePose(p, dt * 8, () => { animatePerson(p, elapsed, false); p.userData.arms[1].rotation.set(-0.25, 0, -0.2); p.userData.arms[1].userData.elbow.rotation.x = -1.35; }); }
+      w.px = p.position.x; w.pz = p.position.z;
+      if (bumped(p, w, 0, dt)) continue;
       // the cup goes up out of the way
       const near = watchRace(R.p, R.p.rotation.y, dt), a = R.p.userData.arms[1], u = R.up = (R.up || 0) + ((near ? 1 : 0) - (R.up || 0)) * Math.min(1, dt * 9), A = ARM_AT.up;
       if (u > 0.01) { a.rotation.x += (A[0] - a.rotation.x) * u; a.rotation.z += (A[2] - a.rotation.z) * u; a.userData.elbow.rotation.x += (A[3] - a.userData.elbow.rotation.x) * u; if (near) setFace(R.p.userData.head, 'wow'); }
     }
   }
+}
+// Run into: both arms come up and they rock back, then they turn on whoever it was and say so.
+const BUMPED = 2.6;
+function bumped(p, s, turned, dt) {
+  const t = elapsed - s.hitAt, ud = p.userData;
+  if (!(t < BUMPED)) { if (s.was !== undefined) { p.rotation.set(0, s.was, 0); s.was = undefined; } return false; }
+  if (s.was === undefined) s.was = p.rotation.y;
+  let by = null, bd = 1600; for (const r of racers) { const d = (r.pos.x - s.px) ** 2 + (r.pos.z - s.pz) ** 2; if (d < bd) { bd = d; by = r; } }
+  const k = _win(t, 0.02, 0.9, 0.12), end = _win(t, 0.6, BUMPED, 0.4), to = by ? normAngle(Math.atan2(by.pos.x - s.px, by.pos.z - s.pz) - turned - s.was) : 0;
+  p.rotation.y = s.was + to * end;
+  p.rotation.x = -0.24 * k; p.position.y = 0;
+  ud.legs[0].rotation.x = 0.3 * k; ud.legs[1].rotation.x = -0.12 * k;      // a foot back to catch themselves
+  if (ud.knees) { ud.knees[0].rotation.x = 0.15 * k; ud.knees[1].rotation.x = 0.25 * k; }
+  const f = t > 0.75 ? Math.sin(elapsed * 20) : 0, A = ud.arms;
+  A[0].rotation.set(-0.9 * k, 0, -0.9 * k - 0.1); A[0].userData.elbow.rotation.x = -1.2 * k - 0.15;
+  A[1].rotation.set(-0.9 * k - 0.5 * end, 0, 0.9 * k + 0.1); A[1].userData.elbow.rotation.x = -1.2 * k - (1.2 + 0.2 * f) * end;
+  ud.head.rotation.set(-0.1 * k + 0.04 * end, 0.08 * f * end, 0);
+  setFace(ud.head, t < 0.75 ? 'ouch' : 'glare');
+  return true;
 }
 function routinePair(R, T) {
   const turn = Math.floor(T / 3.2) % 2, laugh = _win(T % 9.6, 7.0, 8.4, 0.2);
@@ -24758,14 +24790,16 @@ function rearmCrosser(c) {
 // you are not looking, and stops at the far side until you are gone.
 const inSight = (p, pad = 3) => { if (!camera || Math.hypot(p.x - camera.position.x, p.z - camera.position.z) > 130) return false;
   _bProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _bFrustum.setFromProjectionMatrix(_bProj); _bSphere.center.set(p.x, 1.6, p.z); _bSphere.radius = pad; return _bFrustum.intersectsSphere(_bSphere); };
+// Under somebody's flight off a ramp, or where they come down.
+const underJump = i => jumpPads.some(j => { const w = waypoints[i], d = wpDir(i), x = w.x - j.x, z = w.z - j.z, on = x * d.x + z * d.z; return on > -4 && on < 44 && Math.abs(x * d.z - z * d.x) < 9; });
 function spawnCrosser(c) {
-  const spot = () => { const i = Math.floor(Math.random() * WP_COUNT); return ROOMS && ROOMS.clear.length ? ROOMS.clear[i % ROOMS.clear.length] : i; };   // nobody walks out of a wall
+  const spot = () => { const i = Math.floor(Math.random() * WP_COUNT); const C = ROOMS && ROOMS.clear.length ? ROOMS.clear : null, at = n => C ? C[n % C.length] : n % WP_COUNT; let n = i; for (let k = 0; k < 30 && underJump(at(n)); k++) n += 11; return at(n); };   // nobody walks out of a wall, or under a jump
   c.i = spot(); c.linger = false;
   if (CROSS_UNSEEN() && !netSession()) { let t = 0; while (inSight(waypoints[c.i], CROSS_START + 4) && t++ < 12) c.i = spot(); if (t > 12) { c.cd = 0.5; return; } }
   c.side = Math.random() < 0.5 ? 1 : -1;
   c.off = c.side * CROSS_START;
   c.speed = 3.5 + Math.random() * 3;
-  c.active = true; c.knocked = false; c.easeT = 0;
+  c.active = true; c.knocked = false; c.easeT = 0; c.phase = 'cross'; c.dg = 0; c.startleT = 0; c.mesh.rotation.x = c.mesh.rotation.z = 0;
   c.mesh.visible = true;
   if (c.jan) {
     // Start just off the racing line and work inwards. A janitor carries the mop
@@ -24798,21 +24832,11 @@ function updateJanitorSweep(c, dt) {
 }
 function updateCrossers(dt) {
   for (const c of crossers) {
-    if (c.knocked) {
-      c.kt += dt;
-      c.vel.y -= 7 * dt;
-      c.mesh.position.addScaledVector(c.vel, dt);
-      c.mesh.rotation.x += 7 * dt; c.mesh.rotation.z += 5 * dt;
-      if (c.mesh.position.y <= 0.1 || c.kt > 1.8) {
-        c.active = false; c.knocked = false; c.mesh.visible = false;
-        c.mesh.rotation.set(0, 0, 0);
-        if (c.mesh.userData.head) setFace(c.mesh.userData.head, 'smile');
-        const mop = c.mesh.userData.mop;
-        if (mop) mop.rotation.set(0, 0, 0);
-        if (!netSession()) c.cd = c.jan ? 7 + Math.random() * 9 : CROSS_CD();
-      }
-      continue;
-    }
+    // Online the next walk is in the diary: whatever is left of this one is dropped.
+    if (netSession() && c.active && (c.knocked || c.phase === 'off') && roomClock() >= c.nextAt) endCrosser(c);
+    // Somebody else's chair ran into them: their screen shows it, and so does this one.
+    for (const r of racers) if (r.isRemote && !r.finished && Math.abs(r.speed) > CROSS_SLOW && !(abilityOf(r) || {}).ghost && hitsCrosser(r, c)) knockCrosser(c, r);
+    if (c.knocked) { tumble(c, dt); continue; }
     if (c.linger) {
       animatePerson(c.mesh, elapsed + c.i, false);
       if (!netSession() && inSight(c.mesh.position)) continue;
@@ -24830,7 +24854,7 @@ function updateCrossers(dt) {
     // A near miss: you came past close and fast without hitting them. They stop
     // dead, turn on you and shake a fist until you are gone. Solo only, because
     // stopping would put them somewhere else on every other screen in a room.
-    if (!netSession()) {
+    if (!netSession() && c.phase !== 'off') {
       const me = racers[playerIdx];
       const mx = me.pos.x - c.mesh.position.x, mz = me.pos.z - c.mesh.position.z, m2 = mx * mx + mz * mz;
       if (c.startleT > 0) { crosserStartle(c, dt, mx, mz); continue; }
@@ -24845,9 +24869,13 @@ function updateCrossers(dt) {
       }
     }
     if (c.jan && c.phase === 'sweep') { updateJanitorSweep(c, dt); continue; }
-    c.off -= c.side * c.speed * dt;
-    const n = wpNormal(c.i);
-    const p = waypoints[c.i].clone().addScaledVector(n, c.off);
+    const n = wpNormal(c.i), away = c.phase === 'off', p = waypoints[c.i].clone();
+    let left = 0;
+    if (away) {      // back on their feet: straight to the side of the road
+      p.addScaledVector(n, c.exit * CROSS_START).sub(c.mesh.position).setY(0); left = p.length();
+      n.copy(p).multiplyScalar(-c.side / (left || 1));
+      p.multiplyScalar(Math.min(1, c.speed * dt / (left || 1))).add(c.mesh.position);
+    } else { c.off -= c.side * c.speed * dt; p.addScaledVector(n, c.off); walkRound(c, p, n, dt); }
     // Feet keep up with the ground: a quicker walker takes quicker steps instead of sliding.
     const pace = Math.max(0.6, Math.min(1.6, c.speed / 3.6)), T = (elapsed + c.i) * pace, bob = Math.abs(Math.cos(T * 7)) * 0.12;
     c.mesh.position.set(p.x, c.easeT > 0 ? c.mesh.position.y + (bob - c.mesh.position.y) * Math.min(1, dt * 10) : bob, p.z);
@@ -24860,11 +24888,28 @@ function updateCrossers(dt) {
       const mop = c.mesh.userData.mop;
       if (mop) { mop.rotation.z = Math.sin(elapsed * 4.5) * 0.12; mop.rotation.x = 0.1; }
     }
-    if (c.off * c.side <= -CROSS_START) { // reached the far side
-      c.active = false; c.linger = CROSS_UNSEEN(); c.mesh.visible = c.linger;
-      if (!netSession()) c.cd = c.jan ? 7 + Math.random() * 9 : CROSS_CD();
+    if (away ? left < 0.3 : c.off * c.side <= -CROSS_START) { // reached the far side
+      endCrosser(c); c.linger = CROSS_UNSEEN(); c.mesh.visible = c.linger;
     }
   }
+}
+function endCrosser(c) {
+  c.active = c.knocked = false; c.phase = 'cross'; c.startleT = 0; c.mesh.visible = false;
+  c.mesh.rotation.x = c.mesh.rotation.z = 0;
+  if (c.mesh.userData.mop) c.mesh.userData.mop.rotation.set(0, 0, 0);
+  if (!netSession()) c.cd = c.jan ? 7 + Math.random() * 9 : CROSS_CD();
+}
+// Round a chair that is standing in the way, rather than through it.
+const CROSS_SLOW = 4;
+function walkRound(c, p, n, dt) {
+  const d = wpDir(c.i); let to = 0;
+  for (const r of racers) {
+    if (Math.abs(r.speed) > CROSS_SLOW) continue;
+    const x = p.x - r.pos.x, z = p.z - r.pos.z, t = x * d.x + z * d.z, room = PERSON_R + 0.2;
+    if (Math.abs(x * n.x + z * n.z) < 3.2 && Math.abs(t) < room) to = (t + c.dg < 0 ? -room : room) - t;
+  }
+  c.dg += (to - c.dg) * Math.min(1, dt * 5);
+  p.addScaledVector(d, c.dg);
 }
 // Run something that sets a pose, but only go part of the way there from the pose on screen, so
 // one action flows into the next instead of snapping.
@@ -24915,21 +24960,101 @@ function crosserPose(c, dt, mx, mz) {
     if (ud.head) ud.head.rotation.x = 0;
   }
 }
+// ---- bowled over ----
+// Off their feet, down, a slide, a moment on the floor, up again, a word with whoever it was, and
+// off to the side of the road. The body turns about the hips, and whatever part of it is lowest
+// rests on the floor. Each row: seconds to get there and seconds to stay, how far over they are,
+// thighs, knees, then an arm forward, out, and bent at the elbow.
+const FALLS = {
+  back: [[0.62, 0, -1.4, -0.55, -0.15, 0.6, 0.35, -0.7, 1.5, -0.4], [0.2, 0.75, -1.5, -0.12, 0.04, 0.3, 0.06, -0.1, 0.95, -0.3],
+         [0.5, 0.55, -0.42, -1.18, -1.05, 0.75, 0.45, 0.55, 0.35, -0.15], [0.38, 0.05, 0.5, -1.75, -1.35, 2.05, 1.8, -0.75, 0.2, -0.5], [0.42, 0, 0, 0, 0, 0, 0, 0, 0.1, -0.14]],
+  front: [[0.62, 0, 1.35, 0.25, 0.05, 0.5, 0.2, -2.1, 0.45, -0.5], [0.2, 0.7, 1.5, 0.03, 0.1, 0.12, 0.02, -2.2, 0.6, -0.9],
+          [0.5, 0.3, 1.12, -0.95, -1.1, 1.55, 1.5, -1.25, 0.12, -0.1], [0.38, 0.05, 0.5, -1.75, -1.2, 2.05, 1.75, -0.75, 0.2, -0.5], [0.42, 0, 0, 0, 0, 0, 0, 0, 0.1, -0.14]]
+};
+const MOP_FALL = [0, -0.05, -0.9, -1.4, 0];      // the pole goes with them, clear of the floor
+const _lowP = new THREE.Vector3(), _hipV = new THREE.Vector3();
 function knockCrosser(c, r) {
-  c.knocked = true; c.kt = 0; c.leapT = 0;
-  if (c.mesh.userData.head) setFace(c.mesh.userData.head, 'ouch');
-  if (c.startleT > 0) {
-    c.startleT = 0;
-    const ud = c.mesh.userData, P = ARM_POSES[ud.pose] || ARM_POSES.stand;
-    if (ud.arms) { ud.arms[0].rotation.z = P[1]; ud.arms[1].rotation.z = P[3]; }
-  }
-  if (r) r.hr++;                       // somebody is filing about this
-  const dx = c.mesh.position.x - r.pos.x, dz = c.mesh.position.z - r.pos.z;
-  const d = Math.hypot(dx, dz) || 1;
-  const push = Math.min(Math.abs(r.speed), 22) * 0.5;
-  c.vel = new THREE.Vector3(dx/d*push + Math.sin(r.heading)*3, 4.5, dz/d*push + Math.cos(r.heading)*3);
-  spawnPapers(c.mesh.position.x, 1.5, c.mesh.position.z, 9);
+  const m = c.mesh, ud = m.userData, away = c.phase === 'off';
+  c.knocked = true; c.kt = 0; c.leapT = 0; c.startleT = 0; c.down = false; c.by = r;
+  setFace(ud.head, 'ouch');
+  if (!r.isRemote) r.hr++;             // somebody is filing about this
+  // Thrown the way the chair is going, and off to whichever side of it they were.
+  const sg = r.speed < 0 ? -1 : 1, ux = Math.sin(r.dir) * sg, uz = Math.cos(r.dir) * sg, dx = m.position.x - r.pos.x, dz = m.position.z - r.pos.z;
+  const lat = dx * uz - dz * ux, s = lat < 0 ? -1 : 1, v = 2.4 + Math.min(Math.abs(r.speed), 34) * 0.14;
+  c.vel = new THREE.Vector3((ux * 0.75 + uz * s * 0.66) * v, 1.7, (uz * 0.75 - ux * s * 0.66) * v);
+  c.toss = s;
+  m.rotation.order = 'YXZ';
+  c.hip = new THREE.Vector3(0, BODY.hipY, 0).applyEuler(m.rotation).add(m.position);
+  // On their back, unless it came from right behind. With a mop, always on their back.
+  const way = Math.atan2(c.vel.x, c.vel.z), front = !ud.mop && Math.abs(normAngle(way - m.rotation.y)) < 0.9;
+  c.fall = FALLS[front ? 'front' : 'back']; c.yaw = front ? way : way + Math.PI;
+  c.step = 0; c.stepT = 0; c.from = tumbleNow(ud, m);
+  if (!away) spawnPapers(m.position.x, 1.5, m.position.z, 9);
   if (r.isPlayer) { Sound.crash(); Sound.cheer(); camKick = 0.055; crowdFlinch(r.pos.x, r.pos.z); Haptics.knock(); }
+}
+const tumbleNow = (ud, m) => { const [a, b] = ud.arms, [k0, k1] = ud.knees || []; return [m.rotation.x, ud.legs[0].rotation.x, ud.legs[1].rotation.x, k0 ? k0.rotation.x : 0, k1 ? k1.rotation.x : 0, (a.rotation.x + b.rotation.x) / 2, (b.rotation.z - a.rotation.z) / 2, (a.userData.elbow.rotation.x + b.userData.elbow.rotation.x) / 2]; };
+const noFloor = (x, z) => ROOMS && ROOMS.walls.some(b => inWall(b, x, z, 0.5)) || obstacles.some(o => (o.position.x - x) ** 2 + (o.position.z - z) ** 2 < (o.userData.radius + 0.4) ** 2);
+function shoveHip(c, x, z) {
+  if (noFloor(c.hip.x + x, c.hip.z + z)) { c.vel.x = c.vel.z = 0; return; }
+  c.hip.x += x; c.hip.z += z;
+}
+// Anybody else coming: they roll out from under it.
+function rollClear(c, dt) {
+  const lie = Math.sin(c.mesh.rotation.x), hx = Math.sin(c.mesh.rotation.y) * lie, hz = Math.cos(c.mesh.rotation.y) * lie;
+  for (const r of racers) {
+    const sp = Math.abs(r.speed); if (sp < 1 || airY(r) > 1.2) continue;
+    const sg = r.speed < 0 ? -1 : 1, ux = Math.sin(r.dir) * sg, uz = Math.cos(r.dir) * sg;
+    const own = r === c.by && c.kt < 0.8, side = own ? c.toss : (c.hip.x - r.pos.x) * uz - (c.hip.z - r.pos.z) * ux < 0 ? -1 : 1;
+    let need = 0, close = false;
+    for (const q of [-1.4, 0, 1.3]) {      // feet, hips, head
+      const x = c.hip.x + hx * q - r.pos.x, z = c.hip.z + hz * q - r.pos.z, on = x * ux + z * uz, lat = (x * uz - z * ux) * side;
+      if (on < -1.5 || on > sp * 0.35 + 1.5) continue;
+      if (lat < 1.35) { need = Math.max(need, 1.35 - lat); if (on < 2.2) close = true; }
+    }
+    if (need > 0) { const d = Math.min(need, (close ? 20 : 9) * dt) * side; shoveHip(c, uz * d, -ux * d); }
+  }
+}
+function tumble(c, dt) {
+  const m = c.mesh, ud = m.userData, r = c.by;
+  c.kt += dt;
+  if (c.startleT > 0) {      // and what do you call that?
+    crosserStartle(c, dt, r.pos.x - m.position.x, r.pos.z - m.position.z);
+    if (c.startleT <= 0) {
+      const w = waypoints[c.i], n = wpNormal(c.i);
+      c.knocked = false; c.phase = 'off'; c.easeT = 0.5; c.speed = Math.max(4.6, c.speed);
+      c.exit = (m.position.x - w.x) * n.x + (m.position.z - w.z) * n.z < 0 ? -1 : 1;
+    }
+    return;
+  }
+  // the throw, then the slide
+  shoveHip(c, c.vel.x * dt, c.vel.z * dt);
+  if (!c.down) { c.vel.y -= 13 * dt; c.hip.y += c.vel.y * dt; }
+  else { const v = Math.hypot(c.vel.x, c.vel.z), k = v > 0 ? Math.max(0, v - 13 * dt) / v : 0; c.vel.x *= k; c.vel.z *= k; }
+  rollClear(c, dt);
+  // the pose
+  swingBack(ud);
+  let F = c.fall[c.step]; c.stepT += dt;
+  if (c.stepT > F[0] + F[1] && (c.step > 0 || c.down)) {
+    if (c.step === c.fall.length - 1) {
+      m.position.set(c.hip.x, 0, c.hip.z); m.rotation.x = m.rotation.z = 0; c.startleT = 1.2; return;
+    }
+    c.from = F.slice(2); c.stepT = 0; F = c.fall[++c.step];
+  }
+  const k = _sm(c.stepT / F[0]), g = i => c.from[i] + (F[i + 2] - c.from[i]) * k;
+  m.rotation.set(g(0), m.rotation.y + normAngle(c.yaw - m.rotation.y) * Math.min(1, dt * 11), m.rotation.z * Math.max(0, 1 - dt * 10));
+  ud.legs[0].rotation.x = g(1); ud.legs[1].rotation.x = g(2);
+  if (ud.knees) { ud.knees[0].rotation.x = g(3); ud.knees[1].rotation.x = g(4); }
+  ud.arms.forEach((a, i) => { a.rotation.set(g(5), 0, (i ? 1 : -1) * g(6)); a.userData.elbow.rotation.x = g(7); });
+  if (ud.mop) ud.mop.rotation.set(MOP_FALL[Math.max(0, c.step - 1)] + (MOP_FALL[c.step] - MOP_FALL[Math.max(0, c.step - 1)]) * k, 0, 0);
+  const dizzy = c.step === 2 ? _win(c.stepT, 0.3, 1.05, 0.2) : 0;      // sat up, shaking it off
+  ud.head.rotation.set(c.step === 1 ? 0.12 : 0.1 * dizzy, 0.4 * Math.sin(c.kt * 13) * dizzy, 0);
+  setFace(ud.head, c.step < 2 ? 'ouch' : c.step === 2 ? 'wince' : 'glare');
+  // set down on whatever is lowest
+  _hipV.set(0, BODY.hipY, 0).applyEuler(m.rotation); m.position.copy(c.hip).sub(_hipV); m.updateMatrixWorld(true);
+  let low = 9; const at = (o, x, y, z, rad) => { low = Math.min(low, _lowP.set(x, y, z).applyMatrix4(o.matrixWorld).y - rad); };
+  at(m, 0, BODY.hipY, 0, 0.2); at(m, 0, 2.4, 0, 0.24); at(ud.head, 0, 0, 0, 0.4);
+  (ud.knees || ud.legs).forEach(q => { at(q, 0, 0, 0, 0.12); at(q, 0, -BODY.shinLen, -0.05, 0.14); at(q, 0, -BODY.shinLen - 0.07, 0.25, 0.07); });
+  if (low < 0 || c.down) { c.hip.y -= low; m.position.y -= low; if (!c.down) { c.down = true; if (r.isPlayer) Sound.paper(); } }
 }
 
 // ---------- physics ----------
@@ -26147,6 +26272,27 @@ function bpKick(r) {
 
 const CHAIR_R = 0.95;            // a racer's chair, and the feet in front of it, as obstacles meet it
 const PERSON_R = 0.55 + CHAIR_R;   // somebody standing, plus the chair
+// Running into somebody who stays put. You lose speed once and slide round them: a circle that
+// braked every frame would pin a chair.
+function bumpPerson(r, s, abil) {
+  const dx = r.pos.x - s.px, dz = r.pos.z - s.pz, d2 = dx * dx + dz * dz, R = s.r || PERSON_R;
+  if (d2 > R * R || d2 < 0.0001) return;
+  const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, sg = r.speed < 0 ? -1 : 1;
+  const into = -(Math.sin(r.dir) * nx + Math.cos(r.dir) * nz) * sg;   // 1 is square on, 0 is brushing past
+  r.pos.x = s.px + nx * R; r.pos.z = s.pz + nz * R;
+  r.bpHit = true;
+  if (r.bumpS === s && raceT - r.bumpT < 0.6) { r.bumpT = raceT; return; }
+  r.bumpS = s; r.bumpT = raceT;
+  const fast = Math.abs(r.speed) > 8, tough = abil && abil.impact ? abil.impact : 0;
+  r.speed *= 1 - 0.6 * Math.max(0.15, into) * (1 - tough);
+  if (!fast) return;
+  if (r.hrCd <= 0) { r.hr++; r.hrCd = 0.7; }   // somebody is filing about this
+  if (!(s.flinchT > 0)) s.flinchT = 1.1;
+  s.hitAt = elapsed;
+  if (r.isPlayer) { likes(s, -0.9); s.passed = true; Sound.crash(); camKick = 0.03; Haptics.crash(0.4); if (elapsed > crowdOohCd) { crowdOohCd = elapsed + 1.2; Sound.ooh(); } }
+}
+// Has this chair run into this walker? Not from the air above their head.
+const hitsCrosser = (r, c) => c.active && !c.knocked && !c.linger && (r.pos.x - c.mesh.position.x) ** 2 + (r.pos.z - c.mesh.position.z) ** 2 < PERSON_R * PERSON_R && airY(r) < 2.4;
 function updateRacer(r, dt, controlsOn) {
   const S = r.stats;
   if (r.driftBoostT > 0) r.driftBoostT -= dt;
@@ -26444,34 +26590,16 @@ function updateRacer(r, dt, controlsOn) {
     }
   }
 
-  // The people standing along the track. You lose speed once, when you run into
-  // them, and slide round: a circle that braked every frame would pin a chair.
-  if (!airborne && !ghost) for (const s of crowd) {
-    const dx = r.pos.x - s.px, dz = r.pos.z - s.pz, d2 = dx * dx + dz * dz;
-    if (d2 > PERSON_R * PERSON_R || d2 < 0.0001) continue;
-    const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, sg = r.speed < 0 ? -1 : 1;
-    const into = -(Math.sin(r.dir) * nx + Math.cos(r.dir) * nz) * sg;   // 1 is square on, 0 is brushing past
-    r.pos.x = s.px + nx * PERSON_R; r.pos.z = s.pz + nz * PERSON_R;
-    r.bpHit = true;
-    if (r.bumpS === s && raceT - r.bumpT < 0.6) { r.bumpT = raceT; continue; }
-    r.bumpS = s; r.bumpT = raceT;
-    const fast = Math.abs(r.speed) > 8, tough = abil && abil.impact ? abil.impact : 0;
-    r.speed *= 1 - 0.6 * Math.max(0.15, into) * (1 - tough);
-    if (!fast) continue;
-    if (r.hrCd <= 0) { r.hr++; r.hrCd = 0.7; }   // somebody is filing about this
-    if (s.flinchT <= 0) s.flinchT = 1.1;
-    if (r.isPlayer) { likes(s, -0.9); s.passed = true; Sound.crash(); camKick = 0.03; Haptics.crash(0.4); if (elapsed > crowdOohCd) { crowdOohCd = elapsed + 1.2; Sound.ooh(); } }
+  // People standing or sitting, the pair by the start and the coffee run.
+  if (!airborne && !ghost) {
+    for (const s of crowd) bumpPerson(r, s, abil);
+    for (const s of sitters) bumpPerson(r, s, abil);
+    for (const R of routines) for (const s of R.who) bumpPerson(r, s, abil);
   }
 
-  // crossing pedestrians: knock them flying and scatter their paperwork
-  if (!ghost) for (const c of crossers) {
-    if (!c.active || c.knocked) continue;
-    const dx = r.pos.x - c.mesh.position.x, dz = r.pos.z - c.mesh.position.z;
-    if (dx*dx + dz*dz < 2.9) {
-      knockCrosser(c, r);
-      r.speed *= 0.72;
-    }
-  }
+  // Somebody walking across: bowled over, paperwork everywhere. A chair that is barely
+  // moving knocks nobody down, they walk round it.
+  if (!ghost && Math.abs(r.speed) > CROSS_SLOW) for (const c of crossers) if (hitsCrosser(r, c)) { knockCrosser(c, r); r.speed *= 0.72; }
 
   const wp = waypoints[r.nextWp];
   const dwx = r.pos.x - wp.x, dwz = r.pos.z - wp.z;
@@ -31448,7 +31576,7 @@ const Hours = (() => {
   // ---- building it, once ----
   function build() {
     skyDome = null; const L = LIGHTING.startup; WP_COUNT = 420; ROOMS = { walls: [], loose: {}, lamps: [], clear: [], building: enterBuilding('hours') };
-    resetStartupSystems(); StandIns.reset(); SitIns.reset(); deskHeads = []; ambSpots = []; obstacles = []; chevrons = []; batchChunks = []; contactSpots = []; infieldGrid = null; crowd = []; crowdChunks = []; crossers = []; blinkMats.length = 0;
+    resetStartupSystems(); StandIns.reset(); SitIns.reset(); deskHeads = []; sitters = []; ambSpots = []; obstacles = []; chevrons = []; batchChunks = []; contactSpots = []; infieldGrid = null; crowd = []; crowdChunks = []; crossers = []; blinkMats.length = 0;
     scene = new THREE.Scene(); scene.background = new THREE.Color(L.fogCol); scene.fog = new THREE.Fog(L.fogCol, 45, 200); scene.userData.grade = L.grade; camera.far = 250; camera.updateProjectionMatrix();
     hemi = new THREE.HemisphereLight(0x9c94b4, 0x2c2430, 0.26); amb = new THREE.AmbientLight(0xc8bcd0, 0.06); fill = new THREE.DirectionalLight(L.fill, 0.2); fill.position.set(-50, 45, -35); sunLight = new THREE.DirectionalLight(0xb9b4d8, 0.13); _sunOff.set(52, 62, 17); sunLight.position.copy(_sunOff); sunLight.castShadow = true; sunLight.shadow.mapSize.set(1024, 1024);
     const sc = sunLight.shadow.camera; sc.left = sc.bottom = -SHADOW_SPAN; sc.right = sc.top = SHADOW_SPAN; sc.near = 1; sc.far = 260; sunLight.shadow.bias = -0.0006; scene.add(hemi, amb, fill, sunLight, sunLight.target);
