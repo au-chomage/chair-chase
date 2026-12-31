@@ -35707,6 +35707,11 @@ addEventListener('pagehide', () => { if (mode === 'race') bankRun(true); });
   const live = /(^|\.)chairchase\.com$/.test(location.hostname) && !navigator.webdriver;
   const btn = document.getElementById('countBtn');
   const raced = !!get('chairchase.totals.v2');
+  // Where they found the game: the site they came from, or a friend's room link.
+  let ref = '';
+  try { ref = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
+  if (/(^|\.)chairchase\.com$/.test(ref)) ref = '';
+  if (/^#r=/.test(location.hash)) ref = 'invite-link';
   let v = null, last = performance.now(), touched = last, sent = 0;
 
   function begin() {
@@ -35719,9 +35724,6 @@ addEventListener('pagehide', () => { if (mode === 'race') bankRun(true); });
   }
   function send() {
     if (!v || v.secs < 1 || !LEADERBOARD_URL) return;
-    let ref = '';
-    try { ref = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
-    if (/(^|\.)chairchase\.com$/.test(ref)) ref = '';
     try { navigator.sendBeacon(LEADERBOARD_URL + '/visit', JSON.stringify({ id: v.id, secs: Math.round(v.secs), first: v.first, fresh: v.fresh, played: v.played, ref })); } catch (e) {}
     if (v.first) put(DAY, v.day);
     sent = v.secs;
