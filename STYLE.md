@@ -202,6 +202,8 @@ hands the last back and sets it down again far ahead, so nothing loads during th
   feet; without it the whole rider disappears.
 - **Everything is solid.** Never slip the chair through furniture to free it. Whatever stands where the chair can reach
   needs a `solid` or an `ob` as wide as it looks, leaves included.
+- **So are people.** Anybody standing, sitting or strolling is met by `bumpPerson` (`PERSON_R`), so a new kind of person needs
+  a `{ px, pz }` in `crowd`, `sitters` or a routine's `who`. Whoever walks across the track is bowled over (`FALLS`), gets up and leaves.
 - **Nothing appears or goes while it can be seen**, and the call looks behind you. The doors (`makeSlidingDoor`) wait in
   the wall, slide shut in about three seconds once you are well through, and only then is the last room taken away. They
   open again if you come back first. Nothing on them may stand out past the wall's face.
