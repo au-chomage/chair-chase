@@ -469,6 +469,13 @@
   .standings .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .standings .ch { flex:none; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; color:var(--muted); }
   .standings li.you .ch { color:inherit; opacity:.8; }
+  /* Your own row, while you are still a number: the place to write a name is right under it. */
+  .standings li.unnamed { flex-wrap:wrap; row-gap:7px; }
+  .nameRun { flex:0 0 100%; display:flex; flex-wrap:wrap; gap:6px 8px; margin-bottom:3px; }
+  .nameRun .nameInput { flex:1; width:0; min-width:0; box-sizing:border-box; padding:7px 11px; font-size:16px; background:var(--ink); }
+  .nameRun .copyBtn { flex:none; padding:0 16px; }
+  .nameRun p { flex:0 0 100%; margin:0; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; }
+  .nameRun p:empty { display:none; }
   .resultTimes { display:flex; justify-content:center; flex-wrap:wrap; gap:4px 20px; margin:9px 0 15px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; color:var(--text-2); }
   .resultTimes b { color:var(--sticky); }
   /* ---- story ----
@@ -1012,8 +1019,8 @@
   .nameRow { margin:14px 0 4px; }
   .nameInput { font:inherit; font-stretch:100%; font-weight:600; font-size:17px; letter-spacing:0; color:var(--text); background:rgba(var(--soot-rgb),.72);
     border:2px solid rgba(var(--clay-rgb),.55); padding:11px 15px; width:min(300px,70vw); outline:none; }
-  /* The default name ("Employee 12743") read as a fixed label, not a field.
-     A pencil inside the box says it can be changed. */
+  /* Empty until you choose a name. The number everybody else gets ("Employee 12743")
+     is never put in here, because a filled box reads as nothing left to do. */
   .nameField { display:inline-block; position:relative; max-width:100%; cursor:text; }
   .nameField .nameInput { padding-right:44px; }
   .nameEdit { position:absolute; right:13px; top:50%; width:20px; height:20px; transform:translateY(-50%);
@@ -1022,7 +1029,7 @@
   #inviteCard .card { width:min(380px,92vw); display:flex; flex-direction:column; align-items:center; gap:14px; text-align:center; }
   #inviteCard p { margin:0; font-family:var(--f-body); font-stretch:100%; font-size:15px; color:var(--text-2); }
   #inviteCard .nameInput { width:100%; box-sizing:border-box; text-align:center; }
-  .nameInput::placeholder { color:var(--muted); letter-spacing:.5px; }
+  .nameInput::placeholder { color:var(--text-2); letter-spacing:.5px; }
   .nameInput:focus { border-color:var(--honey); background:rgba(var(--soot-rgb),.9); }
   /* The ways to play are four equal cards, each saying what you get; what is only for reading sits smaller underneath. */
   .titleBtns { column-gap:14px; row-gap:15px; }
@@ -1800,7 +1807,7 @@ const Loader = (() => {
 <div id="start" class="screen title">
   <div class="titleInner">
     <img id="titleLogo" class="titleLogo" alt="Chair Chase">
-    <div class="nameRow"><label class="nameField" title="Tap to change your name"><input id="playerName" class="nameInput" type="text" maxlength="14" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name, tap to change it"><svg class="nameEdit" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.2 4.6 L19.4 8.8 L8.6 19.6 L3.6 20.4 L4.4 15.4 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.8 7 L17 11.2" stroke="currentColor" stroke-width="2.2"/></svg></label></div>
+    <div class="nameRow"><label class="nameField" title="Your name"><input id="playerName" class="nameInput" type="text" maxlength="14" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name"><svg class="nameEdit" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.2 4.6 L19.4 8.8 L8.6 19.6 L3.6 20.4 L4.4 15.4 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.8 7 L17 11.2" stroke="currentColor" stroke-width="2.2"/></svg></label></div>
     <!-- Only there when a name was refused. -->
     <div class="nameNote hidden" id="nameNote">
       <p class="joinErr" id="nameWhy" role="status"></p>
@@ -28603,10 +28610,38 @@ function showResults(order) {
     li.querySelector('.ch').textContent = CHAIRS[r.chairKey].name;
     if (r.isPlayer) li.classList.add('you');
     ol.appendChild(li);
+    if (r.isPlayer && !watching && !netRace && !freeDrive && !Story.job && noName()) nameRun(li, r);
   });
   document.getElementById('results').classList.remove('hidden');
+  const ask = ol.querySelector('.unnamed'); if (ask) ask.scrollIntoView({ block: 'nearest' });
   Story.card(p);
   Curtain.show(order, watching ? order[0] : p);
+}
+
+// Nobody picks a name before they have something to put it on, so your row asks for one
+// once there is a time in it. The run was banked under a number; Names moves it across.
+function nameRun(li, r) {
+  const f = document.createElement('form');
+  f.className = 'nameRun';
+  f.innerHTML = '<input class="nameInput" type="text" maxlength="14" placeholder="Put your name on it" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Put your name on it"><button class="copyBtn" type="submit">Save</button><p role="status"></p>';
+  const box = f.querySelector('input'), btn = f.querySelector('button'), says = f.querySelector('p');
+  li.querySelector('.nm').textContent = r.name = ensureName();
+  li.classList.add('unnamed'); li.appendChild(f);
+  let busy = false;
+  const save = async () => {
+    const n = cleanName(box.value);
+    if (!n || busy || !f.isConnected) return;
+    busy = btn.disabled = true; says.textContent = '';
+    Leaderboard.setName(n);
+    const no = await Names.settle();
+    busy = btn.disabled = false;
+    if (no) { says.textContent = no; if (f.isConnected && !isTouch) box.select(); return; }
+    showName(); Names.say('');
+    li.querySelector('.nm').textContent = r.name = ensureName();
+    li.classList.remove('unnamed'); f.remove();
+  };
+  f.onsubmit = e => { e.preventDefault(); Sound.click(); if (cleanName(box.value)) save(); else box.focus(); };
+  box.addEventListener('change', save);   // typed a name and went straight for Race again: that counts
 }
 
 // ---------- the curtain call ----------
@@ -32535,8 +32570,7 @@ function showTitle() {
   document.getElementById('start').classList.remove('hidden');
   document.getElementById('board').classList.add('hidden');
   document.getElementById('about').classList.add('hidden');
-  const ni = document.getElementById('playerName');
-  if (ni) ni.value = ensureName();
+  ensureName(); showName();
   document.getElementById('muteBtn').style.display = 'block';
   setShowcase(buildChair('ergo', CHARACTERS.manager), 1.35);
 }
@@ -32596,17 +32630,29 @@ function bankRun(useBeacon) {
   }, useBeacon);
 }
 
+// A name nobody chose: none yet, or the number we gave out.
+const madeUpName = n => /^Employee \d{4,5}$/.test(n);
+function noName() { const n = cleanName(Leaderboard.getName()); return !n || madeUpName(n); }
+// The title screen's field shows a name only if somebody chose it.
+function showName() { document.getElementById('playerName').value = noName() ? '' : cleanName(Leaderboard.getName()); }
+// Leaving the title screen. An empty field keeps the number you already had.
+function typedName() {
+  const n = cleanName(document.getElementById('playerName').value);
+  if (n) Leaderboard.setName(n);
+  ensureName();
+}
 function ensureName() {
   let n = cleanName(Leaderboard.getName());
   if (!n) {
-    n = 'Employee ' + (10000 + Math.floor(Math.random() * 90000));
+    n = Leaderboard.number() || 'Employee ' + (10000 + Math.floor(Math.random() * 90000));
     Leaderboard.setName(n);
   }
   return n;
 }
 
 const Leaderboard = (() => {
-  const KEY = 'chairchase.totals.v2', NAME_KEY = 'chairchase.name';
+  const KEY = 'chairchase.totals.v2', NAME_KEY = 'chairchase.name', NUM_KEY = 'chairchase.number';
+  let sending = null;   // the last run on its way to the server
   const base = () => LEADERBOARD_URL.replace(/\/$/, '');
   // Keyed by map|name so distance and race count accumulate across sessions
   // while the best lap only ever improves.
@@ -32614,7 +32660,34 @@ const Leaderboard = (() => {
   const writeLocal = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
   return {
     getName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } },
-    setName(n) { try { localStorage.setItem(NAME_KEY, n); } catch (e) {} },
+    setName(n) {
+      const was = this.getName();
+      try { if (n !== was && madeUpName(was)) localStorage.setItem(NUM_KEY, was); localStorage.setItem(NAME_KEY, n); } catch (e) {}
+    },
+    // The employee number you raced under before choosing a name, until its times have moved.
+    number() { try { return localStorage.getItem(NUM_KEY) || ''; } catch (e) { return ''; } },
+    dropNumber() { try { localStorage.removeItem(NUM_KEY); } catch (e) {} },
+    // Everything raced under the number goes to the name. The server checks both are ours.
+    // Unanswered, the number is kept and this runs again next visit.
+    async carry(name) {
+      const from = this.number();
+      if (!from || !LEADERBOARD_URL) return;
+      await sending;      // the run just finished has to be there first
+      try {
+        const r = await fetch(base() + '/rename', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from, name, key: Names.key() }), keepalive: true });
+        if (!r.ok || this.number() !== from) return;
+      } catch (e) { return; }
+      this.dropNumber();
+      const all = readLocal();
+      for (const k in all) if (all[k].name === from) {
+        const e = all[k], cur = all[e.map + '|' + name], laps = [e.bestLap, cur && cur.bestLap].filter(t => t > 0);
+        delete all[k];
+        all[e.map + '|' + name] = !cur ? { ...e, name } : { ...(cur.ts > e.ts ? cur : e), name, bestLap: laps.length ? Math.min(...laps) : 0,
+          dist: (cur.dist || 0) + (e.dist || 0), hr: (cur.hr || 0) + (e.hr || 0), total: (cur.total || 0) + (e.total || 0), races: (cur.races || 0) + (e.races || 0) };
+      }
+      writeLocal(all);
+    },
     // Who you last raced as here, if this browser has seen you race.
     lastChr() { const l = Object.values(readLocal()).filter(e => e.chr && e.name === cleanName(this.getName())).sort((a, b) => b.ts - a.ts)[0]; return l ? l.chr : null; },
     mergeLocal(e) {
@@ -32640,13 +32713,14 @@ const Leaderboard = (() => {
       if (useBeacon && navigator.sendBeacon) {
         try { navigator.sendBeacon(url, payload); return Promise.resolve({ ok: true, online: true }); } catch (e) {}
       }
-      return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload })
+      return sending = fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload })
         .then(async r => {
           // Not our name after all: the run still counts, under the name we go back to.
           if (r.status === 409 && !again) {
             Names.refused(entry.name, (await r.json()).why);
             return this.submit({ ...entry, name: ensureName() }, false, true);
           }
+          if (r.ok && !madeUpName(entry.name)) this.carry(entry.name);   // in case it could not be done when the name was chosen
           return { ok: r.ok, online: true };
         })
         .catch(() => ({ ok: false, online: false }));
@@ -32713,7 +32787,6 @@ const Names = (() => {
   const mem = {};              // private browsing: good for this visit
   const get = k => { try { return localStorage.getItem(k) || mem[k] || ''; } catch (e) { return mem[k] || ''; } };
   const set = (k, v) => { mem[k] = v; try { localStorage.setItem(k, v); } catch (e) {} };
-  const madeUp = n => /^Employee \d{4,5}$/.test(n);
   const el = id => document.getElementById(id);
   const tidy = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -32733,7 +32806,7 @@ const Names = (() => {
       set(TAG, [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 24));
     } catch (e) {}
   }
-  function put(n) { Leaderboard.setName(n); nameInput.value = ensureName(); }
+  function put(n) { Leaderboard.setName(n); ensureName(); showName(); }
   function say(msg, mine) {
     el('nameWhy').textContent = msg;
     el('nameNote').classList.toggle('hidden', !msg);
@@ -32746,20 +32819,22 @@ const Names = (() => {
   function refused(name, why) {
     const good = get(GOOD);
     if (good === name) set(GOOD, '');
+    if (Leaderboard.number() === name) Leaderboard.dropNumber();   // somebody else's number
     if (cleanName(Leaderboard.getName()) === name) put(good === name ? '' : good);
-    if (madeUp(name)) return;
+    if (madeUpName(name)) return;
     wanted = name;
     say(whyNot(name, why), why === 'taken');
   }
   // Settles the name in use. Returns why it was refused, or ''.
   async function settle() {
     const name = ensureName();
-    if (madeUp(name)) { set(GOOD, name); return ''; }
+    if (madeUpName(name)) { set(GOOD, name); return ''; }
     const r = await Leaderboard.mayUse(name, key());
     if (!r || cleanName(Leaderboard.getName()) !== name) return '';   // no answer, or they typed on
     if (!r.ok) { refused(name, r.why); return whyNot(name, r.why); }
     set(GOOD, r.name);
     if (r.name !== name) put(r.name);
+    Leaderboard.carry(r.name);
     return '';
   }
   async function useCode(code) {
@@ -32767,10 +32842,11 @@ const Names = (() => {
     if (!r) { el('nameWhy').textContent = 'No connection. Try again in a moment.'; return; }
     if (!r.ok) { el('nameWhy').textContent = 'That code is not for \u201c' + wanted + '\u201d.'; return; }
     set(KEY, k); set(TAG, ''); makeTag(k); set(GOOD, r.name); put(r.name); say('');
+    Leaderboard.carry(r.name);
   }
   const shown = () => key().replace(/(.{4})(?=.)/g, '$1-');
   function about() {
-    const n = get(GOOD), on = !!n && !madeUp(n) && n === cleanName(Leaderboard.getName());
+    const n = get(GOOD), on = !!n && !madeUpName(n) && n === cleanName(Leaderboard.getName());
     el('nameSec').classList.toggle('hidden', !on);
     if (on) { el('nameIs').textContent = n; el('nameKey').textContent = shown(); }
   }
@@ -33041,7 +33117,7 @@ function boardDelta(above, mine) {
 }
 
 const nameInput = document.getElementById('playerName');
-nameInput.value = Leaderboard.getName();
+showName();
 nameInput.addEventListener('input', () => { Leaderboard.setName(cleanName(nameInput.value)); Names.say(''); });
 nameInput.addEventListener('change', () => Names.settle());
 document.getElementById('nameMine').onclick = () => {
@@ -33070,7 +33146,7 @@ nameInput.addEventListener('keydown', e => { if (e.code === 'Enter') document.ge
 document.getElementById('boardBtn').onclick = () => { Sound.unlock(); Sound.click(); showBoard(); };
 document.getElementById('storyBtn').onclick = () => {
   Sound.unlock(); Sound.select();
-  Leaderboard.setName(cleanName(nameInput.value));
+  typedName();
   Story.show();
 };
 document.getElementById('stGo').onclick = () => { Sound.select(); Story.playNow(); };
@@ -33121,7 +33197,7 @@ document.getElementById('boardBackBtn').onclick = () => {
 document.getElementById('hoursBtn').onclick = () => { ensureName(); Sound.select(); hoursFlow = true; openMenu(0); };
 document.getElementById('startBtn').onclick = () => {
   Sound.unlock(); Sound.select();
-  Leaderboard.setName(cleanName(nameInput.value));
+  typedName();
   openMenu(0);
 };
 document.getElementById('againBtn').onclick = () => {
@@ -35019,7 +35095,7 @@ function endFreeDrive() {
 // ---------- wiring ----------
 document.getElementById('netBtn').onclick = () => {
   Sound.unlock(); Sound.select();
-  Leaderboard.setName(cleanName(nameInput.value));
+  typedName();
   joinedByCode = false;
   if (!RACE_URL.trim()) { showLobby(); return; }
   Net.connect(makeRoomCode());
@@ -35070,7 +35146,7 @@ function doJoin() {
   const code = cleanCode(joinCode.value);
   if (code.length < 4) { joinFail('Room codes are four characters.'); return; }
   Sound.unlock(); Sound.select();
-  Leaderboard.setName(cleanName(nameInput.value));
+  typedName();
   joinFail('');
   joinedByCode = true;
   if (!RACE_URL.trim()) { showLobby(); return; }
@@ -35130,8 +35206,6 @@ document.getElementById('lobbyLeaveBtn').onclick = () => {
 };
 
 // Arriving on a shared link: straight into that room, no title screen detour.
-// A name nobody chose: none yet, or the one we made up.
-const noName = () => /^(Employee \d{5})?$/.test(cleanName(Leaderboard.getName()));
 let invitedTo = '';
 function askName(code) {
   invitedTo = code;
