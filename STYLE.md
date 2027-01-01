@@ -156,10 +156,22 @@ rules, `Cut` plays the scenes in `SCENES`.
   every face, clear of Skip), word by word while the mouth moves. The shot leaves room over the heads for it.
 - **Every scene has music** from `SCORES` in `Sound`, never the race's: a shot names its cue (`music`) and the cue
   starts there. The Intern has a tune (G C D E): hopeful, warm with a friend, alone and minor when something is wrong.
+- **The film band** (`filmBand`: bows, a soft piano, short strings, one low drum) plays in scenes only. The office, the menu and the races never use it.
 - **A button says where it goes**: `Next: The Manager`, `All chapters`, not `Story` or `Continue`.
 - **Never give away what is ahead.** A chapter has a title from the story, never the name of its floor or a hint of
   where it is. A locked chapter is a lock and a number, a locked race is `Race 2`. The face of a chapter's rival
   appears once they are beaten.
+- **Cut inside the shot.** `cam: cuts([0, a], [2.5, b])` gives one shot several set-ups while the acting plays on: where we
+  are (from the side, a little low), then past a shoulder to whoever talks, then the face it lands on. Cut on a line, a look
+  or a hand, never in the middle of a word, and give each set-up about two seconds or more. Whoever speaks is in the picture,
+  if only from behind.
+- **Frame people, not places.** `K.on(who)` is a head and shoulders, `K.over(who, past)` the same past somebody's shoulder;
+  both follow the person and fit every screen. Don't shoot past somebody who is still walking, past the back of an office chair or from
+  in front of a chair somebody is pushing: use `K.on`. Stay on the near side of the two of them, so nobody swaps sides.
+- **Nothing is nailed down.** `push` moves in, `drift` swings round a little, `to` goes somewhere.
+- **Soft backgrounds are for High only** (`Post.lens`, set by `focus` in `Cut`). What the shot is of is sharp; `who` on a camera says who,
+  otherwise it is everybody in the picture. Three quarters as strong as in the trailer. A slow machine loses it by itself.
+- **Before a race they roll up to the line** (`roll: [when, who]`), together and low in the picture.
 - **Two people talking face the camera a little.** Eyes and a part turn of the head say who they look at. Check
   every shot up close: hats hide brows, so use `guilt`, not `worry` or `lose`, for somebody under a beanie.
 - **You are always the Intern.** The scenes are about them, so the story never offers anybody else. Rewards are
