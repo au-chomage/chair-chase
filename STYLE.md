@@ -384,8 +384,8 @@ furnishes the office, `buildLoft` the Startup, `buildShed` the Warehouse, `build
 - The lap needs bends: the open floors carry the switchbacks. Rooms are not an excuse
   for a straight line. The lane is `TRACK_HALF` wide everywhere, as on every other map.
 - From about 35 units away a batch is drawn with simpler shapes (`chunkDetail`), and
-  things under 0.35 units are left out. The rooms have no floor reflections, which
-  would mean drawing the scene twice. The AI Data Centre's rich look is the exception (see `Gfx`).
+  things under 0.35 units are left out. The standard look has no floor
+  reflections, which mean drawing the scene twice; only the rich look has them (see `Gfx`).
 - What holds the building up must meet it. A column (`makeOfficeColumn`) has a kick plate at the
   floor and a moulding at the ceiling; beams run wall to wall and land on a plate (`beamsX`, `beamsZ`);
   a blind has its bottom rail and cord. Look up as well as down before calling a room done.
