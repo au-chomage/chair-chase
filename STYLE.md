@@ -854,7 +854,7 @@ one solid thing in it.
 - **Pause is quick.** The HUD steps aside, the picture slides clear of the panel, Resume is the big button.
   On/off settings are switches (`.setRow`) under the line, places to go are tiles above it.
 - **Settings is one card with four tabs**: Graphics, Controls, Game, Donate (`showSet`; never "Support", it reads as customer support). Tabs are separate cards,
-  a choice inside a tab is a quieter chip or row, and a change shows at once in the room behind. Each choice says what
+  a choice inside a tab is a quieter chip or row (chips fill the same width as the tabs, and the picked one is tinted, not solid), and a change shows at once in the room behind. Each choice says what
   it does for you in one line. Asking for a donation stays a small row, never a banner. The Game tab
   explains how things work, one subject per chip (Driving, Hazards, Abilities, Modes): a name, then one or two plain
   sentences under it. A new hazard or mode gets a row there; abilities come from `ABILITIES`.
