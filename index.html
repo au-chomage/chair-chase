@@ -3498,7 +3498,9 @@ const COPILOT = { dur: 6.0, warn: 3.0, goodSpeed: 1.07, badSpeed: 0.95 };
 // One entry per character. Physics reads these flags rather than special-casing
 // names, so a new character only needs a row here plus a sound. `what` and
 // `when` are the player-facing explanation on the character screen and in the
-// pause menu's ability card: keep each to one short sentence.
+// pause menu's ability card: keep each to one short sentence. `css` is its colour
+// on cards; `tint` is the same colour in the room, a little deeper, since the
+// room's light washes it out (the Freelancer's mint came out teal, which is for AI).
 const ABILITY_CD = 23;   // seconds
 const ABILITIES = {
   intern:  { name:'Coffee Run',         dur:3.0, tint:0xe0913f, css:'#e0913f',
@@ -3509,7 +3511,7 @@ const ABILITIES = {
              what:"Makes nearby racers' steering glitch and wobble.",
              when:"Use it right next to rivals, ideally on a bend.",
              aura:'wobble', radius:26, sfx:'reboot' },
-  founder: { name:'Series A Energy',    dur:4.0, tint:0xffd34d, css:'#ffd34d',
+  founder: { name:'Series A Energy',    dur:4.0, tint:0xe0a030, css:'#ffd34d',
              what:"Hard to knock about, and other abilities can't touch you.",
              when:"Use it in a scrum, or when a rival fires theirs.",
              mass:3.0, knock:0.2, steady:true, sfx:'presence' },
@@ -3518,13 +3520,13 @@ const ABILITIES = {
              when:"Use it in a pack, or when someone is about to pass.",
              aura:'slow', radius:30, sfx:'meeting' },
   // Siphons speed off the nearest racer just ahead: they lose it, she gains it.
-  ceo:        { name:'Hostile Takeover', dur:3.0, tint:0xd9b44a, css:'#d9b44a',
+  ceo:        { name:'Hostile Takeover', dur:3.0, tint:0xcf9238, css:'#d9b44a',
                 what:"Steals speed from the nearest racer just ahead.",
                 when:"Use it when someone is right in front of you.",
                 drain:0.15, radius:34, sfx:'takeover' },
   // Half there: other chairs, props and people pass straight through her, and
   // auras and takeovers find nobody in.
-  freelancer: { name:'Out of Office',    dur:3.0, tint:0x7fd1a8, css:'#7fd1a8',
+  freelancer: { name:'Out of Office',    dur:3.0, tint:0x84bf7c, css:'#7fd1a8',
                 what:"Pass straight through chairs, props and people.",
                 when:"Use it when you're boxed in or the road is busy.",
                 speed:1.10, ghost:true, steady:true, sfx:'ooo' },
@@ -26065,11 +26067,8 @@ function warmUpScene() {
     spawnDust(at.x, at.z, false); spawnDust(at.x, at.z, true); spawnDust(at.x, at.z, false, 0xffd34d);
     spawnBit(dustGeo, 0xffffff, at.x, 1, at.z, new THREE.Vector3(), 0.1);
     spawnShock(at.x, at.z, 0xffffff);
-    // The ability rigs' own shaders: the founder's shield and the ribbons
-    // (the takeover stream and the light trails share one).
-    const shell = fxShell(0xffd34d); shell.visible = true; shell.material.uniforms.uOp.value = 0.01;
-    shell.position.set(at.x, 0, at.z); scene.add(shell); zoo.push(shell);
-    const rib = takeRibbon(); rib.visible = true; scene.add(rib); zoo.push(rib);
+    // The ability rigs' own things: the takeover's thread (coffee trails share its shader), a certificate, a coin.
+    for (const o of [takeThread(), fxShare(), fxCoin()]) { o.visible = true; o.position.set(at.x, o.geometry === shareGeo() ? 1 : 0, at.z); scene.add(o); zoo.push(o); }
     // somebody from the crowd in a cap and glasses, on the player's own outfit, which is made already
     if (Finish.on && racers && racers[0]) for (const more of [{ cap: PAL.forest }, { cap: undefined, beanie: undefined, glasses: true, beard: true }]) { const o = buildStanding(Object.assign({}, dressed(selChar, lookOf(selChar)), more), 'stand', 0, true); o.position.set(at.x, 0, at.z); scene.add(o); zoo.push(o); }
     const scuffs = Rich.warm(); if (scuffs) { scene.add(scuffs); zoo.push(scuffs); }
@@ -26238,7 +26237,7 @@ const DUST_SHADE = { servers: 0.42, startup: 0.46, carpark: 0.62 };
 const _dustCol = new THREE.Color();
 function spawnDust(x, z, hot, tint, size, y) {
   // boost trail is a deliberate emitter and blooms; kicked-up dust is not
-  const col = tint ? _dustCol.setHex(tint).multiplyScalar(2.2)
+  const col = tint ? _dustCol.setHex(tint)      // an ability's puffs are coloured smoke, not light
             : hot ? _dustCol.setHex(0xffbc66).multiplyScalar(2.4) : _dustCol.setHex(0xcfc6b8).multiplyScalar(DUST_SHADE[trackKey] || 1);
   const m = fxMesh(puffGeo, col, 0, false);
   const y0 = y == null ? 0.25 : y, j = y == null ? 1.1 : 0.2;
@@ -27647,7 +27646,7 @@ function chairFeel(r, dt) {
   const pitchT = Math.max(-0.07, Math.min(0.07, -acc * 0.0022));
   m.rotation.x = springTo(S, 'cp', pitchT, 2.6, 0.42, dt);
   m.rotation.z = springTo(S, 'cr', m.rotation.z, 3.0, 0.45, dt);
-  const sq = Math.max(-0.24, Math.min(0.24, springTo(S, 'sq', 0, 3.4, 0.32, dt)));
+  const sq = Math.max(-0.24, Math.min(0.24, springTo(S, 'sq', -0.05 * (r._sag || 0), 3.4, 0.32, dt)));
   const sxz = 1 - sq * 0.5;
   m.scale.set(sxz, 1 + sq, sxz);
 }
@@ -27937,7 +27936,7 @@ function animateRider(r, dt) {
   if (ud.top) {
     let dip = 0;
     if (r.landT > 0) { r.landT -= dt; const u = 1 - r.landT / 0.45; dip = Math.sin(Math.PI * u) * Math.exp(-u * 2) * 0.22; }
-    ud.top.position.y = -dip;
+    ud.top.position.y = -dip - 0.1 * (r._sag || 0);      // and sunk a little while the CEO is taking it over
     if (ud.hover) copilotHover(r, ud, T, dt);
   }
   riderPersonality(r, dt, T, spd);
@@ -28480,6 +28479,7 @@ function keepArmsOut(fig, dt) {
 }
 
 // Runs after animateRider has posed the body for the race.
+const TAKE_ARM = [-1.9, -0.2, 0.62, -0.55];
 function riderPersonality(r, dt, T, spd) {
   const ud = r.mesh.userData;
   if (!ud.arms) return;
@@ -28504,7 +28504,8 @@ function riderPersonality(r, dt, T, spd) {
     }
   } else if (r._feel && (P = sensePose(r, r._feel))) {
     if (r._gest && r._gest.k !== 'slump') r._gest = null;
-  } else if (r._gest && !r.finished) {
+  } else if (r.abilityT > 0 && r.takeTarget && r.charKey === 'ceo' && !r.finished) P = armR({ hx: -0.05, lean: -0.1, face: 'smug', h1: 'open' }, TAKE_ARM);      // hand out for the next one
+  else if (r._gest && !r.finished) {
     const g = r._gest; g.t += dt;
     if (g.t >= g.d) r._gest = null;
     else if (g.t >= 0) P = gesturePose(r, g);
@@ -28722,7 +28723,7 @@ function bpKick(r) {
   r.bpKicks = (r.bpKicks || 0) + 1;
   // Slides peeling off behind her and a ring on the floor: a corner signed off.
   spawnShock(r.pos.x, r.pos.z, tint);
-  spawnFlash(r.pos.x, 1.2, r.pos.z, tint, 2);
+  spawnFlash(r.pos.x, 1.2, r.pos.z, tint, 2, 2.4);
   const bx = -Math.sin(r.dir), bz = -Math.cos(r.dir);
   for (let k = 0; k < 6; k++) {
     Papers.send(r.pos.x + bx, 1.8 + Math.random() * 0.8, r.pos.z + bz, bx * (4 + Math.random() * 3) + (Math.random() - 0.5) * 3, 2 + Math.random() * 2, bz * (4 + Math.random() * 3) + (Math.random() - 0.5) * 3, 0);
@@ -29240,10 +29241,9 @@ function spawnPing(r, color, radius, op) {
   m.rotation.x = -Math.PI / 2; m.position.set(r.pos.x, 0.07, r.pos.z); scene.add(m);
   particles.push({ m, t: 0, life: 0.95, shock: true, op, grow: radius - 1, follow: r });
 }
-// A soft glow where an ability goes off. It blooms in the post pass, so the
-// burst reads as light rather than a handful of cubes.
-function spawnFlash(x, y, z, color, size) {
-  const m = fxMesh(puffGeo, _dustCol.setHex(color).multiplyScalar(2.4), 0.5, false);
+// A soft puff where an ability goes off. Only ChairGPT's is light (lit above 1, so it blooms).
+function spawnFlash(x, y, z, color, size, lit) {
+  const m = fxMesh(puffGeo, _dustCol.setHex(color).multiplyScalar(lit || 1), 0.5, false);
   m.position.set(x, y, z); m.scale.setScalar(size || 3); scene.add(m);
   particles.push({ m, t: 0, life: 0.32, flash: true, s0: size || 3, op: 0.5 });
 }
@@ -29296,48 +29296,35 @@ function abilityRig(r) {
   if (r.charKey === 'intern') {
     const cup = makeCup(); cup.position.set(0.6, 1.56, 0.3);
     cup.visible = false; r.mesh.add(cup); rig.cup = cup; rig.props.push([cup, 1, 0]);
-    // Two light trails off the back casters, coffee-hot.
-    rig.trails = [fxTrail(0xe0913f, 'streak', 0.26, 0.12, -0.46, 0.38, 0.6),
-                  fxTrail(0xe0913f, 'streak', 0.26, 0.12, 0.46, 0.38, 0.6)];
+    // Two lines of coffee slopped along the floor behind the back casters.
+    rig.trails = [fxTrail(PAL.walnut, 0.07, 0.1, -0.46, 0.45, 0.75), fxTrail(PAL.walnut, 0.07, 0.1, 0.46, 0.45, 0.75)];
     rig.steamT = 0;
   } else if (r.charKey === 'founder') {
-    const w = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.075, 8, 26),
-      new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.9, depthWrite: false }));
-    w.rotation.x = Math.PI / 2; w.position.y = 0.4; w.visible = false; r.mesh.add(w); rig.wheelRing = w; rig.props.push([w, 1, 0.05]);
-    rig.shell = fxShell(0xffd34d); r.mesh.add(rig.shell); rig.props.push([rig.shell, 1, 0.12]);
-    // Three coins in orbit round the shield.
+    // The round, paid out: a belt of coins going round the chair. That is what you bounce off.
     rig.coins = [];
-    const cg = new THREE.CylinderGeometry(0.2, 0.2, 0.05, 14), cm = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(0xffd34d).multiplyScalar(1.5), transparent: true, depthWrite: false });
-    for (let q = 0; q < 3; q++) {
-      const c = new THREE.Mesh(cg, cm); c.visible = false; r.mesh.add(c); rig.coins.push(c); rig.props.push([c, 1, 0.2 + q * 0.12]);
-    }
+    for (let q = 0; q < COINS; q++) { const c = fxCoin(); c.visible = false; r.mesh.add(c); rig.coins.push(c); rig.props.push([c, 1, q / COINS * 0.45]); }
   } else if (r.charKey === 'manager') {
     const card = makeMeetingCalendar(); rig.pages = new Map(); card.position.set(0, CAL_Y, 0); card.visible = false; r.mesh.add(card); rig.card = card; rig.props.push([card, 1, 0.1]);
   } else if (r.charKey === 'ceo') {
-    // A stream of gold arcing from whoever she is taking over back to her: a
-    // camera-facing ribbon rebuilt along a curve each frame, its streaks
-    // flowing towards her, with a few beads of stolen speed riding it home.
-    rig.beam = takeRibbon(); scene.add(rig.beam);
+    // Share certificates come off the chair she is taking over and into her hand, along a thread (see takeShares).
+    rig.beam = takeThread(); scene.add(rig.beam);
     rig.beads = [];
-    for (let q = 0; q < 4; q++) {
-      const bd = new THREE.Mesh(dustGeo, new THREE.MeshBasicMaterial({
-        color: new THREE.Color(0xffe08a).multiplyScalar(2.4), transparent: true, opacity: 0, depthWrite: false, fog: false }));
-      bd.renderOrder = 7; bd.visible = false; bd.frustumCulled = false; scene.add(bd); rig.beads.push(bd);
-    }
-    rig.beamL = 0; rig.beamEnd = new THREE.Vector3(); rig.beamHad = false;
+    for (let q = 0; q < SHARES; q++) { const m = fxShare(); m.visible = false; m.userData.t = -1; scene.add(m); rig.beads.push(m); }
+    // The ones she has already, fanned in her hand.
+    rig.held = new THREE.Group(); rig.held.visible = false;
+    for (let q = 0; q < 3; q++) { const m = fxShare(); m.position.set(0, 0, q * 0.012); m.rotation.z = Math.PI + (1 - q) * 0.2; rig.held.add(m); }      // the right way up with the hand in the air
+    holdInHand(r.mesh.userData.arms[1], rig.held, -0.3, 0.02); rig.held.scale.setScalar(0.55);
+    rig.beamL = 0; rig.beamEnd = new THREE.Vector3(); rig.beamHad = false; rig.got = 0;
   } else if (r.charKey === 'freelancer') {
-    // An afterimage: a mint curtain left hanging where she just was.
-    rig.trails = [fxTrail(0x7fd1a8, 'wall', 0.1, 2.35, 0, 0.5, 0.4)];
   } else if (r.charKey === 'consultant' && r.isPlayer) {
     // The racing line, dotted on the floor ahead of her. Only the person
     // playing her sees it: it is her inside knowledge, so rivals (AI or online)
     // get the usual ring and burst but no free line to follow.
-    const dg = new THREE.CircleGeometry(0.62, 16), dm = new THREE.MeshBasicMaterial({
-      color: 0xa63fcf, transparent: true, opacity: 0.9, depthWrite: false, fog: false });
+    // Stickers stretched along the road, as road markings are, so they look round from the chair.
+    const dg = new THREE.CircleGeometry(0.5, 24).scale(1, 2.3, 1), dm = new THREE.MeshBasicMaterial({ color: DOT_OFF, transparent: true, depthWrite: false });
     rig.dots = [];
-    for (let k = 0; k < 14; k++) {
-      const d = new THREE.Mesh(dg, dm); d.rotation.x = -Math.PI / 2; d.visible = false;
+    for (let k = 0; k < 18; k++) {
+      const d = new THREE.Mesh(dg, dm); d.rotation.order = 'YXZ'; d.rotation.x = -Math.PI / 2; d.visible = false;
       d.renderOrder = 2; scene.add(d); rig.dots.push(d);
     }
     rig.lineOn = 0;
@@ -29381,7 +29368,7 @@ function abilityBurst(r, a) {
   const ring = (n, f) => { for (let k = 0; k < n; k++) { const q = (k + Math.random()) / n * 6.283; f(Math.cos(q), Math.sin(q), k); } };
   if (r.charKey === 'itguy') ring(20, (x, z, k) => { const sp = R(4, 11); spawnBit(k % 4 ? keycapGeo() : sparkGeo(), k % 4 ? (k % 4 === 1 ? a.tint : k % 4 === 2 ? PAL.paper : PAL.stone) : a.tint, p.x, R(1.1, 2.4), p.z, new THREE.Vector3(x * sp, R(1.6, 4.6), z * sp), 0.75, 9, 9); });   // the keys off a keyboard, and a few sparks
   else if (r.charKey === 'intern') ring(34, (x, z) => { const sp = R(1, 4.4); Wet.drop(p.x + x * 0.3, R(1.5, 2), p.z + z * 0.3, fx + x * sp, R(2, 5.5), fz + z * sp, R(0.02, 0.055), 0x6b4a2f); });      // coffee over the brim
-  else if (r.charKey === 'founder' || r.charKey === 'ceo') { ring(16, (x, z) => { const q = R(0.7, 1.9); spawnBit(coinGeo(), a.tint, p.x + x * q, 0.3, p.z + z * q, new THREE.Vector3(fx + x * 0.8, R(4, 7), fz + z * 0.8), 0.95, 9, 12); }); }
+  else if (r.charKey === 'founder' || r.charKey === 'ceo') { ring(r.charKey === 'ceo' ? 8 : 16, (x, z) => { const q = R(0.7, 1.9); spawnBit(coinGeo(), PAL.honey, p.x + x * q, 0.3, p.z + z * q, new THREE.Vector3(fx + x * 0.8, R(4, 7), fz + z * 0.8), 0.95, 9, 12); }); }
   else if (r.charKey === 'freelancer') ring(9, (x, z) => spawnDust(p.x + x * 1.1, p.z + z * 1.1, false, a.tint, R(0.9, 1.6), R(0.8, 2.4)));      // signing off
   else if (r.charKey === 'consultant') ring(9, (x, z) => { const sp = R(2, 6); Papers.send(p.x + x * 0.5, 2, p.z + z * 0.5, fx + x * sp, R(3, 6), fz + z * sp, 0); });      // the deck goes up in the air
   else if (r.charKey === 'manager') ring(5, (x, z) => { const sp = R(2, 5); Papers.send(p.x + x * 0.4, 3.3, p.z + z * 0.4, fx + x * sp, R(3, 5), fz + z * sp, 0); });
@@ -29675,7 +29662,7 @@ function useAbility(r) {
   r.abilityT = a.dur;
   r.abilityCd = ABILITY_CD * Story.rest(r);
   r.bpKicks = 0;
-  r._trX = null; r._trAcc = 0.9; r._pxAcc = 0; r._tkAcc = 0;
+  r._trX = null; r._trAcc = 0.9; r._pxAcc = 0;
   const rig = abilityRig(r);
   rig.ring.material.color.setHex(a.tint);
   rig.pulse.material.color.setHex(a.tint);
@@ -29697,44 +29684,51 @@ function useAbility(r) {
 }
 
 const _beamA = new THREE.Vector3(), _beamB = new THREE.Vector3();
-const _dotOn = new THREE.Color(0xc58ad6), _dotFlash = new THREE.Color(0xf4f2ea);
-// ---------- Hostile Takeover's stream ----------
-const TAKE_SEG = 28;
-let _takeTex = null;
-function takeTex() {
-  if (_takeTex) return _takeTex;
-  // Across the ribbon: a hot core and a soft halo. Along it: brighter streaks
-  // that the scrolling turns into a current.
-  const W = 256, H = 64, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d'), img = x.createImageData(W, H), d = img.data;
-  for (let py = 0; py < H; py++) {
-    const v = Math.abs((py + 0.5) / H - 0.5) * 2;                    // 0 middle -> 1 edge
-    const core = Math.exp(-((v / 0.16) ** 2)), halo = Math.exp(-((v / 0.55) ** 2));
-    for (let px = 0; px < W; px++) {
-      const u = px / W;
-      // two streaks a tile, soft-headed and long-tailed, pointing at her
-      const s1 = (u * 2) % 1, streak = Math.pow(1 - s1, 3) * Math.exp(-((v / 0.32) ** 2));
-      const a = Math.min(1, core * 0.85 + halo * 0.32 + streak * 0.9);
-      const o = (py * W + px) * 4, w = Math.min(1, core + streak * 0.6);
-      d[o] = 255; d[o + 1] = 210 + 45 * w; d[o + 2] = 120 + 135 * w; d[o + 3] = a * 255;
-    }
-  }
-  x.putImageData(img, 0, 0);
-  _takeTex = new THREE.CanvasTexture(c);
-  _takeTex.wrapS = THREE.RepeatWrapping;
-  return _takeTex;
+const DOT_OFF = 0x9a6cab, _dotOn = new THREE.Color(0xa862c4), _dotFlash = new THREE.Color(0xf4f2ea);
+// ---------- Hostile Takeover ----------
+// Share certificates: each one peels off the back of the chair she is taking over, flies to her hand,
+// faster and faster, and joins the ones she is holding. That chair sinks a little and jolts as each one goes;
+// hers gives a small surge as it lands. Paper in the light of the room, and nothing here glows.
+const SHARES = 5, SHARE_EVERY = 0.36, SHARE_FLY = 0.85;
+function shareMat() {
+  return _sharedMat('shareCert', () => {
+    const W = 512, H = 360, [c, g] = _canvas(W, H), green = hexCss(PAL.forest), gold = hexCss(PAL.honey), ink = hexCss(PAL.soot);
+    g.fillStyle = hexCss(PAL.paper); g.fillRect(0, 0, W, H);
+    g.strokeStyle = green; g.lineWidth = 26; g.strokeRect(27, 27, W - 54, H - 54);      // the engraved border: a band with a wave cut in it
+    g.strokeStyle = hexCss(PAL.paper); g.lineWidth = 3; for (const f of [0, Math.PI]) { g.beginPath(); for (let i = 0; i <= 700; i++) { const P = 2 * (W - 54 + H - 54), d = i / 700 * P, o = Math.sin(d / P * 6.2832 * 46 + f) * 8, w = W - 54, h = H - 54;
+      const q = d < w ? [27 + d, 27 + o] : d < w + h ? [27 + w + o, 27 + d - w] : d < 2 * w + h ? [27 + 2 * w + h - d, 27 + h + o] : [27 + o, 27 + P - d]; i ? g.lineTo(...q) : g.moveTo(...q); } g.stroke(); }
+    g.strokeStyle = green; g.lineWidth = 3; g.strokeRect(50, 50, W - 100, H - 100);
+    g.fillStyle = green; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = "800 62px 'Archivo', sans-serif"; g.fillText('SHARES', W / 2, 108, 360);
+    g.fillStyle = hexCss(PAL.stone); for (const [y, w] of [[162, 300], [190, 340], [218, 250]]) { g.beginPath(); g.roundRect(W / 2 - w / 2, y, w, 9, 4); g.fill(); }
+    g.strokeStyle = ink; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(92, 284); g.bezierCurveTo(112, 236, 128, 300, 142, 268); g.bezierCurveTo(152, 250, 160, 296, 178, 274); g.quadraticCurveTo(196, 262, 222, 272); g.stroke();
+    g.fillStyle = hexCss(PAL.brick); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(388 + s * 4, 262); g.lineTo(388 + s * 32, 320); g.lineTo(388 + s * 17, 312); g.lineTo(388 + s * 6, 324); g.fill(); }      // the seal and its ribbon
+    g.fillStyle = gold; g.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * 6.2832, r = i % 2 ? 41 : 46; g.lineTo(388 + Math.cos(a) * r, 258 + Math.sin(a) * r); } g.fill();
+    g.strokeStyle = hexCss(PAL.tan); g.lineWidth = 4; g.beginPath(); g.arc(388, 258, 31, 0, 6.2832); g.stroke();
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; const m = new THREE.MeshLambertMaterial({ map: t, emissive: PAL.paper, emissiveIntensity: 0.1, side: THREE.DoubleSide });
+    // printed both ways round, so it can be read from either side, and the light comes through it
+    m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = diffuse * texture2D(map, vec2(1.0 - vUv.x, vUv.y)).rgb;')
+      .replace('( gl_FrontFacing ) ? vLightFront : vLightBack', '( gl_FrontFacing ) ? mix(vLightFront, vLightBack, 0.35) : mix(vLightBack, vLightFront, 0.35)'); };
+    m.customProgramCacheKey = () => 'shareCert'; return m; });
 }
-function takeRibbon() {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((TAKE_SEG + 1) * 2 * 3), 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((TAKE_SEG + 1) * 2 * 2), 2));
-  const idx = [];
+const shareGeo = () => _geo(function () { const g = new THREE.PlaneGeometry(1.06, 0.745, 8, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 0.53; p.setZ(i, u * u * 0.09 + u * p.getY(i) * 0.06); } g.computeVertexNormals(); return g; }, 'shareCert', []);
+const fxShare = () => new THREE.Mesh(shareGeo(), shareMat());
+// The thread they travel along: thin, flat in colour, soft at its edges.
+const TAKE_SEG = 28;
+let _threadTex = null;
+function threadTex() {
+  if (_threadTex) return _threadTex;
+  const [c, g] = _canvas(4, 32), l = g.createLinearGradient(0, 0, 0, 32); l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(0.5, 'rgba(255,255,255,1)'); l.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = l; g.fillRect(0, 0, 4, 32);
+  return (_threadTex = new THREE.CanvasTexture(c));
+}
+function takeThread() {
+  const g = new THREE.BufferGeometry(), uv = new Float32Array((TAKE_SEG + 1) * 4), idx = [];
+  for (let k = 0; k <= TAKE_SEG; k++) { uv[k * 4] = uv[k * 4 + 2] = k / TAKE_SEG; uv[k * 4 + 3] = 1; }
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((TAKE_SEG + 1) * 2 * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   for (let k = 0; k < TAKE_SEG; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   g.setIndex(idx);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
-    map: takeTex(), color: new THREE.Color(0xffcf3f).multiplyScalar(1.7), transparent: true,
-    depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  m.renderOrder = 7; m.visible = false; m.frustumCulled = false;
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: threadTex(), color: PAL.honey, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  m.visible = false; m.frustumCulled = false;
   return m;
 }
 // The arc: up and over from her to the mark, the bow growing with distance
@@ -29750,36 +29744,71 @@ function takeCurve(A, B, u, out, sway) {
           iu * iu * A.z + 2 * iu * u * _tc.z + u * u * B.z);
   return out;
 }
-function updateTakeRibbon(m, A, B, reach, op) {
-  const pos = m.geometry.attributes.position.array, uv = m.geometry.attributes.uv.array;
-  const len = A.distanceTo(B), tile = 3.2;
+function updateTakeThread(m, A, B, reach, op) {
+  const pos = m.geometry.attributes.position.array;
   for (let k = 0; k <= TAKE_SEG; k++) {
-    const s = k / TAKE_SEG, u = s * reach;
+    const u = k / TAKE_SEG * reach;
     takeCurve(A, B, u, _tp, true);
-    takeCurve(A, B, Math.min(1, u + 0.01), _tq, true).sub(_tp);      // tangent
+    takeCurve(A, B, u + 0.01, _tq, true).sub(_tp);                   // tangent
     _tv.subVectors(camera.position, _tp);
-    _tq.cross(_tv).normalize();                                       // across, facing the camera
-    // Thicker at her end, tapering to the mark, soft caps, and a swell that
-    // runs along it towards her.
-    const cap = Math.min(1, s / 0.08, (1 - s) / 0.1 + 0.25);
-    const w = (0.55 + 0.4 * (1 - s)) * cap * (1 + 0.18 * Math.sin(elapsed * 9 + s * 12));
+    _tq.cross(_tv).normalize().multiplyScalar(0.07 * Math.min(1, _tv.length() / 12));      // across, facing the camera, and no wider for passing close by
     const o = k * 6;
-    pos[o] = _tp.x + _tq.x * w; pos[o + 1] = _tp.y + _tq.y * w; pos[o + 2] = _tp.z + _tq.z * w;
-    pos[o + 3] = _tp.x - _tq.x * w; pos[o + 4] = _tp.y - _tq.y * w; pos[o + 5] = _tp.z - _tq.z * w;
-    const tu = u * len / tile;
-    uv[k * 4] = tu; uv[k * 4 + 1] = 0; uv[k * 4 + 2] = tu; uv[k * 4 + 3] = 1;
+    pos[o] = _tp.x + _tq.x; pos[o + 1] = _tp.y + _tq.y; pos[o + 2] = _tp.z + _tq.z;
+    pos[o + 3] = _tp.x - _tq.x; pos[o + 4] = _tp.y - _tq.y; pos[o + 5] = _tp.z - _tq.z;
   }
   m.geometry.attributes.position.needsUpdate = true;
-  m.geometry.attributes.uv.needsUpdate = true;
-  m.material.map.offset.x = (elapsed * 1.6) % 1;   // the current runs towards her
   m.material.opacity = op;
+}
+// Runs on after the ability ends, until the last certificate in the air is home.
+const _shQ = new THREE.Quaternion(), _shE = new THREE.Euler(0, 0, 0, 'YXZ');
+function takeShares(r, rig, live, dt) {
+  const t = live ? r.takeTarget : null, A = _beamA, E = rig.beamEnd;
+  rig.held.getWorldPosition(A);
+  rig.beamL = clamp01(rig.beamL + (t ? dt / 0.24 : -dt / 0.22));
+  if (t) {
+    const fx = Math.sin(t.heading), fz = Math.cos(t.heading);
+    _beamT.set(t.pos.x - fx * 0.55, airY(t) + 2.3, t.pos.z - fz * 0.55);      // the top of their backrest
+    // The far end glides when the mark changes instead of jumping.
+    if (!rig.beamHad) E.copy(_beamT); else E.lerp(_beamT, 1 - Math.exp(-dt * 14));
+    rig.beamHad = true; t._sagT = 0.2;
+    if ((rig.shareT = (rig.shareT || 0) - dt) <= 0) {
+      const m = rig.beads.find(q => q.userData.t < 0);
+      if (m) { rig.shareT = SHARE_EVERY; m.userData.t = 0; m.userData.ph = rig.got * 2.1 + r.abilityT; const S = t._sp || (t._sp = {}); S.sqV = (S.sqV || 0) - 1.1; if (r.isPlayer || t.isPlayer) Sound.paper(); }
+    }
+  } else rig.shareT = 0;
+  rig.beam.visible = rig.beamL > 0 && rig.beamHad;
+  if (rig.beam.visible) updateTakeThread(rig.beam, A, E, t ? Math.max(0.02, easeOut(rig.beamL)) : 1, easeOut(rig.beamL) * 0.55);
+  let air = 0;
+  for (const m of rig.beads) {
+    const d = m.userData; if (d.t < 0) continue;
+    if ((d.t += dt / SHARE_FLY) >= 1) {
+      d.t = -1; m.visible = false;
+      if (r.abilityT > 0) { rig.got++; rig.heldK = 1; }
+      const S = r._sp || (r._sp = {}); S.sqV = (S.sqV || 0) + 0.9; S.cpV = (S.cpV || 0) - 0.5;      // and her chair goes with it
+      continue;
+    }
+    air++;
+    // It lifts off first, then is pulled in harder and harder.
+    const k = d.t, u = 1 - k * k * (0.35 + 0.65 * k), off = 1 - _sm(k / 0.3), home = _sm((k - 0.7) / 0.3);
+    takeCurve(A, E, u, m.position, true); m.position.y -= off * 0.35;
+    const cx = camera.position.x - m.position.x, cy = camera.position.y - m.position.y, cz = camera.position.z - m.position.z, far = Math.sqrt(cx * cx + cy * cy + cz * cz);
+    // never a page across the lens: one coming past the camera gets small
+    const size = (0.45 + 0.55 * _sm(k / 0.2)) * (1 - 0.42 * home) * clamp01((far - 1) / 4);
+    m.visible = size > 0.02; m.scale.setScalar(Math.max(0.001, size));
+    _shE.set(0.35 * Math.sin(k * 9 + d.ph) - 0.9 * off, Math.atan2(cx, cz) + 0.5 * Math.sin(k * 7 + d.ph * 1.7), 0.35 * Math.sin(k * 8 + d.ph * 0.6));
+    m.quaternion.setFromEuler(_shE); if (home > 0) m.quaternion.slerp(rig.held.children[1].getWorldQuaternion(_shQ), home);
+  }
+  if (!live) rig.heldK = Math.max(0, (rig.heldK || 0) - dt / 0.3);
+  rig.held.visible = rig.got > 0 && rig.heldK > 0; rig.held.scale.setScalar(0.58 * Math.max(0.001, rig.heldK || 0));
+  rig.held.children.forEach((m, q) => { m.visible = q < rig.got; });
+  if (!live && !air && !rig.held.visible) { rig.got = 0; if (rig.beamL <= 0) rig.beamHad = false; }
+  rig.busy = air > 0 || rig.held.visible || rig.beamL > 0;
 }
 
 // ---------- ribbon trails ----------
-// A strip that follows a racer: each frame adds a point at the chair and every
-// point ages out over `life` seconds, so when the ability ends the trail
-// drains away behind them instead of vanishing. 'wall' stands up from the
-// floor (an afterimage), 'streak' lies flat at a height (a light trail).
+// A strip along the floor behind a racer: each frame adds a point at the chair
+// and every point ages out over `life` seconds, so when the ability ends the
+// trail dries up behind them instead of vanishing.
 const TRAIL_N = 30;
 let _trailTex = null;
 function trailTex() {
@@ -29796,7 +29825,7 @@ function trailTex() {
   x.putImageData(img, 0, 0);
   return (_trailTex = new THREE.CanvasTexture(c));
 }
-function fxTrail(color, kind, a, b, off, life, op) {
+function fxTrail(color, y, w, off, life, op) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 6), 3));
   g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 4), 2));
@@ -29804,10 +29833,10 @@ function fxTrail(color, kind, a, b, off, life, op) {
   for (let k = 0; k < TRAIL_N - 1; k++) { const q = k * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
   g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: trailTex(),
-    color: new THREE.Color(color).multiplyScalar(1.8), transparent: true, opacity: 0,
+    color, transparent: true, opacity: 0,
     depthWrite: false, side: THREE.DoubleSide, fog: false }));
   m.frustumCulled = false; m.visible = false; m.renderOrder = 3; scene.add(m);
-  return { mesh: m, pts: [], kind, a, b, off: off || 0, life, op };
+  return { mesh: m, pts: [], y, w, off, life, op };
 }
 function updateTrail(tr, r, emit, dt) {
   const pts = tr.pts;
@@ -29825,17 +29854,12 @@ function updateTrail(tr, r, emit, dt) {
   const pos = tr.mesh.geometry.attributes.position.array, uv = tr.mesh.geometry.attributes.uv.array;
   for (let k = 0; k < n; k++) {
     const q = pts[k], o = k * 6, u = Math.min(1, q.age / tr.life);
-    if (tr.kind === 'wall') {
-      pos[o] = q.x; pos[o + 1] = tr.a; pos[o + 2] = q.z;
-      pos[o + 3] = q.x; pos[o + 4] = tr.b * (1 - 0.35 * u); pos[o + 5] = q.z;
-    } else {
-      const p0 = pts[Math.max(0, k - 1)], p1 = pts[Math.min(n - 1, k + 1)];
-      let dx = p1.x - p0.x, dz = p1.z - p0.z; const l = Math.hypot(dx, dz) || 1;
-      const w = tr.b * (1 - 0.6 * u);
-      dx = -dz / l * w; dz = (p1.x - p0.x) / l * w;
-      pos[o] = q.x + dx; pos[o + 1] = tr.a; pos[o + 2] = q.z + dz;
-      pos[o + 3] = q.x - dx; pos[o + 4] = tr.a; pos[o + 5] = q.z - dz;
-    }
+    const p0 = pts[Math.max(0, k - 1)], p1 = pts[Math.min(n - 1, k + 1)];
+    let dx = p1.x - p0.x, dz = p1.z - p0.z; const l = Math.hypot(dx, dz) || 1;
+    const w = tr.w * (1 - 0.6 * u);
+    dx = -dz / l * w; dz = (p1.x - p0.x) / l * w;
+    pos[o] = q.x + dx; pos[o + 1] = tr.y; pos[o + 2] = q.z + dz;
+    pos[o + 3] = q.x - dx; pos[o + 4] = tr.y; pos[o + 5] = q.z - dz;
     uv[k * 4] = u; uv[k * 4 + 1] = 0; uv[k * 4 + 2] = u; uv[k * 4 + 3] = 1;
   }
   tr.mesh.geometry.setDrawRange(0, (n - 1) * 6);
@@ -29844,25 +29868,11 @@ function updateTrail(tr, r, emit, dt) {
   tr.mesh.material.opacity = tr.op;
 }
 
-// ---------- Series A Energy's shield ----------
-// A dome over the founder that is clear in the middle and glows at the rim
-// (brighter where you see it edge-on), so it reads as a force field, not a
-// tinted bowl. It flares when something hits it.
-function fxShell(tint) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(2.3, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.ShaderMaterial({
-      uniforms: { uCol: { value: new THREE.Color(tint).multiplyScalar(1.6) }, uOp: { value: 0 }, uT: { value: 0 }, uLift: { value: LIFT } },
-      vertexShader: LIFT_GLSL + 'varying vec3 vN; varying vec3 vV; varying float vY;\n' +
-        'void main(){ vec3 transformed = position;\n#include <project_vertex>\nvN = normalize(normalMatrix * normal); vV = normalize(-mvPosition.xyz); vY = position.y; }',
-      fragmentShader: 'uniform vec3 uCol; uniform float uOp; uniform float uT; varying vec3 vN; varying vec3 vV; varying float vY;\n' +
-        'void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);\n' +
-        ' float band = smoothstep(0.82, 1.0, sin(vY * 5.0 - uT * 4.0) * 0.5 + 0.5) * 0.35;\n' +
-        ' gl_FragColor = vec4(uCol, (f * 0.85 + band * f + 0.05) * uOp); }',
-      transparent: true, depthWrite: false, side: THREE.DoubleSide
-    }));
-  m.renderOrder = 6; m.visible = false; m.frustumCulled = false;
-  return m;
-}
+// ---------- Series A Energy's coins ----------
+// The money from the round, as real coins: a belt of them going round the chair, rolling as they go.
+// Hit the founder and the belt springs out and spins up, then closes in again.
+const COINS = 10;
+const fxCoin = () => kitMesh('seedCoin', H => H.lathe([[0, 0.028], [0.13, 0.028], [0.15, 0.045], [0.19, 0.045], [0.205, 0.03], [0.205, -0.03], [0.19, -0.045], [0.15, -0.045], [0.13, -0.028], [0, -0.028]], hAt(0, 0, 0), ...HW.brass, 28));
 
 const PLATE_T = 2.0;                 // seconds a rival's name plate stays up
 const RIG_IN = 0.22, RIG_OUT = 0.38; // seconds the rig takes to grow in and fade out
@@ -29877,6 +29887,7 @@ function updateRig(r, rig, dt) {
   }
   rig.k = clamp01(rig.k + (live ? dt / RIG_IN : -dt / RIG_OUT));
   if (rig.card && (rig.k > 0 || rig.pages.size)) meetingPages(r, rig, live, dt);
+  if (rig.held && (live || rig.busy)) takeShares(r, rig, live, dt);
   const k = rig.k;
   if (rig.trails) for (const tr of rig.trails) updateTrail(tr, r, live, dt);
   if (live) {
@@ -29915,54 +29926,20 @@ function updateRig(r, rig, dt) {
       const pk = live ? easeOutBack(clamp01((k - delay) / (1 - delay))) : easeOut(k);
       o.scale.setScalar(base * Math.max(0.001, pk));
     }
-    if (rig.wheelRing) {
-      rig.wheelRing.material.opacity = (0.62 + Math.sin(elapsed * 5) * 0.2) * fade;
-      rig.wheelRing.rotation.z += dt * 1.6;
-    }
     if (r.ghostMats) fadeGhost(r, easeOut(k));
-    if (rig.shell) {
-      // Flares when something hits it, then settles.
-      const hit = Math.exp(-Math.max(0, elapsed - (r._fxHit || -9)) * 6);
-      rig.shell.material.uniforms.uOp.value = fade * (0.55 + 0.1 * Math.sin(elapsed * 3) + hit * 1.4);
-      rig.shell.material.uniforms.uT.value = elapsed;
-      for (let q = 0; q < rig.coins.length; q++) {
-        const c = rig.coins[q], an = elapsed * 2.2 + q * 2.094;
-        c.position.set(Math.cos(an) * 1.8, 1.3 + Math.sin(elapsed * 3 + q * 2) * 0.3, Math.sin(an) * 1.8);
-        c.rotation.set(Math.PI / 2, 0, an * 2);
+    if (rig.coins) {
+      const hit = Math.exp(-Math.max(0, elapsed - (r._fxHit === undefined ? -9 : r._fxHit)) * 4);
+      rig.turn = (rig.turn || 0) + dt * (2.4 + hit * 9);
+      for (let q = 0; q < COINS; q++) {
+        const c = rig.coins[q], an = rig.turn + q / COINS * 6.2832, R = 1.62 + hit * 0.55;
+        c.position.set(Math.cos(an) * R, 1.05 + Math.sin(an * 2 + elapsed * 1.5) * 0.16 + hit * 0.25 * (q % 2 ? 1 : -1), Math.sin(an) * R);
+        c.rotation.set(0, Math.PI / 2 - an, 0); c.rotateX(Math.PI / 2); c.rotateY(an * 3); if (hit > 0.02) c.rotateZ(hit * 5 * (q % 2 ? 1 : -1));
       }
     }
 
-    if (rig.beam) {
-      const t = live ? r.takeTarget : null;
-      // It shoots out from her to the mark, and its far end glides when the
-      // mark changes instead of jumping.
-      rig.beamL = clamp01(rig.beamL + (t ? dt / 0.24 : -dt / 0.22));
-      _beamA.set(r.pos.x, 2.95, r.pos.z);
-      if (t) {
-        _beamT.set(t.pos.x, 2.15, t.pos.z);
-        if (!rig.beamHad) rig.beamEnd.copy(_beamT);
-        else rig.beamEnd.lerp(_beamT, 1 - Math.exp(-dt * 14));
-        rig.beamHad = true;
-      } else if (rig.beamL <= 0) rig.beamHad = false;
-      const show = rig.beamL > 0 && rig.beamHad;
-      rig.beam.visible = show;
-      if (show) {
-        const L = easeOut(rig.beamL), op = L * fade;
-        updateTakeRibbon(rig.beam, _beamA, rig.beamEnd, t ? L : 1, op);
-        // Beads ride from the mark to her, speeding up as they arrive.
-        for (let q = 0; q < rig.beads.length; q++) {
-          const bd = rig.beads[q], ph = (elapsed * 0.9 + q / rig.beads.length) % 1;
-          const u = 1 - ph * ph;                              // 1 at the mark -> 0 at her
-          bd.visible = u <= L;
-          takeCurve(_beamA, rig.beamEnd, u, bd.position, true);
-          bd.scale.setScalar(0.55 + 0.5 * Math.sin(ph * Math.PI));
-          bd.material.opacity = op * Math.sin(ph * Math.PI) * 0.95;
-        }
-      } else for (const bd of rig.beads) bd.visible = false;
-    }
     if (rig.dots) {
       // Spaced along the track ahead, drifting towards her so the line flows.
-      // Every other waypoint from just under her chair, flowing towards her.
+      // From just ahead of her chair (nextWp is about three ahead of it), flowing towards her.
       const step = 2, off = (step - (elapsed * 6) % step);
       // The line answers her: bright and full while she holds it, faint when she
       // drifts off it, and a white flash when a clean corner pays out.
@@ -29972,16 +29949,16 @@ function updateRig(r, rig, dt) {
       const lo = rig.lineOn;
       const fl = Math.max(0, (r.bpFlashT || 0) / 0.45);
       const m = rig.dots[0].material;
-      m.color.setHex(0xa63fcf).lerp(_dotOn, lo).lerp(_dotFlash, fl);
-      m.opacity = ((0.4 + lo * (0.45 + Math.sin(elapsed * 8) * 0.12)) * (1 - fl) + 0.95 * fl) * fade;
+      m.color.setHex(DOT_OFF).lerp(_dotOn, lo).lerp(_dotFlash, fl);
+      m.opacity = ((0.5 + lo * (0.35 + Math.sin(elapsed * 8) * 0.12)) * (1 - fl) + 0.95 * fl) * fade;
       const ds = 0.8 + lo * 0.35 + fl * 0.5;
       // The dots roll out down the track one after another, nearest first.
       const n = rig.dots.length;
       for (let q = 0; q < n; q++) {
-        const f = r.nextWp - 1 + q * step + off, i0 = Math.floor(f), tt = f - i0;
-        const a = waypoints[(i0 + WP_COUNT) % WP_COUNT], b = waypoints[(i0 + 1) % WP_COUNT];
+        const f = r.nextWp - 3 + q * step + off, i0 = Math.floor(f), tt = f - i0;
+        const a = waypoints[(i0 + WP_COUNT) % WP_COUNT], b = waypoints[(i0 + 1 + WP_COUNT) % WP_COUNT];
         const d = rig.dots[q];
-        d.position.set(a.x + (b.x - a.x) * tt, 0.1, a.z + (b.z - a.z) * tt);
+        d.position.set(a.x + (b.x - a.x) * tt, 0.1, a.z + (b.z - a.z) * tt); d.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
         const dk = live ? easeOutBack(clamp01(k * 2.2 - q / n * 1.2)) : easeOut(k);
         d.scale.setScalar(Math.max(0.001, ds * dk));
         d.visible = true;
@@ -29990,7 +29967,6 @@ function updateRig(r, rig, dt) {
   } else if (rig.ring.visible) {
     rig.ring.visible = rig.pulse.visible = false;
     for (const [o] of rig.props) o.visible = false;
-    if (rig.beam) { rig.beam.visible = false; rig.beamL = 0; rig.beamHad = false; for (const bd of rig.beads) bd.visible = false; }
     if (rig.dots) for (const d of rig.dots) d.visible = false;
     setGhost(r, false);
   }
@@ -30021,6 +29997,7 @@ function updateAbilities(dt, active) {
     if (r.slowT > 0) r.slowT -= dt;
     if (r.takeT > 0) r.takeT -= dt;
     if (r.drainT > 0) r.drainT -= dt;
+    if (r._sagT > 0 || r._sag > 0.001) { r._sag = (r._sag || 0) + ((r._sagT > 0 ? 1 : 0) - (r._sag || 0)) * (1 - Math.exp(-dt * 7)); r._sagT -= dt; }
 
     // Rivals now wait for a reason rather than firing the instant the cooldown
     // clears. Aura abilities want a victim in range; speed abilities want road
@@ -30083,10 +30060,6 @@ function updateAbilities(dt, active) {
         if (t.isPlayer) { noteHit(r, a); flashHit(a.css); Haptics.hit(); }
         // Yours: the card names who you are draining as soon as there is someone.
         if (r.isPlayer && r._note && !r._note.out && !r._note.to) r._note.setTo(t.name);
-        // Gold drawn off them towards her, on the clock so it streams evenly.
-        r._tkAcc = (r._tkAcc || 0) + dt * 16;
-        for (; r._tkAcc >= 1; r._tkAcc--) spawnBit(sparkGeo(), 0xd9b44a, t.pos.x, 1.5 + Math.random() * 0.6, t.pos.z,
-          new THREE.Vector3((r.pos.x - t.pos.x) * 1.5, 0.6, (r.pos.z - t.pos.z) * 1.5), 0.6, 0, 3, 0);
       }
     }
     if (a.aura) {
@@ -30107,7 +30080,8 @@ function updateAbilities(dt, active) {
     abilityTrail(r, a, dt);
   }
 }
-const TRAIL_HZ = 18, PIX_HZ = 9;
+const TRAIL_HZ = 18, PIX_HZ = 9, NOTE_HZ = 11;
+let _noteGeo; const noteGeo = () => _noteGeo || (_noteGeo = new THREE.BoxGeometry(0.36, 0.36, 0.012));   // a sticky note
 function abilityTrail(r, a, dt) {
   const px = r._trX == null ? r.pos.x : r._trX, pz = r._trX == null ? r.pos.z : r._trZ;
   r._trX = r.pos.x; r._trZ = r.pos.z;
@@ -30127,6 +30101,13 @@ function abilityTrail(r, a, dt) {
       const ang = Math.random() * 6.283;
       spawnBit(keycapGeo(), ABILITIES.itguy.tint, r.pos.x, 1.4, r.pos.z,
         new THREE.Vector3(Math.cos(ang) * 3.6, 1.8, Math.sin(ang) * 3.6), 0.55, 5, 4);
+    }
+  } else if (r.charKey === 'freelancer') {                                     // the notes left on an empty chair
+    r._pxAcc = (r._pxAcc || 0) + dt * NOTE_HZ;
+    for (; r._pxAcc >= 1; r._pxAcc--) {
+      const s = Math.random() * 2 - 1, v = r.speed * 0.35;
+      spawnBit(noteGeo(), Math.random() < 0.7 ? a.tint : PAL.paper, r.pos.x - sh * 0.5 + ch * s * 0.5, 0.9 + Math.random() * 1.5, r.pos.z - ch * 0.5 - sh * s * 0.5,
+        new THREE.Vector3(Math.sin(r.heading) * v + ch * s * 2, 1 + Math.random() * 1.6, Math.cos(r.heading) * v - sh * s * 2), 0.8, 3.5, 5);
     }
   }
 }
