@@ -624,6 +624,10 @@ always belongs to a person.
   hands on the handle; the strings (`layStrings`) lie on the floor and trail. Their bucket and sign stand by them (`cleanerKit`), and
   the mop flies off on its own when they are knocked over.
 
+- **A sign is held, never floating.** `holdSign(fig, up)` closes both fists round the slat and solves the arms for it; a near
+  figure pushes it up and down, harder as you pass, and hands and slat move as one. It is card, marker letters and parcel
+  tape (`makeCheerSign`). `cheerWords` sets what they all say: GO!, or GO INTERN! when anybody in the race is the Intern.
+
 One body for everyone: `BODY` holds the skeleton's lengths, `TORSO` the clothes over it. Racers,
 rivals, staff and crowd all use it, so change a proportion there and nowhere else.
 

@@ -8257,6 +8257,7 @@ function smoothStanding(cfg, pose, lod, live) {
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   tagSkin(g, cfg);
   if (ud.mop) holdMop(g, 'sweep', 0.1, 0);
+  if (pose === 'sign') holdSign(g, 0);
   swingOut(g);
   if (lod && !live) bakeBody(g, cfg);
   return g;
@@ -8367,17 +8368,59 @@ function idleFigure(obj, dt) {
 
 // ---------- interactive spectators ----------
 const _cupAt = new THREE.Vector3();
-// A sign made at somebody's desk: marker on a sheet of card, no two letters quite level.
-function signMat() {
-  return _sharedMat('cheerSign', () => {
-    const [c, g] = _canvas(320, 176), q = mulberry32(9); g.fillStyle = hexCss(PAL.paper); g.fillRect(0, 0, 320, 176); g.lineCap = g.lineJoin = 'round';
-    const line = (pts, hex, w) => { g.strokeStyle = hexCss(hex); for (let k = 0; k < 2; k++) { g.lineWidth = w; g.globalAlpha = k ? 0.55 : 1; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x + (q() - 0.5) * 4, y + (q() - 0.5) * 4)); g.stroke(); } g.globalAlpha = 1; };
-    const arc = (x, y, rx, ry, a, b) => Array.from({ length: 19 }, (_, i) => { const t = a + (b - a) * i / 18; return [x + Math.cos(t) * rx, y + Math.sin(t) * ry]; });
-    line([...arc(74, 84, 36, 42, -0.7, -5.2), [110, 92], [82, 92]].filter(p => p), PAL.terracotta, 15); line(arc(164, 86, 34, 40, -1.5, 4.9), PAL.terracotta, 15); line([[232, 38], [229, 98]], PAL.terracotta, 16); line([[228, 124], [229, 126]], PAL.terracotta, 18);
-    line([[38, 149], [110, 143], [180, 149], [246, 142]], PAL.denim, 7); line(Array.from({ length: 11 }, (_, i) => { const a = -H_X + i * Math.PI / 5, R = i % 2 ? 11 : 26; return [279 + Math.cos(a) * R, 62 + Math.sin(a) * R]; }), PAL.honey, 7);
-    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.15, side: THREE.DoubleSide }); });
+// A sign made at somebody's desk: marker letters on card, no two quite level, taped to a wooden slat.
+// Every sign says the same thing: GO!, or GO INTERN! when somebody in the race is the Intern (see cheerWords).
+const SIGN_ABC = {
+  G: [[[0.95, 0.2], [0.75, 0.03], [0.4, 0.0], [0.12, 0.2], [0.02, 0.52], [0.13, 0.84], [0.42, 1], [0.76, 0.95], [0.96, 0.78], [0.96, 0.56], [0.58, 0.56]]], O: [[[0.5, 0], [0.2, 0.08], [0.02, 0.35], [0.03, 0.68], [0.22, 0.93], [0.5, 1], [0.8, 0.92], [0.98, 0.65], [0.97, 0.33], [0.79, 0.07], [0.5, 0]]],
+  I: [[[0.5, 0], [0.5, 1]]], N: [[[0.06, 1], [0.04, 0], [0.94, 1], [0.96, 0]]], T: [[[0, 0.02], [1, 0]], [[0.5, 0.02], [0.52, 1]]], E: [[[0.95, 0], [0.06, 0.02], [0.06, 0.98], [0.97, 1]], [[0.06, 0.49], [0.78, 0.47]]],
+  R: [[[0.06, 1], [0.05, 0.02], [0.6, 0], [0.92, 0.13], [0.92, 0.38], [0.62, 0.53], [0.06, 0.54]], [[0.5, 0.54], [0.97, 1]]], '!': [[[0.5, 0], [0.48, 0.68]], [[0.47, 0.97], [0.49, 0.98]]]
+};
+function signArt(intern) {
+  const [c, g] = _canvas(640, 360), q = mulberry32(intern ? 21 : 9), J = k => (q() - 0.5) * k; g.fillStyle = hexCss(PAL.paper); g.fillRect(0, 0, 640, 360); g.lineCap = g.lineJoin = 'round';
+  const line = (pts, hex, w, a) => { g.strokeStyle = hexCss(hex); g.globalAlpha = a || 1; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); g.globalAlpha = 1; };
+  // each letter gone round in a dark marker, filled in, then gone over again where the pen ran dry
+  const soft = p => p.length < 6 ? p : new THREE.SplineCurve(p.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(36).map(v => [v.x, v.y]);
+  const word = (txt, x, y, w, h, gap, pen, hex) => { const all = []; for (const ch of txt) { const cw = ch === 'I' ? w * 0.3 : ch === '!' ? w * 0.35 : w, dy = J(h * 0.07), tl = J(0.09); all.push(...SIGN_ABC[ch].map(l => soft(l).map(([u, v]) => [x + u * cw - (v - 0.5) * h * tl, y + dy + v * h + (u - 0.5) * cw * tl]))); x += cw + gap; }
+    for (const l of all) line(l, PAL.plum, pen + 13); for (const l of all) line(l, hex, pen); for (const l of all) line(l.map(([X, Y]) => [X - pen * 0.16, Y - pen * 0.16]), PAL.honey, pen * 0.16, 0.55); };
+  const star = (x, y, r, hex) => { const pts = Array.from({ length: 11 }, (_, i) => { const a = -H_X + 0.15 + i * Math.PI / 5, R = i % 2 ? r * 0.44 : r; return [x + Math.cos(a) * R, y + Math.sin(a) * R]; }); g.fillStyle = hexCss(hex); g.beginPath(); pts.forEach(([X, Y], i) => g[i ? 'lineTo' : 'moveTo'](X, Y)); g.fill(); line(pts, PAL.plum, 6); };
+  if (intern) { word('GO', 196, 40, 88, 98, 30, 25, PAL.denim); word('INTERN!', 62, 194, 70, 108, 27, 23, PAL.terracotta); star(112, 90, 42, PAL.honey); star(508, 86, 42, PAL.honey); }
+  else { word('GO!', 66, 62, 146, 186, 44, 40, PAL.terracotta); star(548, 108, 50, PAL.honey); line([[84, 312], [210, 300], [340, 310], [470, 298]], PAL.denim, 15); }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
 }
-const signGeo = () => _geo(function () { const g = new THREE.PlaneGeometry(1.36, 0.75, 8, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 0.68; p.setZ(i, -0.05 * x * x); } g.computeVertexNormals(); return g; }, 'cheerSign', []);      // card, bowing back at the sides
+const _signArt = [];
+const signPic = k => _signArt[k] || (_signArt[k] = signArt(!!k));
+function signMat() {
+  return _sharedMat('cheerSign', () => { const t = signPic(0); return new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.15 }); });
+}
+// What the signs say, once it is known who is racing (an online rival can turn up a moment later).
+function cheerWords() {
+  const m = signMat(), t = signPic(racers.some(r => r.charKey === 'intern') ? 1 : 0); if (m.map !== t) m.map = m.emissiveMap = t;
+}
+// From the foot of the slat up, facing +z.
+const SIGN_UP = 2.12, SIGN_TURN = 0.27, SIGN_SET = () => hAt(0, SIGN_UP, 0, 0, 0, SIGN_TURN).multiply(hAt(0, -SIGN_UP, 0));      // the card is taped on straighter than the slat is held
+function cheerSignKit(H) {
+  const o = { sharp: H.lv > 1 };
+  H.slab(0.085, 0.05, 2.28, 0.012, hAt(0, 1.14, 0), PAL.oak, 0.2, Object.assign({ b: 0.012 }, o)); H.slab(1.44, 0.82, 0.035, 0.035, hAt(0, SIGN_UP, 0.041, H_X, 0, 0).premultiply(SIGN_SET()), PAL.paper, 0.05, Object.assign({ b: 0.008 }, o));
+  for (const y of [-0.24, 0.22]) H.slab(0.34, 0.11, 0.008, 0.004, hAt(0, SIGN_UP + y, -0.027, H_X, y * 0.3), PAL.camel, 0.4, { sharp: true });       // parcel tape over the slat, on the back
+}
+function makeCheerSign() {
+  const g = new THREE.Group(), face = new THREE.Mesh(PlaneG(1.4, 0.7875), signMat()); face.position.set(0, SIGN_UP, 0.0605); face.rotation.z = SIGN_TURN; g.add(kitMesh('cheerSign', cheerSignKit), face); return g;
+}
+// Both fists on the slat, off to one side so the face stays clear. up: 0 held, 1 pushed up as far as it goes.
+// The arms are solved once for a few heights and then only read, as for a mop.
+const SIGN_N = 6, SIGN_LO = 0.16, SIGN_HI = 0.74, _signArms = {}, _sgF = new THREE.Vector3(), _sgD = new THREE.Vector3();
+const signFoot = up => { _sgF.set(0.02 + 0.04 * up, 1.74 + 0.22 * up, 0.57); return _sgD.set(0.42 - 0.05 * up, 1, -0.14).normalize(); };
+function holdSign(fig, up) {
+  const ud = fig.userData, arms = ud.arms; swingBack(ud);
+  const key = ud.fem ? 'f' : 'm'; let T = _signArms[key];
+  if (!T) {
+    T = _signArms[key] = []; let L = [-0.9, 0.3, -0.1, -1], R = [-0.9, -0.3, 0.1, -1.4];
+    for (let n = -2; n <= SIGN_N; n++) { const d = signFoot(Math.max(0, n) / SIGN_N), at = new THREE.Vector3(); R = solveGrip(arms[1], at.copy(_sgF).addScaledVector(d, SIGN_HI), R, 1); L = solveGrip(arms[0], at.copy(_sgF).addScaledVector(d, SIGN_LO), L, -1); if (n >= 0) T[n] = [L, R]; }
+  }
+  const f = Math.max(0, Math.min(1, up)) * SIGN_N, i = Math.min(SIGN_N - 1, Math.floor(f)), u = f - i;
+  arms.forEach((a, k) => { const A = T[i][k], B = T[i + 1][k], v = j => A[j] + (B[j] - A[j]) * u; a.rotation.set(v(0), v(1), v(2)); a.userData.elbow.rotation.x = v(3); });
+  const d = signFoot(up); arms.forEach(a => fistOn(a, d));
+}
 function makePaperPlane() {
   const g = new THREE.Group(); const mat = lam(0xf4f2ec);
   const wingL = new THREE.Mesh(BoxG(0.05, 0.02, 0.3), mat); wingL.rotation.y = 0.4; wingL.position.x = -0.07; g.add(wingL);
@@ -8450,10 +8493,9 @@ function buildSpectator(cfg, type, live, lod) {
   const parts = {};
   let held = null;       // puts what they are holding back in the hand, for figures that move
   if (type === 'sign') {
-    const h = handAt(arms[0]).add(handAt(arms[1])).multiplyScalar(0.5);
-    const stick = new THREE.Mesh(BoxG(0.06, 0.7, 0.06), wood(0x8a6a44)); stick.position.set(0, h.y + 0.2, h.z + 0.05); g.add(stick);
-    const sign = new THREE.Mesh(signGeo(), signMat()); sign.position.set(0, h.y + 0.75, h.z + 0.05); g.add(sign);
-    parts.sign = sign;
+    const sign = makeCheerSign(); g.add(sign);
+    held = up => { const d = signFoot(up); sign.position.copy(_sgF); sign.quaternion.setFromUnitVectors(_limbUp.set(0, 1, 0), d); _limbUp.set(0, -1, 0); };
+    held(0);
   } else if (type === 'airplane') {
     const plane = makePaperPlane(); plane.position.copy(handAt(arms[1])).add(new THREE.Vector3(0, 0.05, 0.08)); g.add(plane);
     parts.plane = plane; parts.planeHome = plane.position.clone();
@@ -25399,7 +25441,7 @@ function buildScene(mapKey) {
   const crowdChunkMap = new Map();
   const BEHAVIORS = ['cheer', 'cheer', 'cheer', 'airplane', 'selfie', 'coffee', 'sign', 'boo'];
   const crowdStep = mapKey === 'hq' ? (lowDetailWorld() ? 52 : 26) : Math.max(3, Math.round(WP_COUNT / (lowDetailWorld() ? 55 : 115)));
-  const ANIM_PART_KEYS = ['plane', 'cup', 'splash', 'flash', 'sign'];
+  const ANIM_PART_KEYS = ['plane', 'cup', 'splash', 'flash'];
   const addPerson = (cfg, type, px, pz, rotY, chunkId) => {
       const spec = buildSpectator(cfg, type);
       const person = spec.group, hd = person.userData.head;
@@ -25488,6 +25530,10 @@ function buildScene(mapKey) {
       b.im = new THREE.InstancedMesh(b.geo, b.mat, b.locals.length);
       b.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       applyTints(b.im, b.cols);
+      if (b.geo.userData.lods) {      // a kit piece in somebody's hands: its middle level, never faded
+        const src = b.geo.userData.lods[1], g = new THREE.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); g.boundingSphere = src.boundingSphere;
+        g.setAttribute('iFade', new THREE.InstancedBufferAttribute(new Float32Array(b.locals.length).fill(1), 1)); b.im.geometry = g;
+      }
       b.im.castShadow = false; b.im.receiveShadow = false;
       b.im.frustumCulled = false; // culled per region in updateCrowdInstances
       scene.add(b.im); ch.meshes.push(b.im);
@@ -26467,7 +26513,7 @@ const StandIns = (() => {
     const fine = Finish.on && Finish.ready(s.cfg, false, true), spec = buildSpectator(s.cfg, s.type, true, fine ? 0 : 1), g = spec.group;
     g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = false; });
     g.rotation.order = 'YXZ';
-    for (const k of ['plane', 'sign']) if (spec.parts[k]) g.remove(spec.parts[k]);   // these fly and wave on their own already
+    if (spec.parts.plane) g.remove(spec.parts.plane);   // it flies on its own already
     s.rig = { g, fine, std: !Finish.on, parts: spec.parts, held: spec.held, k: spotHash(s.px, s.pz), walk: 0, seen: 0, hot: false };
     made.push(s);
     if (made.length > KEEP) { const i = made.findIndex(q => !q.live); if (i >= 0) drop(made.splice(i, 1)[0]); }
@@ -26551,7 +26597,10 @@ const StandIns = (() => {
     const drop = BODY.kneeDrop * (1 - Math.cos(R.knee)) + BODY.shinLen * (1 - Math.cos(R.knee));
     g.position.set(s.px + s.sx, s.bob + R.hop - drop, s.pz + s.sz);
     g.rotation.set(s.tilt + lean, s.rotY + s.look, s.lean + R.sway);
-    if (R.held) R.held(P && type === 'coffee' ? P : null);
+    if (type === 'sign') {      // pushed up and down, harder when somebody comes by; the hands and the slat are one thing
+      const to = hot || crowdHypeT > 0 ? 1 : after ? 0.6 : 0.22; R.push = (R.push || 0) + (to - (R.push || 0)) * Math.min(1, dt * 5); R.beat = (R.beat || 0) + dt * (2.6 + 5 * R.push);
+      const up = R.push * (0.5 - 0.5 * Math.cos(R.beat)); holdSign(g, up); swingOut(g, dt); R.held(up);
+    } else if (R.held) R.held(P && type === 'coffee' ? P : null);
     if (R.parts.flash && s.parts.flash) R.parts.flash.material.opacity = s.parts.flash.material.opacity;
   }
   return { tick, reset, get on() { return on; } };
@@ -31282,7 +31331,7 @@ Gfx.begin('menu');   // the rooms you pick things in are polished too
 
 // Everyone along the lane: jumping, booing, waving, turning to watch you go by.
 function crowdTick(dt, active) {
-  crowdRest = Cut.on; if (crowdGaspT > 0) crowdGaspT -= dt;
+  cheerWords(); crowdRest = Cut.on; if (crowdGaspT > 0) crowdGaspT -= dt;
   const camP = racers[playerIdx].pos;
   // A pass at speed gets a cheer (a bigger one mid-drift or on boost),
   // and boo-ers boo harder.
@@ -31321,7 +31370,6 @@ function crowdTick(dt, active) {
       s.lean = Math.sin(elapsed * 9 + s.phase) * 0.05 * (windZone ? windZone.strength / 6.5 : 0);
     } else if (s.type === 'sign') {
       s.bob = Math.abs(Math.sin(elapsed * 3 + s.phase)) * 0.1;
-      if (p.sign) p.sign.rotation.z = Math.sin(elapsed * 3 + s.phase) * 0.22;
     } else if (s.type === 'airplane') {
       s.t += dt * 0.5; if (s.t > 1) s.t = 0;
       if (p.plane) {
