@@ -352,6 +352,9 @@ one, and build the parts that hold it up.
   is the same drops in brown. Never a flat coloured disc.
 - **Anything that rolls or is knocked about** is `makeLoose` + `Loose.step`/`Loose.knock`: it has a weight, goes over its edge, lands on a side.
   `laneAt` gives a smooth way along the road. Anything with wheels faces the way it is going.
+- **Only heavy things stop a chair** (desks, forklifts, plants in pots, wheel stops). Something light standing on the road has
+  `userData.light` and goes through `LightThings.stand`: it flies off, costs a little speed (`keep`) and is stood up again out of sight.
+  A thing that is not a box lists the points it touches the floor with (`pts`) and the ways it can come to rest (`rests`).
 - Effects roll their own dice (`Wet.R`), never the seeded ones.
 
 ## Loose paper and arrows on the floor
