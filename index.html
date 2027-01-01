@@ -1914,7 +1914,7 @@ const Loader = (() => {
     <div class="aboutScroll">
       <section class="setPanel" role="tabpanel" id="set-gfx" aria-labelledby="tab-gfx">
         <div class="gfxList" role="radiogroup" aria-label="Graphics">
-          <button role="radio" data-gfx="auto"><span class="dot" aria-hidden="true"></span><span><b>Auto</b>Looks as good as your device can keep smooth. Best for most players.</span></button>
+          <button role="radio" data-gfx="auto"><span class="dot" aria-hidden="true"></span><span><b>Auto</b>High when your device keeps it smooth, Standard when it can't. Best for most players.</span></button>
           <button role="radio" data-gfx="standard"><span class="dot" aria-hidden="true"></span><span><b>Standard</b>The classic look, without reflections. The lightest on your device.</span></button>
           <button role="radio" data-gfx="high"><span class="dot" aria-hidden="true"></span><span><b>High</b>Everything on: reflections, glowing lights, fine materials. For fast devices.</span></button>
         </div>
@@ -12897,7 +12897,7 @@ camera = new THREE.PerspectiveCamera(66, gameBox.clientWidth/gameBox.clientHeigh
 
 // ---------- graphics setting ----------
 // What the player picked in Settings or the pause menu, kept on this device:
-//   auto      the rich look, and Pace takes things away again if the machine is too slow
+//   auto      High where the machine keeps it smooth, Standard where it does not: Pace decides, track by track
 //   standard  the look every track has always had
 //   high      the rich look with everything on. Only a very slow machine costs it pixels, never effects
 // The rich look is floors and objects that reflect the room, haze in the distance and deeper
@@ -12929,10 +12929,11 @@ const Gfx = (() => {
     full: 0,          // the same for what only High has: light from glowing things, fine materials, richer effects
     of: k => RICH[k], get at() { return RICH[track]; },
     get can() { return !!RICH[track] && Post.enabled; },
-    get rich() { return api.can && (pick === 'auto' || pick === 'high'); },
-    get most() { return api.can && pick === 'high'; },
+    get rich() { return api.can && (pick === 'high' || pick === 'auto' && Pace.high); },
+    get most() { return api.rich; },   // what only High has
+    get track() { return track; },
     begin(mapKey) { track = mapKey; Pace.begin(); api.look = api.rich ? 1 : 0; api.full = api.most ? 1 : 0; api.shine = api.rich && Pace.refl ? 1 : 0; },
-    set(k) { pick = k; try { localStorage.setItem(KEY, k); } catch (e) {} Pace.reset(); },
+    set(k) { if (k === 'auto' && pick !== k) Pace.forget(); pick = k; try { localStorage.setItem(KEY, k); } catch (e) {} Pace.reset(); },
     tick(dt) {
       const go = (v, to) => v + Math.max(-dt * 2, Math.min(dt * 2, to - v));
       api.full = go(api.full, api.most ? 1 : 0); api.look = go(api.look, api.rich ? 1 : 0); api.shine = go(api.shine, api.rich && Pace.refl ? 1 : 0);
@@ -30632,31 +30633,47 @@ function refreshVibeBtn() {
 // are given back and it stops trying.
 const Pace = (() => {
   //
-  // With the graphics setting on auto the rich look goes first: a coarser reflection, then
-  // fewer pixels, then none. High keeps every effect, and gives up pixels only under 30 pictures a second. Each step is [pixels, reflection: 2 fine, 1 coarse, 0 none].
-  const PLAIN = [[1, 0], [0.82, 0], [0.68, 0], [0.56, 0]], RICH = [[1, 2], [1, 1], [0.82, 1], [0.82, 0], [0.68, 0], [0.56, 0]];
-  const HIGH = [[1, 2], [0.82, 2], [0.68, 2]], PHONE = RICH.slice(1), base = renderer.getPixelRatio();
-  let lv = 0, n = 0, t = 0, skip = 0, bad = 0, avg = [], done = false, steps = PLAIN;
-  const ladder = () => !Gfx.rich ? PLAIN : Gfx.pick === 'high' ? HIGH : MOBILE_GPU ? PHONE : RICH;
+  // With the graphics setting on auto, a track too slow on High goes over to Standard, and only
+  // then loses pixels. It never goes back up in the middle of a race: the track stays on Standard
+  // for a few visits, then gets another try, and each failed try doubles the wait. Once two tracks
+  // are waiting, a track not seen yet starts on Standard too. The first rooms of the menu are timed
+  // as well, for longer, so a slow machine is found out before its first race.
+  // High keeps every effect, and gives up pixels only under 30 pictures a second.
+  // Each step is [pixels, reflection: 2 fine, 0 none, High or not].
+  const PLAIN = [[1, 0, 0], [0.82, 0, 0], [0.68, 0, 0], [0.56, 0, 0]], HIGH = [[1, 2, 1], [0.82, 2, 1], [0.68, 2, 1]], AUTO = [[1, 2, 1], ...PLAIN];
+  const KEY = 'chairchase.gfx.auto', FEW = 3, MANY = 12, base = renderer.getPixelRatio();
+  let lv = 0, first = 0, n = 0, t = 0, skip = 0, bad = 0, avg = [], done = false, steps = PLAIN, settle = 3, seen = {};   // seen: track -> [visits left on Standard, how long the next wait is]
+  try { const o = JSON.parse(localStorage.getItem(KEY)); for (const k in o) if (Array.isArray(o[k]) && o[k].every(Number.isFinite)) seen[k] = o[k]; } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(seen)); } catch (e) {} };
+  const waits = k => seen[k] ? seen[k][0] > 0 : !!seen.menu && seen.menu[0] > 0 || Object.values(seen).filter(v => v[0] > 0).length > 1;
+  const slow = all => { const k = Gfx.track, w = all ? MANY : Math.min(MANY, seen[k] ? seen[k][1] : FEW); seen[k] = [w, Math.min(MANY, w * 2)]; save(); };
+  const ladder = () => !Gfx.can || Gfx.pick === 'standard' ? PLAIN : Gfx.pick === 'high' ? HIGH : AUTO;
   const apply = () => { renderer.setPixelRatio(base * steps[lv][0]); const s = renderer.getDrawingBufferSize(new THREE.Vector2()); Post.resize(s.x, s.y); skip = 12; n = t = 0; };
-  const reset = () => { const px = steps[lv][0]; steps = ladder(); lv = bad = 0; avg = []; done = false; if (steps[0][0] !== px) apply(); };
+  const reset = () => { const px = steps[lv][0]; steps = ladder(); lv = first = steps === AUTO && waits(Gfx.track) ? 1 : 0; bad = 0; avg = []; done = false; if (steps[lv][0] !== px) apply(); };
   return {
-    get level() { return lv; }, get refl() { return steps[lv][1]; }, reset,
+    get level() { return lv; }, get refl() { return steps[lv][1]; }, get high() { return !!steps[lv][2]; }, reset,
+    forget() { seen = {}; save(); },   // picking Auto again is a fresh start
     // a new track: the rich look may have come or gone with it
-    begin() { if (ladder() !== steps) reset(); },
+    begin() {
+      if (ladder() !== steps || steps === AUTO) reset();
+      if (steps !== AUTO || !first) return;
+      const v = seen[Gfx.track] || (seen[Gfx.track] = [FEW, FEW * 2]); v[0]--; save();
+    },
     tick(raw) {
       if (mode !== 'race') done = false;   // a new race, a new try
-      if (done || mode !== 'race' || !running || paused || document.hidden || raw > 0.5) { n = t = 0; skip = 12; return; }
+      const menu = mode !== 'race' && steps === AUTO && !lv && Gfx.track === 'menu';
+      if (done || !menu && (mode !== 'race' || !running || paused) || document.hidden || raw > 0.5) { n = t = 0; skip = 12; if (mode !== 'race') bad = 0; return; }
+      if (menu && settle > 0) { settle -= raw; return; }   // the page is still getting itself ready
       if (skip > 0) { skip--; return; }
       n++; t += raw;
       if (t < 1.2 || n < 12) return;
       avg[lv] = t / n; n = t = 0;
       if (avg[lv] < 1 / (steps === HIGH ? 30 : 48)) { bad = 0; return; }
-      if (lv === 0 && ++bad < 2) return;   // one slow second can be anything
-      const plain = steps.findIndex(x => !x[1]), last = lv === steps.length - 1;
-      if (plain && last && avg[lv] > avg[0] * 0.9) { lv = 0; done = true; apply(); return; }   // nothing helped: it was never the picture
-      if (lv >= plain + 2 && plain >= 0 && avg[lv] > avg[lv - 2] * 0.9) { lv -= 2; done = true; apply(); return; }
-      if (last) { done = true; return; }
+      if (lv === first && ++bad < (menu ? 4 : steps === AUTO && !lv && avg[lv] < 1 / 24 ? 3 : 2)) return;   // one slow second can be anything
+      const top = steps === AUTO ? 1 : 0;
+      if (lv >= top + 2 && avg[lv] > avg[lv - 2] * 0.9) { lv -= 2; done = true; apply(); return; }   // it was never the pixels
+      if (lv === steps.length - 1) { done = true; return; }
+      if (steps === AUTO && lv < 2) slow(lv === 1);
       lv++; apply();
     }
   };

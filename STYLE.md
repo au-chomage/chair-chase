@@ -505,7 +505,7 @@ machines in it, so the lighting has to be held back.
   three hundred of them, so anything more turns into a fairground.
 - Ceilings and walls are darker than the floor, so the lane is the first thing you see.
   `DC_MOOD` holds each room's general light and fog, and `coreTick` blends between them.
-  `DC_HAZE` is the same table for the rich look (the Graphics setting on Auto or High, see `Gfx`):
+  `DC_HAZE` is the same table for the rich look (the Graphics setting on High, see `Gfx`; Auto is High or Standard, never a look of its own):
   haze starts nearer and is a little lighter than the room, darks go deeper, and the floor
   reflects the room (`shinePatch` in `RayLook`). Keep both tables in step when a room changes,
   and keep haze colours dark: a doorway must never read as a pale square.
@@ -518,7 +518,7 @@ machines in it, so the lighting has to be held back.
   carpet, runners, felt and grass never. A new floor texture that should shine goes in that table.
   Floors are satin, never mirrors: a soft sheen at a low angle far ahead, almost nothing under the chair (`F` in
   `shinePatch`). If you can make out an object in the floor beside you, it is too much. Only rain on the street is wetter.
-  High alone adds three things on top (`Gfx.full`, 0 to 1); Auto and Standard never draw them.
+  High also has these (`Gfx.full`, 0 to 1); Standard never draws them.
   Glowing things light what is near them: anything unlit and brighter than 1, kit parts with `KIT_GLOW`
   and the screens are found by themselves (`bakeGlow`). Say `material.userData.glow = [r, g, b]` if it guesses
   wrong, `null` for a mark that comes and goes. `glow` in `RICH` is how strong; the sign stays the brightest thing.
