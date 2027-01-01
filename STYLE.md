@@ -634,6 +634,13 @@ rivals, staff and crowd all use it, so change a proportion there and nowhere els
 - **An outfit is a silhouette first, then cloth, then one detail.** Pick a trouser cut (`LEG_CUTS`: slim, straight,
   wide), a trim (`BODY_TRIMS`: rib, tailored, work, hoodie) and shoes that go with it, then one accent
   colour. Keep what marks a character out: the intern's cap, the AI engineer's glasses, the CEO's coat and shades.
+- **The crowd is as well dressed as the cast, and never in the cast's clothes.** Each of `SPECTATORS` and `WOMEN_OUTFITS` is a
+  complete outfit with its own cut, cloth and shoes, in softer colours. What marks a racer out stays theirs: pinstripes and
+  a tie, the varsity jacket, the plaid overshirt, the gilet, the long coat, the denim jacket, the plum blazer, caps and
+  beanies. Keep the number of rows and which of them have a skirt, or online worlds stop matching.
+- **On High the people near you are finished like the racers** (`Finish`): a stand-in is built at lod 0, and the bodies further off
+  get the outline of the real clothes (`good` in `farShape`). An outfit takes too long to make in one picture, so it is made in small
+  steps (`bodySteps`, `hairSteps`) a few milliseconds at a time. Never build one in the middle of a race in one go.
 - **Labels come from this world.** `MARKS` holds them: au chômage studios (always lower case), swivel,
   roulette, Atelier Flâner, and the shops on Level -3's street. Small on the chest, large on the back, never both loud. No real brands.
 - **Players dress from `LOOKS`.** Each is a complete outfit from one brand that any character can wear; `dressed`
