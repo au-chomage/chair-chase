@@ -30370,7 +30370,7 @@ function showResults(order) {
     bestLap: p.bestLap || 0, total: p.totalTime || raceT, hr: p.hr || 0, finished: !!p.finished
   };
   document.getElementById('shareBtn').classList.toggle('hidden', !lastShare);
-  prepareShareCard(lastShare);
+  prepareShareCard(null);
   document.getElementById('resultTitle').textContent =
     watching ? ((order[0] && order[0].name) ? order[0].name + ' wins' : 'Race over')
              : (place === 1 ? 'You win!' : ORD_TXT(place) + ' place');
@@ -30391,7 +30391,8 @@ function showResults(order) {
   document.getElementById('results').classList.remove('hidden');
   const ask = ol.querySelector('.unnamed'); if (ask) ask.scrollIntoView({ block: 'nearest' });
   Story.card(p);
-  Curtain.show(order, watching ? order[0] : p);
+  const mine = lastShare;
+  Curtain.show(order, watching ? order[0] : p, mine && !Story.job ? shot => { if (mine === lastShare) prepareShareCard(mine, shot); } : null);
 }
 
 // Nobody picks a name before they have something to put it on, so your row asks for one
@@ -30428,14 +30429,15 @@ function nameRun(li, r) {
 const Curtain = (() => {
   const FOV = 34, TAN = Math.tan(FOV * Math.PI / 360);
   const SPOTS = [[0, 0], [2.7, -2.6], [-1.9, -4], [5.2, -5], [1.2, -6.6], [-4.2, -7.6], [3.6, -8.8], [-1, -9.4]];   // across the lane, along it
-  let cast = null, star = null, t = 0, dir = 0;
+  let cast = null, star = null, t = 0, dir = 0, snap = null;   // snap: who is waiting for the photo
   const at = new THREE.Vector3();
   // Not winning: arms folded and shaking your head, or slumped if it went really badly.
   function sulk(r, T) {
     if (r.place * 2 > cast.length + 1) return pose(-0.25, 0.04, -0.25, -0.04, -0.35, -0.35, { hx: 0.3 + 0.06 * Math.sin(T * 1.3), hy: Math.sin(T * 2.2) * 0.26, lean: 0.24, face: 'lose' });
     return foldArms({ hx: 0.02, hy: 0.3 + Math.sin(T * 1.1) * 0.22, lean: -0.04, face: 'boo' });
   }
-  function show(order, who) {
+  function show(order, who, onPhoto) {
+    snap = onPhoto || null;
     cast = [who, ...order.filter(r => r !== who)].filter(r => r && r.mesh).slice(0, SPOTS.length);
     if (!who || !cast.length) { cast = null; return; }
     star = who; t = 0; camera.near = 0.3;
@@ -30456,6 +30458,30 @@ const Curtain = (() => {
     for (const m of [...crossers.map(c => c.mesh), ...pickups.map(p => p.mesh)]) if (m && Math.hypot(m.position.x - at.x, m.position.z - at.z) < 14) m.visible = false;
     if (star.place === 1) { crowdHypeT = 3.2; crowdHypeAmp = 1; }
   }
+  // The photo on the share card: closer than the screen's own view, with the racer on the right
+  // and the others soft behind them. Drawn at the card's size whatever the screen's, and the
+  // screen gets its own picture back in the same frame, so nothing of it is seen.
+  const FLASH = { startup: 3.2, carpark: 2.4, servers: 2.4 };   // how much light a dark room needs on a face
+  function photo(W, H) {
+    const c = document.createElement('canvas'), won = star.place === 1, a = dir + 0.28, d = won ? 5.9 : 5.3, lamp = ROOMS && ROOMS.lights && ROOMS.lights[ROOMS.lights.length - 1];
+    const was = renderer.getSize(new THREE.Vector2()), px = renderer.getPixelRatio(), asp = camera.aspect;
+    c.width = W; c.height = H;
+    try {
+      renderer.setSize((W + 0.5) / px, (H + 0.5) / px, false);
+      camera.position.set(at.x + Math.sin(a) * d, at.y + (won ? 1.7 : 1.9), at.z + Math.cos(a) * d);
+      camera.up.set(0, 1, 0); camera.lookAt(at.x, at.y + (won ? 1.75 : 1.5), at.z);
+      camera.fov = FOV; camera.aspect = W / H; camera.setViewOffset(W, H, -W * 0.24, 0, W, H); camera.updateMatrixWorld();
+      liftOn(star.pos); updateSunShadow(); cullBatches();
+      if (skyDome) skyDome.position.copy(camera.position);
+      if (lamp) { lamp.position.set(at.x + Math.sin(a + 0.35) * 4.6, 4.2, at.z + Math.cos(a + 0.35) * 4.6); lamp.color.setHex(0xfff1dc); lamp.intensity = FLASH[selMap] || 0.8; lamp.distance = 13; }
+      Post.lens = { z: d, range: 1.1, fall: 1.35, size: 0.0086 };
+      for (let k = 0; k < 3; k++) RayLook.before(scene, camera);   // the floor's mirror is only redrawn every third time
+      Post.render(scene, camera); RayLook.after(scene);
+      c.getContext('2d').drawImage(renderer.domElement, 0, 0, W, H);
+      return c;
+    } catch (e) { console.warn('[chair-chase] no photo for the share card:', e); return null; }
+    finally { liftOff(); Post.lens = null; camera.aspect = asp; camera.clearViewOffset(); renderer.setSize(was.x, was.y, false); }
+  }
   // The space the panel leaves: beside it, or above it when the screen is upright.
   function free() {
     const W = innerWidth, H = innerHeight, c = document.getElementById('resultCard').getBoundingClientRect();
@@ -30464,8 +30490,9 @@ const Curtain = (() => {
   }
   // Once a frame while the race is over and its room is still up.
   function tick(dt) {
-    if (!cast || !racers.includes(star)) { cast = null; return; }
+    if (!cast || !racers.includes(star)) { cast = snap = null; return; }
     t += dt;
+    if (snap && t > 0.9 && !document.hidden) { const give = snap; snap = null; give(photo(1200, 630)); }   // once they have struck their pose
     if (crowdHypeT > 0) crowdHypeT = Math.max(0, crowdHypeT - dt);
     for (const r of cast) { if (r.place > 1) r.act = r === star && Story.ok ? IDLES.fist(elapsed % 5) : sulk(r, elapsed + r.place); animateRider(r, dt); racerTouch(r, dt); }
     updateAbilities(dt, false); updateParticles(dt); updatePapers(dt);
@@ -35125,10 +35152,11 @@ document.getElementById('ldLeave').onclick = () => { Sound.click(); showTitle();
 document.getElementById('resultMenuBtn').onclick = () => { Sound.click(); Story.job ? Story.back() : showTitle(); };
 
 // ---------- share card ----------
-// The results screen turns into a 1200x630 image (the same shape as the link
-// preview) plus a line of text and a link back. Share opens one sheet on every
-// device: copy the link, send to an app by its web share link, save the card,
-// or (where the browser has one) hand off to the system share sheet.
+// The results turn into a 1200x630 picture (the same shape as the link preview): a photo of
+// you as you took it, over the finish line (see Curtain), with your place, the track, your
+// best lap and the HR complaints beside it. Plus a line of text and a link back. Share opens
+// one sheet on every device: copy the link, send to an app by its web share link, save the
+// card, or (where the browser has one) hand off to the system share sheet.
 let lastShare = null;
 const SHARE_URL = 'https://chairchase.com/';
 function shareText(d) {
@@ -35144,63 +35172,47 @@ function shareLogo() {
   });
   return _shareLogo;
 }
-async function drawShareCard(d) {
+async function drawShareCard(d, photo) {
   const W = 1200, H = 630, c = document.createElement('canvas');
   c.width = W; c.height = H;
-  const g = c.getContext('2d');
-  const FACE = "'Arial Rounded MT Bold','Trebuchet MS',Verdana,sans-serif";
-  const bg = g.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, UI.soot); bg.addColorStop(1, UI['ink-3']);
-  g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  // A few skewed stripes, echoing the angled menu panels.
-  g.save(); g.globalAlpha = 0.07; g.fillStyle = UI.honey;
-  for (let i = 0; i < 5; i++) { g.beginPath(); const x = 640 + i * 120;
-    g.moveTo(x, 0); g.lineTo(x + 60, 0); g.lineTo(x - 140, H); g.lineTo(x - 200, H); g.fill(); }
-  g.restore();
-  const logo = await shareLogo();
-  if (logo) { const lw = 440, lh = lw * logo.height / logo.width; g.drawImage(logo, 56, 44, lw, lh); }
-  // Place, big, in medal colours for the podium.
-  const medal = { 1: UI.sticky, 2: UI['muted-hi'], 3: UI.warn }[d.place] || UI.clay;
-  g.save(); g.translate(1130, 76); g.transform(1, 0, -0.12, 1, 0, 0);
-  g.textAlign = 'right'; g.textBaseline = 'top';
-  g.font = 'italic 900 210px ' + FACE;
-  g.lineWidth = 16; g.strokeStyle = UI.soot; g.lineJoin = 'round';
-  const pl = d.finished ? ORD_TXT(d.place) : 'DNF';
-  g.strokeText(pl, 0, 0); g.fillStyle = medal; g.fillText(pl, 0, 0);
-  g.font = 'italic 900 40px ' + FACE; g.fillStyle = UI['text-2'];
-  g.fillText(d.finished ? 'OF ' + d.field : 'DID NOT FINISH', -8, 214);
-  g.restore();
-  // Stat strip.
-  const stats = [['TRACK', d.map], ['BEST LAP', fmtTime(d.bestLap)], ['TOTAL', fmtTime(d.total)], ['HR COMPLAINTS', String(d.hr)]];
-  const y = 398, cw = (W - 112) / 4;
-  stats.forEach(([k, v], i) => {
-    const x = 56 + i * cw;
-    g.fillStyle = uiRgba('ink', .72); g.fillRect(x, y, cw - 14, 116);
-    g.fillStyle = UI.clay; g.fillRect(x, y, 6, 116);
-    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    g.font = '900 19px ' + FACE; g.fillStyle = UI.muted; g.fillText(k, x + 24, y + 40);
-    let fs = 40; g.font = 'italic 900 ' + fs + 'px ' + FACE;
-    while (g.measureText(v).width > cw - 52 && fs > 20) { fs -= 2; g.font = 'italic 900 ' + fs + 'px ' + FACE; }
-    g.fillStyle = UI.text; g.fillText(v, x + 24, y + 92);
-  });
-  g.textAlign = 'left'; g.font = '900 24px ' + FACE; g.fillStyle = UI['text-2'];
-  g.fillText((d.chr ? d.chr + ' · ' : '') + d.chair, 56, 572);
-  g.textAlign = 'right'; g.fillStyle = UI.honey; g.font = 'italic 900 30px ' + FACE;
-  g.fillText('chairchase.com', W - 56, 574);
-  return new Promise(res => c.toBlob(res, 'image/png'));
+  const g = c.getContext('2d'), face = (w, px, wide) => w + ' ' + (wide || 'normal') + ' ' + px + "px Archivo, 'Trebuchet MS', Verdana, sans-serif";
+  const [logo] = await Promise.all([shareLogo(), document.fonts && document.fonts.load(face(900, 170, 'expanded')).catch(() => {})]);
+  g.fillStyle = UI.ink; g.fillRect(0, 0, W, H);
+  if (photo) {
+    g.drawImage(photo, 0, 0, W, H);
+    // The same fall of shade the title screen has behind its words.
+    const sh = g.createLinearGradient(0, 0, W, 0);
+    for (const [at, k] of [[0, .93], [.24, .84], [.42, .45], [.6, 0]]) sh.addColorStop(at, uiRgba('soot', k));
+    g.fillStyle = sh; g.fillRect(0, 0, W, H);
+  }
+  if (logo) g.drawImage(logo, 52, 38, 206, 206 * logo.height / logo.width);
+  // One line of text, in pieces of different weight. Returns where it ended.
+  const line = (x, y, parts) => { for (const [t, font, col] of parts) { g.font = font; g.fillStyle = col; g.fillText(t, x, y); x += g.measureText(t).width; } return x; };
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  if ('letterSpacing' in g) g.letterSpacing = '-5px';
+  const end = line(50, 340, [[d.finished ? ORD_TXT(d.place) : 'DNF', face(900, 170, 'expanded'), UI.text]]);
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+  if (d.finished) line(end + 20, 340, [['of ' + d.field, face(800, 38, 'semi-expanded'), UI['text-2']]]);
+  line(56, 424, [[d.map, face(800, 42, 'semi-expanded'), UI.text]]);
+  const thin = face(600, 30), bold = face(800, 30);
+  let y = 476;
+  if (d.bestLap) { line(56, y, [['Best lap ', thin, UI['text-2']], [fmtTime(d.bestLap), bold, UI.text]]); y += 43; }
+  line(56, y, [[String(d.hr), bold, UI.text], [' HR complaint' + (d.hr === 1 ? '' : 's'), thin, UI['text-2']]]);
+  line(56, 584, [['chairchase.com', face(800, 28, 'semi-expanded'), UI.honey]]);
+  return new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
 }
-// The card is drawn as soon as the results show, not on tap. iOS only lets a page
+// The card is drawn about a second into the results, when its photo is taken, not on tap. iOS only lets a page
 // open the system share sheet straight from a tap, and waiting for the canvas
 // first used to spend that permission, which is why sharing could fail there.
 let shareFile = null, shareImgUrl = null;
-function prepareShareCard(d) {
+function prepareShareCard(d, photo) {
   shareFile = null;
   if (shareImgUrl) { URL.revokeObjectURL(shareImgUrl); shareImgUrl = null; }
   document.getElementById('sharePreview').removeAttribute('src');
   if (!d) return;
-  drawShareCard(d).then(blob => {
+  drawShareCard(d, photo).then(blob => {
     if (!blob || d !== lastShare) return;
-    shareFile = new File([blob], 'chair-chase.png', { type: 'image/png' });
+    shareFile = new File([blob], 'chair-chase.jpg', { type: 'image/jpeg' });
     shareImgUrl = URL.createObjectURL(blob);
     document.getElementById('sharePreview').src = shareImgUrl;
   }).catch(() => {});
@@ -35272,9 +35284,9 @@ function shareVia(k, href, text, url) {
   Sound.click();
   if (k === 'save') {
     if (!shareImgUrl) { shareNote('Still drawing your card, try again in a moment.'); return; }
-    const a = document.createElement('a'); a.href = shareImgUrl; a.download = 'chair-chase.png';
+    const a = document.createElement('a'); a.href = shareImgUrl; a.download = 'chair-chase.jpg';
     document.body.appendChild(a); a.click(); a.remove();
-    shareNote('Saved chair-chase.png');
+    shareNote('Saved chair-chase.jpg');
     return;
   }
   if (k === 'more') {
