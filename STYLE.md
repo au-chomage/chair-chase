@@ -526,6 +526,7 @@ machines in it, so the lighting has to be held back.
   racing distance and never read as a pattern: if you can count the threads from across the desk, it is too coarse.
   Matt things have theirs in `mattPatch`, drawn as light and shade (`MATT`): paint on flat walls, stone, carpet, grass, card and
   paper, leaves, skin. A new floor picture goes in `MATT_OF`. Skin stays smooth at a glance, concrete is sanded, not hide.
+  A patch of shade or light under anything that leans goes through `lieFlat`, or it dips into the floor in every turn.
   Dust, sparks, steam and caster scuffs are in `Rich`. Scuffs are two thin lines of office casters, not tyre marks.
 - The AI talks on its own screen and with `Sound.aiVoice`, never in a pop-up. It speaks when you
   come in and once more over the way out. New remarks go in `CORE_SAYS`: a test, the words, a mood.
