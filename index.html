@@ -3887,8 +3887,8 @@ const SPECTATORS = [
   { shirt:W_.sky, shirtPat:'stripe', collar:'shirt', cardigan:W_.burgundy, outerPat:'knit', pants:W_.oat, cut:'straight', glasses:true, shoes:W_.brown },   // burgundy knit over a striped shirt
   { shirt:W_.ecru, shirtPat:'knit', turtle:true, cardigan:W_.sage, trim:'tailored', trimCol:W_.ecru, pants:W_.sage, cut:'wide', shoes:W_.brown },  // a soft sage suit with a roll neck
   { shirt:W_.butter, trim:'hoodie', trimCol:W_.ecru, collar:'hood', print:'flaner', ink:W_.brown, pants:W_.denim, cut:'wide', turnup:true, socks:W_.white, shoes:W_.sneaker },   // butter hoodie and wide jeans
-  { shirt:W_.butter, collar:'shirt', cardigan:W_.sage, trim:'chore', trimCol:W_.forest, pants:W_.sage, cut:'straight', turnup:true, socks:W_.butter, shoes:W_.brown, shoeKind:'boot', hairStyle:'curly', hair:0x8e8a84, beard:true, janitor:true },   // the cleaners: a sage work suit with forest pockets
-  { shirt:W_.ecru, shirtPat:'stripe', collar:'shirt', cardigan:W_.sage, trim:'chore', trimCol:W_.forest, pants:W_.sage, cut:'straight', turnup:true, socks:W_.ecru, shoes:W_.brown, shoeKind:'boot', hairStyle:'short', hair:0x3a2a1a, janitor:true }
+  { shirt:W_.butter, collar:'shirt', cardigan:W_.sage, trim:'chore', trimCol:W_.forest, pants:W_.sage, cut:'straight', turnup:true, socks:W_.butter, shoes:W_.brown, shoeKind:'boot', hairStyle:'curls', hair:0x8e8a84, beard:true, janitor:true },   // the cleaners: a sage work suit with forest pockets
+  { shirt:W_.ecru, shirtPat:'stripe', collar:'shirt', cardigan:W_.sage, trim:'chore', trimCol:W_.forest, pants:W_.sage, cut:'straight', turnup:true, socks:W_.ecru, shoes:W_.brown, shoeKind:'boot', hairStyle:'parted', hair:0x3a2a1a, janitor:true }
 ];
 // Blouses, cardigans and blazers, skirts and dresses (a dress is a skirt in the
 // shirt's colour), and trousers too. Same palette as the men's, so a crowd
@@ -3903,12 +3903,21 @@ const WOMEN_OUTFITS = [
   { shirt:W_.cobalt, sleeves:W_.blush, print:'swivel', ink:W_.blush, pants:W_.oat, cut:'wide', headphones:true, shoes:W_.sneaker, sole:W_.cobalt },       // colour-blocked top
   { shirt:W_.forest, skirt:W_.forest, cardigan:W_.ecru, outerPat:'knit', glasses:true, shoes:W_.brown, shoeKind:'boot' },      // forest dress, cream cardigan
   { shirt:W_.ecru, shirtPat:'knit', turtle:true, cardigan:W_.rust, outerPat:'knit', pants:W_.denim, cut:'wide', shoes:W_.camel, shoeKind:'boot' },  // big rust cardigan
-  { shirt:W_.butter, shirtPat:'knit', turtle:true, cardigan:W_.sage, trim:'chore', trimCol:W_.forest, pants:W_.sage, cut:'wide', turnup:true, socks:W_.butter, shoes:W_.brown, shoeKind:'boot', janitor:true, fem:true, hairStyle:'bun', hair:0x5a3a2a }
+  { shirt:W_.butter, shirtPat:'knit', turtle:true, cardigan:W_.sage, trim:'chore', trimCol:W_.forest, pants:W_.sage, cut:'wide', turnup:true, socks:W_.butter, shoes:W_.brown, shoeKind:'boot', janitor:true, fem:true, hairStyle:'low', hair:0x3a2a1a }
 ];
 const HAIR_COLOURS = [0x1d1d1d, 0x2a2a2a, 0x3a2a1a, 0x5a3a2a, 0x6b4a2f, 0x8a5a32, 0xb08a52, 0x8e8a84];
-// Weighted by repeating: short is still the most common cut on men.
-const HAIR_MEN = ['short', 'short', 'short', 'short', 'curly', 'curly', 'bald'];
-const HAIR_WOMEN = ['bob', 'bob', 'long', 'long', 'long', 'pony', 'pony', 'bun', 'bun', 'curly', 'curly', 'short'];
+// The colours that show up against each skin. Always as many as above, so the same draw picks one.
+const HAIR_ON = {
+  0xf1c9a5: [0x1d1d1d, 0x3a2a1a, 0x5a3a2a, 0x6b4a2f, 0x8a4a28, 0xb08a52, 0xa87c40, 0x8e8a84],
+  0xe8b48c: [0x1d1d1d, 0x2a2a2a, 0x3a2a1a, 0x5a3a2a, 0x6b3a22, 0x7a4220, 0x6b4a2f, 0x8e8a84],
+  0xc68d62: [0x1d1d1d, 0x1d1d1d, 0x2a1e16, 0x3a2a1a, 0x4a2c1e, 0x2a2a2a, 0x3a2a1a, 0x8e8a84],
+  0x9c6644: [0x1d1d1d, 0x1d1d1d, 0x16120f, 0x2a1e16, 0x33211a, 0x2a2a2a, 0x3c2016, 0x9a958e],
+  0x6e4630: [0x1d1d1d, 0x1a1a1c, 0x16120f, 0x1d1d1d, 0x221712, 0x16120f, 0x2c1812, 0x9a958e]
+};
+// Weighted by repeating. The cuts are in NPC_HAIR and are theirs alone: the cast wears other ones.
+const HAIR_MEN = ['parted', 'parted', 'parted', 'quiff', 'quiff', 'crop', 'crop', 'curls', 'curls', 'afro', 'flow', 'locs', 'bald'];
+const HAIR_WOMEN = ['lob', 'lob', 'waves', 'waves', 'aline', 'aline', 'ringlets', 'ringlets', 'tail', 'tail', 'low', 'top', 'plait', 'pixie', 'afro', 'locs'];
+const HAIR_UNDER_BAND = { quiff: 'parted', afro: 'crop', ringlets: 'lob', top: 'low' };   // what lies flat enough for headphones
 
 // Dressed for the roof: jackets, ties and roll necks left at the desk for most, and a bright shirt.
 // Goes by where they stand, so it takes nothing from the seeded numbers.
@@ -3929,7 +3938,8 @@ function pickSpectator() {
   const cfg = Object.assign({}, base, { skin: pick(SKIN_TONES, R[2]) });
   if (!base.janitor) {
     cfg.hairStyle = pick(fem ? HAIR_WOMEN : HAIR_MEN, R[3]);
-    cfg.hair = pick(HAIR_COLOURS, R[4]);
+    if (cfg.headphones) cfg.hairStyle = HAIR_UNDER_BAND[cfg.hairStyle] || cfg.hairStyle;
+    cfg.hair = pick(HAIR_ON[cfg.skin] || HAIR_COLOURS, R[4]);
   }
   if (fem) {
     cfg.fem = true;
@@ -5490,7 +5500,7 @@ function tagSkin(g, cfg) {
     const hex = o.material.userData.clothHex;
     if (o.material === sm) o.userData.tint = { mat: lam(0xffffff), color: skin };
     else if (fm && o.material === fm) o.userData.tint = { mat: faceMat({ skin: 0xffffff, glasses: cfg.glasses, shades: cfg.shades, fem: cfg.fem, expr: cfg.expr }), color: skin };
-    else if (o.userData.hair) o.userData.tint = { mat: lam(0xffffff), color: o.userData.hair };
+    else if (o.userData.hair) o.userData.tint = { mat: o.userData.shaded ? farHairMat(0xffffff) : lam(0xffffff), color: o.userData.hair };
     else if (o.userData.shoe !== undefined) o.userData.tint = { mat: lam(0xffffff), color: o.userData.shoe };
     else if (hex !== undefined) o.userData.tint = { mat: clothAtlasMat(), color: { hex, tile: Math.max(0, CLOTH_TILES.indexOf(o.material.userData.clothPat || 'plain')) } };
   });
@@ -5635,7 +5645,7 @@ function hairMesh(geo, cfg) {
   return m;
 }
 // Styles whose hair comes down over the ears, so the head leaves them off.
-const hairHidesEars = cfg => ['bob', 'long'].includes(cfg.hairStyle) || (cfg.hairStyle === 'curly' && cfg.fem);
+const hairHidesEars = cfg => NPC_HAIR[cfg.hairStyle] ? !NPC_HAIR[cfg.hairStyle].ears && !cfg.cap : ['bob', 'long'].includes(cfg.hairStyle) || (cfg.hairStyle === 'curly' && cfg.fem);
 // ---------- smooth heads and hair ----------
 // The head and the hair are shapes too (see meshSDF), not a ball with a shell
 // laid over it. The ears melt into the side of the head and the chin is a
@@ -5763,8 +5773,8 @@ function headGeo(ears) {
 const HAIR_FLOW = { short: [-0.42, 0.88, 0.1], pulled: [0, 0.3, -0.92], capped: [0, 0.8, -0.5], bob: [0.12, 0.97, 0.08], long: [0.12, 0.97, 0.08], curlyM: [0, 0.8, -0.4], curlyF: [0, 0.9, -0.1] };
 function hairMat(hex, cut) {
   return _sharedMat('hair' + cut + hex, () => {
-    const w = new THREE.Vector3(...(HAIR_FLOW[cut] || HAIR_FLOW.short)).normalize(), curl = cut.startsWith('curly') ? 1 : 0;
-    const m = new THREE.MeshPhongMaterial({ color: hex, specular: new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.25).multiplyScalar(0.3), shininess: 16 });
+    const N = NPC_HAIR[cut], w = new THREE.Vector3(...(N ? N.flow : HAIR_FLOW[cut] || HAIR_FLOW.short)).normalize(), curl = cut.startsWith('curly') || N && N.curl ? 1 : 0;
+    const m = new THREE.MeshPhongMaterial({ color: hex, vertexColors: !!N, specular: new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.25).multiplyScalar(0.3), shininess: 16 });
     m.extensions = { derivatives: true };
     m.onBeforeCompile = sh => {
       sh.uniforms.uFineK = RayLook.U.uFineK; sh.uniforms.uWhorl = { value: w }; sh.uniforms.uCurl = { value: curl };
@@ -5837,6 +5847,149 @@ function* hairSteps(cut, lod, bun) {
   g.setIndex(m.idx); g.computeBoundingSphere();
   g.userData.lowPoly = hairGeo(cut, 1);
   return _hairGeo[key] || (_hairGeo[key] = g);
+}
+// ---------- the haircuts of everybody else ----------
+// The office has its own hairdresser. None of these are worn by the cast, whose cuts are the ones above. Each is
+// one solid shape (see meshSDF) used at every distance, only meshed coarser far away, and the shade in its
+// partings and between its curls is in its vertices, so it reads as hair without the combed material too.
+//
+//   parted  neat side parting          quiff  swept up off the brow     crop   clipped close
+//   curls   curls on top, short sides  afro   round and full            flow   grown out, pushed back behind the ears
+//   locs    jaw-length locs            pixie  short, a long fringe      lob    to the shoulders, open at the front
+//   aline   jaw length, short nape     waves  long, down the back       ringlets  big curls to the shoulders
+//   tail    a high ponytail            low    a bun at the nape         top    a bun on the crown      plait  a plait down the back
+//
+// d: the shape, round a head of HAIR_R with the face toward +z. flow: where its strands run from. ears: false where it
+// covers them. fall: what hangs on the back, which goes with the body and not the head. wild: too big for headphones.
+const NPC_HAIR = (() => {
+  const R = HAIR_R, ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, un = (a, b, k) => SDF.smin(a, b, k), gs = (x, w) => Math.exp(-(x / w) * (x / w));
+  // A hairline: [angle round from the face, height as an angle], the same on both sides.
+  const line = K => phi => { const a = Math.abs(phi); for (let k = 1; k < K.length; k++) if (a <= K[k][0]) return K[k - 1][1] + (K[k][1] - K[k - 1][1]) * ss(K[k - 1][0], K[k][0], a); return K[K.length - 1][1]; };
+  // Close to the head: everything above the hairline L, as thick as T says.
+  const close = (L, T, edge) => (x, y, z) => {
+    const r = Math.sqrt(x * x + y * y + z * z) || 1e-6, phi = Math.atan2(x, z), e = Math.asin(Math.max(-1, Math.min(1, y / r)));
+    return _smax(r - R - T(phi, e, x, y, z), (L(phi) - e) * r, edge || 0.03);
+  };
+  // Hanging: straight down below eye level to the height `end`, and open at the face like a pair of curtains that
+  // part at [x, y] and have drawn back to the angle `wide` by the cheeks. T(phi, y) is how thick, going outwards.
+  const hang = (part, wide, T, end) => (x, y, z) => {
+    const rh = Math.sqrt(x * x + z * z) || 1e-6, r = y > 0 ? Math.sqrt(rh * rh + y * y) : rh, phi = Math.atan2(x, z);
+    const t = Math.max(0, Math.min(1, (part[1] - y) / (part[1] + 0.05))), a = wide * Math.pow(t, 0.55), off = Math.atan2(part[0], 0.22) * (1 - t);
+    const gap = (a - Math.abs(phi - off)) * Math.min(rh, 0.3) - Math.max(0, y - part[1]);
+    let d = _smax(r - R - T(phi, y, x, z), z > 0 ? gap : -0.3, 0.03);
+    return _smax(d, end(phi, x, z) - y, 0.05);
+  };
+  const groove = (x, y, z, at, back) => 0.03 * gs(x - at, 0.02) * ss(0.1, 0.2, y) * ss(back, back + 0.12, z);   // a parting
+  // Curls: balls spread evenly over a shape, each pressed into the next. at(dir) gives how far out they sit, or 0 for none.
+  const curls = (n, rad, wind, at) => {
+    const B = [];
+    for (let i = 0; i < n; i++) {
+      const y = 1 - 2 * (i + 0.5) / n, h = Math.sqrt(1 - y * y), a = i * 2.39996 + 0.5, p = at(Math.sin(a) * h, y, Math.cos(a) * h);
+      if (p) B.push(p[0], p[1], p[2], rad * (0.88 + 0.24 * ((i * 0.618) % 1)));
+    }
+    return (x, y, z) => {
+      let m = 9, w = 9; const u = x + wind * Math.sin(y * 34 + z * 9), v = z + wind * Math.cos(y * 34 + x * 9);      // wound a little, so they are locks and not beads
+      for (let i = 0; i < B.length; i += 4) { const X = u - B[i], Y = y - B[i + 1], Z = v - B[i + 2], q = X * X + Y * Y + Z * Z; if (q < 0.0324) { const d = Math.sqrt(q) - B[i + 3]; if (d < m) { w = m; m = d; } else if (d < w) w = d; } }
+      return m > 1 ? 0.08 : un(m, w, 0.05);
+    };
+  };
+  const ball = (x, y, z, a, b, c, r) => Math.sqrt((x - a) * (x - a) + (y - b) * (y - b) + (z - c) * (z - c)) - r;
+  // A tail of hair along a line of [x, y, z, radius].
+  const rope = P => (x, y, z) => { let d = 9; for (let i = 1; i < P.length; i++) d = un(d, SDF.cap(x, y, z, P[i - 1], P[i], P[i - 1][3], P[i][3]), i > 1 ? 0.02 : 0); return d; };
+
+  const SIDES = [[0.92, 0.34], [1.14, 0.03], [1.27, 0], [1.44, 0.2], [1.8, 0.26], [2.25, -0.1], [Math.PI, -0.5]];      // sideburn, over the ear, nape
+  const mens = line([[0, 0.56], [0.6, 0.5], ...SIDES]), back = line([[0, 0.62], [0.75, 0.48], [1.15, 0.24], [1.85, 0.22], [2.3, -0.12], [Math.PI, -0.46]]);
+  const sleek = close(back, (phi, e, x, y, z) => 0.022 + 0.014 * Math.max(0, y / R));
+  const centre = close(back, (phi, e, x, y, z) => 0.026 + 0.016 * Math.max(0, y / R) - 0.8 * groove(x, y, z, 0, -0.12));
+  const short = (phi, e) => 0.016 + 0.034 * ss(0.15, 0.85, e);
+  const o = {};
+
+  const sweep = (L, at, k) => phi => L(phi) - k * gs(phi - at, 0.5);
+  o.parted = { flow: [-0.45, 0.85, 0.25], d: close(sweep(mens, 0.3, 0.13), (phi, e, x, y, z) => {
+    const big = ss(-0.15, -0.09, x), front = ss(-0.1, 0.2, z);
+    return short(phi, e) + big * ss(0.3, 0.75, e) * (0.022 + 0.05 * front * (1 - 0.55 * ss(-0.05, 0.24, x))) - groove(x, y, z, -0.125, -0.12);
+  }) };
+  const qb = close(line([[0, 0.66], [0.55, 0.58], ...SIDES]), (phi, e) => 0.014 + 0.03 * ss(0.3, 0.9, e));
+  o.quiff = { flow: [0, 0.1, 1], wild: true, d: (x, y, z) => un(qb(x, y, z), _ell(x, y + 0.18 * (z - 0.1) - 0.1 * x, z, 0.02, 0.29, 0.1, 0.205, 0.135, 0.2) - 0.008 * Math.sin(x * 46 + 4 * z), 0.07) };
+  o.crop = { flow: [0, 0.9, -0.3], d: close(line([[0, 0.58], [0.55, 0.56], [0.8, 0.5], ...SIDES]), (phi, e) => 0.014 + 0.016 * ss(0.2, 0.9, e)) };
+  const cb = close(mens, short), top = curls(72, 0.064, 0.011, (a, b, c) => b > 0.48 - 0.5 * ss(0.1, -0.9, c) ? [a * 0.34, b * 0.34 + 0.012, c * 0.345 + 0.008] : 0);
+  o.curls = { flow: [0, 0.8, -0.4], curl: 1, d: (x, y, z) => un(cb(x, y, z), top(x, y, z), 0.02) };
+  const ab = close(line([[0, 0.52], [0.7, 0.44], [1.05, 0.16], [1.3, -0.1], [1.9, -0.3], [Math.PI, -0.62]]), (phi, e, x, y, z) => 0.095 + 0.05 * Math.max(0, Math.sin(e)) + 0.03 * ss(0.05, -0.25, z), 0.13);
+  const frizz = (x, y, z) => Math.sin(x * 71 + 2 * Math.sin(y * 39)) * Math.sin(y * 67 + 2 * Math.sin(z * 41)) * Math.sin(z * 73 + 2 * Math.sin(x * 37));
+  o.afro = { flow: [0, 0.9, 0], curl: 1, ears: false, wild: true, d: (x, y, z) => ab(x, y, z) - 0.007 * frizz(x, y, z) };
+  const fb = close(line([[0, 0.66], [0.7, 0.52], [1.05, 0.3], [1.5, 0.16], [1.75, 0.08], [1.95, -0.5], [Math.PI, -0.95]]), (phi, e, x, y, z) => {
+    return 0.03 + 0.035 * ss(0.2, 0.9, e) + 0.03 * ss(0, 0.25, z) * ss(0.3, 0.8, e) + 0.035 * ss(0.1, -0.7, e); });
+  o.flow = { flow: [0, 0.35, 0.94], d: fb };
+  const rp = phi => Math.abs(Math.sin(phi * 9 + 0.3)), lb = hang([0.02, 0.27], 0.82, (phi, y) => 0.022 + 0.04 * ss(0.33, 0.1, y) * rp(phi) + 0.015 * ss(0.1, -0.2, y), (phi) => -0.3 - 0.03 * Math.sin(phi * 9 * 2 + 1.1));
+  o.locs = { flow: [0, 1, 0], ears: false, d: lb };
+  o.pixie = { flow: [0.5, 0.84, 0.1], d: close(sweep(line([[0, 0.46], [0.5, 0.42], [0.92, 0.26], [1.14, -0.04], [1.28, -0.12], [1.44, 0.16], [1.8, 0.2], [2.25, -0.16], [Math.PI, -0.52]]), -0.42, 0.26), (phi, e, x, y, z) =>
+    0.022 + 0.045 * ss(0.1, 0.8, e) + 0.022 * ss(0, 0.25, z) * ss(0.16, -0.1, x) - groove(x, y, z, 0.13, -0.12)) };
+  // the open front, turned in softly at the ends
+  const fl = (y, k) => k * ss(0.1, -0.16, y) - k * 0.9 * ss(-0.18, -0.36, y);
+  o.lob = { flow: [-0.3, 0.92, 0.2], ears: false, d: hang([-0.08, 0.25], 0.74, (phi, y, x, z) => 0.05 + 0.018 * ss(0, 0.3, y) + fl(y, 0.035) + 0.008 * Math.sin(phi * 7) * ss(0.05, -0.2, y) - groove(x, y, z, -0.08, -0.1), phi => -0.37 + 0.03 * ss(2, 3.1, Math.abs(phi))) };
+  o.aline = { flow: [0.3, 0.92, 0.2], ears: false, d: hang([0.09, 0.25], 0.68, (phi, y, x, z) => 0.046 + 0.02 * ss(0, 0.3, y) + 0.02 * ss(0.12, -0.05, y) - 0.05 * ss(-0.02, -0.26, y) * ss(1.5, 2.6, Math.abs(phi)) - groove(x, y, z, 0.09, -0.1), phi => -0.28 + 0.1 * ss(1.1, 2.8, Math.abs(phi))) };
+  const wt = hang([0.03, 0.26], 0.76, (phi, y, x, z) => 0.05 + 0.018 * ss(0, 0.3, y) + (0.012 * Math.sin(y * 26 + phi * 1.5) * ss(2.7, 2, Math.abs(phi))) * ss(0.12, -0.1, y) - groove(x, y, z, 0.03, -0.14), phi => -0.3 - 0.06 * ss(1.2, 1.7, Math.abs(phi)) + 0.1 * ss(2, 2.6, Math.abs(phi)));
+  o.waves = { flow: [0.1, 0.95, 0.15], ears: false, d: wt, fall: (x, y, z) => {
+    const t = ss(-0.25, -0.95, y), wv = Math.sin(y * 24) * ss(-0.1, -0.35, y), w = 0.31 - 0.1 * t + 0.012 * wv, h = 0.075 - 0.03 * t + 0.006 * Math.cos(x * 30 + 1.2 * Math.sin(y * 9)) * ss(-0.15, -0.4, y);
+    const zc = -0.305 - 0.02 * ss(-0.1, -0.4, y) + 0.012 * wv + 0.08 * ss(-0.36, 0.02, y) + 1.5 * x * x * (1 - 0.6 * ss(-0.2, -0.5, y));
+    return _smax((Math.sqrt((x / w) ** 4 + ((z - zc) / h) ** 2) - 1) * h * 0.8, _smax(y - 0.02, -0.93 + 0.55 * Math.abs(x) + 0.02 * Math.cos(x * 34) - y, 0.06), 0.05); } };
+  const rb = hang([0.02, 0.27], 0.8, (phi, y) => 0.06 + 0.02 * ss(0.3, 0, y), () => -0.26);
+  const rc = curls(150, 0.074, 0.02, (a, b, c) => { const phi = Math.atan2(a, c), q = Math.abs(phi), y = b * 0.37; if (c > 0 && y < 0.2 && q < 0.95 - 0.2 * ss(0, 0.2, y)) return 0; const k = y < 0 ? 0.385 / Math.sqrt(1 - b * b) : 0.37; return [a * k, y + (y < 0 ? y * 0.05 : 0.01), c * k - 0.01]; });
+  o.ringlets = { flow: [0, 0.9, -0.1], curl: 1, ears: false, wild: true, d: (x, y, z) => un(rb(x, y, z), rc(x, y, z), 0.025) };
+  const tl = rope([[0, 0.17, -0.3, 0.05], [0, 0.19, -0.39, 0.085], [0, 0.08, -0.47, 0.1], [0.01, -0.1, -0.48, 0.09], [0.02, -0.28, -0.44, 0.055], [0.03, -0.39, -0.39, 0.016]]);
+  o.tail = { flow: [0, 0.45, -0.89], d: sleek, swing: [0, 0.17, -0.3], tail: tl };
+  o.low = { flow: [0, 0.2, -0.98], part: 1, d: (x, y, z) => un(centre(x, y, z), _ell(x, y, z, 0, -0.1, -0.345, 0.135, 0.12, 0.1), 0.03) };
+  o.top = { flow: [0, 0.95, -0.3], wild: true, d: (x, y, z) => un(sleek(x, y, z), _ell(x, y, z, 0, 0.405, -0.1, 0.135, 0.11, 0.13), 0.03) };
+  o.plait = { flow: [0, 0.1, -0.99], d: (x, y, z) => un(centre(x, y, z), ball(x, y, z, 0, -0.15, -0.3, 0.07), 0.05), fall: (x, y, z) => {
+    let d = 9; for (let i = 0; i < 7; i++) { const s = 1 - i * 0.07, yc = -0.16 - i * 0.092, zc = -0.335 - 0.03 * ss(0, 2, i); for (const k of [-1, 1]) { const X = x - k * 0.03 * s, Y = y - yc + k * 0.02, c = 0.83, n = 0.56 * k; d = un(d, _ell(X * c + Y * n, Y * c - X * n, z - zc, 0, 0, 0, 0.066 * s, 0.05 * s, 0.05 * s), 0.008); } }
+    return un(d, SDF.cap(x, y, z, [0, -0.78, -0.365], [0, -0.9, -0.355], 0.026, 0.012), 0.01); } };
+  for (const k in o) { o[k].key = k; if (o[k].ears === undefined) o[k].ears = true; }
+  return o;
+})();
+const npcHairKey = (cut, lod, piece) => 'npc' + cut + (lod || 0) + (piece || '');
+function npcHairGeo(cut, lod, piece) { return _hairGeo[npcHairKey(cut, lod, piece)] || drain(npcHairSteps(cut, lod, piece)); }
+// piece: nothing for the hair on the head, 'f' for what falls down the back, 't' for a tail that swings, 'a' for hair and tail in one
+function* npcHairSteps(cut, lod, piece) {
+  lod = lod || 0;
+  const H = NPC_HAIR[cut], key = npcHairKey(cut, lod, piece), thin = [0, 0.008, 0.014][lod];
+  const f0 = piece === 'f' ? H.fall : piece === 't' ? H.tail : piece === 'a' ? (x, y, z) => SDF.smin(H.d(x, y, z), H.tail(x, y, z), 0.02) : H.d, f = thin ? (x, y, z) => f0(x, y, z) - thin : f0;
+  const box = piece === 'f' ? [[-0.4, -1.02, -0.5], [0.4, 0.02, -0.1]] : piece === 't' ? [[-0.2, -0.46, -0.64], [0.2, 0.36, -0.18]] : [[-0.52, -0.5, piece === 'a' ? -0.64 : -0.54], [0.52, 0.6, 0.52]];
+  const m = yield* meshSteps(f, box[0], box[1], (piece === 'f' || piece === 't' ? [0.025, 0.05, 0.058] : [0.025, 0.066, 0.095])[lod]);
+  // nobody sees what is buried in the head
+  const deep = v => { const x = m.pos[v * 3], y = m.pos[v * 3 + 1], z = m.pos[v * 3 + 2]; return x * x + y * y + z * z < 0.0676 && y > -0.2; }, keep = [], at = new Map(), vs = [];
+  for (let t = 0; t < m.idx.length; t += 3) { const q = [m.idx[t], m.idx[t + 1], m.idx[t + 2]]; if (q.every(deep)) continue; for (const v of q) { if (!at.has(v)) { at.set(v, vs.length); vs.push(v); } keep.push(at.get(v)); } }
+  const pick = A => { const B = new Float32Array(vs.length * 3); vs.forEach((v, i) => { B[i * 3] = A[v * 3]; B[i * 3 + 1] = A[v * 3 + 1]; B[i * 3 + 2] = A[v * 3 + 2]; }); return B; };
+  m.pos = pick(m.pos); m.nrm = pick(m.nrm); m.idx = keep; yield;
+  // the shade where hair meets hair: how soon another bit of it is met going straight out
+  const n = m.pos.length / 3, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    if (i % 400 === 0) yield;
+    const x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2], a = m.nrm[i * 3], b = m.nrm[i * 3 + 1], c = m.nrm[i * 3 + 2], h = 0.035;
+    const open = Math.max(0, Math.min(1, f(x + a * h, y + b * h, z + c * h) / h)), v = (0.62 + 0.38 * open) * (0.94 + 0.1 * Math.max(-1, b));
+    col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nrm, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(m.idx); g.computeBoundingSphere();
+  if (!lod) g.userData.lowPoly = npcHairGeo(cut, 2, piece);
+  return _hairGeo[key] || (_hairGeo[key] = g);
+}
+// People who are drawn together share a few cuts, because every shape is a draw call of its own: whoever would bring
+// one too many into a room gets a cut that somebody there already has. `have` is what the room has so far.
+const NPC_CUTS_MEN = ['parted', 'quiff', 'crop', 'curls', 'flow', 'locs', 'afro'], NPC_CUTS_WOMEN = ['lob', 'aline', 'waves', 'ringlets', 'tail', 'low', 'top', 'plait', 'pixie', 'locs', 'afro'];
+const ROOM_HAIR = 4, NO_HAIR = new THREE.BufferGeometry();
+function roomCut(have, cfg) {
+  const H = NPC_HAIR[cfg.hairStyle]; if (!H || cfg.cap) return cfg.hairStyle;
+  const bits = h => h.fall ? [h.key, h.key + 'f'] : [h.key], add = h => { for (const b of bits(h)) have.add(b); return h.key; };
+  if (bits(H).every(b => have.has(b)) || have.size + bits(H).length <= ROOM_HAIR) return add(H);
+  const L = (cfg.fem ? NPC_CUTS_WOMEN : NPC_CUTS_MEN).filter(k => have.has(k) && (H.fall || !NPC_HAIR[k].fall) && !(cfg.headphones && NPC_HAIR[k].wild));
+  return L.length ? L[(have.turn = (have.turn || 0) + 1) % L.length] : add(H);
+}
+const farHairMat = hex => _sharedMat('farhair' + hex, () => addGrit(new THREE.MeshLambertMaterial({ color: hex, vertexColors: true })));
+function npcHairMesh(cfg, lod, piece) {
+  const hex = cfg.hair || 0x3a2a1a, m = new THREE.Mesh(npcHairGeo(cfg.hairStyle, lod, piece), lod || EasyDraw.on ? farHairMat(hex) : hairMat(hex, cfg.hairStyle));
+  m.userData.hair = hex; m.userData.shaded = true; m.userData.npcHair = { lod, piece };
+  return m;
 }
 // A real baseball cap. Six panels rise steeply off the forehead and round over to a button,
 // each seam a groove with a row of stitches either side. It sits high on the brow and low at
@@ -5988,7 +6141,16 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
   const seg = (a, b, c) => lod === 2 ? a : lod ? b : c;
   // Under a cap only close-up figures keep hair: the chase camera is close
   // enough to see the nape, and for a crowd it would be one more batch.
-  if (style !== 'bald' && (!cfg.cap || !lod)) {
+  const own = NPC_HAIR[style];
+  if (own && !cfg.cap) {
+    const swing = own.tail && (!lod || opts && opts.live), put = (to, m, x, y, z) => { m.position.set(x, y, z); m.scale.setScalar(sc); to.add(m); return m; };
+    const hair = put(g, npcHairMesh(cfg, lod, own.tail && !swing ? 'a' : ''), 0, headY, headZ);
+    if (cfg.beanie) hair.scale.multiplyScalar(0.92);
+    if (swing) {   // on its own pivot, like the racers' ponytails
+      const pv = new THREE.Group(), [a, b, c] = own.swing; pv.position.set(a * sc, headY + b * sc, headZ + c * sc); pv.userData.rx = 0; pv.userData.anim = true;
+      put(pv, npcHairMesh(cfg, lod, 't'), -a * sc, -b * sc, -c * sc); g.add(pv); g.userData.pony = pv;
+    }
+  } else if (style !== 'bald' && (!cfg.cap || !lod)) {
     // Crowds get two cuts, short and hanging, so a stand of mixed haircuts is
     // two instanced batches. Curls there are the same shape scaled up fuller.
     let cut = cfg.cap ? 'capped' : hairCut(cfg), full = 1;
@@ -6005,6 +6167,7 @@ function addHeadgear(g, cfg, headY, headZ, headR, opts) {
     if (cfg.beanie) { hair.scale.x *= 0.9; hair.scale.y *= 0.94; hair.scale.z *= 0.92; }
     g.add(hair);
   }
+  if (own && own.fall) { const m = npcHairMesh(cfg, lod, 'f'); m.position.set(0, headY, headZ); m.scale.setScalar(sc); m.userData.panel = true; g.add(m); }
   if (style === 'long') {
     const pn = hairMesh(lod === 2 ? BoxG(0.52, 0.86, 0.16) : RBoxG(0.52, 0.86, 0.16, 0.08, lod ? 3 : 4), cfg);
     pn.position.set(0, headY - 0.44 * sc, headZ - 0.24 * sc); pn.rotation.x = 0.1;
@@ -12876,7 +13039,15 @@ function makeBatcher() {
       let c = chunks.get(chunkId);
       if (!c) { c = new Map(); chunks.set(chunkId, c); }
       obj.traverse(o => {
-        if (!o.isMesh) return;
+        const sit = o.userData.sitter;
+        if (sit) {   // somebody in a chair: see roomCut
+          const cut = roomCut(c.hair || (c.hair = new Set()), sit.cfg);
+          if (cut !== sit.cfg.hairStyle) {
+            sit.cfg = Object.assign({}, sit.cfg, { hairStyle: cut });
+            o.traverse(q => { const h = q.userData.npcHair; if (h) q.geometry = h.piece !== 'f' ? npcHairGeo(cut, h.lod, NPC_HAIR[cut].tail ? 'a' : '') : NPC_HAIR[cut].fall ? npcHairGeo(cut, h.lod, 'f') : NO_HAIR; });
+          }
+        }
+        if (!o.isMesh || o.geometry === NO_HAIR) return;
         const tint = o.userData.tint;
         let mat = tint ? tint.mat : o.material;
         if (o.geometry.userData.soft) mat = softMat(mat);   // a tint's plain material needs the bevel patch too
@@ -17841,7 +18012,7 @@ function themeRooftop(batcher, CHUNK, people) {
   sheet(-59, -134.5, 50, 24, deck);
   long(makePartyBar(30), -59, -143, 0, 30, 3.2); for (const x of [-70, -66, -62.5, -56, -52, -48]) put(makeBarStool(), x, -138.6, 0, 0.5);
   [[-79, -132, 'paper'], [-70, -128.5, 'blush'], [-59, -131.5, 'paper'], [-48, -128.6, 'blush'], [-39, -132, 'paper']].forEach(([x, z, c], k) => { put(makeHighTable(c), x, z, 0, 1.0); knot(x, z, 3, 1.75, k); });
-  for (const x of [-68, -64.2, -54]) who(x, -137.6, Math.PI, 'coffee'); for (const x of [-65, -57, -51]) who(x, -143.1, 0, 'stand', { shirt: W_.white, vest: W_.burgundy, pants: W_.ink, skin: SKIN_TONES[Math.abs(x) % 4], hairStyle: 'short', hair: 0x2a2a2a });
+  for (const x of [-68, -64.2, -54]) who(x, -137.6, Math.PI, 'coffee'); for (const x of [-65, -57, -51]) who(x, -143.1, 0, 'stand', { shirt: W_.white, vest: W_.burgundy, pants: W_.ink, skin: SKIN_TONES[Math.abs(x) % 4], hairStyle: 'parted', hair: 0x2a2a2a });
   // the food, on the inside of the straight
   sheet(-56, -96, 58, 17, turf);
   [[-78, 'terracotta'], [-64, 'honey'], [-50, 'terracotta'], [-36, 'honey']].forEach(([x, c], k) => { long(makePicnicTable(c), x, -96 + (k % 2) * 3, 0.1 - k * 0.07, 5, 1.8); knot(x, -96 + (k % 2) * 3, 4, 3.3, 0.7); });
@@ -17870,7 +18041,7 @@ function themeRooftop(batcher, CHUNK, people) {
   sheet(-142, 114, 60, 12, deck); sheet(-84, 60, 30, 26, deck, 0.3);
   for (let k = 0; k < 6; k++) put(makeLoungers(), -166 + k * 9, 113.5, Math.PI, 1.9);
   { const x = -85, z = 57, f = facing(x, z, -106, 62), t = makeHotTub(); put(t, x, z, f, 4.1);
-    for (let k = 0; k < 5; k++) { const a = f + (k - 2) * 0.95 + Math.PI, c = { shirt: [W_.white, W_.navy, W_.sky, W_.white, W_.blush][k], tie: k === 1 || k === 3 ? W_.burgundy : undefined, cardigan: k === 1 ? W_.navy : undefined, pants: W_.ink, skin: SKIN_TONES[k % SKIN_TONES.length], hairStyle: ['short', 'curly', 'bun', 'bald', 'long'][k], fem: k === 2 || k === 4, hair: HAIR_COLOURS[k], glasses: k === 3 }; const p = buildStanding(c, k === 4 ? 'cheer' : 'coffee', 1), px = x + Math.sin(a) * 2.5, pz = z + Math.cos(a) * 2.5; put(p, px, pz, a + Math.PI, 0, -0.75); }
+    for (let k = 0; k < 5; k++) { const a = f + (k - 2) * 0.95 + Math.PI, c = { shirt: [W_.white, W_.navy, W_.sky, W_.white, W_.blush][k], tie: k === 1 || k === 3 ? W_.burgundy : undefined, cardigan: k === 1 ? W_.navy : undefined, pants: W_.ink, skin: SKIN_TONES[k % SKIN_TONES.length], hairStyle: ['parted', 'curls', 'low', 'bald', 'waves'][k], fem: k === 2 || k === 4, hair: HAIR_COLOURS[k], glasses: k === 3 }; const p = buildStanding(c, k === 4 ? 'cheer' : 'coffee', 1), px = x + Math.sin(a) * 2.5, pz = z + Math.cos(a) * 2.5; put(p, px, pz, a + Math.PI, 0, -0.75); }
     const s = new THREE.Group(); _at(s, tcyl(0.1, 0.1, 3.6, PAL.walnut), 0, 1.8, 0); _at(s, tbox(5.2, 1.6, 0.14, PAL.paper), 0, 3.9, 0); _at(s, partyBoard('tub', 5.0, 1.44, ['MEETING ROOM 7'], 'paper', 'burgundy'), 0, 3.9, 0.09); put(s, -91, 47.5, facing(-91, 47.5, -106, 78), 0.4);
     party.steam.push([x, z]); knot(-88, 71, 3, 1.75); put(makeHighTable('blush'), -88, 71, 0, 1.0); }
 
@@ -17944,7 +18115,7 @@ function themeRooftop(batcher, CHUNK, people) {
   // --- what moves ---
   const heli = makeHelicopter(); heli.traverse(m => { if (m.isMesh && !m.material.transparent) m.castShadow = !lite; }); { const ceo = makeSeated(CHARACTERS.ceo, 1); ceo.position.set(0, 1.69, 2.0); heli.add(ceo); } scene.add(heli);
   const dj = buildStanding(Object.assign({}, CHARACTERS.itguy, { headphones: true }), 'dance', 0); dj.position.set(13, 1.24, -142.9); scene.add(dj);
-  const lead = buildStanding({ shirt: W_.white, vest: PAL.signal, pants: W_.navy, headphones: true, skin: SKIN_TONES[2], hairStyle: 'short', hair: 0x2a2a2a }, 'cheer', 0); { const f = facing(PAD.x, PAD.z, 104, 34); lead.position.set(PAD.x + Math.sin(f + 0.75) * 15.6, 0, PAD.z + Math.cos(f + 0.75) * 15.6); lead.rotation.y = f + 0.75 + Math.PI; lead.userData.face = lead.rotation.y; } scene.add(lead);
+  const lead = buildStanding({ shirt: W_.white, vest: PAL.signal, pants: W_.navy, headphones: true, skin: SKIN_TONES[2], hairStyle: 'crop', hair: 0x1d1d1d }, 'cheer', 0); { const f = facing(PAD.x, PAD.z, 104, 34); lead.position.set(PAD.x + Math.sin(f + 0.75) * 15.6, 0, PAD.z + Math.cos(f + 0.75) * 15.6); lead.rotation.y = f + 0.75 + Math.PI; lead.userData.face = lead.rotation.y; } scene.add(lead);
   for (const a of lead.userData.arms) setHand(a, 'fist'), holdInHand(a, new THREE.Mesh(CylG(0.09, 0.09, 0.9, 8), glowMat(0xff9a4a, 1.9)), 0.3, 0);
   const NL = lite ? 24 : 56, bits = new THREE.InstancedMesh(PlaneG(0.5, 0.42), new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), NL); bits.frustumCulled = false; for (let k = 0; k < NL; k++) bits.setColorAt(k, new THREE.Color(PAL[['paper', 'linen', 'honey', 'coral'][k % 4]])); scene.add(bits);
   for (const [list, n, tint, rise, op] of [[party.smoke, lite ? 3 : 6, 0xe6d2c4, 9, 0.24], [party.steam, lite ? 3 : 6, 0xfff2e4, 4, 0.2]]) for (const [x, z] of list) for (let k = 0; k < n; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTexture(), transparent: true, depthWrite: false, opacity: 0, color: tint })); scene.add(sp); party.puffs.push({ sp, x, z, ph: k / n, rise, op }); }
@@ -21583,8 +21754,8 @@ function buildRobotLab({ put, solid, loose, claim, decal, lampAt }, h) {
   const cone = mover(makeCone()); cone.position.set(LAB.cone, 0, z); contactSpots.push({ x: LAB.cone, z, r: 0.7 });
   const bots = ['bump', 'load', 'seat'].map(j => mover(makeTestRobot(j), 1.9));
   const team = [
-    { cfg: { shirt: W_.sage, shirtPat: 'stripe', cardigan: W_.navy, trim: 'work', trimCol: W_.ecru, pants: W_.oat, turnup: true, shoes: W_.sneaker, glasses: true, fem: true, hairStyle: 'bun', hair: HAIR_COLOURS[2], skin: SKIN_TONES[2] }, at: [-53.35, -20.7], ry: -E },
-    { cfg: { shirt: W_.rust, trim: 'hoodie', trimCol: W_.ecru, pants: W_.denim, shoes: W_.sneaker, hairStyle: 'curly', hair: HAIR_COLOURS[0], skin: SKIN_TONES[SKIN_TONES.length - 1] }, at: [-54.3, -16.9], ry: -E - 0.15 }
+    { cfg: { shirt: W_.sage, shirtPat: 'stripe', cardigan: W_.navy, trim: 'work', trimCol: W_.ecru, pants: W_.oat, turnup: true, shoes: W_.sneaker, glasses: true, fem: true, hairStyle: 'top', hair: HAIR_COLOURS[2], skin: SKIN_TONES[2] }, at: [-53.35, -20.7], ry: -E },
+    { cfg: { shirt: W_.rust, trim: 'hoodie', trimCol: W_.ecru, pants: W_.denim, shoes: W_.sneaker, hairStyle: 'curls', hair: HAIR_COLOURS[0], skin: SKIN_TONES[SKIN_TONES.length - 1] }, at: [-54.3, -16.9], ry: -E - 0.15 }
   ].map(q => { const p = buildStanding(q.cfg, 'stand', Finish.on ? 0 : 1, true); p.position.set(q.at[0], 0, q.at[1]); p.rotation.y = q.ry; mover(p); contactSpots.push({ x: q.at[0], z: q.at[1], r: 1.35 }); p.userData.head.userData.eyes = new THREE.Vector3(); p.userData._lay = { w: 0, wV: 0 }; return p; });
   robotLab = { cone, bots, team, was: [], lv: [0, 0, 0] }; robotTick(0);
 }
@@ -25564,7 +25735,10 @@ function buildScene(mapKey) {
   const BEHAVIORS = ['cheer', 'cheer', 'cheer', 'airplane', 'selfie', 'coffee', 'sign', 'boo'];
   const crowdStep = mapKey === 'hq' ? (lowDetailWorld() ? 52 : 26) : Math.max(3, Math.round(WP_COUNT / (lowDetailWorld() ? 55 : 115)));
   const ANIM_PART_KEYS = ['plane', 'cup', 'splash', 'flash'];
+  const roomHair = new Map();
   const addPerson = (cfg, type, px, pz, rotY, chunkId) => {
+      if (!roomHair.has(chunkId)) roomHair.set(chunkId, new Set());
+      { const cut = roomCut(roomHair.get(chunkId), cfg); if (cut !== cfg.hairStyle) cfg = Object.assign({}, cfg, { hairStyle: cut }); }
       const spec = buildSpectator(cfg, type);
       const person = spec.group, hd = person.userData.head;
 
@@ -26586,7 +26760,9 @@ const Finish = (() => {
       let ok = true;
       const need = (key, made, steps) => { if (made[key]) return; ok = false; if (!jobs.has(key)) jobs.set(key, steps()); if (first && now !== key) { const j = jobs.get(key); jobs.delete(key); const rest = [...jobs]; jobs.clear(); jobs.set(key, j); for (const [k, v] of rest) jobs.set(k, v); } };
       need(bodyKey(cfg, 0, seated), _bodyGeo, () => bodySteps(cfg, 0, seated));
-      if (cfg.hairStyle !== 'bald') { const cut = cfg.cap ? 'capped' : hairCut(cfg), bun = cfg.hairStyle === 'bun' && !cfg.cap; need(hairKey(cut, 0, bun), _hairGeo, () => hairSteps(cut, 0, bun)); }
+      const own = !cfg.cap && NPC_HAIR[cfg.hairStyle];
+      if (own) { for (const p of ['', own.fall && 'f', own.tail && 't']) if (p !== undefined) need(npcHairKey(own.key, 0, p), _hairGeo, () => npcHairSteps(own.key, 0, p)); }
+      else if (cfg.hairStyle !== 'bald') { const cut = cfg.cap ? 'capped' : hairCut(cfg), bun = cfg.hairStyle === 'bun' && !cfg.cap; need(hairKey(cut, 0, bun), _hairGeo, () => hairSteps(cut, 0, bun)); }
       return ok;
     },
     work(ms) {
@@ -26604,8 +26780,8 @@ const Finish = (() => {
       if (!api.on) return;
       if (mode !== 'race' && !stocked && (wait -= raw) < 0) {
         stocked = true;
-        for (const seated of [false, true]) for (const [set, fem] of [[SPECTATORS, false], [WOMEN_OUTFITS, true]]) for (const o of set) api.ready(Object.assign({ hairStyle: 'short' }, o, { fem }), seated);
-        for (const h of ['curly', 'bob', 'long', 'pony', 'bun']) api.ready(Object.assign({}, WOMEN_OUTFITS[0], { fem: true, hairStyle: h }), false);
+        for (const seated of [false, true]) for (const [set, fem] of [[SPECTATORS, false], [WOMEN_OUTFITS, true]]) for (const o of set) api.ready(Object.assign({ hairStyle: 'parted' }, o, { fem }), seated);
+        for (const h in NPC_HAIR) api.ready(Object.assign({}, WOMEN_OUTFITS[0], { fem: true, hairStyle: h }), false);
       }
       if (jobs.size) api.work(raw > 1 / 45 ? 1.5 : MOBILE_GPU ? 2 : 3);
     },
