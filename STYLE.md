@@ -330,6 +330,18 @@ one, and build the parts that hold it up.
 - **Detail must not cost speed.** Measure draw calls and triangles round the lap on all seven maps, before and after,
   since pieces are shared. If a map got heavier, trim it. A change of level must not be noticeable from the lane.
 
+## Traps, water and things that get loose
+
+- **An armed trap is marked with office things**: tape round the spot (`trapTape`) and a sticky note with an arrow (`trapNote`), and
+  the prop fidgets. When it fires the note comes off and flutters down. Never a floating shape, a ring or a flashing disc.
+- **The thing itself does it**: the printer's lid claps and the paper comes out of it, the bucket tips and the water runs out of it.
+  What slows you on the floor must be visible on the floor (`trapSlick`), and come from where it was spilt.
+- **All water is `Wet`**: `Wet.spill` is a puddle that runs out, ripples and dries, `Wet.throwOut` and `Wet.drop` are drops. Coffee
+  is the same drops in brown. Never a flat coloured disc.
+- **Anything that rolls or is knocked about** is `makeLoose` + `Loose.step`/`Loose.knock`: it has a weight, goes over its edge, lands on a side.
+  `laneAt` gives a smooth way along the road. Anything with wheels faces the way it is going.
+- Effects roll their own dice (`Wet.R`), never the seeded ones.
+
 ## Loose paper and arrows on the floor
 
 - **Every loose sheet is one of `Papers`**: one mesh for all of them, whatever the map. `Papers.lay(x, z)` leaves a
@@ -595,6 +607,10 @@ always belongs to a person.
   still hides everything that goes wrong.
 
 ## The people
+
+- **The cleaner** wears a sage work suit and brown boots, no cap. `holdMop(mesh, 'sweep' | 'carry' | 'stand', ...)` puts both
+  hands on the handle; the strings (`layStrings`) lie on the floor and trail. Their bucket and sign stand by them (`cleanerKit`), and
+  the mop flies off on its own when they are knocked over.
 
 One body for everyone: `BODY` holds the skeleton's lengths, `TORSO` the clothes over it. Racers,
 rivals, staff and crowd all use it, so change a proportion there and nowhere else.
