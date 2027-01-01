@@ -15283,7 +15283,8 @@ const Trailer = (() => {
   function open() {
     if (state) return;
     film = document.createElement('video'); film.playsInline = true; film.preload = 'auto'; film.muted = !soundOn; film.setAttribute('aria-label', 'Story trailer');
-    for (const [ext, type] of [['mp4', 'video/mp4'], ['webm', 'video/webm']]) { const s = document.createElement('source'); s.src = 'media/story-trailer.' + ext; s.type = type; film.append(s); if (ext === 'webm') s.onerror = () => end(); }      // neither will play
+    const big = Math.min(innerWidth, innerHeight) > 600 && !(navigator.connection && navigator.connection.saveData);      // a phone has no use for the 1080p film
+    for (const [end_, type] of [...(big ? [['-hd.mp4', 'video/mp4']] : []), ['.mp4', 'video/mp4'], ['.webm', 'video/webm']]) { const s = document.createElement('source'); s.src = 'media/story-trailer' + end_; s.type = type; film.append(s); if (end_ === '.webm') s.onerror = () => end(); }      // none of them will play
     const f = film; f.onended = () => end(); f.onerror = () => end();
     f.addEventListener('playing', () => { if (f === film && state === 'in') { f.pause(); try { f.currentTime = 0; } catch (e) {} } });
     el('trailer').prepend(f); roll();      // a phone lets it play with sound only if it starts on the tap itself; it waits at its first picture for the camera
