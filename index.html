@@ -12775,16 +12775,18 @@ let crowdChunks = [];
 // Half-width of the sun's shadow frustum, in world units, centred on the player.
 const SHADOW_SPAN = 46;
 let sunLight = null;
-const _sunOff = new THREE.Vector3(40, 80, 30);
+const _sunOff = new THREE.Vector3(40, 80, 30), _sunX = new THREE.Vector3(), _sunY = new THREE.Vector3(), _sunZ = new THREE.Vector3();
 function updateSunShadow() {
   if (!sunLight || !racers || !racers[playerIdx]) return;
   const p = racers[playerIdx].pos;
   if (ROOMS) roomLights(p);
   // snap to texel-sized steps so the shadow edge does not shimmer as the sun slides
-  const texel = (SHADOW_SPAN * 2) / sunLight.shadow.mapSize.x;
-  const sx = Math.round(p.x / texel) * texel, sz = Math.round(p.z / texel) * texel;
-  sunLight.target.position.set(sx, 0, sz);
-  sunLight.position.set(sx + _sunOff.x, _sunOff.y, sz + _sunOff.z);
+  const texel = (SHADOW_SPAN * 2) / sunLight.shadow.mapSize.x, at = sunLight.target.position;
+  if (sunLight.shadow.radius > 4) {   // the wide blur reads every fourth texel, so the steps are four, and square to the sun
+    const G = texel * 4, z = _sunZ.copy(_sunOff).normalize(), x = _sunX.set(z.z, 0, -z.x).normalize(), y = _sunY.crossVectors(z, x), sn = v => Math.round((v.x * p.x + v.z * p.z) / G) * G;
+    const a = sn(x), b = sn(y); at.set(0, 0, 0).addScaledVector(x, a).addScaledVector(y, b).addScaledVector(z, z.x * p.x + z.z * p.z);
+  } else at.set(Math.round(p.x / texel) * texel, 0, Math.round(p.z / texel) * texel);
+  sunLight.position.copy(at).add(_sunOff);
   sunLight.target.updateMatrixWorld();
   sunLight.updateMatrixWorld();
 }
@@ -12884,6 +12886,39 @@ const gameBox = document.getElementById('game');
 renderer.setSize(gameBox.clientWidth, gameBox.clientHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Shadows on High: crisp where a thing stands on the floor, softer the further it is above it. It
+// takes a narrow blur and a wide one (every fourth texel), and how far away the thing in the light
+// is says how much of each. Three never reads a light's
+// shadowRadius for this kind of shadow, so it carries the switch: over 4 is High, and it is how fast
+// shadows soften. Under it every shadow is exactly as it was.
+{
+  const C = THREE.ShaderChunk, K = C.shadowmap_pars_fragment, from = 'if ( frustumTest ) {', i = K.indexOf('float getShadow( sampler2D shadowMap'), j = K.indexOf(from, i) + from.length;
+  C.shadowmap_pars_fragment = K.slice(0, i) + `
+  #if __VERSION__ >= 300
+${[3, 4].map(n => `
+    // adds up ${n} x ${n} looks, d apart: lit, how far away what stands in the light is, how much of it there is
+    vec3 lookUp${n}( sampler2D m, vec2 uv, vec2 d, vec2 f, float z ) {
+      vec3 r = vec3( 0.0 );
+      for ( int y = 0; y < ${n}; y ++ ) { float wy = y == 0 ? 1.0 - f.y : y == ${n - 1} ? f.y : 1.0;
+        for ( int x = 0; x < ${n}; x ++ ) { float w = wy * ( x == 0 ? 1.0 - f.x : x == ${n - 1} ? f.x : 1.0 ), q = unpackRGBAToDepth( textureLod( m, uv + vec2( x, y ) * d, 0.0 ) );
+          if ( q < z ) r += vec3( 0.0, q * w, w ); else r.x += w; } }
+      return r / ${(n - 1) * (n - 1)}.0;
+    }`).join('')}
+    float highShadow( sampler2D m, vec2 size, float bias, float soft, vec3 c ) {
+      vec2 d = 1.0 / size, e = 4.0 * d, f = fract( c.xy * size ), g = fract( c.xy / e + 0.5 );
+      vec3 near = lookUp3( m, c.xy - ( f + 0.5 ) * d, d, f, c.z ), wide = lookUp4( m, c.xy - ( g + 1.0 ) * e, e, g, c.z + bias * 3.0 );   // the further out it looks, the more a sloping floor would shade itself
+      float n = near.z + wide.z; if ( n <= 0.0 ) return 1.0;
+      return mix( near.x, wide.x, clamp( ( c.z - ( near.y + wide.y ) / n ) * soft, 0.0, 1.0 ) );
+    }
+  #endif
+  ` + K.slice(i, j) + '\n#if __VERSION__ >= 300\n if ( shadowRadius > 4.0 ) return highShadow( shadowMap, shadowMapSize, shadowBias, shadowRadius, shadowCoord.xyz );\n#endif\n' + K.slice(j);
+}
+// size: texels across, far: how high a thing has to be for its shadow to be as soft as it gets
+function shadowFor(light, high, size, far) {
+  const w = light.shadow, k = high ? (w.camera.far - w.camera.near) / far : 1; if (w.radius === k) return;
+  const was = w.was || (w.was = { size: w.mapSize.x, bias: w.bias }); w.radius = k; w.bias = high ? -(w.camera.right - w.camera.left) / size / (w.camera.far - w.camera.near) * 2.2 : was.bias;
+  w.mapSize.setScalar(high ? size : was.size); if (w.map) { w.map.dispose(); w.map = null; }
+}
 // Shadows are soft and small, so each level of a kit piece (LodSet) casts the shadow of the one below it.
 { const R = renderer.shadowMap, draw = R.render;
   R.render = function (...a) {
@@ -13004,7 +13039,16 @@ ${OKAY}
     uniform sampler2D tDiffuse, tBloomA, tBloomB;
     uniform float bloom, exposure, saturation, contrast, vignette, deep;
     uniform vec3 lift, gain;
+    uniform sampler2D tDepth, tShade; uniform float shade; uniform vec2 zNF, shadeRes;
     varying vec2 vUv;
+    // The soft shading is drawn at half size: take it from the neighbours that are as far away as this.
+    float shadeAt(){
+      float z = zNF.x * zNF.y / (zNF.y - texture2D(tDepth, vUv).r * (zNF.y - zNF.x));
+      vec2 p = vUv * shadeRes - 0.5, f = fract(p), b = (floor(p) + 0.5) / shadeRes; float s = 0.0, n = 0.0;
+      for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 1 || i == 3, i > 1); vec4 t = texture2D(tShade, b + o / shadeRes);
+        float w = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y) + 0.01; w /= 0.002 + abs((t.g + t.b / 255.0) * 120.0 - z) / z; s += t.r * w; n += w; }
+      return s / n;
+    }
     // Three's exact ACES fit, not the cheaper Narkowicz curve: the game was authored
     // against this tone curve, so anything else silently reshifts the whole palette.
     vec3 RRTAndODTFit(vec3 v){
@@ -13028,6 +13072,8 @@ ${OKAY}
     }
     void main(){
       vec3 c = texture2D(tDiffuse, vUv).rgb;
+      // not on anything that glows, and a touch warm, like the other darks
+      if (shade > 0.0) c *= mix(vec3(1.0), pow(vec3(shadeAt()), vec3(0.9, 1.0, 1.05)), shade * (1.0 - smoothstep(0.9, 1.8, max(c.r, max(c.g, c.b)))));
       vec3 b = texture2D(tBloomA, vUv).rgb + texture2D(tBloomB, vUv).rgb * 0.8;
       c += b * bloom;
       c = aces(c * (exposure / 0.6));
@@ -13040,6 +13086,42 @@ ${OKAY}
       vec2 q = vUv - 0.5;
       c *= 1.0 - vignette * dot(q, q);
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    }`;
+
+  // Soft shading where things meet (High only): under desks, behind shelves, round the wheels. For each
+  // spot, how much of the room just around it is filled, worked out from how far away everything in the
+  // picture is. Red is the shade, green and blue the distance, for the blur that keeps to the edges.
+  const SHADE_FRAG = `
+    uniform sampler2D tDepth; uniform vec2 zNF, lens, res; uniform float reach;
+    varying vec2 vUv;
+    float dist(vec2 uv){ return zNF.x * zNF.y / (zNF.y - texture2DLodEXT(tDepth, uv, 0.0).r * (zNF.y - zNF.x)); }
+    vec3 at(vec2 uv){ float z = dist(uv); return vec3((uv * 2.0 - 1.0) * lens * z, -z); }
+    float bend(vec2 o){ return abs(2.0 * texture2DLodEXT(tDepth, vUv + o, 0.0).r - texture2DLodEXT(tDepth, vUv + 2.0 * o, 0.0).r - texture2DLodEXT(tDepth, vUv, 0.0).r); }   // flat things are straight lines in the depth buffer
+    void main(){
+      vec3 P = at(vUv); float z = -P.z, a = 1.0, far = min(z / 120.0, 0.999);
+      float px = reach / (lens.y * z) * 0.5 * res.y;
+      if (z < 70.0 && px > 1.5) {
+        // which way it faces: from the neighbour on each side that carries on in a straight line to here
+        vec2 e = 1.0 / res, x = vec2(e.x, 0.0), y = vec2(0.0, e.y); 
+        vec3 N = normalize(cross(bend(x) < bend(-x) ? at(vUv + x) - P : P - at(vUv - x), bend(y) < bend(-y) ? at(vUv + y) - P : P - at(vUv - y)));
+        px = min(px, res.y * 0.16); float R2 = reach * reach, sum = 0.0;
+        vec2 c = mod(floor(gl_FragCoord.xy), 4.0); float spin = mod(c.x * 5.0 + c.y * 7.0 + floor(c.y * 0.5) * 3.0, 16.0) / 16.0;
+        for (int i = 0; i < SHADE_N; i++) {
+          float k = (float(i) + 0.3 + 0.7 * spin) / float(SHADE_N), w = float(i) * 2.39996 + spin * 6.28318;
+          vec3 v = at(vUv + vec2(cos(w), sin(w)) * k * px * e) - P; float vv = dot(v, v), f = max(0.0, 1.0 - vv / R2);
+          sum += f * f * max(0.0, dot(v, N) - 0.06 - 0.002 * z) / (sqrt(vv) + 0.02);
+        }
+        a = mix(clamp(1.0 - 5.0 * sum / float(SHADE_N), 0.0, 1.0), 1.0, smoothstep(40.0, 70.0, z));
+      }
+      gl_FragColor = vec4(a, floor(far * 255.0) / 255.0, fract(far * 255.0), 1.0);
+    }`;
+  const SHADE_BLUR = `
+    uniform sampler2D tDiffuse; uniform vec2 res;
+    varying vec2 vUv;
+    void main(){
+      vec4 c = texture2DLodEXT(tDiffuse, vUv, 0.0); float z = c.g + c.b / 255.0, s = 0.0, n = 0.0;
+      for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) { vec4 t = texture2DLodEXT(tDiffuse, vUv + vec2(x, y) / res, 0.0); float w = max(0.02, 1.0 - abs(t.g + t.b / 255.0 - z) / (z * 0.05 + 0.0004)); s += t.r * w; n += w; }
+      gl_FragColor = vec4(s / n, c.gb, 1.0);
     }`;
 
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -13076,11 +13158,16 @@ ${OKAY}
     contrast:   { value: 1.045 },
     vignette:   { value: 0.16 },
     deep:       { value: 0 },
+    shade: { value: 0 }, tDepth: { value: null }, tShade: { value: null }, zNF: { value: new THREE.Vector2() }, shadeRes: { value: new THREE.Vector2() },
     lift: { value: new THREE.Vector3(0.004, 0.004, 0.010) },  // cool shadows
     gain: { value: new THREE.Vector3(1.020, 1.000, 0.972) }   // warm highlights
   });
 
-  let rtScene = null, rtA = null, rtB = null, rtC = null, rtD = null;
+  const matShade = mk('#define SHADE_N ' + (MOBILE_GPU ? 7 : 11) + '\n' + SHADE_FRAG, { tDepth: { value: null }, zNF: matComp.uniforms.zNF, lens: { value: new THREE.Vector2() }, res: matComp.uniforms.shadeRes, reach: { value: 1.3 } });
+  const matSoft = mk(SHADE_BLUR, { tDiffuse: { value: null }, res: matComp.uniforms.shadeRes });
+
+  let rtScene = null, rtA = null, rtB = null, rtC = null, rtD = null, rtE = null, rtF = null;
+  let noDepth = false;   // true once this machine has shown it cannot hand over how far away things are
   let W = 0, H = 0;
   let verified = false, verifyFrames = 0;
   // The same worry later on: a picture that has gone to one flat colour, whatever the
@@ -13132,19 +13219,24 @@ ${OKAY}
     } catch (e) { try { renderer.setRenderTarget(null); } catch (e2) {} return false; }
   }
 
-  function build(w, h, type, msaa) {
+  function build(w, h, type, msaa, deep) {
     const sceneOpts = Object.assign({}, opts, { type });
     const useMsaa = msaa && renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget;
     rtScene = useMsaa
       ? new THREE.WebGLMultisampleRenderTarget(w, h, sceneOpts)
       : new THREE.WebGLRenderTarget(w, h, sceneOpts);
     if (useMsaa) rtScene.samples = 4;
+    if (deep) rtScene.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
     const qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
     rtA = new THREE.WebGLRenderTarget(hw, hh, sceneOpts);
     rtB = new THREE.WebGLRenderTarget(hw, hh, sceneOpts);
     rtC = new THREE.WebGLRenderTarget(qw, qh, sceneOpts);
     rtD = new THREE.WebGLRenderTarget(qw, qh, sceneOpts);
+    if (deep) {
+      const o = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }; matComp.uniforms.shadeRes.value.set(hw, hh);
+      rtE = new THREE.WebGLRenderTarget(hw, hh, o); rtF = new THREE.WebGLRenderTarget(hw, hh, o);
+    }
     return targetComplete(rtScene) && targetComplete(rtA) && targetComplete(rtC);
   }
 
@@ -13182,8 +13274,10 @@ ${OKAY}
     // so rather than ship indiscriminate bloom we drop post entirely and hand tone
     // mapping back to the renderer, which is exactly how the game looked before.
     if (!EasyDraw.on && halfFloatRenderable()) {
-      for (const msaa of [true, false]) {
-        if (build(W, H, THREE.HalfFloatType, msaa) && pipelineWorks()) {
+      const deep = !noDepth && renderer.capabilities.isWebGL2 && Gfx.pick !== 'standard';
+      for (const [msaa, d] of deep ? [[true, true], [true, false], [false, false]] : [[true, false], [false, false]]) {
+        if (deep && !d) noDepth = true;
+        if (build(W, H, THREE.HalfFloatType, msaa, d) && pipelineWorks()) {
           api.tier = msaa ? 'hdr+msaa' : 'hdr';
           api.enabled = true;
           return;
@@ -13199,8 +13293,8 @@ ${OKAY}
       + 'post-processing disabled, falling back to direct rendering.');
   }
   function dispose() {
-    for (const rt of [rtScene, rtA, rtB, rtC, rtD]) if (rt) rt.dispose();
-    rtScene = rtA = rtB = rtC = rtD = null;
+    for (const rt of [rtScene, rtA, rtB, rtC, rtD, rtE, rtF]) if (rt) rt.dispose();
+    rtScene = rtA = rtB = rtC = rtD = rtE = rtF = null;
   }
   function blit(mat, target) {
     quadMesh.material = mat;
@@ -13238,6 +13332,7 @@ ${OKAY}
       // the scene straight to the screen and stay there.
       try {
         api.resize(size.x, size.y);
+        if (Gfx.full > 0 && rtScene && !rtE && !noDepth && renderer.capabilities.isWebGL2) alloc(W, H);   // High picked just now
         if (!api.enabled || !rtScene) return api.direct(sc, cam);
         renderer.setRenderTarget(rtScene);
         renderer.clear();
@@ -13251,6 +13346,11 @@ ${OKAY}
         blit(matBlur, rtC);
         blurInto(rtC, rtD, rtC, W >> 2, H >> 2);        // wide halo, quarter res
 
+        U.shade.value = rtE ? Gfx.full * (sc === scene ? 0.9 : 0.65) : 0;
+        if (U.shade.value) {
+          const q = cam.projectionMatrixInverse.elements; U.zNF.value.set(cam.near, cam.far); matShade.uniforms.lens.value.set(q[0], q[5]);
+          U.tDepth.value = matShade.uniforms.tDepth.value = rtScene.depthTexture; blit(matShade, rtE); matSoft.uniforms.tDiffuse.value = rtE.texture; blit(matSoft, rtF); U.tShade.value = rtF.texture;
+        }
         matComp.uniforms.tDiffuse.value = rtScene.texture;
         matComp.uniforms.tBloomA.value = rtA.texture;
         matComp.uniforms.tBloomB.value = rtC.texture;
@@ -14016,7 +14116,8 @@ const RayLook = (() => {
     },
     // before every Post.render
     before(sc, cam) {
-      const race = sc === scene;
+      const race = sc === scene, crisp = Gfx.full > 0.5 && renderer.capabilities.isWebGL2;
+      if (race && sunLight) shadowFor(sunLight, crisp, MOBILE_GPU ? 1536 : 2048, 7); else if (sc === mScene) shadowFor(mSun, crisp, 1024, 3);
       const env = race ? raceEnv : menuEnv;
       U.uEnvHi.value.copy(env[0]); U.uEnvLo.value.copy(env[1]);
       U.uAOk.value = race && U.uAO.value ? AO_K * (1 + Gfx.look * 1.2) : 0;
@@ -14045,7 +14146,7 @@ const RayLook = (() => {
 })();
 
 // ---------- selection menu scene ----------
-let mScene, mCam, showcase = null, glowRing, eotmScreen = null, eotmTex = null;
+let mScene, mCam, mSun, showcase = null, glowRing, eotmScreen = null, eotmTex = null;
 // The menu scene holds more than one room now. The office corner is where you
 // start and where you pick a chair; the break room is where you wait for someone
 // to join. Both live in the same scene and are swapped by visibility, because
@@ -15183,7 +15284,7 @@ function buildMenuScene() {
   const hemi = new THREE.HemisphereLight(0xfff6e6, 0x6e6660, 1.05); mScene.add(hemi);
   const dl = new THREE.DirectionalLight(0xfff0d8, 0.6);
   dl.position.set(4, 8, 6); dl.shadow.normalBias = 0.01;
-  dl.castShadow = true;
+  dl.castShadow = true; mSun = dl;
   mScene.add(dl);
 
   // The office corner is a corner of the Open Office map: its carpet, its walls,

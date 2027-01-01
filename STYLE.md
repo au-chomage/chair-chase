@@ -527,6 +527,9 @@ machines in it, so the lighting has to be held back.
   Matt things have theirs in `mattPatch`, drawn as light and shade (`MATT`): paint on flat walls, stone, carpet, grass, card and
   paper, leaves, skin. A new floor picture goes in `MATT_OF`. Skin stays smooth at a glance, concrete is sanded, not hide.
   A patch of shade or light under anything that leans goes through `lieFlat`, or it dips into the floor in every turn.
+  Shadows are crisp where a thing touches the floor and soft where it is high above it (`highShadow`, switched on by `shadowFor`).
+  Where things meet, the corner goes softly darker (`SHADE_FRAG` in `Post`). It reads the finished picture, so a new prop
+  needs nothing for it. It should sit a thing in its room, never draw an outline round it.
   Dust, sparks, steam and caster scuffs are in `Rich`. Scuffs are two thin lines of office casters, not tyre marks.
 - The AI talks on its own screen and with `Sound.aiVoice`, never in a pop-up. It speaks when you
   come in and once more over the way out. New remarks go in `CORE_SAYS`: a test, the words, a mood.
