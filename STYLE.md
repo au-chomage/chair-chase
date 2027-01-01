@@ -516,7 +516,9 @@ machines in it, so the lighting has to be held back.
   less of it, and a Standard picture must stay exactly as it was). Which floors shine goes by the
   texture's name (`GLOSS` in `RayLook`): terrazzo, tile, oak, lino, sealed concrete and wet stone do;
   carpet, runners, felt and grass never. A new floor texture that should shine goes in that table.
-  High alone adds three things on top (`Gfx.full`, 0 to 1); Auto, Standard and Low never draw them.
+  Floors are satin, never mirrors: a soft sheen at a low angle far ahead, almost nothing under the chair (`F` in
+  `shinePatch`). If you can make out an object in the floor beside you, it is too much. Only rain on the street is wetter.
+  High alone adds three things on top (`Gfx.full`, 0 to 1); Auto and Standard never draw them.
   Glowing things light what is near them: anything unlit and brighter than 1, kit parts with `KIT_GLOW`
   and the screens are found by themselves (`bakeGlow`). Say `material.userData.glow = [r, g, b]` if it guesses
   wrong, `null` for a mark that comes and goes. `glow` in `RICH` is how strong; the sign stays the brightest thing.
@@ -788,7 +790,7 @@ the view at the tip, the awards and the helipad.
   because it moves the wind and everyone online has to feel the same gust.
 - Hedges stay clear of anything worth seeing: add new places to `clear`.
 
-## The information screens (results, pause, Abilities, About, leaderboard)
+## The information screens (results, pause, Abilities, Settings, leaderboard)
 
 Never a dark sheet over the whole picture. The world stays in view and the information sits on
 one solid thing in it.
@@ -800,6 +802,9 @@ one solid thing in it.
   camera numbers. A new map needs its first few waypoints clear; look at its results screen.
 - **Pause is quick.** The HUD steps aside, the picture slides clear of the panel, Resume is the big button.
   On/off settings are switches (`.setRow`) under the line, places to go are tiles above it.
+- **Settings is one card with four tabs**: Graphics, Controls, Game, Support (`showSet`). Tabs are separate cards,
+  a choice inside a tab is a quieter chip or row, and a change shows at once in the room behind. Each choice says what
+  it does for you in one line. Asking for support stays a small row, never a banner. A new game mode gets a line in Game.
 - **The leaderboard hangs on the cubicle's left wall.** `WallBoard` sizes the oak frame to `#boardFace` every
   frame, so lay the screen out in CSS and the board follows. Rows are paper, yours is a yellow note that
   never scrolls out of sight. Keep the desk under it in view: that end belongs to the season.

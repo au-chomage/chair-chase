@@ -439,7 +439,7 @@
   .go.alt { background:var(--ink-2); color:var(--text); border:2px solid var(--line); }
   .go.alt:hover { background:var(--ink-3); border-color:rgba(var(--clay-rgb),.5); }
   /* ---- panels in the world ----
-     Results, pause and About leave the picture alone and put what they say on one solid
+     Results, pause and Settings leave the picture alone and put what they say on one solid
      card at the side of it, with the screen's label taped over the top edge. Upright
      phones get the card along the bottom instead. */
   .screen.side { background:none; align-items:flex-end; justify-content:center; padding:calc(26px + var(--sat)) calc(clamp(14px,4vw,64px) + var(--sar)) calc(18px + var(--sab)) calc(clamp(14px,4vw,64px) + var(--sal)); overflow:hidden; }
@@ -618,9 +618,9 @@
   #abilMine .ac, #abilityCard .card #abilMine p { color:inherit; }
   #abilityCard .card #abilMine p { font-size:14px; }
   #abilityCard .card #abilMine .w { opacity:.8; font-size:13px; }
-  /* ---- About ---- */
-  #about .card { width:min(500px,100%); }
-  #about .keyList { grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
+  /* ---- Settings ---- */
+  #settings .card { width:min(520px,100%); }
+  #settings .keyList { grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
   /* ---- the leaderboard, on the cubicle wall ----
      #boardFace is only the space inside the frame: the felt and the oak round it are in
      the room (WallBoard). The rows are strips of paper, yours a yellow note. */
@@ -660,7 +660,7 @@
     .screen.side, .screen.side.left { align-items:center; justify-content:flex-end; padding-left:12px; padding-right:12px; }
     .screen.side .card { width:min(560px,100%); }
     #results .card { max-height:68%; }
-    #about .card, #story .card { max-height:76%; }
+    #settings .card, #story .card { max-height:76%; }
     #board .brand { --tape:24px; }
     #board { padding:calc(24px + var(--sat)) 16px calc(9vh + var(--sab)); }
     .boardFace { padding:0 12px 12px; }
@@ -693,6 +693,8 @@
     .boardList li { padding:6px 11px; margin-bottom:4px; font-size:13px; }
     .boardList .dl:empty { display:none; } .boardList .rk { width:22px; }
     .boardFoot { padding-top:6px; } .boardFoot .cardBack { padding:7px 18px; font-size:14px; min-height:0; }
+    #settings .setTabs { gap:8px; margin-bottom:10px; } .setTabs .ctlCard.ctlCard { flex-direction:row; justify-content:center; gap:6px; padding:7px 4px; } .setTabs svg { width:17px; height:17px; }
+    #settings .gfxList { gap:6px; margin-bottom:6px; } #settings .gfxList button { padding:5px 12px; } #settings .gfxList button > span:last-child { font-size:12px; line-height:1.3; }
   }
   @media (max-height:520px) {
     .stChap { flex-direction:row; justify-content:center; gap:5px; padding:2px 4px 2px 2px; font-size:12px; } .stChap .face { width:30px; font-size:14px; }
@@ -1096,7 +1098,7 @@
   /* Two different kinds of choice, so they get two different weights:
      the track is the primary pick and stays a row of chunky skewed tabs;
      the ranking is secondary: a row of small separate chips, the same family
-     as the device cards on About. */
+     as the tabs on Settings. */
   .boardRow { display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
   .rowLab { font-size:11px; letter-spacing:0; color:var(--muted); min-width:62px; text-align:right; }
   .boardTabs { margin:0; }
@@ -1190,7 +1192,23 @@
   .fadeMore { -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 34px),transparent);
     mask-image:linear-gradient(to bottom,#000 calc(100% - 34px),transparent); }
 
-  /* ---- about panel ---- */
+  /* ---- settings panel ---- */
+  /* One tab at a time. The card keeps its height where there is room, so the tabs stay under the pointer. */
+  .setPanel { display:none; }
+  .setPanel.on { display:block; }
+  #settings .aboutScroll { flex:0 1 264px; }
+  @media (max-width:430px) { #settings .setTabs .ctlCard { padding-left:0; padding-right:0; font-size:clamp(10.5px,3.5vw,14px); } #settings .setTabs { gap:6px; } #settings .chipRow { gap:6px; } #settings .chipRow .boardTab { padding:8px 10px; } }
+  .ctlTabs.setTabs { flex:none; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:16px; }
+  .gfxList { display:grid; gap:8px; margin-bottom:10px; }
+  .gfxList button { display:flex; align-items:center; gap:14px; width:100%; text-align:left; padding:10px 14px; font:inherit; cursor:pointer;
+    color:var(--text-2); background:var(--ink-2); border:2px solid var(--line); border-radius:var(--r-m); transition:background .15s, border-color .15s; }
+  .gfxList button:hover { border-color:rgba(var(--clay-rgb),.7); }
+  .gfxList button > span:last-child { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; line-height:1.4; }
+  .gfxList b { display:block; font-family:var(--f-ui, inherit); font-size:15px; color:var(--text); }
+  .gfxList .dot { flex:none; width:18px; height:18px; box-sizing:border-box; border-radius:50%; border:2px solid var(--muted); }
+  .gfxList button[aria-checked="true"] { border-color:var(--clay); background:rgba(var(--clay-rgb),.14); }
+  .gfxList button[aria-checked="true"] .dot { border:5px solid var(--clay); background:var(--ink); }
+  #settings .chipRow { margin:0 0 12px; }
   .aboutScroll { min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; text-align:left; }
   .aboutSec { margin-bottom:16px; }
   .aboutSec h3 { font-size:15px; font-weight:800; letter-spacing:0; color:var(--paper); margin-bottom:8px; }
@@ -1209,7 +1227,7 @@
     color:var(--text); background:rgba(var(--clay-rgb),.16); border:1px solid rgba(var(--clay-rgb),.4);
     border-radius:var(--r-s); padding:3px 6px; }
   .keyList span { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; color:var(--text-2); }
-  /* Three separate device cards rather than one joined strip: the picked one
+  /* Separate cards rather than one joined strip: the picked one
      is a terracotta piece, the others sit back as charcoal cards. */
   .ctlTabs { display:grid; grid-template-columns:repeat(3,minmax(0,128px)); gap:12px; margin:2px 0 14px; padding-bottom:4px; }
   .ctlCard { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 8px 10px;
@@ -1224,7 +1242,8 @@
   .ctlPanel { display:none; }
   .ctlPanel.on { display:block; }
   /* One quiet row: the line, and a small button like any other. Room below for the button's edge. */
-  .aboutSec.support { display:flex; align-items:center; gap:16px; border-top:1px solid rgba(var(--faint-rgb),.28); padding:13px 2px 8px 0; margin-bottom:0; }
+  .aboutSec.support { display:flex; align-items:center; gap:16px; padding:0 2px 14px 0; margin-bottom:0; }
+  .aboutSec.support + .support { border-top:1px solid rgba(var(--faint-rgb),.28); padding-top:14px; }
   .support p { flex:1; min-width:0; }
   .coffeeBtn { flex:none; display:inline-flex; align-items:center; gap:8px; font:inherit; font-size:14px;
     color:var(--text); background:var(--ink-2); border:2px solid var(--line); border-radius:var(--r-m);
@@ -1743,7 +1762,7 @@ const Loader = (() => {
       <button class="setRow" id="soundBtn" role="switch" aria-checked="true"><span>Sound</span><span class="sw" aria-hidden="true"><span class="kn"></span></span></button>
       <button class="setRow" id="camBtn" role="switch" aria-checked="true"><span>Team call</span><span class="sw" aria-hidden="true"><span class="kn"></span></span></button>
       <button class="setRow hidden" id="vibeBtn" role="switch" aria-checked="true"><span>Vibration</span><span class="sw" aria-hidden="true"><span class="kn"></span></span></button>
-      <div class="setRow pickRow" role="radiogroup" aria-label="Graphics"><span>Graphics</span><div id="gfxPick"><button role="radio" data-gfx="auto">Auto</button><button role="radio" data-gfx="low">Low</button><button role="radio" data-gfx="standard">Standard</button><button role="radio" data-gfx="high">High</button></div></div>
+      <div class="setRow pickRow" role="radiogroup" aria-label="Graphics"><span>Graphics</span><div id="gfxPick"><button role="radio" data-gfx="auto">Auto</button><button role="radio" data-gfx="standard">Standard</button><button role="radio" data-gfx="high">High</button></div></div>
     </div>
     <p id="pauseHint">Arrows / WASD to steer · Space to boost · V to drift · X Ability · F for first person · C for team call · Esc to pause</p>
     <p id="hoursHint">Arrows / WASD to steer · F for first person · C for team call · Esc to pause</p>
@@ -1830,7 +1849,7 @@ const Loader = (() => {
       <button class="go netGo mode" id="netBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" aria-hidden="true"><circle cx="8.6" cy="6.6" r="3.4" fill="currentColor"/><path d="M2.4 20.5 C2.4 15.6 5.2 13.2 8.6 13.2 C12 13.2 14.8 15.6 14.8 20.5 Z" fill="currentColor"/><circle cx="18" cy="8.4" r="2.7" fill="currentColor" opacity=".62"/><path d="M14.2 20.5 C14.2 16.6 15.9 14.8 18 14.8 C20.1 14.8 21.8 16.6 21.8 20.5 Z" fill="currentColor" opacity=".62"/></svg></span><span class="tx">Multiplayer<small>Online, in your own room</small></span></button>
       <button class="go netGo mode" id="hoursBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" aria-hidden="true"><path d="M20 14.6 A8.6 8.6 0 1 1 9.4 4 A7 7 0 0 0 20 14.6 Z" fill="currentColor"/></svg></span><span class="tx">After hours<small>One long ride</small></span></button>
       <button class="go alt" id="boardBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><rect x="3" y="12" width="5" height="9" fill="currentColor"/><rect x="9.5" y="6" width="5" height="15" fill="currentColor"/><rect x="16" y="9" width="5" height="12" fill="currentColor"/></svg></span>Leaderboard</button>
-      <button class="go alt" id="aboutBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="10.7" y="10" width="2.6" height="8" fill="currentColor"/><rect x="10.7" y="5.6" width="2.6" height="2.8" fill="currentColor"/></svg></span>About</button>
+      <button class="go alt" id="settingsBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 7.5 H11 M17 7.5 H21 M3 16.5 H6.5 M12.5 16.5 H21"/><circle cx="14" cy="7.5" r="2.7"/><circle cx="9.5" cy="16.5" r="2.7"/></svg></span>Settings</button>
     </div>
     <div class="joinRow">
       <button class="joinLink" id="joinToggle">Have a game code? Join here.</button>
@@ -1883,15 +1902,29 @@ const Loader = (() => {
   </div>
 </div>
 
-<div id="about" class="screen side left hidden">
+<div id="settings" class="screen side left hidden">
   <div class="card">
-    <div class="brand small"><span class="l1">About</span></div>
+    <div class="brand small"><span class="l1">Settings</span></div>
+    <div class="ctlTabs setTabs" role="tablist" aria-label="Settings">
+      <button class="ctlCard" role="tab" id="tab-gfx" aria-controls="set-gfx" data-set="gfx"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2"/><path d="M8.5 20.5 H15.5"/></svg>Graphics</button>
+      <button class="ctlCard" role="tab" id="tab-ctl" aria-controls="set-ctl" data-set="ctl"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.5 2.2L15.6 15H8.4l-1.7 2.4a2.6 2.6 0 0 1-4.5-2.2l.9-4.6A4.5 4.5 0 0 1 7.5 7Z"/></svg>Controls</button>
+      <button class="ctlCard" role="tab" id="tab-game" aria-controls="set-game" data-set="game"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11 V16.5 M12 7.5 h.01"/></svg>Game</button>
+      <button class="ctlCard" role="tab" id="tab-help" aria-controls="set-help" data-set="help"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm13 1.5h1.6a2.4 2.4 0 0 1 0 4.8H17"/></svg>Support</button>
+    </div>
     <div class="aboutScroll">
-      <section class="aboutSec">
-      <div class="ctlTabs" role="tablist" aria-label="Controls for">
-        <button class="ctlCard" role="tab" data-ctl="keys"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14.2h8"/></svg>Keyboard</button>
-        <button class="ctlCard" role="tab" data-ctl="phone"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="7" width="19" height="10" rx="2.5"/><path d="M18.6 12h.01"/></svg>Phone</button>
-        <button class="ctlCard" role="tab" data-ctl="pad"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.5 2.2L15.6 15H8.4l-1.7 2.4a2.6 2.6 0 0 1-4.5-2.2l.9-4.6A4.5 4.5 0 0 1 7.5 7Z"/><path d="M7.5 9.6v3M6 11.1h3M15.6 11.1h.01M17.6 11.1h.01"/></svg>Gamepad</button>
+      <section class="setPanel" role="tabpanel" id="set-gfx" aria-labelledby="tab-gfx">
+        <div class="gfxList" role="radiogroup" aria-label="Graphics">
+          <button role="radio" data-gfx="auto"><span class="dot" aria-hidden="true"></span><span><b>Auto</b>Looks as good as your device can keep smooth. Best for most players.</span></button>
+          <button role="radio" data-gfx="standard"><span class="dot" aria-hidden="true"></span><span><b>Standard</b>The classic look, without reflections. The lightest on your device.</span></button>
+          <button role="radio" data-gfx="high"><span class="dot" aria-hidden="true"></span><span><b>High</b>Everything on: reflections, glowing lights, fine materials. For fast devices.</span></button>
+        </div>
+        <p class="aboutFine">Saved on this device. You can also change it from the pause menu.</p>
+      </section>
+      <section class="setPanel" role="tabpanel" id="set-ctl" aria-labelledby="tab-ctl">
+      <div class="chipRow" role="tablist" aria-label="Controls for">
+        <button class="boardTab" role="tab" data-ctl="keys">Keyboard</button>
+        <button class="boardTab" role="tab" data-ctl="phone">Phone</button>
+        <button class="boardTab" role="tab" data-ctl="pad">Gamepad</button>
       </div>
       <div class="ctlPanel" data-ctl="keys">
         <ul class="keyList">
@@ -1932,8 +1965,7 @@ const Loader = (() => {
         <p class="aboutFine">Most controllers work over USB or Bluetooth. Connect one and press any button.</p>
       </div>
       </section>
-      <section class="aboutSec">
-        <h3>Good to know</h3>
+      <section class="setPanel" role="tabpanel" id="set-game" aria-labelledby="tab-game">
         <ul class="tips">
           <li><b>Drift for speed.</b> Hold it through a corner. The longer the slide, the bigger the burst and the more boost you get back.</li>
           <li><b>Every chair slides differently.</b> The Gaming Chair swings out furthest, the Folding Chair hardly at all.</li>
@@ -1942,19 +1974,21 @@ const Loader = (() => {
           <li><b>Multiplayer.</b> Start a room and send the code to your friends.</li>
           <li><b>After hours.</b> An endless night ride. No rivals, no clock. Stay for the sunrise.</li>
         </ul>
-        <p class="aboutFine madeBy">Made by <a href="https://auchomage.com/" target="_blank" rel="noopener noreferrer">au ch&ocirc;mage studios</a></p>
       </section>
-      <section class="aboutSec support hidden" id="nameSec">
-        <p><b id="nameIs"></b> is your name. Playing on another device? Type it there, then enter this code: <b id="nameKey"></b></p>
-        <button class="copyBtn" id="nameCopy">Copy code</button>
-      </section>
-      <section class="aboutSec support">
+      <section class="setPanel" role="tabpanel" id="set-help" aria-labelledby="tab-help">
+        <div class="aboutSec support">
         <p>Chair Chase is free. Chipping in pays for new tracks, chairs and characters.</p>
         <a class="coffeeBtn" aria-label="Support the game" href="https://buymeacoffee.com/chairchase"
            target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm13 1.5h1.6a2.4 2.4 0 0 1 0 4.8H17M3 21h15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Support</a>
+      </div>
+        <div class="aboutSec support hidden" id="nameSec">
+        <p><b id="nameIs"></b> is your name. Playing on another device? Type it there, then enter this code: <b id="nameKey"></b></p>
+        <button class="copyBtn" id="nameCopy">Copy code</button>
+      </div>
+        <p class="aboutFine madeBy">Made by <a href="https://auchomage.com/" target="_blank" rel="noopener noreferrer">au ch&ocirc;mage studios</a></p>
       </section>
     </div>
-    <button class="go alt cardBack" id="aboutBackBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Back</button>
+    <button class="go alt cardBack" id="settingsBackBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3 L2.5 11.5 H5.5 V20 H10 V14.5 H14 V20 H18.5 V11.5 H21.5 Z" fill="currentColor"/></svg></span>Back</button>
   </div>
 </div>
 
@@ -2081,6 +2115,7 @@ const Loader = (() => {
 // What to leave out on a machine whose graphics driver has crashed under the game (see
 // webglcontextlost). Everyone starts with the full picture, and a crash gives up as
 // little as it can:
+// Either way the graphics setting goes back to Standard, and the player can pick again.
 //   1  crowd: background people wear flat colours; all the rest is untouched. Kept a month.
 //   2  on: crashed again even so. No bloom or multisampled float targets, one pixel per
 //      screen pixel, flat clothes for all, no video-call tiles. A day, then back to 1.
@@ -2092,7 +2127,7 @@ const EasyDraw = (() => {
     level = !l || age > 30 * DAY ? 0 : age > DAY ? 1 : l;
   } catch (e) {}
   return { on: level > 1, crowd: level > 0,
-    crashed(to) { try { localStorage.setItem(KEY, JSON.stringify([to || Math.min(2, level + 1), Date.now()])); } catch (e) {} } };
+    crashed(to) { try { localStorage.setItem(KEY, JSON.stringify([to || Math.min(2, level + 1), Date.now()])); localStorage.setItem('chairchase.gfx', 'standard'); } catch (e) {} } };
 })();
 const LOGO_URI='/logo.webp?v=2';
 // ================= AUDIO: synthesized muzak + SFX (Tone.js) =================
@@ -12843,11 +12878,10 @@ gameBox.appendChild(renderer.domElement);
 camera = new THREE.PerspectiveCamera(66, gameBox.clientWidth/gameBox.clientHeight, 0.1, 500);
 
 // ---------- graphics setting ----------
-// What the player picked in the pause menu, kept on this device:
+// What the player picked in Settings or the pause menu, kept on this device:
 //   auto      the rich look, and Pace takes things away again if the machine is too slow
-//   low       the standard look drawn with fewer pixels
 //   standard  the look every track has always had
-//   high      the rich look, whatever it costs
+//   high      the rich look with everything on. Only a very slow machine costs it pixels, never effects
 // The rich look is floors and objects that reflect the room, haze in the distance and deeper
 // darks. RICH says how much of it each place gets:
 //   deep       how much darker the darks go
@@ -12857,7 +12891,7 @@ camera = new THREE.PerspectiveCamera(66, gameBox.clientWidth/gameBox.clientHeigh
 //   fog, hemi, sun, col   haze from and to, the sky light and the sun against the standard look, haze colour
 // The Data Centre's air goes by room (DC_HAZE), and After hours has its own clock (see clockTo).
 const Gfx = (() => {
-  const KEY = 'chairchase.gfx', LEVELS = ['auto', 'low', 'standard', 'high'], RICH = {
+  const KEY = 'chairchase.gfx', LEVELS = ['auto', 'standard', 'high'], RICH = {
     menu:      { deep: 0.2, wet: 0.8, gain: 0.34 },
     office:    { deep: 0.3, wet: 0.85, gain: 0.34, glow: 0.4, fog: [46, 240], hemi: 0.94, sun: 1.14 },
     warehouse: { deep: 0.32, wet: 0.85, gain: 0.34, glow: 0.45, fog: [56, 305], hemi: 0.93, sun: 1.12 },
@@ -13342,7 +13376,7 @@ const RayLook = (() => {
   // up and down by uShine, so changing the setting never waits for a shader.
   // By the kind of texture (surfaceTexture's name for it), or by the floor's own tag. Anything not here
   // is matt: carpet, runners, felt, grass.
-  const GLOSS = { rooms: 1, epoxy: 0.85, terrazzo: 0.85, kitchenTile: 0.8, oakFloor: 0.85, lino: 0.75, printlabFloor: 0.7, concrete: 0.65, slab: 0.55, partyDeck: 0.4, rubber: 0.3, pavers: 0.3, parisSlabs: 1, parisSetts: 0.9 };
+  const GLOSS = { rooms: 1, epoxy: 0.85, terrazzo: 0.85, kitchenTile: 0.8, oakFloor: 0.6, lino: 0.65, printlabFloor: 0.6, concrete: 0.45, slab: 0.4, partyDeck: 0.25, rubber: 0.2, pavers: 0.2, parisSlabs: 0.95, parisSetts: 0.85 };
   function glossOf(o) {
     const m = o.material; if (!m || !m.map || m.transparent || !(m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return 0;
     if (!glossOf.names || glossOf.n !== Object.keys(_surfCache).length) { glossOf.names = new Map(); for (const k in _surfCache) glossOf.names.set(_surfCache[k].image, k.replace(/\d+$/, '')); glossOf.n = Object.keys(_surfCache).length; }
@@ -13359,7 +13393,7 @@ const RayLook = (() => {
         // worn paths and the slight swell of the tiles: nothing polished is a perfect mirror
         vec2 wear = texture2D(uWear, vRlD.xz * 0.021).gr, swell = texture2D(uWear, vRlD.xz * 0.16).rg - 0.5;
         vec4 rp = uReflM * vec4(vRlD, 1.0); vec2 ruv = rp.xy / rp.w + swell * vec2(0.010, 0.022);
-        vec2 o = uReflT * vec2(0.9 + dist * 0.03, 2.2 + dist * 0.05);
+        vec2 o = uReflT * vec2(1.7 + dist * 0.04, 3.4 + dist * 0.07);
         vec4 r4 = texture2D(uRefl, ruv) * 0.20
                + (texture2D(uRefl, ruv + vec2(o.x, 0.0)) + texture2D(uRefl, ruv - vec2(o.x, 0.0))) * 0.10
                + (texture2D(uRefl, ruv + vec2(0.0, o.y)) + texture2D(uRefl, ruv - vec2(0.0, o.y))) * 0.15
@@ -13368,8 +13402,9 @@ const RayLook = (() => {
         vec3 r = r4.rgb;
         // the coarse picture has only the lamps and the chairs in it: the room round them comes from its own
         if (uThin > 0.0 && uPolish > 0.0) r += roomLight(vRlD, reflect(-vd, uPlane.xyz), 2.0) / max(uRoomGain, 0.01) * 0.9 * (1.0 - clamp(r4.a, 0.0, 1.0));
-        r = min(r, vec3(1.5));   // a lamp is a soft streak, never a white hole in the floor
-        float F = 0.20 + 0.80 * pow(1.0 - clamp(dot(vd, uPlane.xyz), 0.0, 1.0), 3.0);
+        r = min(r, vec3(0.9));   // a lamp is a soft streak, never a white hole in the floor
+        // a real floor hardly mirrors what is under you, and only shines at a low angle, far ahead
+        float F = 0.07 + 0.58 * pow(1.0 - clamp(dot(vd, uPlane.xyz), 0.0, 1.0), 4.0);
         float off = abs(dot(vRlD, uPlane.xyz) + uPlane.w);
         vec2 e = smoothstep(vec2(0.0), vec2(0.04), ruv) * (1.0 - smoothstep(vec2(0.96), vec2(1.0), ruv));
         float k = uShine * uHow * (0.55 + 0.6 * wear.x) * (1.0 - smoothstep(0.25, 1.1, off)) * (1.0 - smoothstep(38.0, 62.0, dist));
@@ -14399,7 +14434,7 @@ const MenuStage = (() => {
     if (mode === 'title') {
       // pan the scene right on the title so the hero clears the text column
       g.x = g.tx = W > 760 ? -3.1 : 0; g.y = 2.9; g.z = 7.6; g.ty = 1.9; g.tz = -0.2; g.ox = 0;
-      g.oy = W < H && !['about', 'story'].every(k => document.getElementById(k).classList.contains('hidden')) ? H * 0.09 : 0; return;   // up into view over the card
+      g.oy = W < H && !['settings', 'story'].every(k => document.getElementById(k).classList.contains('hidden')) ? H * 0.09 : 0; return;   // up into view over the card
     }
     const map = stepIdx === 2, chair = stepIdx === 0, h = Math.max(60, free.b - free.t), w = Math.max(60, free.r - free.l);
     const need = map ? [2.3, free.wide ? 5.1 : 3.45] : chair ? [free.wide ? 3.9 : 3.6, 2.5] : [free.wide ? 5.0 : 4.6, 3.0];
@@ -30522,11 +30557,11 @@ function refreshVibeBtn() {
 const Pace = (() => {
   //
   // With the graphics setting on auto the rich look goes first: a coarser reflection, then
-  // fewer pixels, then none. Each step is [pixels, reflection: 2 fine, 1 coarse, 0 none].
+  // fewer pixels, then none. High keeps every effect, and gives up pixels only under 30 pictures a second. Each step is [pixels, reflection: 2 fine, 1 coarse, 0 none].
   const PLAIN = [[1, 0], [0.82, 0], [0.68, 0], [0.56, 0]], RICH = [[1, 2], [1, 1], [0.82, 1], [0.82, 0], [0.68, 0], [0.56, 0]];
-  const LOW = [[0.68, 0]], HIGH = [[1, 2]], PHONE = RICH.slice(1), base = renderer.getPixelRatio();
+  const HIGH = [[1, 2], [0.82, 2], [0.68, 2]], PHONE = RICH.slice(1), base = renderer.getPixelRatio();
   let lv = 0, n = 0, t = 0, skip = 0, bad = 0, avg = [], done = false, steps = PLAIN;
-  const ladder = () => Gfx.pick === 'low' ? LOW : !Gfx.rich ? PLAIN : Gfx.pick === 'high' ? HIGH : MOBILE_GPU ? PHONE : RICH;
+  const ladder = () => !Gfx.rich ? PLAIN : Gfx.pick === 'high' ? HIGH : MOBILE_GPU ? PHONE : RICH;
   const apply = () => { renderer.setPixelRatio(base * steps[lv][0]); const s = renderer.getDrawingBufferSize(new THREE.Vector2()); Post.resize(s.x, s.y); skip = 12; n = t = 0; };
   const reset = () => { const px = steps[lv][0]; steps = ladder(); lv = bad = 0; avg = []; done = false; if (steps[0][0] !== px) apply(); };
   return {
@@ -30540,10 +30575,10 @@ const Pace = (() => {
       n++; t += raw;
       if (t < 1.2 || n < 12) return;
       avg[lv] = t / n; n = t = 0;
-      if (avg[lv] < 1 / 48) { bad = 0; return; }
+      if (avg[lv] < 1 / (steps === HIGH ? 30 : 48)) { bad = 0; return; }
       if (lv === 0 && ++bad < 2) return;   // one slow second can be anything
       const plain = steps.findIndex(x => !x[1]), last = lv === steps.length - 1;
-      if (plain > 0 && last && avg[lv] > avg[0] * 0.9) { lv = 0; done = true; apply(); return; }   // nothing helped: it was never the picture
+      if (plain && last && avg[lv] > avg[0] * 0.9) { lv = 0; done = true; apply(); return; }   // nothing helped: it was never the picture
       if (lv >= plain + 2 && plain >= 0 && avg[lv] > avg[lv - 2] * 0.9) { lv -= 2; done = true; apply(); return; }
       if (last) { done = true; return; }
       lv++; apply();
@@ -33322,9 +33357,9 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') {
     // Both of these live over the title screen and previously trapped you until
     // you found the Back button.
-    const about = document.getElementById('about'), board = document.getElementById('board');
-    if (about && !about.classList.contains('hidden')) {
-      document.getElementById('aboutBackBtn').click(); e.preventDefault(); return;
+    const sets = document.getElementById('settings'), board = document.getElementById('board');
+    if (sets && !sets.classList.contains('hidden')) {
+      document.getElementById('settingsBackBtn').click(); e.preventDefault(); return;
     }
     if (board && !board.classList.contains('hidden')) {
       document.getElementById('boardBackBtn').click(); e.preventDefault(); return;
@@ -33544,8 +33579,8 @@ const abilityCardOpen = () => !document.getElementById('abilityCard').classList.
 function closeAbilityCard() { document.getElementById('abilityCard').classList.add('hidden'); }
 document.getElementById('abilBtn').onclick = () => { Sound.click(); showAbilityCard(); };
 document.getElementById('abilBackBtn').onclick = () => { Sound.back(); closeAbilityCard(); };
-function refreshGfx() { for (const b of document.querySelectorAll('#gfxPick button')) b.setAttribute('aria-checked', b.dataset.gfx === Gfx.pick); }
-document.getElementById('gfxPick').onclick = e => { const b = e.target.closest('button'); if (!b) return; Sound.click(); Gfx.set(b.dataset.gfx); refreshGfx(); };
+function refreshGfx() { for (const b of document.querySelectorAll('[data-gfx]')) b.setAttribute('aria-checked', b.dataset.gfx === Gfx.pick); }
+document.getElementById('gfxPick').onclick = document.querySelector('.gfxList').onclick = e => { const b = e.target.closest('button'); if (!b) return; Sound.click(); Gfx.set(b.dataset.gfx); refreshGfx(); };
 document.getElementById('vibeBtn').onclick = () => { Sound.click(); Haptics.toggle(); refreshVibeBtn(); };
 document.getElementById('menuBtn').onclick = () => { Sound.click(); bankRun(); running = false; Story.job ? Story.back() : showTitle(); };
 
@@ -33580,7 +33615,7 @@ function showTitle() {
   document.getElementById('hud').classList.add('hidden');
   document.getElementById('start').classList.remove('hidden');
   document.getElementById('board').classList.add('hidden');
-  document.getElementById('about').classList.add('hidden');
+  document.getElementById('settings').classList.add('hidden');
   ensureName(); showName();
   document.getElementById('muteBtn').style.display = 'block';
   setShowcase(buildChair('ergo', CHARACTERS.manager), 1.35);
@@ -33917,7 +33952,7 @@ function openTrackSheet() {
     new MutationObserver(f).observe(el, { childList: true, subtree: true });
     f();
   };
-  ['abilList', 'about'].forEach(id => {
+  ['abilList', 'settings'].forEach(id => {
     const el = document.getElementById(id);
     watch(el && el.closest('.abilScroll') || (el && el.querySelector('.aboutScroll')));
   });
@@ -34167,18 +34202,23 @@ document.getElementById('stTrailer').onclick = () => { Sound.click(); Trailer.op
 document.getElementById('stReset').onclick = () => { Sound.click(); Story.wonder(true); };
 document.getElementById('stKeep').onclick = () => { Sound.back(); Story.wonder(false); };
 document.getElementById('stErase').onclick = () => { Sound.click(); Story.reset(); };
-document.getElementById('aboutBtn').onclick = () => {
+document.getElementById('settingsBtn').onclick = () => {
   Sound.unlock(); Sound.click();
   document.getElementById('start').classList.add('hidden');
-  document.getElementById('about').classList.remove('hidden');
-  document.querySelector('.aboutScroll').scrollTop = 0;   // always open at the top
-  showControls(likelyDevice());
+  document.getElementById('settings').classList.remove('hidden');
+  showSet('gfx'); showControls(likelyDevice()); refreshGfx();
   Names.about();
 };
-// Controls tabs on the About screen. Opens on the device you're most likely
+function showSet(which) {
+  for (const b of document.querySelectorAll('.setTabs button')) { const on = b.dataset.set === which; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); document.getElementById('set-' + b.dataset.set).classList.toggle('on', on); }
+  document.querySelector('.aboutScroll').scrollTop = 0;   // always open at the top
+  document.querySelector('.aboutScroll').dispatchEvent(new Event('scroll'));
+}
+for (const b of document.querySelectorAll('.setTabs button')) b.onclick = () => { Sound.click(); showSet(b.dataset.set); };
+// Which device the Controls tab shows. Opens on the device you're most likely
 // holding: a connected pad, else a touch screen, else the keyboard.
 function showControls(which) {
-  for (const el of document.querySelectorAll('#about [data-ctl]')) {
+  for (const el of document.querySelectorAll('#settings [data-ctl]')) {
     const on = el.dataset.ctl === which;
     el.classList.toggle('on', on);
     if (el.tagName === 'BUTTON') el.setAttribute('aria-selected', on);
@@ -34189,13 +34229,13 @@ function likelyDevice() {
   if (pads.some(g => g && g.connected)) return 'pad';
   return isTouch ? 'phone' : 'keys';
 }
-for (const b of document.querySelectorAll('.ctlTabs button')) {
+for (const b of document.querySelectorAll('#settings button[data-ctl]')) {
   b.onclick = () => { Sound.click(); showControls(b.dataset.ctl); };
 }
 showControls('keys');
-document.getElementById('aboutBackBtn').onclick = () => {
+document.getElementById('settingsBackBtn').onclick = () => {
   Sound.click();
-  document.getElementById('about').classList.add('hidden');
+  document.getElementById('settings').classList.add('hidden');
   showTitle();
 };
 document.getElementById('boardBackBtn').onclick = () => {
