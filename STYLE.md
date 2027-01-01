@@ -516,6 +516,13 @@ machines in it, so the lighting has to be held back.
   less of it, and a Standard picture must stay exactly as it was). Which floors shine goes by the
   texture's name (`GLOSS` in `RayLook`): terrazzo, tile, oak, lino, sealed concrete and wet stone do;
   carpet, runners, felt and grass never. A new floor texture that should shine goes in that table.
+  High alone adds three things on top (`Gfx.full`, 0 to 1); Auto, Standard and Low never draw them.
+  Glowing things light what is near them: anything unlit and brighter than 1, kit parts with `KIT_GLOW`
+  and the screens are found by themselves (`bakeGlow`). Say `material.userData.glow = [r, g, b]` if it guesses
+  wrong, `null` for a mark that comes and goes. `glow` in `RICH` is how strong; the sign stays the brightest thing.
+  Surfaces get their own fine relief (`finePatch`): leather, weave, brushed metal, wood. It must be gone at
+  racing distance and never read as a pattern: if you can count the threads from across the desk, it is too coarse.
+  Dust, sparks, steam and caster scuffs are in `Rich`. Scuffs are two thin lines of office casters, not tyre marks.
 - The AI talks on its own screen and with `Sound.aiVoice`, never in a pop-up. It speaks when you
   come in and once more over the way out. New remarks go in `CORE_SAYS`: a test, the words, a mood.
 - An opening marked `'glass'` in `DATA_DOORS` is a window: you see through it and can't drive

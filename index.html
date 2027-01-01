@@ -7065,7 +7065,7 @@ function bodyMaterial(cfg, mode) {
   // the racers' cloth is lit per pixel, so its folds, seams and buttons catch the light
   const m = mode === 'skin' && !easy ? new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0, shininess: 1, skinning: true })
     : new THREE.MeshLambertMaterial({ color: 0xffffff, skinning: mode === 'skin' });
-  const U = { uPal: { value: BodyPal.tex }, uAtlas: { value: null }, uMarks: { value: null }, uRow: { value: row } };
+  const U = { uFineT: RayLook.U.uFineT, uFineK: RayLook.U.uFineK, uPal: { value: BodyPal.tex }, uAtlas: { value: null }, uMarks: { value: null }, uRow: { value: row } };
   m.onBeforeCompile = sh => {
     if (!easy) { U.uAtlas.value = clothAtlasMat().map; U.uMarks.value = markTex(); }
     Object.assign(sh.uniforms, U);
@@ -7124,7 +7124,7 @@ vec3 bodyPiece(float id, vec3 skin, vec3 shoe) {
 }`;
 const BODY_PAINT_GLSL = `
 ${BODY_PIECE_GLSL}
-uniform sampler2D uPal, uAtlas, uMarks;
+uniform sampler2D uPal, uAtlas, uMarks; uniform sampler2D uFineT; uniform float uFineK;
 varying vec4 vRest; varying vec4 vRestN; varying vec4 vPart; varying float vRow;
 float gH = 0.0;   // how high the cloth stands at this pixel: folds, stitching, buttons
 vec4 pal(float k) { return texture2D(uPal, vec2((k + 0.5) / ${'16.0'}, (vRow + 0.5) / ${'512.0'})); }
@@ -7411,6 +7411,11 @@ vec3 bodyPaint() {
   gH += raised * (1.0 - skinArea) * smoothstep(0.012, 0.004, gPix);
   gH += fold + (shade.x - 1.0) * 0.016;
   gH *= smoothstep(0.03, 0.01, gPix);
+  if (uFineK > 0.0) {   // the threads themselves, for High (see RayLook)
+    vec3 fa = abs(vRestN.xyz); vec2 fu = (fa.z > fa.x ? P.xy : P.zy) * 5.6, fx = (fa.z > fa.x ? gPx.xy : gPx.zy) * 4.9, fy = (fa.z > fa.x ? gPy.xy : gPy.zy) * 4.9;
+    float th = texture2DGradEXT(uFineT, fu, fx, fy).b - 0.45; th *= smoothstep(0.0030, 0.0015, gPix);
+    gH += th * 0.0011 * uFineK * (1.0 - skinArea); col *= 1.0 + th * 0.11 * uFineK * (1.0 - skinArea);
+  }
   col *= 1.0 + clamp(fold * 9.0, -0.12, 0.05);
   col *= 1.0 - 0.38 * step(4.5, id) * step(id, 5.5);
 #endif
@@ -12854,14 +12859,14 @@ camera = new THREE.PerspectiveCamera(66, gameBox.clientWidth/gameBox.clientHeigh
 const Gfx = (() => {
   const KEY = 'chairchase.gfx', LEVELS = ['auto', 'low', 'standard', 'high'], RICH = {
     menu:      { deep: 0.2, wet: 0.8, gain: 0.34 },
-    office:    { deep: 0.3, wet: 0.85, gain: 0.34, fog: [46, 240], hemi: 0.94, sun: 1.14 },
-    warehouse: { deep: 0.32, wet: 0.85, gain: 0.34, fog: [56, 305], hemi: 0.93, sun: 1.12 },
-    startup:   { deep: 0.4, wet: 0.9, gain: 0.8, fog: [20, 185], hemi: 0.95, sun: 1, col: 0x2a2432 },
-    carpark:   { deep: 0.38, wet: 0.9, gain: 0.5, fog: [16, 142], col: 0x35302b },
-    hq:        { deep: 0.28, wet: 0.8, gain: 0.34, dry: { park: 1, front: 1 }, fog: [105, 440], hemi: 0.95, sun: 1.06 },
-    rooftop:   { deep: 0.28, wet: 0.8, gain: 0.34, fog: [105, 410], hemi: 0.94, sun: 1.06 },
-    servers:   { deep: 0.42, wet: 1, gain: 1 },
-    hours:     { deep: 0.36, wet: 0.9, gain: 0.9 }
+    office:    { deep: 0.3, wet: 0.85, gain: 0.34, glow: 0.4, fog: [46, 240], hemi: 0.94, sun: 1.14 },
+    warehouse: { deep: 0.32, wet: 0.85, gain: 0.34, glow: 0.45, fog: [56, 305], hemi: 0.93, sun: 1.12 },
+    startup:   { deep: 0.4, wet: 0.9, gain: 0.8, glow: 0.7, fog: [20, 185], hemi: 0.95, sun: 1, col: 0x2a2432 },
+    carpark:   { deep: 0.38, wet: 0.9, gain: 0.5, glow: 0.8, fog: [16, 142], col: 0x35302b },
+    hq:        { deep: 0.28, wet: 0.8, gain: 0.34, glow: 0.35, dry: { park: 1, front: 1 }, fog: [105, 440], hemi: 0.95, sun: 1.06 },
+    rooftop:   { deep: 0.28, wet: 0.8, gain: 0.34, glow: 0.5, fog: [105, 410], hemi: 0.94, sun: 1.06 },
+    servers:   { deep: 0.42, wet: 1, gain: 1, glow: 0.7 },
+    hours:     { deep: 0.36, wet: 0.9, gain: 0.9, glow: 0.9 }
   };
   let pick = 'auto', track = null;
   try { const k = localStorage.getItem(KEY); if (LEVELS.includes(k)) pick = k; } catch (e) {}
@@ -12869,14 +12874,16 @@ const Gfx = (() => {
     LEVELS, get pick() { return pick; },
     look: 0,          // 0 standard, 1 rich: glides between them, so a change in the menu is a fade
     shine: 0,         // the same for the floor's reflection, which Pace can take away by itself
+    full: 0,          // the same for what only High has: light from glowing things, fine materials, richer effects
     of: k => RICH[k], get at() { return RICH[track]; },
     get can() { return !!RICH[track] && Post.enabled; },
     get rich() { return api.can && (pick === 'auto' || pick === 'high'); },
-    begin(mapKey) { track = mapKey; Pace.begin(); api.look = api.rich ? 1 : 0; api.shine = api.rich && Pace.refl ? 1 : 0; },
+    get most() { return api.can && pick === 'high'; },
+    begin(mapKey) { track = mapKey; Pace.begin(); api.look = api.rich ? 1 : 0; api.full = api.most ? 1 : 0; api.shine = api.rich && Pace.refl ? 1 : 0; },
     set(k) { pick = k; try { localStorage.setItem(KEY, k); } catch (e) {} Pace.reset(); },
     tick(dt) {
       const go = (v, to) => v + Math.max(-dt * 2, Math.min(dt * 2, to - v));
-      api.look = go(api.look, api.rich ? 1 : 0); api.shine = go(api.shine, api.rich && Pace.refl ? 1 : 0);
+      api.full = go(api.full, api.most ? 1 : 0); api.look = go(api.look, api.rich ? 1 : 0); api.shine = go(api.shine, api.rich && Pace.refl ? 1 : 0);
     },
     // The haze and the light of a track that has one air all over. At 0 it is exactly the standard look.
     air() {
@@ -13256,6 +13263,8 @@ const RayLook = (() => {
     uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflT: { value: new THREE.Vector2() },
     uCam: { value: new THREE.Vector3() },
     uShine: { value: 0 }, uWet: { value: 1 }, uThin: { value: 0 }, uPlane: { value: new THREE.Vector4(0, 1, 0, 0) },
+    uGlow: { value: null }, uGlowB: { value: new THREE.Vector4() }, uGlowK: { value: 0 }, uFineK: { value: 0 }, uFineT: { value: null }, uLampN: { value: 0 },
+    uLampP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uLampC: { value: [0, 1, 2, 3].map(() => new THREE.Color()) },
     uPolish: { value: 0 }, uRoomA: { value: null }, uRoomB: { value: null }, uRoomMix: { value: 1 }, uRoomGain: { value: 1 },
     uLoA: { value: new THREE.Vector3() }, uHiA: { value: new THREE.Vector3(1, 1, 1) }, uEyeA: { value: new THREE.Vector3() },
     uLoB: { value: new THREE.Vector3() }, uHiB: { value: new THREE.Vector3(1, 1, 1) }, uEyeB: { value: new THREE.Vector3() },
@@ -13295,11 +13304,15 @@ const RayLook = (() => {
     sh.fragmentShader = 'varying vec3 vRlW;\n' + sh.fragmentShader;
   }
   const aoPatch = m => patch(m, 'ao', sh => {
-    Object.assign(sh.uniforms, { uAO: U.uAO, uAOB: U.uAOB, uAOk: U.uAOk });
+    Object.assign(sh.uniforms, { uAO: U.uAO, uAOB: U.uAOB, uAOk: U.uAOk, uGlow: U.uGlow, uGlowB: U.uGlowB, uGlowK: U.uGlowK, uLampN: U.uLampN, uLampP: U.uLampP, uLampC: U.uLampC });
     worldPos(sh);
-    sh.fragmentShader = 'uniform sampler2D uAO; uniform vec4 uAOB; uniform float uAOk;\n' + sh.fragmentShader.replace('#include <envmap_fragment>', `#include <envmap_fragment>
+    sh.fragmentShader = 'uniform sampler2D uAO, uGlow; uniform vec4 uAOB, uGlowB, uLampP[4]; uniform vec3 uLampC[4]; uniform float uAOk, uGlowK, uLampN;\n' + sh.fragmentShader.replace('#include <envmap_fragment>', `#include <envmap_fragment>
       { float a = texture2D(uAO, (vRlW.xz + uAOB.xy) * uAOB.zw).r;
-        outgoingLight *= mix(1.0, a, uAOk * (1.0 - smoothstep(0.0, 0.85, vRlW.y))); }`);
+        outgoingLight *= mix(1.0, a, uAOk * (1.0 - smoothstep(0.0, 0.85, vRlW.y)));
+        if (uGlowK > 0.0) {   // what the signs, screens and boosts nearby throw on it (see bakeGlow)
+          vec4 gl = texture2D(uGlow, (vRlW.xz + uGlowB.xy) * uGlowB.zw); float dh = (vRlW.y - gl.a * 6.0) * 0.42; vec3 G = gl.rgb * uGlowK / (1.0 + dh * dh);
+          if (uLampN > 0.0) for (int i = 0; i < 4; i++) { vec3 q = vRlW - uLampP[i].xyz; float f = max(0.0, 1.0 - dot(q, q) * uLampP[i].w); G += uLampC[i] * f * f; }
+          outgoingLight += (diffuseColor.rgb * 0.94 + 0.03) * G; } }`);
   });
   // Lambert gets no cameraPosition uniform in this three, so uCam carries it.
   const reflPatch = (m, k) => patch(m, 'refl' + k, sh => {
@@ -13393,6 +13406,64 @@ const RayLook = (() => {
         outgoingLight = outgoingLight * (1.0 - 0.12 * paint * uPolish) + room * Fp * paint * 1.9 * uPolish; }
       gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
   });
+  // What things are made of, up close (High only): pebbled leather, woven cloth, the grain of timber and
+  // the fine brushing of metal. One small picture holds the height of each, and the surface is tilted by it as a
+  // bump map would, so it catches the light; its own smaller copies average it away with distance.
+  // r leather, g brushed metal, b weave, a the powder of paint and moulded plastic.
+  function fineTexture() {
+    if (fineTexture.t) return fineTexture.t;
+    const n = 256, D = new Uint8Array(n * n * 4), rnd = mulberry32(0x51f3), G = 26, pts = [], hash = new Float32Array(n * n).map(() => rnd()), at = (x, y) => hash[((y % n + n) % n) * n + (x % n + n) % n];
+    for (let i = 0; i < G * G; i++) pts.push((i % G + 0.15 + rnd() * 0.7) / G, (Math.floor(i / G) + 0.15 + rnd() * 0.7) / G, 0.75 + rnd() * 0.25);
+    const run = new Float32Array(n * n);   // brushing: noise smeared a long way one way
+    for (let y = 0; y < n; y++) { let a = 0; for (let x = -24; x < 24; x++) a += at(x, y); for (let x = 0; x < n; x++) { run[y * n + x] = a / 48; a += at(x + 24, y) - at(x - 24, y); } }
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const u = x / n, v = y / n, cx = Math.floor(u * G), cy = Math.floor(v * G), o = (y * n + x) * 4; let d1 = 9, d2 = 9, h = 1;
+      for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const a = (cx + i + G) % G, b = (cy + j + G) % G, q = (b * G + a) * 3; let dx = Math.abs(pts[q] - u), dy = Math.abs(pts[q + 1] - v); dx = Math.min(dx, 1 - dx); dy = Math.min(dy, 1 - dy); const d = Math.hypot(dx, dy) * G; if (d < d1) { d2 = d1; d1 = d; h = pts[q + 2]; } else if (d < d2) d2 = d; }
+      const W = 32, wx = u * W, wy = v * W, over = (Math.floor(wx) + Math.floor(wy)) & 1, t = over ? wy % 1 : wx % 1, a = over ? wx % 1 : wy % 1;
+      D[o] = 255 * Math.min(1, (d2 - d1) * 2.2) * h; D[o + 1] = 255 * Math.max(0, Math.min(1, 0.5 + (run[y * n + x] - 0.5) * 3.4));
+      D[o + 2] = 255 * Math.sin(Math.PI * a) * (0.55 + 0.45 * Math.sin(Math.PI * t)); D[o + 3] = 255 * (at(x, y) + at(x + 1, y) + at(x, y + 1) + at(x + 1, y + 1)) / 4;
+    }
+    // a few stray scratches over the brushing
+    for (let i = 0; i < 26; i++) { let x = rnd() * n, y = rnd() * n; const a = rnd() * 6.3, L = 20 + rnd() * 60; for (let k = 0; k < L; k++) { D[(((y | 0) % n + n) % n * n + ((x | 0) % n + n) % n) * 4 + 1] = 20; x += Math.cos(a); y += Math.sin(a); } }
+    const t = new THREE.DataTexture(D, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+    return (fineTexture.t = U.uFineT.value = t);
+  }
+  // how: 'hide', 'cloth', 'metal', 'wood' (its own picture of the grain is the height), or 'gloss': by the gloss of each part.
+  const finePatch = (m, how) => how === 'none' ? 0 : patch(m, 'fine' + how + (m.userData.hard ? 'H' : ''), sh => {
+    fineTexture(); sh.uniforms.uFineT = U.uFineT; sh.uniforms.uFineK = U.uFineK; const F = sh.fragmentShader, lit = F.includes('#include <normal_fragment_maps>'), own = how === 'wood' && m.map, gloss = F.includes('vGloss');
+    sh.vertexShader = 'varying vec3 vFineP, vFineN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFineP = position; vFineN = normal;');
+    const pick = { hide: 'vec4(1.0, 0.0, 0.0, 0.0)', cloth: 'vec4(0.0, 0.0, 1.0, 0.0)', metal: 'vec4(0.0, 1.0, 0.0, 0.0)', wood: 'vec4(0.0)',
+      gloss: !gloss ? 'vec4(0.0, 0.0, 0.0, 0.5)' : m.userData.kit || m.userData.hard ? 'vGloss > 0.9 ? vec4(0.0, 0.8, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.6)'   // furniture: brushed metal, or powder coat
+        : 'vGloss > 1.25 ? vec4(0.0, 0.8, 0.0, 0.0) : vGloss > 0.9 ? vec4(0.0) : vGloss > 0.2 ? vec4(1.0, 0.0, 0.0, 0.0) : vec4(0.0, 0.0, 1.0, 0.0)' }[how];   // a racer's chair: metal, moulded shell, leather, cloth
+    const depth = own ? '0.022' : 'dot(fk, vec4(0.0011, 0.0011, 0.0009, 0.0006))';
+    const read = own ? 'dot(texture2DGradEXT(map, fu, fx, fy).rgb, vec3(0.34))' : 'dot(texture2DGradEXT(uFineT, fu, fx, fy), fk)';
+    const code = `if (uFineK > 0.0) {
+        vec3 fa = abs(vFineN), px = dFdx(vFineP), py = dFdy(vFineP);
+        ${own ? 'vec2 fu = vUv, fx = dFdx(vUv), fy = dFdy(vUv);' : `vec4 fk = ${pick}; float fs = dot(fk, vec4(4.6, 2.6, 7.0, 6.0)) / max(dot(fk, vec4(1.0)), 0.01);
+        vec2 fu, fx, fy; if (fa.y >= fa.x && fa.y >= fa.z) { fu = vFineP.xz; fx = px.xz; fy = py.xz; } else if (fa.x > fa.z) { fu = vFineP.zy; fx = px.zy; fy = py.zy; } else { fu = vFineP.xy; fx = px.xy; fy = py.xy; }
+        fu *= fs; fx *= fs; fy *= fs;`}
+        float fd = ${own ? 'smoothstep(0.010, 0.004, max(length(fx), length(fy)))' : 'smoothstep(0.022, 0.011, max(length(fx), length(fy)))'};   // gone before the threads could shimmer, and from there on nothing is read
+        DX
+        if (fd > 0.0) { fd *= uFineK; float f0 = ${read};
+        GET }
+      }`;
+    const shift = (v, by) => read.replace('fu,', `fu + ${by},`);
+    sh.fragmentShader = 'uniform sampler2D uFineT; uniform float uFineK; varying vec3 vFineP, vFineN;\n' + (lit
+      ? F.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + code.replace('DX', 'vec3 sx = -dFdx(vViewPosition), sy = -dFdy(vViewPosition);').replace('GET', `float hx = (${shift(0, 'fx')} - f0) * ${depth}, hy = (${shift(0, 'fy')} - f0) * ${depth};
+        vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+        vec3 fn = abs(det) * normal - sign(det) * fd * (hx * r1 + hy * r2); float fl = length(fn); if (fl > 1.0e-12) normal = fn / fl;`))
+      // no highlight to catch: the near side of each thread a little lighter, the far side darker
+      : F.replace('#include <color_fragment>', '#include <color_fragment>\n' + code.replace('DX', '').replace('GET', `diffuseColor.rgb *= 1.0 + fd * ${own ? '0.0' : '0.34'} * (f0 - 0.45 * dot(fk, vec4(1.0)));`)));
+  });
+  // The materials that go by name, and what each is.
+  const FINE = [['lea', 'hide'], ['clo', 'cloth'], ['clp', 'cloth'], ['flt', 'cloth'], ['met', 'metal'], ['wd', 'wood']]; let fineNames = null, fineN = -1;
+  function fineOf(m) {
+    if (!(m.isMeshPhongMaterial || m.isMeshLambertMaterial) || m.transparent || m.skinning) return;
+    if (m.userData.kit) return finePatch(m, m === _sharedMats.kitWood ? 'wood' : 'gloss');
+    if (m.userData.fine) return finePatch(m, m.userData.fine); if (m.userData.rlcoat) return finePatch(m, m.userData.hard ? 'gloss' : m.vertexColors ? 'gloss' : 'none');
+    const n = Object.keys(_mat).length; if (n !== fineN) { fineN = n; fineNames = new Map(); for (const k in _mat) { const f = FINE.find(q => k.startsWith(q[0])); if (f) fineNames.set(_mat[k], f[1]); } }
+    const how = fineNames.get(m); if (how) finePatch(m, how);
+  }
   // Glass and screens are flat and unlit: which way they face is read off the surface itself.
   const glassPatch = m => patch(m, 'glass', sh => {
     roomUniforms(sh); sh.uniforms.uCam = U.uCam;
@@ -13457,7 +13528,7 @@ const RayLook = (() => {
       if (ROOMS && racers[playerIdx]) roomLights(racers[playerIdx].pos); cullBatches(); nowIn = null;
     }
   }
-  function dropRooms() { for (const k in shots) shots[k].rt.dispose(); shots = null; nowIn = null; if (ride) { ride.cubes.forEach(c => c.dispose()); ride = null; } U.uRoomA.value = U.uRoomB.value = null; }
+  function dropRooms() { dropGlow(); for (const k in shots) shots[k].rt.dispose(); shots = null; nowIn = null; if (ride) { ride.cubes.forEach(c => c.dispose()); ride = null; } U.uRoomA.value = U.uRoomB.value = null; }
   // The room you are in, fading over from the one before.
   let roomAt = 0, A_ = null, B_ = null;
   function goTo(s) { A_ = B_ || s; B_ = s; U.uRoomA.value = A_.rt.texture; U.uRoomB.value = s.rt.texture; roomAt = performance.now(); }
@@ -13491,7 +13562,7 @@ const RayLook = (() => {
   function menuRooms() {
     mScene.traverse(o => {   // what has come in since the last frame
       if (!o.isMesh || menuSeen.has(o)) return; menuSeen.add(o);
-      for (const m of Array.isArray(o.material) ? o.material : [o.material]) { if (!m) continue; if (m.userData.kit || m.userData.rlcoat) polishPatch(m); else if (m === _sharedMats.kitScreens) glassPatch(m); }
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) { if (!m) continue; if (m.userData.kit || m.userData.rlcoat) polishPatch(m); else if (m === _sharedMats.kitScreens) glassPatch(m); fineOf(m); }
       const k = Math.abs(o.rotation.x + Math.PI / 2) < 0.01 && o.position.y < 0.05 && glossOf(o); if (k) { shinePatch(o.material, k); menuFlat.push(o); }
     });
     const k = menuRoomKind;
@@ -13524,7 +13595,7 @@ const RayLook = (() => {
           outgoingLight += env * F * 0.17; }`);
     });
     if (m.userData.shellPatch) patch(g, 'shell', m.userData.shellPatch);
-    coatCache.set(m, g);
+    g.userData.hard = m.userData.shellPatch === hardPatch; coatCache.set(m, g);
     return g;
   }
   // Called on a chair before its rider goes on: fabric, mesh and metal keep
@@ -13536,7 +13607,7 @@ const RayLook = (() => {
       const m = o.material, k = keyOf.get(m) || '';
       if (m.transparent || k.startsWith('met')) return;
       if (k.startsWith('lea') || k.startsWith('wd') || (m.isMeshPhongMaterial && !k)
-          || (m.isMeshLambertMaterial && !m.map && !k)) o.material = coat(m);
+          || (m.isMeshLambertMaterial && !m.map && !k)) { o.material = coat(m); const f = FINE.find(q => k.startsWith(q[0])); if (f) o.material.userData.fine = f[1]; }
     });
   }
 
@@ -13609,6 +13680,90 @@ const RayLook = (() => {
     const tex = new THREE.CanvasTexture(c2);
     tex.flipY = false; tex.generateMipmaps = false; tex.magFilter = tex.minFilter = THREE.LinearFilter;
     U.uAO.value = tex; U.uAOB.value.set(bx, bz, 1 / (2 * bx), 1 / (2 * bz));
+  }
+
+  // ---- light from glowing things (High only) ----
+  // Signs, screens and lit strips are only bright pictures: nothing in the scene is lit by them. So
+  // their surfaces are added up by where they stand, and each throws a soft pool of its colour into one
+  // small picture of the building from above, which every lit material reads (aoPatch). Its alpha
+  // is how high the light hangs. A pool stays in its own room.
+  const CELL = 0.9, inks = new Map();
+  function inkOf(m) {   // the colour a glowing material gives off, on average; null if it is only printed, or is the light of the sky
+    if (inks.has(m)) return inks.get(m); let out = null; if (m.userData.glow !== undefined) { inks.set(m, m.userData.glow); return m.userData.glow; }   // it says so itself; null is a mark that comes and goes
+    const im = m.map && m.map.image, c = m.color; let r = c.r, g = c.g, b = c.b;
+    if (im) { try { const [, x] = _canvas(8); x.drawImage(im, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let R = 0, G = 0, B = 0; for (let i = 0; i < 256; i += 4) { const a = d[i + 3] / 65280; R += Math.pow(d[i] / 255, 1.6) * a * 4; G += Math.pow(d[i + 1] / 255, 1.6) * a * 4; B += Math.pow(d[i + 2] / 255, 1.6) * a * 4; } r *= R; g *= G; b *= B; } catch (e) { r = g = b = 0; } }
+    if (Math.max(c.r, c.g, c.b) > 1.05) { const l = (r + g + b) / 3, p = v => Math.max(0, l + (v - l) * 1.5); out = [p(r), p(g), p(b)]; }   // the colour round a tube, not its white heart
+    inks.set(m, out); return out;
+  }
+  const _gM = new THREE.Matrix4(), _gI = new THREE.Matrix4(), _ga = new THREE.Vector3(), _gb = new THREE.Vector3(), _gc = new THREE.Vector3(), kitLit = new WeakMap();
+  // The lit corners of a geometry: every triangle as [x, y, z, area, r, g, b], in its own space.
+  function litOf(geo, ink) {
+    const P = geo.attributes.position, C = geo.attributes.color, L = geo.attributes.aGloss, I = geo.index, n = I ? I.count : P.count, out = [];
+    for (let t = 0; t + 2 < n; t += 3) {
+      const a = I ? I.getX(t) : t, b = I ? I.getX(t + 1) : t + 1, c = I ? I.getX(t + 2) : t + 2; let k = 1; if (!ink) { k = Math.abs(L.getX(a)); if (k <= 8.5) continue; k -= 8; }
+      _ga.fromBufferAttribute(P, a); _gb.fromBufferAttribute(P, b); _gc.fromBufferAttribute(P, c); const x = (_ga.x + _gb.x + _gc.x) / 3, y = (_ga.y + _gb.y + _gc.y) / 3, z = (_ga.z + _gb.z + _gc.z) / 3;
+      const A = _gb.sub(_ga).cross(_gc.sub(_ga)).length() / 2 * k; if (A > 1e-5) out.push(x, y, z, A, ...(ink || [C.getX(a), C.getY(a), C.getZ(a)]));
+    }
+    return out;
+  }
+  const inside = (x, z) => { if (!ROOMS || Hours.on) return true; for (const k in AREAS) { const a = AREAS[k]; if (x > a[0] - 0.5 && x < a[1] + 0.5 && z > a[2] - 0.5 && z < a[3] + 0.5) return true; } return false; };
+  function glowOf(root, skip) {
+    const cells = new Map(); root.updateMatrixWorld(true);
+    root.traverse(o => {
+      if (!o.isMesh || Array.isArray(o.material) || !o.geometry.attributes.position || o === skyDome || skip && skip.has(o)) return; const m = o.material; let ink = null;
+      if (m.isMeshBasicMaterial) { ink = inkOf(m); if (!ink) return; } else if (!m.userData.kit || !o.geometry.attributes.aGloss) return;
+      let lit = ink ? null : kitLit.get(o.geometry.attributes.aGloss); if (!lit) { lit = litOf(o.geometry, ink); if (!ink) kitLit.set(o.geometry.attributes.aGloss, lit); } if (!lit.length) return;
+      for (let i = 0, N = o.isInstancedMesh ? o.count : 1; i < N; i++) {
+        _gM.copy(o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(i, _gI); _gM.multiply(_gI); } const s = _gM.getMaxScaleOnAxis() ** 2, e = _gM.elements;
+        for (let j = 0; j < lit.length; j += 7) {
+          const x = lit[j], y = lit[j + 1], z = lit[j + 2], X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14]; if (Y < 0.02 || Y > 7.5) continue;   // the lamps up in the ceiling are the room's own light
+          const A = lit[j + 3] * s; if (A > 30 || !inside(X, Z)) continue;   // a wall of daylight, or a lit building outside
+          const k = Math.floor(X / CELL) + '|' + Math.floor(Z / CELL); let q = cells.get(k); if (!q) cells.set(k, q = { x: 0, y: 0, z: 0, a: 0, r: 0, g: 0, b: 0, from: null });
+          q.x += X * A; q.y += Y * A; q.z += Z * A; q.a += A; q.r += lit[j + 4] * A; q.g += lit[j + 5] * A; q.b += lit[j + 6] * A; if (glowOf.log) (q.from = q.from || {})[m.name || m.uuid] = m;
+        }
+      }
+    });
+    return [...cells.values()].map(q => { q.x /= q.a; q.y /= q.a; q.z /= q.a; return q; });
+  }
+  function bakeGlow(list, x0, x1, z0, z1) {
+    const N = 512, px = N / (x1 - x0), pz = N / (z1 - z0), F = new Float32Array(N * N * 4), boxes = new Map();
+    for (const q of list) {
+      const S = 2 + q.y * 0.5, far = S * 3.2, k = ROOMS ? areaAt(q.x, q.z) : ''; let b = k && boxes.get(k); if (k && !b) { b = ROOMS.glowBox && ROOMS.glowBox(k) || AREAS[k]; boxes.set(k, b); }
+      const e = 2.1 / (S * S), r = q.r * e, g = q.g * e, bl = q.b * e, cut = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), L = (q.r + q.g + q.b) * e;
+      const ix0 = cut(Math.floor((Math.max(q.x - far, b ? b[0] : -1e9) - x0) * px), 0, N), ix1 = cut(Math.ceil((Math.min(q.x + far, b ? b[1] : 1e9) - x0) * px), 0, N), iz0 = cut(Math.floor((Math.max(q.z - far, b ? b[2] : -1e9) - z0) * pz), 0, N), iz1 = cut(Math.ceil((Math.min(q.z + far, b ? b[3] : 1e9) - z0) * pz), 0, N);
+      for (let j = iz0; j < iz1; j++) for (let i = ix0; i < ix1; i++) {
+        const dx = (i + 0.5) / px + x0 - q.x, dz = (j + 0.5) / pz + z0 - q.z, d = (dx * dx + dz * dz) / (far * far); if (d >= 1) continue;
+        const w = (1 - d) * (1 - d) / (1 + d * 6), o = (j * N + i) * 4; F[o] += r * w; F[o + 1] += g * w; F[o + 2] += bl * w; F[o + 3] += L * w * q.y;
+      }
+    }
+    const D = new Uint8Array(N * N * 4);
+    for (let o = 0; o < D.length; o += 4) { const a = F[o], b = F[o + 1], c = F[o + 2], L = a + b + c, k = 1 / (1 + Math.max(a, b, c)); D[o] = a * k * 255; D[o + 1] = b * k * 255; D[o + 2] = c * k * 255; D[o + 3] = L > 1e-6 ? Math.min(1, F[o + 3] / L / 6) * 255 : 50; }   // never white: a crowd of lights levels off
+    const t = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+    if (U.uGlow.value) U.uGlow.value.dispose(); U.uGlow.value = t; U.uGlowB.value.set(-x0, -z0, 1 / (x1 - x0), 1 / (z1 - z0));
+  }
+  let glowFor = null;
+  function dropGlow() { if (U.uGlow.value) U.uGlow.value.dispose(); U.uGlow.value = null; glowFor = null; }
+  function trackGlow() {
+    const out = new Set(); for (const r of racers) if (r.mesh) r.mesh.traverse(x => out.add(x)); for (const p of pickups) for (const k in p) if (p[k] && p[k].isObject3D) p[k].traverse(x => out.add(x));   // what comes and goes leaves no light
+    let bx = 0, bz = 0; for (const w of waypoints) { bx = Math.max(bx, Math.abs(w.x)); bz = Math.max(bz, Math.abs(w.z)); } bx += 30; bz += 30;
+    bakeGlow(glowOf(scene, out), -bx, bx, -bz, bz); glowFor = scene;
+  }
+  // After hours: each room is added up once, and the picture is made again when the chain of rooms changes.
+  function rideGlow() {
+    if (glowFor === Hours.live[0]) return; glowFor = Hours.live[0]; const list = []; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const m of Hours.live) { const b = m.box; x0 = Math.min(x0, b[0]); x1 = Math.max(x1, b[1]); z0 = Math.min(z0, b[2]); z1 = Math.max(z1, b[3]); list.push(...glowOf(m.group)); }
+    bakeGlow(list, x0 - 1, x1 + 1, z0 - 1, z1 + 1);
+  }
+  // Boosts and abilities carry their light along: the four nearest the camera.
+  const lampPick = [];
+  function lamps(cam) {
+    lampPick.length = 0; const now = performance.now();
+    for (const r of racers) { if (!r.mesh || !r.mesh.visible) continue; const b = r.boostT > 0 && !r.finished ? 1 : 0, k = r._lampK = (r._lampK || 0) + (b - (r._lampK || 0)) * 0.22, a = r.rig ? r.rig.k : 0; if (k < 0.02 && a < 0.02) continue;
+      lampPick.push([r, k, a, (r.pos.x - cam.position.x) ** 2 + (r.pos.z - cam.position.z) ** 2]); }
+    lampPick.sort((a, b) => a[3] - b[3]); U.uLampN.value = Math.min(4, lampPick.length);
+    for (let i = 0; i < 4; i++) { const L = lampPick[i], c = U.uLampC.value[i], p = U.uLampP.value[i]; if (!L) { c.setRGB(0, 0, 0); p.set(0, -99, 0, 1); continue; }
+      const [r, k, a] = L, fl = 0.9 + 0.1 * Math.sin(now * 0.031 + i * 2) * Math.sin(now * 0.047), ab = ABILITIES[r.charKey]; c.setHex(0xffa24a).multiplyScalar(k * fl * 0.9); if (ab && a > k) c.setHex(ab.tint).multiplyScalar(Math.min(1, a) * 0.3);
+      p.set(r.pos.x - Math.sin(r.heading) * 1.5 * k, 0.45 + (r.mesh.position.y - r.pos.y), r.pos.z - Math.cos(r.heading) * 1.5 * k, 1 / (4.6 * 4.6)); }
   }
 
   // ---- reflections ----
@@ -13706,14 +13861,14 @@ const RayLook = (() => {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       let lit = false;
       for (const m of mats) if (m && (m.isMeshLambertMaterial || m.isMeshPhongMaterial)) { lit = true; if (!m.transparent) aoPatch(m); }
-      if (polishOn) for (const m of mats) { if (!m) continue; if (m.userData.kit || m.userData.rlcoat) polishPatch(m); else if (GLASS.test(names.get(m))) glassPatch(m); }
+      if (polishOn) for (const m of mats) { if (!m) continue; if (m.userData.kit || m.userData.rlcoat) polishPatch(m); else if (GLASS.test(names.get(m))) glassPatch(m); fineOf(m); }
       if (lit && !inRacer.has(o) && !flat.includes(o)) hideInRefl.push(o);
     });
   }
   return {
-    glossChair,
+    glossChair, U, glowOf,
     markDirty() { dirty = true; },
-    warm(on) { warming = on; if (!on && polishOn && Gfx.rich && !Hours.on) shootRooms(); },   // behind the loading screen
+    warm(on) { warming = on; if (!on && polishOn && Gfx.rich && !Hours.on) { shootRooms(); if (Gfx.most) trackGlow(); } },   // behind the loading screen
     // After hours: the rooms move about, so there is no baked shading to keep.
     none() { Gfx.begin('hours'); if (U.uAO.value) { U.uAO.value.dispose(); U.uAO.value = null; } envFrom(MAPS.startup, raceEnv); flat = []; reflOn = shineOn = false; dropRooms(); polishOn = Gfx.can && renderer.capabilities.isWebGL2;
       if (polishOn) for (const k in ROOMS.loose) for (const o of ROOMS.loose[k]) { const g = glossOf(o); if (g) { shinePatch(o.material, g); flat.push(o); shineOn = true; } }
@@ -13752,7 +13907,7 @@ const RayLook = (() => {
       const env = race ? raceEnv : menuEnv;
       U.uEnvHi.value.copy(env[0]); U.uEnvLo.value.copy(env[1]);
       U.uAOk.value = race && U.uAO.value ? AO_K * (1 + Gfx.look * 1.2) : 0;
-      U.uShine.value = race && shineOn ? Gfx.shine * damp() : 0; U.uPolish.value = 0; U.uWet.value = (race && Gfx.at || Gfx.of('menu')).wet;
+      U.uGlowK.value = U.uLampN.value = 0; U.uFineK.value = renderer.capabilities.isWebGL2 && Post.enabled ? Gfx.full : 0; if (U.uFineK.value && !U.uFineT.value) fineTexture(); U.uShine.value = race && shineOn ? Gfx.shine * damp() : 0; U.uPolish.value = 0; U.uWet.value = (race && Gfx.at || Gfx.of('menu')).wet;
       if (!race && sc === mScene && Gfx.shine > 0 && Post.enabled && renderer.capabilities.isWebGL2) {
         LIFT.x = LIFT.y = 0; menuRooms(); U.uPolish.value = Gfx.shine; U.uCam.value.setFromMatrixPosition(cam.matrixWorld);
         const here = menuFlat.filter(o => { let p = o; while (p && p.visible) p = p.parent; return !p; });
@@ -13761,6 +13916,7 @@ const RayLook = (() => {
       if (race && polishOn && Gfx.shine > 0 && !warming) {
         if (dirty) patchScene();
         if (Hours.on) rideRooms(); else { if (!shots) shootRooms(); pickRoom(); }
+        if (Gfx.full > 0) { if (Hours.on) rideGlow(); else if (glowFor !== scene) trackGlow(); U.uGlowK.value = Gfx.full * Gfx.at.glow; lamps(cam); }
         U.uPolish.value = nowIn ? Gfx.shine : 0; U.uCam.value.setFromMatrixPosition(cam.matrixWorld);
       }
       if (!race) return;
@@ -13771,7 +13927,7 @@ const RayLook = (() => {
       else if (shineOn && U.uShine.value > 0 && Post.enabled && shinyAhead(cam) && (frame++ % (Pace.refl > 1 ? 2 : 3)) === 0) reflPass(cam);
     },
     // after it: the small pictures (faces, the armrest camera) have no mirror of their own
-    after(sc) { U.uShine.value = 0; if (sc !== scene) U.uPolish.value = 0; }
+    after(sc) { U.uShine.value = 0; if (sc !== scene) U.uPolish.value = U.uFineK.value = 0; }
   };
 })();
 
@@ -17602,7 +17758,7 @@ function updateMist(dt) {
     const u = p.t / p.life;
     p.sp.position.set(p.x + Math.sin(u * 3 + p.life) * 1.2, (p.base || 0) + 0.4 + u * 4.5, p.z);
     p.sp.scale.setScalar(2.5 + u * 5);
-    p.sp.material.opacity = Math.sin(u * Math.PI) * 0.32;
+    p.sp.material.opacity = Math.sin(u * Math.PI) * (0.32 + 0.12 * Gfx.full); if (Gfx.most) { if (p.sp.material.map === mistTexture()) p.sp.material.map = Rich.smoke(); p.sp.material.rotation = p.life * 9 + u * (p.life > 4.5 ? 0.8 : -0.8); }
   }
 }
 
@@ -18122,8 +18278,8 @@ function makeCrateStack() {
 function placeTraps(mapKey) {
   traps = []; trapSeq = 0; trapLastIdx = -1;
   const kinds = TRAP_KINDS[mapKey] || TRAP_KINDS.office;
-  const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffcf6b).multiplyScalar(1.6), transparent: true, opacity: 0.6, depthWrite: false });
-  const tagMat = _sharedMat('trapTag', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffcf6b).multiplyScalar(2.2) }));
+  const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffcf6b).multiplyScalar(1.6), transparent: true, opacity: 0.6, depthWrite: false }); ringMat.userData.glow = null;
+  const tagMat = _sharedMat('trapTag', () => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffcf6b).multiplyScalar(2.2) }); m.userData.glow = null; return m; });
   TRAP_SITES.forEach((f, k) => {
     const kind = kinds[k];
     let i = Math.round(f * WP_COUNT) % WP_COUNT;
@@ -24706,7 +24862,7 @@ function buildScene(mapKey) {
     obstacles.push(prop);
   }
 
-  const chevMats = [false, true].map(day => new THREE.MeshBasicMaterial({ map: chevronTexture(day), transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  const chevMats = [false, true].map(day => new THREE.MeshBasicMaterial({ map: chevronTexture(day), transparent: true, side: THREE.DoubleSide, depthWrite: false })); chevMats[0].userData.glow = [0.62, 0.45, 0.24]; chevMats[1].userData.glow = null;   // neon by night, painted by day
   const daylit = i => ['office', 'warehouse', 'hq', 'rooftop'].includes(mapKey) ? wpArea(i) !== 'zstudio' : mapKey === 'carpark' && wpArea(i) === 'street';
   for (let i = 0; i < WP_COUNT; i += 3) {
     if (!isCorner(i) || (ROOMS && ROOMS.building.plain.includes(wpArea(i)))) continue;
@@ -24910,6 +25066,7 @@ function warmUpScene() {
     const shell = fxShell(0xffd34d); shell.visible = true; shell.material.uniforms.uOp.value = 0.01;
     shell.position.set(at.x, 0, at.z); scene.add(shell); zoo.push(shell);
     const rib = takeRibbon(); rib.visible = true; scene.add(rib); zoo.push(rib);
+    const scuffs = Rich.warm(); if (scuffs) { scene.add(scuffs); zoo.push(scuffs); }
     // Nothing has placed the camera yet, so none of them may be culled either.
     for (const p of particles.slice(nParticles)) zoo.push(p.m);
     for (const o of zoo) o.traverse(c => { c.frustumCulled = false; });
@@ -25044,7 +25201,7 @@ function fxMesh(geo, color, opacity, double) {
   else { m.geometry = geo; m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); }
   if (color && color.isColor) m.material.color.copy(color); else m.material.color.setHex(color);
   m.material.opacity = opacity;
-  if (puff) m.quaternion.copy(camera.quaternion);
+  if (puff) { const t = Gfx.most ? Rich.smoke() : puffTexture(); if (m.material.map !== t) m.material.map = t; m.quaternion.copy(camera.quaternion); }
   return m;
 }
 function fxRelease(m) {
@@ -25083,9 +25240,75 @@ function spawnDust(x, z, hot, tint, size, y) {
   const s0 = (0.75 + Math.random() * (hot ? 0.9 : 0.55)) * (size || 1);
   m.scale.setScalar(s0);
   scene.add(m);
-  particles.push({ m, t: 0, life: 0.55, s0, y0 });
+  const p = { m, t: 0, life: 0.55, s0, y0 }; if (Gfx.most) Rich.dust(p, hot, tint); particles.push(p);
 }
+// What the High setting adds to the effects (see Gfx). Nothing here touches the race: it has dice of its own, and only draws.
+const Rich = (() => {
+  const rnd = mulberry32(0x7d1e), R = (a, b) => a + (b - a) * rnd(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), C = new THREE.Color();
+  let tex = null, marks = null, steamAt = 0;
+  // A puff with lumps in it, so no two look alike once they are turned.
+  function smoke() {
+    if (tex) return tex; const n = 128, [c, g] = _canvas(n), lump = _fbm(n, [[3, 1], [6, 0.8], [12, 0.5], [24, 0.3]], 'smoke'), im = g.createImageData(n, n), d = im.data;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const q = Math.hypot(x - 63.5, y - 63.5) / 64, l = lump[y * n + x], a = Math.max(0, Math.min(1, (1 - q) * 1.35 + (l - 0.5) * 0.9 - 0.06)) * Math.max(0, Math.min(1, (1 - q) * 3)) * (0.5 + 0.6 * l), o = (y * n + x) * 4; d[o] = d[o + 1] = d[o + 2] = 205 + l * 50; d[o + 3] = 255 * Math.min(1, a * a * (3 - 2 * a) * 1.25); }
+    g.putImageData(im, 0, 0); return (tex = new THREE.CanvasTexture(c));
+  }
+  function dust(p, hot, tint) {
+    p.rot = R(0, 6.28); p.turn = R(-1.4, 1.4); if (hot || tint) { p.life = 0.5; return; }
+    p.life = R(0.9, 1.5); p.s0 *= 1.1; p.soft = { grow: R(2.6, 4), rise: R(0.5, 1.1), op: 0.34, vx: R(-0.9, 0.9), vz: R(-0.9, 0.9) };
+  }
+  function puff(x, y, z, hex, k, o) {
+    const m = fxMesh(puffGeo, C.setHex(hex).multiplyScalar(k), 0, false), p = { m, t: 0, life: o.life, s0: o.size, y0: y, rot: R(0, 6.28), turn: R(-0.5, 0.5), soft: o };
+    m.position.set(x, y, z); m.scale.setScalar(o.size); scene.add(m); particles.push(p);
+  }
+  // A spark is a line of light along the way it flies.
+  const streak = p => { if (p.v.lengthSq() > 1e-4) p.m.quaternion.setFromUnitVectors(UP, V.copy(p.v).normalize()); };
+  function sparks(x, y, z, n, v, dx, dz, hot) {
+    for (let i = 0; i < n; i++) { const a = R(0, 6.28), q = R(0.3, 1) * v; spawnBit(sparkGeo(), i % 3 ? 0xffd27a : hot || 0xff9a3c, x + R(-0.2, 0.2), y, z + R(-0.2, 0.2), new THREE.Vector3(Math.cos(a) * q + dx, R(1, 4), Math.sin(a) * q + dz), R(0.25, 0.55), 14, 0, 1.2); }
+  }
+
+  // ---- marks of the casters ----
+  // Two thin scuffs behind a chair that slides, as casters leave on an office floor, gone in a few seconds.
+  // One strip of quads used over and over; each remembers when it was laid (aBorn) and the shader fades it.
+  const MAX = 900, LIFE = 9;
+  function makeMarks() {
+    const g = new THREE.BufferGeometry(), P = new THREE.BufferAttribute(new Float32Array(MAX * 12), 3), B = new THREE.BufferAttribute(new Float32Array(MAX * 8).fill(-99), 2), ix = [];
+    for (let i = 0; i < MAX; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    P.setUsage(THREE.DynamicDrawUsage); B.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', P); g.setAttribute('aBorn', B); g.setIndex(ix);
+    const m = new THREE.Mesh(g, _sharedMat('casterMarks', () => { const q = new THREE.MeshBasicMaterial({ color: PAL.soot, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+      q.userData.now = { value: 0 }; q.userData.most = { value: 1 };
+      q.onBeforeCompile = sh => { sh.uniforms.uNow = q.userData.now; sh.uniforms.uMost = q.userData.most; sh.vertexShader = 'attribute vec2 aBorn; uniform float uNow; varying vec2 vMark;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vMark = vec2(aBorn.y * (1.0 - smoothstep(${(LIFE * 0.35).toFixed(1)}, ${LIFE.toFixed(1)}, uNow - aBorn.x)), position.x * 1.7 + position.z * 1.3);`);
+        sh.fragmentShader = 'varying vec2 vMark; uniform float uMost;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vMark.x * uMost * (0.8 + 0.2 * sin(vMark.y * 9.0));'); };
+      q.customProgramCacheKey = () => 'casterMarks'; return q; }));
+    m.frustumCulled = false; m.renderOrder = 1; return { m, P, B, i: 0, sc: null };
+  }
+  function lay(r, side, x, z, k) {
+    const L = r._mark || (r._mark = [null, null]), a = L[side]; L[side] = [x, z, k]; if (!a) return;
+    const dx = x - a[0], dz = z - a[1], d = Math.hypot(dx, dz); if (d < 0.16) { L[side] = a; return; } if (d > 3) return;
+    const w = 0.05, nx = -dz / d * w, nz = dx / d * w, i = marks.i++ % MAX, y = 0.078, P = marks.P.array, B = marks.B.array, o = i * 12, now = marks.now;
+    P.set([a[0] + nx, y, a[1] + nz, a[0] - nx, y, a[1] - nz, x - nx, y, z - nz, x + nx, y, z + nz], o); B.set([now, a[2], now, a[2], now, k, now, k], i * 8); marks.up = true;
+  }
+  const lift = r => { if (r._mark) r._mark[0] = r._mark[1] = null; };
+  function tick(dt) {
+    if (!(Gfx.full > 0)) { if (marks && marks.sc) { marks.sc.remove(marks.m); marks.sc = null; } return; }
+    if (!marks) { marks = makeMarks(); marks.now = 0; } marks.now += dt; const q = marks.m.material.userData; q.now.value = marks.now; q.most.value = Gfx.full;
+    if (marks.sc !== scene) { marks.sc = scene; marks.B.array.fill(-99); marks.B.needsUpdate = true; scene.add(marks.m); for (const r of racers) lift(r); }
+    for (const r of racers) {
+      if (!r.mesh) continue; const near = Math.abs(r.pos.x - camera.position.x) + Math.abs(r.pos.z - camera.position.z) < 70, fx = Math.sin(r.heading), fz = Math.cos(r.heading), S = r.stats || {};
+      const slide = near && !r.air && !S.glide && Math.abs(r.slip) > 0.12 && Math.abs(r.speed) > 9, k = r._scuff = Math.max(0, Math.min(1, (r._scuff || 0) + (slide ? dt * 7 : -dt * 7)));
+      if (k > 0 && near && !r.air) for (const s of [0, 1]) { const o = s ? 0.5 : -0.5; lay(r, s, r.pos.x - fx * 0.55 + fz * o, r.pos.z - fz * 0.55 - fx * o, k); } else lift(r);
+      const hit = (r.crashCd || 0) > (r._hadCd || 0) + 0.3; r._hadCd = r.crashCd || 0; if (near && hit) { sparks(r.pos.x + fx * 0.9, 0.4, r.pos.z + fz * 0.9, 10, 4, 0, 0); for (let i = 0; i < 4; i++) spawnDust(r.pos.x + fx * 0.8, r.pos.z + fz * 0.8, false); }
+      const down = (r.landT || 0) > (r._hadLand || 0) + 0.2; r._hadLand = r.landT || 0; if (near && down) for (let i = 0; i < 9; i++) spawnDust(r.pos.x + Math.cos(i * 0.7) * 0.9, r.pos.z + Math.sin(i * 0.7) * 0.9, false);
+      if (near && r.boostT > 0 && !r.finished && (r._ember = (r._ember || 0) - dt) <= 0) { r._ember = 0.03; const v = Math.abs(r.speed) * 0.35; spawnBit(sparkGeo(), rnd() < 0.5 ? 0xffd27a : 0xff8a30, r.pos.x - fx * 1.2 + R(-0.4, 0.4), R(0.2, 0.7), r.pos.z - fz * 1.2 + R(-0.4, 0.4), new THREE.Vector3(fx * v + R(-1.6, 1.6), R(1, 3.6), fz * v + R(-1.6, 1.6)), R(0.3, 0.7), 5, 0, 1.6); }
+    }
+    if (marks.up) { marks.up = false; marks.P.needsUpdate = marks.B.needsUpdate = true; }
+    // steam over the coffee machines, smoke over the grill
+    if ((steamAt -= dt) <= 0 && ambSpots.length) { steamAt = 0.16; let b = null, bd = 42; for (const a of ambSpots) { if (a.kind !== 'coffee' && a.kind !== 'grill') continue; const d = Math.hypot(a.x - camera.position.x, a.z - camera.position.z) * R(0.5, 1); if (d < bd) { bd = d; b = a; } }
+      if (b) { const g = b.kind === 'grill'; puff(b.x + R(-0.25, 0.25), g ? 1.5 : 2.3, b.z + R(-0.25, 0.25), PAL.paper, DUST_SHADE[trackKey] || 0.9, { life: R(1.4, 2.4), size: g ? 1 : 0.6, grow: R(1.8, 3), rise: R(1.4, 2.4), op: g ? 0.26 : 0.2, vx: R(-0.25, 0.35), vz: R(-0.25, 0.25) }); } }
+  }
+  return { smoke, dust, streak, sparks, tick, warm: () => { if (Gfx.can) { if (!marks) { marks = makeMarks(); marks.now = 0; } const m = new THREE.Mesh(marks.m.geometry, marks.m.material); m.frustumCulled = false; return m; } } };
+})();
 function updateParticles(dt) {
+  Rich.tick(dt);
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.t += dt;
@@ -25095,7 +25318,7 @@ function updateParticles(dt) {
       particles.splice(i, 1); continue;
     }
     const u = 1 - k;
-    if (p.m.geometry === puffGeo) p.m.quaternion.copy(camera.quaternion);
+    if (p.m.geometry === puffGeo) { p.m.quaternion.copy(camera.quaternion); if (p.rot !== undefined) p.m.rotateZ(p.rot += p.turn * dt); }
     if (p.follow) p.m.position.set(p.follow.pos.x, 0.07, p.follow.pos.z);
     if (p.shock) {                       // expanding ground ring: fast out, then drifts
       const sc = 1 + easeOut(k) * (p.grow || 5);
@@ -25110,10 +25333,14 @@ function updateParticles(dt) {
       if (p.drag) p.v.multiplyScalar(Math.exp(-p.drag * dt));
       p.m.position.addScaledVector(p.v, dt);
       if (p.grav) p.v.y -= p.grav * dt;
-      if (p.spin) { p.m.rotation.x += p.spin * dt; p.m.rotation.y += p.spin * 1.4 * dt; }
+      if (p.streak) Rich.streak(p); else if (p.spin) { p.m.rotation.x += p.spin * dt; p.m.rotation.y += p.spin * 1.4 * dt; }
       const fin = clamp01(k * 14);       // a few frames to arrive, not a pop
       p.m.scale.setScalar(p.s0 * (0.4 + 0.6 * fin) * (1 - 0.65 * k * k));
+      if (p.streak) p.m.scale.set(0.17, 0.25 + p.v.length() * 0.2, 0.17);
       p.m.material.opacity = 0.95 * fin * (1 - k * k);
+    } else if (p.soft) {                 // the slower, wider dust and steam of the High setting
+      const e = 1 - u * u, c = p.soft; p.m.scale.setScalar(p.s0 * (1 + e * c.grow)); p.m.position.x += c.vx * dt * u; p.m.position.z += c.vz * dt * u;
+      p.m.position.y = Math.max(p.y0 + e * c.rise, p.m.scale.y * 0.24); p.m.material.opacity = c.op * clamp01(k * 6) * Math.pow(u, 1.4);
     } else {                             // the original rising puff, eased
       const e = 1 - u * u;
       p.m.scale.setScalar((p.s0 || 1) * (1 + e * 2.6));
@@ -27896,9 +28123,9 @@ function calTex() {                        // the Mandatory Meeting invite
 }
 
 function spawnBit(geo, color, x, y, z, vel, life, grav, spin, drag) {
-  const m = fxMesh(geo, color, 0, false);
+  const m = fxMesh(geo, color, 0, false); if (Gfx.most && geo === _sparkGeo) m.material.color.multiplyScalar(2.4);
   m.position.set(x, y, z); m.scale.setScalar(0.4); scene.add(m);
-  particles.push({ m, t: 0, life, v: vel, grav: grav || 0, spin: spin || 0, drag: drag == null ? 1.4 : drag, s0: 1 });
+  particles.push({ m, t: 0, life, v: vel, grav: grav || 0, spin: spin || 0, drag: drag == null ? 1.4 : drag, s0: 1, streak: Gfx.most && geo === _sparkGeo });
 }
 function spawnShock(x, z, color, op, grow, life) {
   const m = fxMesh(shockGeo(), color, op || 0.75, true);
