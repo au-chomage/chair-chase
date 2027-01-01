@@ -765,6 +765,11 @@ what is there and what happens.
 - Dust, steam and flashes are soft round puffs (`puffGeo`, through `fxMesh`), never see-through
   balls, whose flat sides show. Kicked-up dust is only as bright as its room (`DUST_SHADE`).
 - Boost and drift trails are warm honey for everyone. Teal trails would say "AI".
+- **An ability is done with office things, not with light**: keys off a keyboard, coffee, coins, calendar pages, share certificates,
+  sticky notes, loose slides. No beams, domes, shields or glowing trails, and no effect colour above 1 (only ChairGPT's puff and real
+  sparks bloom). Around the chair there is the soft ring on the floor, a little coloured smoke, and the thing itself, lit by the room.
+- An ability's `css` is its colour on cards, `tint` the same colour in the room, a little deeper: check it in a picture, since
+  a pale green comes out teal. Hostile Takeover is `takeShares`, Series A Energy `fxCoin`, Mandatory Meeting `meetingPages`.
 - Corner arrows (`chevronTexture`) glow honey in dark rooms and are terracotta with a cream edge
   in daylight (`daylit`), where a pale glow disappears. Strokes have round ends.
 - Lane edges come from `laneLine`, which keeps them smooth inside tight bends. Don't offset
