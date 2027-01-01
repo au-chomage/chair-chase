@@ -634,6 +634,10 @@ always belongs to a person.
   figure pushes it up and down, harder as you pass, and hands and slat move as one. It is card, marker letters and parcel
   tape (`makeCheerSign`). `cheerWords` sets what they all say: GO!, or GO INTERN! when anybody in the race is the Intern.
 
+- **Hair.** The cast's cuts (`HAIR_CUTS`) belong to the cast; everybody else wears one from `NPC_HAIR`. A cut is one solid shape,
+  the same near and far, smooth and combed, with its shade in its vertices. Curls are wound locks, never beads. Take the
+  colour from `HAIR_ON`, so it shows against the skin. A room shares a few cuts (`roomCut`), because each shape is a draw call.
+
 One body for everyone: `BODY` holds the skeleton's lengths, `TORSO` the clothes over it. Racers,
 rivals, staff and crowd all use it, so change a proportion there and nowhere else.
 
