@@ -1213,9 +1213,20 @@
   .aboutScroll { min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; text-align:left; }
   .aboutSec { margin-bottom:16px; }
   .aboutSec h3 { font-size:15px; font-weight:800; letter-spacing:0; color:var(--paper); margin-bottom:8px; }
-  .aboutSec p, .tips li { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; line-height:1.5; color:var(--text-2); }
-  .tips { list-style:none; margin:0; padding:0; display:grid; gap:7px; }
-  .tips b { color:var(--text); }
+  .aboutSec p { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; line-height:1.5; color:var(--text-2); }
+  /* How the game works: a heading, then rows of a name over one or two quiet sentences. */
+  .howList { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+  .howList li { display:flex; align-items:flex-start; gap:12px; }
+  .howList li > div { flex:1; min-width:0; }
+  .howList b { display:block; font-size:15px; line-height:1.3; color:var(--text); }
+  .howList b i { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-style:normal; font-size:12px; margin-left:8px; color:var(--muted); }
+  .howList p, .howLead { margin:2px 0 0; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; line-height:1.45; color:var(--text-2); }
+  .howLead { margin:0 0 12px; }
+  @media (max-width:370px) { #set-game .chipRow { display:flex; gap:5px; } #set-game .chipRow .boardTab { flex:1 1 auto; padding:8px 2px; font-size:10.5px; } }
+  #set-game h3 { margin:0 0 8px; font-size:12px; font-weight:800; letter-spacing:0; color:var(--honey); }
+  #set-game .howList + h3 { margin-top:16px; padding-top:12px; border-top:1px solid rgba(var(--faint-rgb),.28); }
+  .howList .ic { flex:none; width:24px; height:24px; margin-top:1px; color:var(--muted-hi); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .howList .note .p { fill:var(--sticky); } .howList .note .a { fill:none; stroke:var(--ink); }
   .aboutFine { font-size:12px !important; color:var(--muted) !important; }
   .madeBy { margin-top:10px; }
   .writeUs { margin:8px 0 0; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; line-height:1.5; color:var(--text-2); }
@@ -1969,18 +1980,49 @@ const Loader = (() => {
       </div>
       </section>
       <section class="setPanel" role="tabpanel" id="set-game" aria-labelledby="tab-game">
-        <ul class="tips">
-          <li><b>Drift for speed.</b> Hold it through a corner. The longer the slide, the bigger the burst and the more boost you get back.</li>
-          <li><b>Every chair slides differently.</b> The Gaming Chair swings out furthest, the Folding Chair hardly at all.</li>
-          <li><b>Race the most in a day</b> and you are Employee of the Month, up on the desk monitor.</li>
-          <li><b>Story.</b> Your progress is saved in this browser.</li>
-          <li><b>Multiplayer.</b> Start a room and send the code to your friends.</li>
-          <li><b>After hours.</b> An endless night ride. No rivals, no clock. Stay for the sunrise.</li>
+        <!-- One short subject at a time. Each row is a name, then one or two plain sentences. -->
+        <div class="chipRow" role="tablist" aria-label="How to play">
+          <button class="boardTab" role="tab" data-how="drive">Driving</button>
+          <button class="boardTab" role="tab" data-how="hazards">Hazards</button>
+          <button class="boardTab" role="tab" data-how="abilities">Abilities</button>
+          <button class="boardTab" role="tab" data-how="modes">Modes</button>
+        </div>
+        <div class="ctlPanel" data-how="drive">
+        <ul class="howList">
+          <li><div><b>Drift for speed</b><p>Hold it through a corner. The longer the slide, the bigger the burst and the more boost you get back.</p></div></li>
+          <li><div><b>Grab the coffee</b><p>A cup on the road fills your boost. First one there gets it.</p></div></li>
+          <li><div><b>Pick your chair</b><p>The Gaming Chair swings out furthest in a drift, the Folding Chair hardly at all.</p></div></li>
+        </ul>
+        </div>
+        <div class="ctlPanel" data-how="hazards">
+        <h3>Traps</h3>
+        <ul class="howList">
+          <li><svg class="ic note" viewBox="0 0 24 24" aria-hidden="true"><path class="p" d="M3 3h18v13.5L16.5 21H3Z"/><path class="a" d="M12 7v9M8 12.5l4 4 4-4"/></svg><div><b>Ride under a yellow note</b><p>The trap goes off behind you, onto whoever is chasing. It costs you a little speed.</p></div></li>
+          <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 3.5 21.5 20h-19Z"/><path d="M12 10v4.5M12 17.3h.01"/></svg><div><b>Rivals use them too</b><p>If someone ahead sets one off, steer round it.</p></div></li>
+        </ul>
+        <h3>Drones</h3>
+        <ul class="howList">
+          <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3.5 8 12 3.5 20.5 8v8.5L12 21l-8.5-4.5Z"/><path d="M3.5 8 12 12.5 20.5 8M12 12.5V21"/></svg><div><b>Dodge the parcel</b><p>It drops in front of the leader and spins whoever hits it.</p></div></li>
+          <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm13 1.5h1.6a2.4 2.4 0 0 1 0 4.8H17"/></svg><div><b>Catch the coffee</b><p>The first racer to reach it gets a full boost.</p></div></li>
+          <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18"/><circle cx="5.5" cy="5.5" r="3.3"/><circle cx="18.5" cy="5.5" r="3.3"/><circle cx="5.5" cy="18.5" r="3.3"/><circle cx="18.5" cy="18.5" r="3.3"/></svg><div><b>Steer round the low ones</b><p>Three fly down the track toward you. A touch makes you wobble.</p></div></li>
+        </ul>
+        </div>
+        <div class="ctlPanel" data-how="abilities">
+          <p class="howLead" id="howAbil"></p>
+          <ul class="howList" id="howAbils"></ul>
+        </div>
+        <div class="ctlPanel" data-how="modes">
+        <ul class="howList">
+          <li><div><b>Story</b><p>Seven chapters. Your progress is saved in this browser.</p></div></li>
+          <li><div><b>Multiplayer</b><p>Start a room and send the code to your friends.</p></div></li>
+          <li><div><b>After hours</b><p>An endless night ride. No rivals, no clock. Stay for the sunrise.</p></div></li>
+          <li><div><b>Employee of the Month</b><p>Race the most in a day and it is you, up on the desk monitor.</p></div></li>
         </ul>
         <div class="aboutSec support hidden" id="nameSec">
         <p><b id="nameIs"></b> is your name. Playing on another device? Type it there, then enter this code: <b id="nameKey"></b></p>
         <button class="copyBtn" id="nameCopy">Copy code</button>
       </div>
+        </div>
       </section>
       <section class="setPanel" role="tabpanel" id="set-give" aria-labelledby="tab-give">
         <div class="aboutSec support">
@@ -35094,7 +35136,7 @@ document.getElementById('settingsBtn').onclick = () => {
   Sound.unlock(); Sound.click();
   document.getElementById('start').classList.add('hidden');
   document.getElementById('settings').classList.remove('hidden');
-  showSet('gfx'); showControls(likelyDevice()); refreshGfx();
+  showSet('gfx'); showControls(likelyDevice()); showHow('drive'); refreshGfx();
   Names.about();
 };
 function showSet(which) {
@@ -35121,6 +35163,23 @@ for (const b of document.querySelectorAll('#settings button[data-ctl]')) {
   b.onclick = () => { Sound.click(); showControls(b.dataset.ctl); };
 }
 showControls('keys');
+// The Game tab: one subject at a time. The abilities read from the same table as the pause menu's card.
+function showHow(which) {
+  for (const el of document.querySelectorAll('#set-game [data-how]')) {
+    const on = el.dataset.how === which;
+    el.classList.toggle('on', on);
+    if (el.tagName === 'BUTTON') el.setAttribute('aria-selected', on);
+  }
+  if (which === 'abilities') {
+    const use = { keys: 'Press X', phone: 'Tap Ability', pad: 'Press X or \u25A1' }[likelyDevice()];
+    document.getElementById('howAbil').textContent = 'Every character has one. ' + use + ' to use it. It is ready again after ' + ABILITY_CD + ' seconds.';
+    document.getElementById('howAbils').innerHTML = CHARACTER_MENU.filter(k => ABILITIES[k]).map(k => '<li><i class="face" data-chr="' + k + '"></i><div><b>' + ABILITIES[k].name
+      + '<i>' + CHARACTERS[k].name + '</i></b><p>' + ABILITIES[k].what + ' ' + ABILITIES[k].when + '</p></div></li>').join('');
+    Photos.fill(document.getElementById('howAbils'));
+  }
+  const box = document.querySelector('#settings .aboutScroll'); box.scrollTop = 0; box.dispatchEvent(new Event('scroll'));
+}
+for (const b of document.querySelectorAll('#set-game button[data-how]')) b.onclick = () => { Sound.click(); showHow(b.dataset.how); };
 document.getElementById('settingsBackBtn').onclick = () => {
   Sound.click();
   document.getElementById('settings').classList.add('hidden');
