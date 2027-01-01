@@ -13230,6 +13230,9 @@ const RayLook = (() => {
     uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflT: { value: new THREE.Vector2() },
     uCam: { value: new THREE.Vector3() },
     uShine: { value: 0 }, uPlane: { value: new THREE.Vector4(0, 1, 0, 0) },
+    uPolish: { value: 0 }, uRoomA: { value: null }, uRoomB: { value: null }, uRoomMix: { value: 1 }, uRoomGain: { value: 1 },
+    uLoA: { value: new THREE.Vector3() }, uHiA: { value: new THREE.Vector3(1, 1, 1) }, uEyeA: { value: new THREE.Vector3() },
+    uLoB: { value: new THREE.Vector3() }, uHiB: { value: new THREE.Vector3(1, 1, 1) }, uEyeB: { value: new THREE.Vector3() },
     uEnvHi: { value: new THREE.Color(0xffe2b0) }, uEnvLo: { value: new THREE.Color(0x2a241e) }
   };
   const AO_K = 0.2;   // toned down ~70% from the first version (0.68)
@@ -13323,6 +13326,92 @@ const RayLook = (() => {
         outgoingLight = outgoingLight * (1.0 - k * (0.36 + 0.42 * F)) + r * k * F * 0.95 * e.x * e.y; }
       gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
   });
+
+  // The rich look's objects. Each room has its picture taken once from the middle of the lane
+  // (shootRooms): a small cube, blurred by its mipmaps. Metal, glossy paint, varnish and glass show
+  // that picture, shifted for where they stand in the room, so it slides over them as you drive past.
+  // How shiny a thing is, is the gloss its maker gave it: under about 0.25 (card, cloth, leaves,
+  // matt paint) next to nothing happens, 0.6 is gloss paint, and from there on it is more and more metal.
+  const ROOM_GLSL = `uniform samplerCube uRoomA, uRoomB; uniform float uPolish, uRoomMix, uRoomGain; uniform vec3 uLoA, uHiA, uEyeA, uLoB, uHiB, uEyeB;
+    vec3 roomDir(vec3 p, vec3 r, vec3 lo, vec3 hi, vec3 eye) {
+      p = clamp(p, lo + 0.1, hi - 0.1); vec3 q = r + vec3(equal(r, vec3(0.0))) * 1.0e-4;
+      vec3 t = max((lo - p) / q, (hi - p) / q); return p + q * min(min(t.x, t.y), t.z) - eye; }
+    vec3 roomLight(vec3 p, vec3 r, float blur) {
+      vec3 c = textureCubeLodEXT(uRoomB, roomDir(p, r, uLoB, uHiB, uEyeB), blur).rgb;
+      if (uRoomMix < 1.0) c = mix(textureCubeLodEXT(uRoomA, roomDir(p, r, uLoA, uHiA, uEyeA), blur).rgb, c, uRoomMix);
+      return min(c * uRoomGain, vec3(1.6)); }
+`;
+  const roomUniforms = sh => { for (const k of ['uPolish', 'uRoomGain', 'uRoomA', 'uRoomB', 'uRoomMix', 'uLoA', 'uHiA', 'uEyeA', 'uLoB', 'uHiB', 'uEyeB']) sh.uniforms[k] = U[k]; };
+  const polishPatch = m => patch(m, 'polish', sh => {
+    roomUniforms(sh);
+    const gloss = sh.fragmentShader.includes('vGloss') ? 'vGloss' : '0.42';   // varnished timber has one gloss all over
+    sh.fragmentShader = ROOM_GLSL + sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `if (uPolish > 0.0 && ${gloss} > 0.2) {   // matt things skip all of it; the blur is given, so a lookup in here is safe
+        float metalness = smoothstep(0.7, 1.35, ${gloss}), paint = smoothstep(0.2, 0.6, ${gloss}) * (1.0 - metalness);
+        vec3 Vp = normalize(vViewPosition), Np = normalize(normal), at = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
+        vec3 rp = inverseTransformDirection(reflect(-Vp, Np), viewMatrix);
+        float Fp = 0.08 + 0.92 * pow(1.0 - clamp(dot(Np, Vp), 0.0, 1.0), 3.0);
+        Fp *= mix(0.4, 1.0, smoothstep(0.02, 0.22, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))));   // black stays black: a full sheen turns it grey
+        vec3 room = roomLight(at, rp, mix(3.2, 1.2, metalness));
+        outgoingLight = mix(outgoingLight, outgoingLight * 0.55 + mix(diffuseColor.rgb, vec3(1.0), Fp * 0.3) * room * 2.1, metalness * uPolish);
+        outgoingLight = outgoingLight * (1.0 - 0.12 * paint * uPolish) + room * Fp * paint * 1.9 * uPolish; }
+      gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
+  });
+  // Glass and screens are flat and unlit: which way they face is read off the surface itself.
+  const glassPatch = m => patch(m, 'glass', sh => {
+    roomUniforms(sh); sh.uniforms.uCam = U.uCam;
+    sh.vertexShader = 'varying vec3 vRlD;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 rw = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          rw = instanceMatrix * rw;
+        #endif
+        vRlD = (modelMatrix * rw).xyz; vRlD.y += liftY; }`);
+    sh.fragmentShader = 'varying vec3 vRlD; uniform vec3 uCam;\n' + ROOM_GLSL + sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
+      vec3 Ng = normalize(cross(dFdx(vRlD), dFdy(vRlD)));
+      if (uPolish > 0.0) { vec3 Vg = normalize(uCam - vRlD); if (dot(Ng, Vg) < 0.0) Ng = -Ng;
+        float Fg = 0.05 + 0.95 * pow(1.0 - clamp(dot(Ng, Vg), 0.0, 1.0), 4.0);
+        outgoingLight += roomLight(vRlD, reflect(-Vg, Ng), 1.0) * Fg * 0.6 * uPolish / max(diffuseColor.a, 0.2); }
+      gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
+  });
+  let shots = null, polishOn = false, nowIn = null, warming = false;
+  const SHOT_DIM = { cool: 0.42, lib: 0.8, bend: 0.6 };   // rooms with a lot of light in them, held back so their steel stays dark
+  const SHOT = 64, SHOT_UP = [[1,0,0, 0,-1,0], [-1,0,0, 0,-1,0], [0,1,0, 0,0,1], [0,-1,0, 0,0,-1], [0,0,1, 0,-1,0], [0,0,-1, 0,-1,0]];
+  function shootRooms() {
+    const keep = camera, cam = new THREE.PerspectiveCamera(90, 1, 0.1, 150), lift = [LIFT.x, LIFT.y], was = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, u = scene.userData;
+    const hemi = scene.children.find(o => o.isHemisphereLight), amb = scene.children.find(o => o.isAmbientLight), lit = [hemi.intensity, amb.intensity, sunLight.intensity], air = [scene.fog.near, scene.fog.far, scene.fog.color.getHex(), scene.background.getHex()];
+    const out = racers.map(r => r.mesh).filter(Boolean), vis = out.map(o => o.visible), on = U.uPolish.value, sh = U.uShine.value;
+    shots = {}; out.forEach(o => { o.visible = false; }); U.uPolish.value = U.uShine.value = 0; renderer.shadowMap.autoUpdate = false;
+    try {
+      camera = cam;   // the culling and the levels of detail go by the camera there is
+      for (const k in AREAS) {
+        const A = AREAS[k], mx = (A[0] + A[1]) / 2, mz = (A[2] + A[3]) / 2; let at = null, near = 1e9;
+        for (let i = 0; i < WP_COUNT; i++) { const w = waypoints[i], d = Math.hypot(w.x - mx, w.z - mz); if (wpArea(i) === k && d < near) { near = d; at = w; } }
+        if (!at) continue;
+        const rt = new THREE.WebGLCubeRenderTarget(SHOT, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: false });
+        const M = DC_MOOD[k] || DC_MOOD.rowa; hemi.intensity = M[0]; amb.intensity = M[1]; sunLight.intensity = M[2]; scene.fog.near = M[3]; scene.fog.far = M[4]; scene.fog.color.setHex(M[5]); scene.background.setHex(M[5]);
+        LIFT.y = ROOMS.building.lift || 0; LIFT.x = groundAt(at.x, at.z); roomLights(at);
+        cam.position.set(at.x, 3.4, at.z);
+        SHOT_UP.forEach((f, i) => {
+          cam.up.set(f[3], f[4], f[5]); cam.lookAt(at.x + f[0], 3.4 + f[1], at.z + f[2]); cam.updateMatrixWorld();
+          cullBatches(); rt.texture.generateMipmaps = i === 5; renderer.setRenderTarget(rt, i); renderer.clear(); renderer.render(scene, cam);
+        });
+        shots[k] = { rt, lo: new THREE.Vector3(A[0], 0, A[2]), hi: new THREE.Vector3(A[1], PLAN[k].h, A[3]), eye: new THREE.Vector3(at.x, 3.4, at.z), ground: LIFT.x };
+      }
+    } finally {
+      camera = keep; LIFT.x = lift[0]; LIFT.y = lift[1]; renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = au; out.forEach((o, i) => { o.visible = vis[i]; });
+      hemi.intensity = lit[0]; amb.intensity = lit[1]; sunLight.intensity = lit[2]; scene.fog.near = air[0]; scene.fog.far = air[1]; scene.fog.color.setHex(air[2]); scene.background.setHex(air[3]);
+      U.uPolish.value = on; U.uShine.value = sh; if (racers[playerIdx]) roomLights(racers[playerIdx].pos); cullBatches(); nowIn = null;
+    }
+  }
+  function dropRooms() { for (const k in shots) shots[k].rt.dispose(); shots = null; nowIn = null; U.uRoomA.value = U.uRoomB.value = null; }
+  // The room you are in, fading over from the one before.
+  let roomAt = 0;
+  function pickRoom() {
+    const p = camRacer().pos, k = areaAt(p.x, p.z), now = performance.now(), set = (q, s) => { U['uRoom' + q].value = shots[s].rt.texture; };
+    if (k !== nowIn && shots[k]) { const from = nowIn || k; pickRoom.a = from; pickRoom.b = k; set('A', from); set('B', k); nowIn = k; roomAt = now; }
+    if (!nowIn) return;
+    const t = U.uRoomMix.value = Math.min(1, (now - roomAt) / 450), dim = q => SHOT_DIM[q] || 1; U.uRoomGain.value = dim(pickRoom.a) + (dim(pickRoom.b) - dim(pickRoom.a)) * t;
+    for (const q of ['A', 'B']) { const s = shots[q === 'A' ? pickRoom.a : pickRoom.b], y = s.ground - LIFT.x; for (const n of ['Lo', 'Hi', 'Eye']) { const v = U['u' + n + q].value.copy(s[n.toLowerCase()]); v.y += y; } }
+  }
 
   // ---- clearcoat ----
   const coatCache = new Map();
@@ -13492,19 +13581,22 @@ const RayLook = (() => {
     const inRacer = new Set();
     for (const r of racers) if (r.mesh) r.mesh.traverse(x => inRacer.add(x));
     hideInRefl = [];
+    const names = new Map(), GLASS = /^(roomGlassM|kitScreens)/; if (polishOn) for (const k in _sharedMats) names.set(_sharedMats[k], k);
     scene.traverse(o => {
       if (!o.isMesh) return;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       let lit = false;
       for (const m of mats) if (m && (m.isMeshLambertMaterial || m.isMeshPhongMaterial)) { lit = true; if (!m.transparent) aoPatch(m); }
+      if (polishOn) for (const m of mats) { if (!m) continue; if (m.userData.kit || m.userData.rlcoat) polishPatch(m); else if (GLASS.test(names.get(m))) glassPatch(m); }
       if (lit && !inRacer.has(o) && !flat.includes(o)) hideInRefl.push(o);
     });
   }
   return {
     glossChair,
     markDirty() { dirty = true; },
+    warm(on) { warming = on; if (!on && polishOn && Gfx.rich) shootRooms(); },   // behind the loading screen
     // After hours: the rooms move about, so there is no baked shading to keep.
-    none() { Gfx.begin(null); if (U.uAO.value) { U.uAO.value.dispose(); U.uAO.value = null; } envFrom(MAPS.startup, raceEnv); flat = []; reflOn = shineOn = false; dirty = true; },
+    none() { Gfx.begin(null); if (U.uAO.value) { U.uAO.value.dispose(); U.uAO.value = null; } envFrom(MAPS.startup, raceEnv); flat = []; reflOn = shineOn = polishOn = false; dropRooms(); dirty = true; },
     // after buildScene: bake the shading, find the floor-level meshes, set the floor gloss
     build(mapKey) {
       const M = MAPS[mapKey], surf = MAP_SURFACE[mapKey] || MAP_SURFACE.office;
@@ -13526,7 +13618,7 @@ const RayLook = (() => {
         const k = POLISH[o.userData.surface];
         if (k) { reflPatch(m, k); reflOn = true; }
       }
-      shineOn = false;
+      shineOn = false; dropRooms(); polishOn = Gfx.can && renderer.capabilities.isWebGL2;
       if (Gfx.can) for (const o of flat.concat(...Object.values(ROOMS ? ROOMS.loose : {}))) {
         const k = o.material && o.material.isMeshLambertMaterial && o.material.map && GLOSS[o.userData.surface];
         if (k) { shinePatch(o.material, k); if (!flat.includes(o)) flat.push(o); shineOn = true; }
@@ -13539,7 +13631,12 @@ const RayLook = (() => {
       const env = race ? raceEnv : menuEnv;
       U.uEnvHi.value.copy(env[0]); U.uEnvLo.value.copy(env[1]);
       U.uAOk.value = race && U.uAO.value ? AO_K * (1 + Gfx.look * 1.2) : 0;
-      U.uShine.value = race && shineOn ? Gfx.shine : 0;
+      U.uShine.value = race && shineOn ? Gfx.shine : 0; U.uPolish.value = 0;
+      if (race && polishOn && Gfx.shine > 0 && !warming) {
+        if (dirty) patchScene();
+        if (!shots) shootRooms();
+        pickRoom(); U.uPolish.value = nowIn ? Gfx.shine : 0; U.uCam.value.setFromMatrixPosition(cam.matrixWorld);
+      }
       if (!race) return;
       if (dirty) patchScene();
       // every third frame: the floor reads the last one in between, which is
@@ -24661,6 +24758,7 @@ function warmUpScene() {
   const au = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate;
   const zoo = [], nParticles = particles.length;
   const at = racers && racers[0] ? racers[0].pos : new THREE.Vector3();
+  RayLook.warm(true);
   try {
     // The surface finish patches the track's own materials first, as it would
     // on the first race frame. The visitors below join after it, the way they
@@ -24696,6 +24794,7 @@ function warmUpScene() {
     // so their materials (and every effect shader) stay alive for the session
     // and the first real burst of dust never waits on a compile.
     for (const p of particles.splice(nParticles)) fxRelease(p.m);
+    try { RayLook.warm(false); } catch (e) {}
   }
 }
 

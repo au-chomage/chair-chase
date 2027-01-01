@@ -509,6 +509,9 @@ machines in it, so the lighting has to be held back.
   haze starts nearer and is a little lighter than the room, darks go deeper, and the floor
   reflects the room (`shinePatch` in `RayLook`). Keep both tables in step when a room changes,
   and keep haze colours dark: a doorway must never read as a pale square.
+  Objects join in by the gloss they were built with (`polishPatch`): steel, gloss paint, varnish, glass
+  and screens show a blurred picture of their room; under about 0.25 nothing changes, so give card,
+  cloth, plants and matt paint a low gloss. A painted thing must never look see-through: blur first.
 - The AI talks on its own screen and with `Sound.aiVoice`, never in a pop-up. It speaks when you
   come in and once more over the way out. New remarks go in `CORE_SAYS`: a test, the words, a mood.
 - An opening marked `'glass'` in `DATA_DOORS` is a window: you see through it and can't drive
