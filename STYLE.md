@@ -384,8 +384,8 @@ furnishes the office, `buildLoft` the Startup, `buildShed` the Warehouse, `build
 - The lap needs bends: the open floors carry the switchbacks. Rooms are not an excuse
   for a straight line. The lane is `TRACK_HALF` wide everywhere, as on every other map.
 - From about 35 units away a batch is drawn with simpler shapes (`chunkDetail`), and
-  things under 0.35 units are left out. The rooms have no floor reflections, which
-  would mean drawing the scene twice.
+  things under 0.35 units are left out. The standard look has no floor
+  reflections, which mean drawing the scene twice; only the rich look has them (see `Gfx`).
 - What holds the building up must meet it. A column (`makeOfficeColumn`) has a kick plate at the
   floor and a moulding at the ceiling; beams run wall to wall and land on a plate (`beamsX`, `beamsZ`);
   a blind has its bottom rail and cord. Look up as well as down before calling a room done.
@@ -505,6 +505,29 @@ machines in it, so the lighting has to be held back.
   three hundred of them, so anything more turns into a fairground.
 - Ceilings and walls are darker than the floor, so the lane is the first thing you see.
   `DC_MOOD` holds each room's general light and fog, and `coreTick` blends between them.
+  `DC_HAZE` is the same table for the rich look (the Graphics setting on High, see `Gfx`; Auto is High or Standard, never a look of its own):
+  haze starts nearer and is a little lighter than the room, darks go deeper, and the floor
+  reflects the room (`shinePatch` in `RayLook`). Keep both tables in step when a room changes,
+  and keep haze colours dark: a doorway must never read as a pale square.
+  Objects join in by the gloss they were built with (`polishPatch`): steel, gloss paint, varnish, glass
+  and screens show a blurred picture of their room; under about 0.25 nothing changes, so give card,
+  cloth, plants and matt paint a low gloss. A painted thing must never look see-through: blur first.
+  Every place has the rich look (`RICH` in `Gfx`: how dark, how wet, how much haze; bright rooms get
+  less of it, and a Standard picture must stay exactly as it was). Which floors shine goes by the
+  texture's name (`GLOSS` in `RayLook`): terrazzo, tile, oak, lino, sealed concrete and wet stone do;
+  carpet, runners, felt and grass never. A new floor texture that should shine goes in that table.
+  Floors are satin, never mirrors: a soft sheen at a low angle far ahead, almost nothing under the chair (`F` in
+  `shinePatch`). If you can make out an object in the floor beside you, it is too much. Only rain on the street is wetter.
+  High also has these (`Gfx.full`, 0 to 1); Standard never draws them.
+  Glowing things light what is near them: anything unlit and brighter than 1, kit parts with `KIT_GLOW`
+  and the screens are found by themselves (`bakeGlow`). Say `material.userData.glow = [r, g, b]` if it guesses
+  wrong, `null` for a mark that comes and goes. `glow` in `RICH` is how strong; the sign stays the brightest thing.
+  Surfaces get their own fine relief (`finePatch`): leather, weave, brushed metal, wood. It must be gone at
+  racing distance and never read as a pattern: if you can count the threads from across the desk, it is too coarse.
+  Matt things have theirs in `mattPatch`, drawn as light and shade (`MATT`): paint on flat walls, stone, carpet, grass, card and
+  paper, leaves, skin. A new floor picture goes in `MATT_OF`. Skin stays smooth at a glance, concrete is sanded, not hide.
+  A patch of shade or light under anything that leans goes through `lieFlat`, or it dips into the floor in every turn.
+  Dust, sparks, steam and caster scuffs are in `Rich`. Scuffs are two thin lines of office casters, not tyre marks.
 - The AI talks on its own screen and with `Sound.aiVoice`, never in a pop-up. It speaks when you
   come in and once more over the way out. New remarks go in `CORE_SAYS`: a test, the words, a mood.
 - An opening marked `'glass'` in `DATA_DOORS` is a window: you see through it and can't drive
@@ -770,7 +793,7 @@ the view at the tip, the awards and the helipad.
   because it moves the wind and everyone online has to feel the same gust.
 - Hedges stay clear of anything worth seeing: add new places to `clear`.
 
-## The information screens (results, pause, Abilities, About, leaderboard)
+## The information screens (results, pause, Abilities, Settings, leaderboard)
 
 Never a dark sheet over the whole picture. The world stays in view and the information sits on
 one solid thing in it.
@@ -782,6 +805,9 @@ one solid thing in it.
   camera numbers. A new map needs its first few waypoints clear; look at its results screen.
 - **Pause is quick.** The HUD steps aside, the picture slides clear of the panel, Resume is the big button.
   On/off settings are switches (`.setRow`) under the line, places to go are tiles above it.
+- **Settings is one card with four tabs**: Graphics, Controls, Game, Donate (`showSet`; never "Support", it reads as customer support). Tabs are separate cards,
+  a choice inside a tab is a quieter chip or row, and a change shows at once in the room behind. Each choice says what
+  it does for you in one line. Asking for a donation stays a small row, never a banner. A new game mode gets a line in Game.
 - **The leaderboard hangs on the cubicle's left wall.** `WallBoard` sizes the oak frame to `#boardFace` every
   frame, so lay the screen out in CSS and the board follows. Rows are paper, yours is a yellow note that
   never scrolls out of sight. Keep the desk under it in view: that end belongs to the season.
