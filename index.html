@@ -12843,16 +12843,33 @@ camera = new THREE.PerspectiveCamera(66, gameBox.clientWidth/gameBox.clientHeigh
 //   low       the standard look drawn with fewer pixels
 //   standard  the look every track has always had
 //   high      the rich look, whatever it costs
-// The rich look is a glossy floor that reflects the room, haze in the distance and deeper
-// darks. Only tracks in RICH have one; on the others auto and high are the standard look.
+// The rich look is floors and objects that reflect the room, haze in the distance and deeper
+// darks. RICH says how much of it each place gets:
+//   deep       how much darker the darks go
+//   wet        how much a polished floor darkens where it reflects: 1 after dark, less by day
+//   gain       how strong the reflections on objects are: a bright room needs less
+//   dry        where the ground is dry stone in the sun, and no mirror is drawn at all
+//   fog, hemi, sun, col   haze from and to, the sky light and the sun against the standard look, haze colour
+// The Data Centre's air goes by room (DC_HAZE), and After hours has its own clock (see clockTo).
 const Gfx = (() => {
-  const KEY = 'chairchase.gfx', LEVELS = ['auto', 'low', 'standard', 'high'], RICH = { servers: 1 };
+  const KEY = 'chairchase.gfx', LEVELS = ['auto', 'low', 'standard', 'high'], RICH = {
+    menu:      { deep: 0.2, wet: 0.8, gain: 0.34 },
+    office:    { deep: 0.3, wet: 0.85, gain: 0.34, fog: [46, 240], hemi: 0.94, sun: 1.14 },
+    warehouse: { deep: 0.32, wet: 0.85, gain: 0.34, fog: [56, 305], hemi: 0.93, sun: 1.12 },
+    startup:   { deep: 0.4, wet: 0.9, gain: 0.8, fog: [20, 185], hemi: 0.95, sun: 1, col: 0x2a2432 },
+    carpark:   { deep: 0.38, wet: 0.9, gain: 0.5, fog: [16, 142], col: 0x35302b },
+    hq:        { deep: 0.28, wet: 0.8, gain: 0.34, dry: { park: 1, front: 1 }, fog: [105, 440], hemi: 0.95, sun: 1.06 },
+    rooftop:   { deep: 0.28, wet: 0.8, gain: 0.34, fog: [105, 410], hemi: 0.94, sun: 1.06 },
+    servers:   { deep: 0.42, wet: 1, gain: 1 },
+    hours:     { deep: 0.36, wet: 0.9, gain: 0.9 }
+  };
   let pick = 'auto', track = null;
   try { const k = localStorage.getItem(KEY); if (LEVELS.includes(k)) pick = k; } catch (e) {}
   const api = {
     LEVELS, get pick() { return pick; },
     look: 0,          // 0 standard, 1 rich: glides between them, so a change in the menu is a fade
     shine: 0,         // the same for the floor's reflection, which Pace can take away by itself
+    of: k => RICH[k], get at() { return RICH[track]; },
     get can() { return !!RICH[track] && Post.enabled; },
     get rich() { return api.can && (pick === 'auto' || pick === 'high'); },
     begin(mapKey) { track = mapKey; Pace.begin(); api.look = api.rich ? 1 : 0; api.shine = api.rich && Pace.refl ? 1 : 0; },
@@ -12860,6 +12877,15 @@ const Gfx = (() => {
     tick(dt) {
       const go = (v, to) => v + Math.max(-dt * 2, Math.min(dt * 2, to - v));
       api.look = go(api.look, api.rich ? 1 : 0); api.shine = go(api.shine, api.rich && Pace.refl ? 1 : 0);
+    },
+    // The haze and the light of a track that has one air all over. At 0 it is exactly the standard look.
+    air() {
+      const R = RICH[track], L = LIGHTING[track], u = scene.userData, g = api.look; if (!R || !R.hemi || !L) return;
+      if (!u.air) { if (!g) return; const h = scene.children.find(o => o.isHemisphereLight); u.air = { h, hemi: h.intensity, sun: sunLight.intensity, near: scene.fog.near, far: scene.fog.far, col: scene.fog.color.clone(), to: new THREE.Color(R.col === undefined ? scene.fog.color : R.col) }; }
+      const a = u.air; if (!g && a.done) return; a.done = !g;
+      a.h.intensity = a.hemi * (1 + (R.hemi - 1) * g); sunLight.intensity = a.sun * (1 + (R.sun - 1) * g);
+      scene.fog.far = a.far + (R.fog[1] - a.far) * g; if (printerJamT <= 0) scene.fog.near = a.near + (R.fog[0] - a.near) * g;
+      if (R.col !== undefined) { scene.fog.color.copy(a.col).lerp(a.to, g); if (scene.background && scene.background.isColor) scene.background.copy(scene.fog.color); }
     }
   };
   return api;
@@ -13144,7 +13170,7 @@ ${OKAY}
       // the shipped look without anyone having to remember to reset it.
       const gr = (sc.userData && sc.userData.grade) || GRADE_DEFAULT, U = matComp.uniforms;
       U.lift.value.fromArray(gr.lift); U.gain.value.fromArray(gr.gain);
-      U.vignette.value = gr.vig; U.saturation.value = gr.sat; U.deep.value = sc === scene ? Gfx.look * 0.42 : 0;
+      U.vignette.value = gr.vig; U.saturation.value = gr.sat; U.deep.value = Gfx.look * ((sc === scene ? Gfx.at : Gfx.of('menu')) || Gfx.of('menu')).deep;
       const size = renderer.getDrawingBufferSize(new THREE.Vector2());
       if (!api.enabled || size.x < 4 || size.y < 4) return api.direct(sc, cam);
       // Any failure in here must not cost the player the picture: fall back to drawing
@@ -13229,7 +13255,7 @@ const RayLook = (() => {
     uAO: { value: null }, uAOB: { value: new THREE.Vector4() }, uAOk: { value: 0 },
     uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflT: { value: new THREE.Vector2() },
     uCam: { value: new THREE.Vector3() },
-    uShine: { value: 0 }, uPlane: { value: new THREE.Vector4(0, 1, 0, 0) },
+    uShine: { value: 0 }, uWet: { value: 1 }, uThin: { value: 0 }, uPlane: { value: new THREE.Vector4(0, 1, 0, 0) },
     uPolish: { value: 0 }, uRoomA: { value: null }, uRoomB: { value: null }, uRoomMix: { value: 1 }, uRoomGain: { value: 1 },
     uLoA: { value: new THREE.Vector3() }, uHiA: { value: new THREE.Vector3(1, 1, 1) }, uEyeA: { value: new THREE.Vector3() },
     uLoB: { value: new THREE.Vector3() }, uHiB: { value: new THREE.Vector3(1, 1, 1) }, uEyeB: { value: new THREE.Vector3() },
@@ -13301,29 +13327,40 @@ const RayLook = (() => {
   // but the floor here goes up and down, so the mirror is laid on the slope under the player
   // and the shine fades out where the floor leaves it. Patched in from the start and turned
   // up and down by uShine, so changing the setting never waits for a shader.
-  const GLOSS = { rooms: 1, epoxy: 0.85 };
-  const shinePatch = (m, k) => patch(m, 'shine' + k, sh => {
-    Object.assign(sh.uniforms, { uRefl: U.uRefl, uReflM: U.uReflM, uReflT: U.uReflT, uCam: U.uCam, uShine: U.uShine, uPlane: U.uPlane, uWear: { value: detailTexture() } });
+  // By the kind of texture (surfaceTexture's name for it), or by the floor's own tag. Anything not here
+  // is matt: carpet, runners, felt, grass.
+  const GLOSS = { rooms: 1, epoxy: 0.85, terrazzo: 0.85, kitchenTile: 0.8, oakFloor: 0.85, lino: 0.75, printlabFloor: 0.7, concrete: 0.65, slab: 0.55, partyDeck: 0.4, rubber: 0.3, pavers: 0.3, parisSlabs: 1, parisSetts: 0.9 };
+  function glossOf(o) {
+    const m = o.material; if (!m || !m.map || m.transparent || !(m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return 0;
+    if (!glossOf.names || glossOf.n !== Object.keys(_surfCache).length) { glossOf.names = new Map(); for (const k in _surfCache) glossOf.names.set(_surfCache[k].image, k.replace(/\d+$/, '')); glossOf.n = Object.keys(_surfCache).length; }
+    return GLOSS[glossOf.names.get(m.map.image)] || GLOSS[o.userData.surface] || 0;
+  }
+  const shinePatch = (m, k) => patch(m, 'shine', sh => {
+    roomUniforms(sh);
+    Object.assign(sh.uniforms, { uHow: { value: k }, uWet: U.uWet, uThin: U.uThin, uRefl: U.uRefl, uReflM: U.uReflM, uReflT: U.uReflT, uCam: U.uCam, uShine: U.uShine, uPlane: U.uPlane, uWear: { value: detailTexture() } });
     sh.vertexShader = 'varying vec3 vRlD;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       vRlD = (modelMatrix * vec4(transformed, 1.0)).xyz; vRlD.y += liftY;`);
-    sh.fragmentShader = 'varying vec3 vRlD; uniform sampler2D uRefl, uWear; uniform mat4 uReflM; uniform vec2 uReflT; uniform vec3 uCam; uniform float uShine; uniform vec4 uPlane;\n'
+    sh.fragmentShader = 'varying vec3 vRlD; uniform sampler2D uRefl, uWear; uniform mat4 uReflM; uniform vec2 uReflT; uniform vec3 uCam; uniform float uHow, uShine, uWet, uThin; uniform vec4 uPlane;\n' + ROOM_GLSL
       + sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
       { vec3 vd = uCam - vRlD; float dist = length(vd); vd /= dist;
         // worn paths and the slight swell of the tiles: nothing polished is a perfect mirror
         vec2 wear = texture2D(uWear, vRlD.xz * 0.021).gr, swell = texture2D(uWear, vRlD.xz * 0.16).rg - 0.5;
         vec4 rp = uReflM * vec4(vRlD, 1.0); vec2 ruv = rp.xy / rp.w + swell * vec2(0.010, 0.022);
         vec2 o = uReflT * vec2(0.9 + dist * 0.03, 2.2 + dist * 0.05);
-        vec3 r = texture2D(uRefl, ruv).rgb * 0.20
-               + (texture2D(uRefl, ruv + vec2(o.x, 0.0)).rgb + texture2D(uRefl, ruv - vec2(o.x, 0.0)).rgb) * 0.10
-               + (texture2D(uRefl, ruv + vec2(0.0, o.y)).rgb + texture2D(uRefl, ruv - vec2(0.0, o.y)).rgb) * 0.15
-               + (texture2D(uRefl, ruv + vec2(0.0, o.y * 2.3)).rgb + texture2D(uRefl, ruv - vec2(0.0, o.y * 2.3)).rgb) * 0.10
-               + (texture2D(uRefl, ruv + vec2(0.0, o.y * 4.0)).rgb + texture2D(uRefl, ruv - vec2(0.0, o.y * 4.0)).rgb) * 0.05;
+        vec4 r4 = texture2D(uRefl, ruv) * 0.20
+               + (texture2D(uRefl, ruv + vec2(o.x, 0.0)) + texture2D(uRefl, ruv - vec2(o.x, 0.0))) * 0.10
+               + (texture2D(uRefl, ruv + vec2(0.0, o.y)) + texture2D(uRefl, ruv - vec2(0.0, o.y))) * 0.15
+               + (texture2D(uRefl, ruv + vec2(0.0, o.y * 2.3)) + texture2D(uRefl, ruv - vec2(0.0, o.y * 2.3))) * 0.10
+               + (texture2D(uRefl, ruv + vec2(0.0, o.y * 4.0)) + texture2D(uRefl, ruv - vec2(0.0, o.y * 4.0))) * 0.05;
+        vec3 r = r4.rgb;
+        // the coarse picture has only the lamps and the chairs in it: the room round them comes from its own
+        if (uThin > 0.0 && uPolish > 0.0) r += roomLight(vRlD, reflect(-vd, uPlane.xyz), 2.0) / max(uRoomGain, 0.01) * 0.9 * (1.0 - clamp(r4.a, 0.0, 1.0));
         r = min(r, vec3(1.5));   // a lamp is a soft streak, never a white hole in the floor
         float F = 0.20 + 0.80 * pow(1.0 - clamp(dot(vd, uPlane.xyz), 0.0, 1.0), 3.0);
         float off = abs(dot(vRlD, uPlane.xyz) + uPlane.w);
         vec2 e = smoothstep(vec2(0.0), vec2(0.04), ruv) * (1.0 - smoothstep(vec2(0.96), vec2(1.0), ruv));
-        float k = uShine * ${k.toFixed(2)} * (0.55 + 0.6 * wear.x) * (1.0 - smoothstep(0.25, 1.1, off)) * (1.0 - smoothstep(38.0, 62.0, dist));
-        outgoingLight = outgoingLight * (1.0 - k * (0.36 + 0.42 * F)) + r * k * F * 0.95 * e.x * e.y; }
+        float k = uShine * uHow * (0.55 + 0.6 * wear.x) * (1.0 - smoothstep(0.25, 1.1, off)) * (1.0 - smoothstep(38.0, 62.0, dist));
+        outgoingLight = outgoingLight * (1.0 - k * uWet * (0.36 + 0.42 * F)) + r * k * F * 0.95 * e.x * e.y; }
       gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
   });
 
@@ -13372,45 +13409,99 @@ const RayLook = (() => {
         outgoingLight += roomLight(vRlD, reflect(-Vg, Ng), 1.0) * Fg * 0.6 * uPolish / max(diffuseColor.a, 0.2); }
       gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
   });
+  // Where you are, for the pictures: a room of the building, a stretch of an open track, or a menu.
   let shots = null, polishOn = false, nowIn = null, warming = false;
-  const SHOT_DIM = { cool: 0.42, lib: 0.8, bend: 0.6 };   // rooms with a lot of light in them, held back so their steel stays dark
+  const SHOT_DIM = { cool: 0.42, lib: 0.8, bend: 0.6, street: 0.6 };   // rooms with a lot of light in them, held back so their steel stays dark
   const SHOT = 64, SHOT_UP = [[1,0,0, 0,-1,0], [-1,0,0, 0,-1,0], [0,1,0, 0,0,1], [0,-1,0, 0,0,-1], [0,0,1, 0,-1,0], [0,0,-1, 0,-1,0]];
+  const shotCam = new THREE.PerspectiveCamera(90, 1, 0.1, 150), OPEN_STEP = 60;
+  const newCube = () => new THREE.WebGLCubeRenderTarget(SHOT, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: false });
+  const openAt = p => { let b = 0, bd = 1e9; for (let i = 0; i < WP_COUNT; i += OPEN_STEP) { const w = waypoints[i], d = Math.hypot(w.x - p.x, w.z - p.z); if (d < bd) { bd = d; b = i; } } return 'open' + b; };
+  const placeAt = p => ROOMS ? areaAt(p.x, p.z) : openAt(p);
+  function places() {   // [name, where the picture is taken, the box it is taken in]
+    const list = [];
+    if (!ROOMS) { for (let i = 0; i < WP_COUNT; i += OPEN_STEP) { const w = waypoints[i]; list.push(['open' + i, w, [w.x - 400, w.x + 400, w.z - 400, w.z + 400], 400]); } return list; }
+    for (const k in AREAS) {
+      const A = AREAS[k], mx = (A[0] + A[1]) / 2, mz = (A[2] + A[3]) / 2; let at = null, near = 1e9;
+      for (let i = 0; i < WP_COUNT; i++) { const w = waypoints[i], d = Math.hypot(w.x - mx, w.z - mz); if (d < near && wpArea(i) === k) { near = d; at = w; } }
+      if (at) list.push([k, at, A, PLAN[k].h]);
+    }
+    return list;
+  }
+  // One side of a cube. The last one blurs it.
+  function shootFace(sc, rt, i, x, y, z) {
+    const f = SHOT_UP[i]; shotCam.position.set(x, y, z); shotCam.up.set(f[3], f[4], f[5]); shotCam.lookAt(x + f[0], y + f[1], z + f[2]); shotCam.updateMatrixWorld();
+    const was = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, on = U.uPolish.value, sh = U.uShine.value; U.uPolish.value = U.uShine.value = 0; renderer.shadowMap.autoUpdate = false;
+    try { rt.texture.generateMipmaps = i === 5; renderer.setRenderTarget(rt, i); renderer.clear(); renderer.render(sc, shotCam); }
+    finally { renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = au; U.uPolish.value = on; U.uShine.value = sh; }
+  }
+  const hideRacers = () => { const out = racers.map(r => r.mesh).filter(Boolean), vis = out.map(o => o.visible); out.forEach(o => { o.visible = false; }); return () => out.forEach((o, i) => { o.visible = vis[i]; }); };
   function shootRooms() {
-    const keep = camera, cam = new THREE.PerspectiveCamera(90, 1, 0.1, 150), lift = [LIFT.x, LIFT.y], was = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, u = scene.userData;
-    const hemi = scene.children.find(o => o.isHemisphereLight), amb = scene.children.find(o => o.isAmbientLight), lit = [hemi.intensity, amb.intensity, sunLight.intensity], air = [scene.fog.near, scene.fog.far, scene.fog.color.getHex(), scene.background.getHex()];
-    const out = racers.map(r => r.mesh).filter(Boolean), vis = out.map(o => o.visible), on = U.uPolish.value, sh = U.uShine.value;
-    shots = {}; out.forEach(o => { o.visible = false; }); U.uPolish.value = U.uShine.value = 0; renderer.shadowMap.autoUpdate = false;
+    const keep = camera, lift = [LIFT.x, LIFT.y], back = hideRacers(), B = ROOMS && ROOMS.building;
+    const hemi = scene.children.find(o => o.isHemisphereLight), amb = scene.children.find(o => o.isAmbientLight), F = scene.fog, lamps = [hemi, amb, sunLight].map(l => [l, l.intensity, l.color.clone()]), ground = hemi.groundColor.clone(), air = [F.near, F.far, F.color.clone(), scene.background && scene.background.isColor ? scene.background.clone() : null];
+    shots = {};
     try {
-      camera = cam;   // the culling and the levels of detail go by the camera there is
-      for (const k in AREAS) {
-        const A = AREAS[k], mx = (A[0] + A[1]) / 2, mz = (A[2] + A[3]) / 2; let at = null, near = 1e9;
-        for (let i = 0; i < WP_COUNT; i++) { const w = waypoints[i], d = Math.hypot(w.x - mx, w.z - mz); if (wpArea(i) === k && d < near) { near = d; at = w; } }
-        if (!at) continue;
-        const rt = new THREE.WebGLCubeRenderTarget(SHOT, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: false });
-        const M = DC_MOOD[k] || DC_MOOD.rowa; hemi.intensity = M[0]; amb.intensity = M[1]; sunLight.intensity = M[2]; scene.fog.near = M[3]; scene.fog.far = M[4]; scene.fog.color.setHex(M[5]); scene.background.setHex(M[5]);
-        LIFT.y = ROOMS.building.lift || 0; LIFT.x = groundAt(at.x, at.z); roomLights(at);
-        cam.position.set(at.x, 3.4, at.z);
-        SHOT_UP.forEach((f, i) => {
-          cam.up.set(f[3], f[4], f[5]); cam.lookAt(at.x + f[0], 3.4 + f[1], at.z + f[2]); cam.updateMatrixWorld();
-          cullBatches(); rt.texture.generateMipmaps = i === 5; renderer.setRenderTarget(rt, i); renderer.clear(); renderer.render(scene, cam);
-        });
-        shots[k] = { rt, lo: new THREE.Vector3(A[0], 0, A[2]), hi: new THREE.Vector3(A[1], PLAN[k].h, A[3]), eye: new THREE.Vector3(at.x, 3.4, at.z), ground: LIFT.x };
+      camera = shotCam;   // the culling and the levels of detail go by the camera there is
+      for (const [k, at, A, h] of places()) {
+        LIFT.y = B && B.lift || 0; LIFT.x = LIFT.y ? groundAt(at.x, at.z) : 0;
+        if (B && B.lift === LIFT_DATA) { const M = DC_MOOD[k] || DC_MOOD.rowa; hemi.intensity = M[0]; amb.intensity = M[1]; sunLight.intensity = M[2]; F.near = M[3]; F.far = M[4]; F.color.setHex(M[5]); scene.background.setHex(M[5]); }
+        else if (B && B.lift === LIFT_DECK) deckLight(deckWant(at));
+        if (ROOMS) roomLights(at); const far = nearSky(at, 140);
+        const rt = newCube();
+        for (let i = 0; i < 6; i++) { shotCam.position.set(at.x, 3.4, at.z); const f = SHOT_UP[i]; shotCam.up.set(f[3], f[4], f[5]); shotCam.lookAt(at.x + f[0], 3.4 + f[1], at.z + f[2]); shotCam.updateMatrixWorld(); cullBatches(); shootFace(scene, rt, i, at.x, 3.4, at.z); }
+        far();
+        shots[k] = { rt, lo: new THREE.Vector3(A[0], h > 300 ? -h : 0, A[2]), hi: new THREE.Vector3(A[1], h, A[3]), eye: new THREE.Vector3(at.x, 3.4, at.z), ground: LIFT.x };
       }
     } finally {
-      camera = keep; LIFT.x = lift[0]; LIFT.y = lift[1]; renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = au; out.forEach((o, i) => { o.visible = vis[i]; });
-      hemi.intensity = lit[0]; amb.intensity = lit[1]; sunLight.intensity = lit[2]; scene.fog.near = air[0]; scene.fog.far = air[1]; scene.fog.color.setHex(air[2]); scene.background.setHex(air[3]);
-      U.uPolish.value = on; U.uShine.value = sh; if (racers[playerIdx]) roomLights(racers[playerIdx].pos); cullBatches(); nowIn = null;
+      camera = keep; LIFT.x = lift[0]; LIFT.y = lift[1]; back();
+      for (const [l, i, c] of lamps) { l.intensity = i; l.color.copy(c); } hemi.groundColor.copy(ground); F.near = air[0]; F.far = air[1]; F.color.copy(air[2]); if (air[3]) scene.background.copy(air[3]);
+      if (ROOMS && racers[playerIdx]) roomLights(racers[playerIdx].pos); cullBatches(); nowIn = null;
     }
   }
-  function dropRooms() { for (const k in shots) shots[k].rt.dispose(); shots = null; nowIn = null; U.uRoomA.value = U.uRoomB.value = null; }
+  function dropRooms() { for (const k in shots) shots[k].rt.dispose(); shots = null; nowIn = null; if (ride) { ride.cubes.forEach(c => c.dispose()); ride = null; } U.uRoomA.value = U.uRoomB.value = null; }
   // The room you are in, fading over from the one before.
-  let roomAt = 0;
+  let roomAt = 0, A_ = null, B_ = null;
+  function goTo(s) { A_ = B_ || s; B_ = s; U.uRoomA.value = A_.rt.texture; U.uRoomB.value = s.rt.texture; roomAt = performance.now(); }
   function pickRoom() {
-    const p = camRacer().pos, k = areaAt(p.x, p.z), now = performance.now(), set = (q, s) => { U['uRoom' + q].value = shots[s].rt.texture; };
-    if (k !== nowIn && shots[k]) { const from = nowIn || k; pickRoom.a = from; pickRoom.b = k; set('A', from); set('B', k); nowIn = k; roomAt = now; }
-    if (!nowIn) return;
-    const t = U.uRoomMix.value = Math.min(1, (now - roomAt) / 450), dim = q => SHOT_DIM[q] || 1; U.uRoomGain.value = dim(pickRoom.a) + (dim(pickRoom.b) - dim(pickRoom.a)) * t;
-    for (const q of ['A', 'B']) { const s = shots[q === 'A' ? pickRoom.a : pickRoom.b], y = s.ground - LIFT.x; for (const n of ['Lo', 'Hi', 'Eye']) { const v = U['u' + n + q].value.copy(s[n.toLowerCase()]); v.y += y; } }
+    const p = camRacer().pos, k = placeAt(p);
+    if (k !== nowIn && shots[k]) { if (!nowIn) B_ = null; goTo(shots[k]); shots[k].dim = SHOT_DIM[k]; nowIn = k; }
+    if (nowIn) blendRooms(Gfx.at.gain);
+  }
+  function blendRooms(gain) {
+    const t = U.uRoomMix.value = Math.min(1, (performance.now() - roomAt) / 450), a = A_.dim || 1, b = B_.dim || 1; U.uRoomGain.value = gain * (a + (b - a) * t);
+    for (const [q, s] of [['A', A_], ['B', B_]]) { const y = (s.ground || 0) - LIFT.x; for (const n of ['Lo', 'Hi', 'Eye']) { const v = U['u' + n + q].value.copy(s[n.toLowerCase()]); v.y += y; } }
+  }
+  // After hours the rooms come and go, so each has its picture taken as you roll in, one side a frame,
+  // and again now and then, because the night goes on. Three cubes: two to fade between, one to draw on.
+  let ride = null;
+  function rideRooms() {
+    const p = camRacer().pos, k = areaAt(p.x, p.z), now = performance.now(), m = Hours.live.find(q => q.k === k); if (!m) return;
+    if (!ride) ride = { cubes: [newCube(), newCube(), newCube()], i: 0, side: -1, wait: 0, of: null, when: 0 };
+    const R = ride;
+    if (R.side < 0 && (R.of !== m || now - R.when > 30000)) { R.side = 0; R.next = m; const w = m.lane[m.lane.length >> 1]; R.at = [w[0], 3, w[1]]; }
+    if (R.side >= 0 && (frame & 1 || ++R.wait > 1)) {   // on the frames the floor's mirror rests
+      R.wait = 0;
+      const M = R.next, rt = R.cubes[R.i], back = hideRacers(), f = SHOT_UP[R.side]; shotCam.position.set(...R.at); shotCam.up.set(f[3], f[4], f[5]); shotCam.lookAt(R.at[0] + f[0], R.at[1] + f[1], R.at[2] + f[2]); shotCam.updateMatrixWorld();
+      Hours.look(shotCam); shootFace(scene, rt, R.side, ...R.at); back(); Hours.look(camera);
+      if (++R.side === 6) { R.side = -1; R.of = M; R.when = now; R.i = (R.i + 1) % 3; if (!nowIn) B_ = null; nowIn = M.k; goTo({ rt, lo: new THREE.Vector3(M.box[0], 0, M.box[2]), hi: new THREE.Vector3(M.box[1], M.p.h, M.box[3]), eye: new THREE.Vector3(...R.at) }); }
+    }
+    if (nowIn) blendRooms(Gfx.at.gain);
+  }
+  // The menus: one picture for each room you can stand in, taken the first time you see it.
+  const MENU_BOX = { office: [5.2, -3.4, 5, 5.6], hours: [7, -3.6, 7, 5], break: [10.5, -6.2, 9.8, 7.3] }, menuShots = {}, menuSeen = new WeakSet(); let menuIn = null, menuFlat = [];
+  function menuRooms() {
+    mScene.traverse(o => {   // what has come in since the last frame
+      if (!o.isMesh || menuSeen.has(o)) return; menuSeen.add(o);
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) { if (!m) continue; if (m.userData.kit || m.userData.rlcoat) polishPatch(m); else if (m === _sharedMats.kitScreens) glassPatch(m); }
+      const k = Math.abs(o.rotation.x + Math.PI / 2) < 0.01 && o.position.y < 0.05 && glossOf(o); if (k) { shinePatch(o.material, k); menuFlat.push(o); }
+    });
+    const k = menuRoomKind;
+    if (!menuShots[k]) {
+      const b = MENU_BOX[k] || MENU_BOX.office, rt = newCube(), sv = showcase && showcase.visible; if (showcase) showcase.visible = false;
+      for (let i = 0; i < 6; i++) shootFace(mScene, rt, i, 0, 1.7, 1.6); if (showcase) showcase.visible = sv;
+      menuShots[k] = { rt, lo: new THREE.Vector3(-b[0], 0, b[1]), hi: new THREE.Vector3(b[0], b[3], b[2]), eye: new THREE.Vector3(0, 1.7, 1.6) };
+    }
+    if (menuIn !== k || B_ !== menuShots[k]) { B_ = null; goTo(menuShots[k]); roomAt = 0; menuIn = k; nowIn = null; }
+    blendRooms(Gfx.of('menu').gain);
   }
 
   // ---- clearcoat ----
@@ -13522,7 +13613,7 @@ const RayLook = (() => {
 
   // ---- reflections ----
   const NOTHING = [];
-  let rt = null, flat = [], hideInRefl = [], reflOn = false, shineOn = false, frame = 0, dirty = false;
+  let rt = null, flat = [], hideInRefl = [], reflOn = false, shineOn = false, frame = 0, dirty = false, menuGo = null;
   const mcam = new THREE.PerspectiveCamera();
   const P = new THREE.Vector3(), D = new THREE.Vector3(), UP = new THREE.Vector3(), SZ = new THREE.Vector2();
   // The floor under the player as it is drawn: that spot is always at height 0 (see LIFT).
@@ -13532,10 +13623,36 @@ const RayLook = (() => {
     TO.set(d(groundAt(p.x - e, p.z), groundAt(p.x + e, p.z)), 1, d(groundAt(p.x, p.z - e), groundAt(p.x, p.z + e))).normalize();
     NRM.copy(TO); PW = -(NRM.x * p.x + NRM.z * p.z); U.uPlane.value.set(NRM.x, NRM.y, NRM.z, PW);
   }
-  const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-  function reflPass(cam) {
+  const CC = new THREE.Color(), BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+  // Nothing under the floor may show in it: the near side of the mirrored view is laid along the floor.
+  const CLIP = new THREE.Plane(), CQ = new THREE.Vector4(), CP = new THREE.Vector4();
+  function clipAtFloor() {
+    CLIP.normal.copy(NRM); CLIP.constant = PW - 0.04; CLIP.applyMatrix4(mcam.matrixWorldInverse); CP.set(CLIP.normal.x, CLIP.normal.y, CLIP.normal.z, CLIP.constant);
+    const e = mcam.projectionMatrix.elements; CQ.set((Math.sign(CP.x) + e[8]) / e[0], (Math.sign(CP.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
+    CP.multiplyScalar(2 / CP.dot(CQ)); e[2] = CP.x; e[6] = CP.y; e[10] = CP.z + 1; e[14] = CP.w;
+  }
+  // 1 on a polished floor, and gliding to 0 as you come out on dry ground.
+  let dampK = 1, dampAt = 0;
+  function damp() {
+    const D = Gfx.at && Gfx.at.dry, now = performance.now(), dt = Math.min(0.1, (now - dampAt) / 1000); dampAt = now; if (!D || !ROOMS) return dampK = 1;
+    const p = camRacer().pos, to = D[areaAt(p.x, p.z)] ? 0 : 1; return dampK += Math.max(-dt * 1.6, Math.min(dt * 1.6, to - dampK));
+  }
+  // Is any polished floor near enough to see something in? Over carpet the whole pass is saved.
+  const _sf = new THREE.Frustum(), _sm = new THREE.Matrix4(), _sb = new THREE.Box3();
+  function shinyAhead(cam) {
+    cam.updateMatrixWorld(); _sf.setFromProjectionMatrix(_sm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); P.setFromMatrixPosition(cam.matrixWorld);
+    for (const o of flat) {
+      if (!o.visible || !o.material.userData.rlshine) continue; const b = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox);
+      _sb.copy(b).applyMatrix4(o.matrixWorld); _sb.min.y -= 30; _sb.max.y = Math.min(_sb.max.y, 1);
+      if (Math.hypot(Math.max(_sb.min.x - P.x, 0, P.x - _sb.max.x), Math.max(_sb.min.z - P.z, 0, P.z - _sb.max.z)) < 50 && _sf.intersectsBox(_sb)) return true;
+    }
+    return false;
+  }
+  // The sky is further off than either of these cameras sees, so it comes in close while they look.
+  function nearSky(at, r) { const d = skyDome; if (!d) return () => {}; const p = d.position.clone(), k = d.scale.x; d.position.copy(at); d.scale.setScalar(r / 400); d.updateMatrixWorld(); return () => { d.position.copy(p); d.scale.setScalar(k); d.updateMatrixWorld(); }; }
+  function reflPass(cam, sc = scene, flats = flat) {
     renderer.getDrawingBufferSize(SZ);
-    const fine = shineOn && Pace.refl > 1 ? 1 : 2, w = Math.max(1, SZ.x >> fine), h = Math.max(1, SZ.y >> fine);
+    const fine = (shineOn || sc !== scene) && Pace.refl > 1 ? 1 : 2, w = Math.max(1, SZ.x >> fine), h = Math.max(1, SZ.y >> fine);
     if (!rt || rt.width !== w || rt.height !== h) {
       if (rt) rt.dispose();
       rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RGBAFormat,
@@ -13545,10 +13662,10 @@ const RayLook = (() => {
     cam.updateMatrixWorld();
     P.setFromMatrixPosition(cam.matrixWorld); cam.getWorldDirection(D);
     UP.set(0, 1, 0).applyQuaternion(cam.quaternion);
-    mcam.fov = cam.fov; mcam.aspect = cam.aspect; mcam.near = cam.near; mcam.far = shineOn ? 62 : 24;
+    mcam.fov = cam.fov; mcam.aspect = cam.aspect; mcam.near = cam.near; mcam.far = shineOn || sc !== scene ? 62 : 24;
     mcam.updateProjectionMatrix();
-    if (shineOn) {
-      tiltPlane();
+    if (shineOn || sc !== scene) {
+      if (sc === scene) tiltPlane(); else { NRM.set(0, 1, 0); PW = 0; U.uPlane.value.set(0, 1, 0, 0); }
       const flip = (v, w) => v.addScaledVector(NRM, -2 * (v.dot(NRM) + w));
       D.add(P); U.uCam.value.copy(P); flip(P, PW); flip(D, PW); flip(UP, 0);
       mcam.position.copy(P); mcam.up.copy(UP); mcam.lookAt(D); P.copy(U.uCam.value);
@@ -13559,17 +13676,19 @@ const RayLook = (() => {
     mcam.updateMatrixWorld();
     U.uReflM.value.copy(BIAS).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse);
     U.uCam.value.copy(P);
+    if (shineOn || sc !== scene) clipAtFloor();
     const vis = [];
-    for (const o of flat) { vis.push(o.visible); o.visible = false; }
-    const thin = !shineOn || Pace.refl < 2 ? hideInRefl : NOTHING;   // the finest reflection has the whole room in it
+    for (const o of flats) { vis.push(o.visible); o.visible = false; }
+    const thin = sc === scene && (!shineOn || Pace.refl < 2) ? hideInRefl : NOTHING, bare = thin !== NOTHING && shineOn && U.uPolish.value > 0, bg = sc.background, ca = renderer.getClearAlpha();   // the finest reflection has the whole room in it
     for (const o of thin) { vis.push(o.visible); o.visible = false; }
     const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     const prev = renderer.getRenderTarget();
-    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, mcam);
-    renderer.setRenderTarget(prev);
+    U.uThin.value = bare ? 1 : 0; if (bare) { sc.background = null; renderer.getClearColor(CC); renderer.setClearColor(0, 0); }
+    renderer.setRenderTarget(rt); renderer.clear(); { const far = sc === scene ? nearSky(mcam.position, mcam.far * 0.92) : null; renderer.render(sc, mcam); if (far) far(); }
+    renderer.setRenderTarget(prev); if (bare) { sc.background = bg; renderer.setClearColor(CC, ca); }
     renderer.shadowMap.autoUpdate = au;
     let i = 0;
-    for (const o of flat) o.visible = vis[i++];
+    for (const o of flats) o.visible = vis[i++];
     for (const o of thin) o.visible = vis[i++];
   }
   // Every lit material in the race scene gets the corner shading, and only the
@@ -13594,9 +13713,11 @@ const RayLook = (() => {
   return {
     glossChair,
     markDirty() { dirty = true; },
-    warm(on) { warming = on; if (!on && polishOn && Gfx.rich) shootRooms(); },   // behind the loading screen
+    warm(on) { warming = on; if (!on && polishOn && Gfx.rich && !Hours.on) shootRooms(); },   // behind the loading screen
     // After hours: the rooms move about, so there is no baked shading to keep.
-    none() { Gfx.begin(null); if (U.uAO.value) { U.uAO.value.dispose(); U.uAO.value = null; } envFrom(MAPS.startup, raceEnv); flat = []; reflOn = shineOn = polishOn = false; dropRooms(); dirty = true; },
+    none() { Gfx.begin('hours'); if (U.uAO.value) { U.uAO.value.dispose(); U.uAO.value = null; } envFrom(MAPS.startup, raceEnv); flat = []; reflOn = shineOn = false; dropRooms(); polishOn = Gfx.can && renderer.capabilities.isWebGL2;
+      if (polishOn) for (const k in ROOMS.loose) for (const o of ROOMS.loose[k]) { const g = glossOf(o); if (g) { shinePatch(o.material, g); flat.push(o); shineOn = true; } }
+      dirty = true; },
     // after buildScene: bake the shading, find the floor-level meshes, set the floor gloss
     build(mapKey) {
       const M = MAPS[mapKey], surf = MAP_SURFACE[mapKey] || MAP_SURFACE.office;
@@ -13619,8 +13740,8 @@ const RayLook = (() => {
         if (k) { reflPatch(m, k); reflOn = true; }
       }
       shineOn = false; dropRooms(); polishOn = Gfx.can && renderer.capabilities.isWebGL2;
-      if (Gfx.can) for (const o of flat.concat(...Object.values(ROOMS ? ROOMS.loose : {}))) {
-        const k = o.material && o.material.isMeshLambertMaterial && o.material.map && GLOSS[o.userData.surface];
+      if (polishOn) for (const o of flat.concat(...Object.values(ROOMS ? ROOMS.loose : {}))) {
+        const k = glossOf(o);
         if (k) { shinePatch(o.material, k); if (!flat.includes(o)) flat.push(o); shineOn = true; }
       }
       dirty = true;
@@ -13631,19 +13752,26 @@ const RayLook = (() => {
       const env = race ? raceEnv : menuEnv;
       U.uEnvHi.value.copy(env[0]); U.uEnvLo.value.copy(env[1]);
       U.uAOk.value = race && U.uAO.value ? AO_K * (1 + Gfx.look * 1.2) : 0;
-      U.uShine.value = race && shineOn ? Gfx.shine : 0; U.uPolish.value = 0;
+      U.uShine.value = race && shineOn ? Gfx.shine * damp() : 0; U.uPolish.value = 0; U.uWet.value = (race && Gfx.at || Gfx.of('menu')).wet;
+      if (!race && sc === mScene && Gfx.shine > 0 && Post.enabled && renderer.capabilities.isWebGL2) {
+        LIFT.x = LIFT.y = 0; menuRooms(); U.uPolish.value = Gfx.shine; U.uCam.value.setFromMatrixPosition(cam.matrixWorld);
+        const here = menuFlat.filter(o => { let p = o; while (p && p.visible) p = p.parent; return !p; });
+        if (here.length) { U.uShine.value = Gfx.shine; if (menuGo !== menuIn || frame++ % (Pace.refl > 1 ? 2 : 3) === 0) { menuGo = menuIn; reflPass(cam, mScene, here); } }
+      }
       if (race && polishOn && Gfx.shine > 0 && !warming) {
         if (dirty) patchScene();
-        if (!shots) shootRooms();
-        pickRoom(); U.uPolish.value = nowIn ? Gfx.shine : 0; U.uCam.value.setFromMatrixPosition(cam.matrixWorld);
+        if (Hours.on) rideRooms(); else { if (!shots) shootRooms(); pickRoom(); }
+        U.uPolish.value = nowIn ? Gfx.shine : 0; U.uCam.value.setFromMatrixPosition(cam.matrixWorld);
       }
       if (!race) return;
       if (dirty) patchScene();
       // every third frame: the floor reads the last one in between, which is
       // projected from where it was rendered, so it still lines up
       if (reflOn && Post.enabled && (frame++ % 3) === 0) reflPass(cam);
-      else if (shineOn && U.uShine.value > 0 && Post.enabled && (frame++ % (Pace.refl > 1 ? 2 : 3)) === 0) reflPass(cam);
-    }
+      else if (shineOn && U.uShine.value > 0 && Post.enabled && shinyAhead(cam) && (frame++ % (Pace.refl > 1 ? 2 : 3)) === 0) reflPass(cam);
+    },
+    // after it: the small pictures (faces, the armrest camera) have no mirror of their own
+    after(sc) { U.uShine.value = 0; if (sc !== scene) U.uPolish.value = 0; }
   };
 })();
 
@@ -14950,7 +15078,7 @@ function layBreakRoom() {
   }
   const ft = new THREE.CanvasTexture(fc); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(9, 9); ft.anisotropy = 8;
   const floor = new THREE.Mesh(PlaneG(28, 28), new THREE.MeshLambertMaterial({ map: ft }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.01, 4); floor.receiveShadow = true; g.add(floor);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.01, 4); floor.receiveShadow = true; floor.userData.surface = 'lino'; g.add(floor);
   const rug = braidRug(3.3, 4.6, k => k === 0 ? ['navy+10', 'navy+20'] : k === 2 || k === 3 ? ['linen-8', 'oat'] : ['denim', 'denim+14', 'denim-10', 'lightDenim-20']); rug.position.set(0, 0.025, 1.4); g.add(rug);
 
   // Walls: paint above, a painted dado below, an oak rail between. The back one has the door in it.
@@ -23399,15 +23527,19 @@ function buildDeck(K) {
 // How much daylight there is where the player is: the haze, the sky's light and the sun all
 // follow it, so coming up the last ramp your eyes adjust.
 let deckDay = 0;
+const deckWant = p => { const k = areaAt(p.x, p.z); return k === 'street' ? 1 : k === 'up' || k === 'down0' ? Math.pow(Math.max(0, 1 + groundAt(p.x, p.z) / 8), 2) * 0.9 : 0; };
 function deckMood(dt) {
-  const p = racers[playerIdx].pos, k = areaAt(p.x, p.z), g = groundAt(p.x, p.z), D = LIGHTING.carpark.day, N = LIGHTING.carpark, u = scene.userData;
-  const want = k === 'street' ? 1 : k === 'up' || k === 'down0' ? Math.pow(Math.max(0, 1 + g / 8), 2) * 0.9 : 0;
-  if (!u.deck) { u.deck = { hemi: scene.children.find(o => o.isHemisphereLight), amb: scene.children.find(o => o.isAmbientLight), a: new THREE.Color(), b: new THREE.Color() }; deckDay = want; }
-  deckDay += (want - deckDay) * Math.min(1, dt * 3.5);
-  const q = u.deck, t = deckDay, mix = (c, x, y) => c.setHex(x).lerp(q.b.setHex(y), t), num = (x, y) => x + (y - x) * t;
+  const want = deckWant(racers[playerIdx].pos); if (!scene.userData.deck) deckDay = want;
+  deckDay += (want - deckDay) * Math.min(1, dt * 3.5); deckLight(deckDay);
+}
+function deckLight(t) {
+  const D = LIGHTING.carpark.day, N = LIGHTING.carpark, R = Gfx.of('carpark'), g = Gfx.look, u = scene.userData;
+  if (!u.deck) u.deck = { hemi: scene.children.find(o => o.isHemisphereLight), amb: scene.children.find(o => o.isAmbientLight), a: new THREE.Color(), b: new THREE.Color() };
+  const q = u.deck, mix = (c, x, y) => c.setHex(x).lerp(q.b.setHex(y), t), num = (x, y) => x + (y - x) * t;
   mix(q.hemi.color, N.hemi[0], D.hemi[0]); mix(q.hemi.groundColor, N.hemi[1], D.hemi[1]); q.hemi.intensity = num(N.hemi[2], D.hemi[2]);
   q.amb.intensity = num(N.amb[1], D.amb); mix(sunLight.color, N.sun[0], D.sun[0]); sunLight.intensity = num(N.sun[1], D.sun[1]);
-  mix(scene.fog.color, N.fogCol, D.fogCol); scene.background.copy(scene.fog.color); scene.fog.far = num(N.fog[1], D.fog[1]); if (printerJamT <= 0) scene.fog.near = num(N.fog[0], D.fog[0]);
+  q.a.setHex(N.fogCol).lerp(q.b.setHex(R.col), g); scene.fog.color.copy(q.a).lerp(q.b.setHex(D.fogCol), t); scene.background.copy(scene.fog.color);
+  scene.fog.far = num(N.fog[1] + (R.fog[1] - N.fog[1]) * g, D.fog[1]); if (printerJamT <= 0) scene.fog.near = num(N.fog[0] + (R.fog[0] - N.fog[0]) * g, D.fog[0]);
 }
 // ---------- the AI Data Centre: halls of racks, and the rooms that look after them ----------
 // The racing line, the spills, the cable ramps and the gusts are where they have always been.
@@ -30192,6 +30324,8 @@ const Pace = (() => {
   };
 })();
 
+Gfx.begin('menu');   // the rooms you pick things in are polished too
+
 // Everyone along the lane: jumping, booing, waving, turning to watch you go by.
 function crowdTick(dt, active) {
   crowdRest = Cut.on; if (crowdGaspT > 0) crowdGaspT -= dt;
@@ -32411,7 +32545,7 @@ const Hours = (() => {
   function clockTo(t) {
     const u = t % DAY, U = HOURS_SKY, k = ease(400, 560, u) * (1 - ease(1110, 1230, u)), d = ease(540, 720, u) * (1 - ease(1000, 1150, u));
     U.glow.value = k; U.day.value = d; U.rain.value = (1 - ease(300, 440, u)) + ease(1130, 1250, u) * 0.9;
-    pick(scene.fog.color, palStep('plum-60'), palStep('blush-55'), palStep('linen-22')); scene.background.copy(scene.fog.color); if (cap) cap.material.color.copy(scene.fog.color).multiplyScalar(0.12 + 0.6 * d); scene.fog.near = 45 + 20 * d; scene.fog.far = 200;
+    pick(scene.fog.color, palStep('plum-60'), palStep('blush-55'), palStep('linen-22')); scene.background.copy(scene.fog.color); if (cap) cap.material.color.copy(scene.fog.color).multiplyScalar(0.12 + 0.6 * d); scene.fog.near = 45 + 20 * d - 20 * Gfx.look; scene.fog.far = 200;
     pick(hemi.color, 0x9c94b4, 0xc4a6b0, 0xfff0dc); pick(hemi.groundColor, 0x2c2430, 0x4a3a3c, 0x8a7a68); hemi.intensity = 0.33 + 0.13 * k + 0.36 * d;
     pick(amb.color, 0xc8bcd0, 0xe0b8ac, 0xffeedd); amb.intensity = 0.06 + 0.04 * k + 0.08 * d;
     pick(sunLight.color, 0xb9b4d8, 0xffa06a, 0xffd9a8); sunLight.intensity = 0.13 + 0.12 * k + 0.32 * d; fill.intensity = 0.2;
@@ -32772,7 +32906,7 @@ const Hours = (() => {
   function draw() {
     LIFT.y = 0; for (const m of chain) for (const l of m.lamps) l.k = l.k0 * api.lamps;
     updateSunShadow(); look(camera);
-    RayLook.before(scene, camera); Post.render(scene, camera);
+    RayLook.before(scene, camera); Post.render(scene, camera); RayLook.after(scene);
   }
   return Object.assign(api, { bank, run, start, buildNow, end, frame, draw, look, mind, doors: () => [back, front], clockTo, choose, rect, out, into, set, begin, room: () => wasIn, progress: () => gone, lane: () => spotAt(li), laneAt: spotAt });
 })();
@@ -32810,7 +32944,7 @@ function gameFrame(unseen) {
   if (mode === 'title' || mode === 'menu') {
     if (menuRoomKind === 'break') {
       Lounge.update(dt);
-      RayLook.before(mScene, mCam); Post.render(mScene, mCam);
+      RayLook.before(mScene, mCam); Post.render(mScene, mCam); RayLook.after(mScene);
       return;
     }
     if (showcase) { showcase.rotation.y += dt * (mode === 'title' ? 0.5 : 0.7); idleFigure(showcase, dt); }
@@ -32819,7 +32953,7 @@ function gameFrame(unseen) {
     if (xmasLights) updateXmas(elapsed);
     MenuStage.update(dt); Trailer.tick(dt);
     WallBoard.frame();
-    RayLook.before(mScene, mCam); Post.render(mScene, mCam);
+    RayLook.before(mScene, mCam); Post.render(mScene, mCam); RayLook.after(mScene);
     Photos.tick(); LookPics.tick(); TouchPics.tick();
     return;
   }
@@ -32914,12 +33048,12 @@ function gameFrame(unseen) {
   if (running) pauseView(rdt);
   if (mode !== 'race') SpeedLines.update(1, 0, camLook);   // never leave streaks over a menu
   liftOn(camRacer().pos);
-  if (ROOMS && ROOMS.building.mood) ROOMS.building.mood(dt);
+  if (ROOMS && ROOMS.building.mood) ROOMS.building.mood(dt); else Gfx.air();
   updateSunShadow();
   cullBatches();
   if (skyDome) skyDome.position.copy(camera.position);   // sky travels with you
   RayLook.before(scene, camera);
-  Post.render(scene, camera);
+  Post.render(scene, camera); RayLook.after(scene);
   if (running && (!paused || netSession())) StartCount.tick(rdt);
   if (!Cut.on) Webcam.draw(rdt);
   liftOff();

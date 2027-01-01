@@ -512,6 +512,10 @@ machines in it, so the lighting has to be held back.
   Objects join in by the gloss they were built with (`polishPatch`): steel, gloss paint, varnish, glass
   and screens show a blurred picture of their room; under about 0.25 nothing changes, so give card,
   cloth, plants and matt paint a low gloss. A painted thing must never look see-through: blur first.
+  Every place has the rich look (`RICH` in `Gfx`: how dark, how wet, how much haze; bright rooms get
+  less of it, and a Standard picture must stay exactly as it was). Which floors shine goes by the
+  texture's name (`GLOSS` in `RayLook`): terrazzo, tile, oak, lino, sealed concrete and wet stone do;
+  carpet, runners, felt and grass never. A new floor texture that should shine goes in that table.
 - The AI talks on its own screen and with `Sound.aiVoice`, never in a pop-up. It speaks when you
   come in and once more over the way out. New remarks go in `CORE_SAYS`: a test, the words, a mood.
 - An opening marked `'glass'` in `DATA_DOORS` is a window: you see through it and can't drive
