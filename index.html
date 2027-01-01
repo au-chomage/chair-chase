@@ -24796,7 +24796,7 @@ function buildData(K) {
     K.go(k);
   };
   const crowdBy = (k, i, s, type, off) => { const w = waypoints[i], n = wpNormal(i), o = s * (TRACK_HALF + (off || 1.6)); people.push([w.x + n.x * o, w.z + n.z * o, Math.atan2(-n.x * s, -n.z * s), type]); };
-  const ramp = i => { const p = waypoints[i], d = wpDir(i); at(wpArea(i), p.x, p.z); jumpPads.push({ x: p.x, z: p.z, r: 3 }); put(makeCableRamp(), p.x, 0, p.z, Math.atan2(d.x, d.z)); K.go(CH); };
+  const ramp = i => { const p = waypoints[i], d = wpDir(i); at(wpArea(i), p.x, p.z); jumpPads.push({ x: p.x, z: p.z, r: 3, top: 4.4 }); put(makeCableRamp(), p.x, 0, p.z, Math.atan2(d.x, d.z)); K.go(CH); };
   // A main with tape round it, and what has come out of it.
   const leak = (i, y) => {
     const p = waypoints[i], d = wpDir(i); at(wpArea(i), p.x, p.z); const br = makeCoolantBridge(19), tape = part.box(0.7, 0.52, 0.52, lam(PAL.stone)); _at(br, tape, 0.6, 6.3, -0.3); put(br, p.x, y - 6.3, p.z, Math.atan2(d.x, d.z) + E); K.go(CH);
@@ -27281,7 +27281,7 @@ function rearmCrosser(c) {
 const inSight = (p, pad = 3) => { if (!camera || Math.hypot(p.x - camera.position.x, p.z - camera.position.z) > 130) return false;
   _bProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _bFrustum.setFromProjectionMatrix(_bProj); _bSphere.center.set(p.x, 1.6, p.z); _bSphere.radius = pad; return _bFrustum.intersectsSphere(_bSphere); };
 // Under somebody's flight off a ramp, or where they come down.
-const underJump = i => jumpPads.some(j => { const w = waypoints[i], d = wpDir(i), x = w.x - j.x, z = w.z - j.z, on = x * d.x + z * d.z; return on > -4 && on < 44 && Math.abs(x * d.z - z * d.x) < 9; });
+const underJump = i => jumpPads.some(j => { const w = waypoints[i], d = wpDir(i), x = w.x - j.x, z = w.z - j.z, on = x * d.x + z * d.z; return on > -4 && on < 70 && Math.abs(x * d.z - z * d.x) < 9; });
 function spawnCrosser(c) {
   const spot = () => { const i = Math.floor(Math.random() * WP_COUNT); const C = ROOMS && ROOMS.clear.length ? ROOMS.clear : null, at = n => C ? C[n % C.length] : n % WP_COUNT; let n = i; for (let k = 0; k < 30 && underJump(at(n)); k++) n += 11; return at(n); };   // nobody walks out of a wall, or under a jump
   c.i = spot(); c.linger = false;
@@ -27633,7 +27633,7 @@ function feelEvents(r) {
     S.sqV = (S.sqV || 0) + 3.0;                       // stretch on take-off
     S.tpV = (S.tpV || 0) - 1.2;                       // pushed back into the seat
   } else if (!air && r._wasAir) {
-    const k = Math.min(1.3, (r._airH || 3) / 3.4);
+    const k = Math.min(1.5, (r._airH || 3) / 3.4);
     S.sqV = (S.sqV || 0) - 5.0 * k;                   // squash on landing
     S.cpV = (S.cpV || 0) + 1.6 * k;                   // nose dips
     S.tpV = (S.tpV || 0) + 3.0 * k;                   // body slumps forward
@@ -28792,6 +28792,13 @@ function easeSteer(r, want, dt) {
   const now = r.steerV || 0, w = r.stats.weight || 0.07, out = want * now < 0 || Math.abs(want) < Math.abs(now);
   return (r.steerV = now + (want - now) * (1 - Math.exp(-dt / (out ? w * 0.6 : w))));
 }
+// A ramp turns speed into lift. Time in the air goes with speed and height with its square, as
+// for anything thrown. dur and H on a pad are the flight at JUMP.speed, a chair at full pace.
+const JUMP = { speed: 43, min: 0.6, max: 1.25 };   // below min the chair would cut through the top of the ramp
+function launchOff(pad, v) {
+  const k = Math.max(JUMP.min, Math.min(JUMP.max, v / JUMP.speed)), dur = (pad.dur || 0.85) * k;
+  return { t: dur, dur, H: Math.min(pad.top || 9, (pad.H || 3.4) * k * k) };   // top: what the ceiling leaves room for
+}
 function updateRacer(r, dt, controlsOn) {
   const S = r.stats;
   if (r.driftBoostT > 0) r.driftBoostT -= dt;
@@ -29002,9 +29009,9 @@ function updateRacer(r, dt, controlsOn) {
                   * speedMod(r) * (1 - hill * 0.6);
   r.speed = Math.max(-8, Math.min(ceilNow, r.speed));
 
-  // rooftop launch ramp
+  // launch ramps: the faster you hit one, the higher and the further you fly (see launchOff)
   if (!r.air && jumpPads.length) {
-    for (const jp of jumpPads) { const dx = r.pos.x - jp.x, dz = r.pos.z - jp.z; if (dx * dx + dz * dz < jp.r * jp.r && Math.abs(r.speed) > 17) { r.air = { t: jp.dur || 0.85, dur: jp.dur || 0.85, H: jp.H || 3.4 }; r.speed = Math.min(maxS + 6, r.speed * 1.06 + 4); if (r.isPlayer) Sound.go(); break; } }
+    for (const jp of jumpPads) { const dx = r.pos.x - jp.x, dz = r.pos.z - jp.z; if (dx * dx + dz * dz >= jp.r * jp.r) { if (r.offPad === jp) r.offPad = null; continue; } if (r.offPad !== jp && Math.abs(r.speed) > 17) { r.offPad = jp; r.air = launchOff(jp, Math.abs(r.speed)); r.speed = Math.min(maxS + 6, r.speed * 1.06 + 4); if (r.isPlayer) Sound.go(); break; } }
   }
 
   const dTrack = distToTrack(r.pos);
