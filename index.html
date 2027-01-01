@@ -3118,6 +3118,11 @@ const Sound = (() => {
         lead.triggerAttackRelease(up, '16n', '+0.04', 0.55);
       } catch (e) {}
     },
+    // Water landing on a floor.
+    splash() {
+      if (!ready) return;
+      try { noise.triggerAttackRelease('16n', undefined, 0.5); noise.triggerAttackRelease('32n', '+0.09', 0.28); } catch (e) {}
+    },
     // A parked car's alarm: two tones, slow. Fired by the trap on each flash
     // rather than looped here, so it stops when the trap does.
     alarm() {
@@ -3802,8 +3807,8 @@ const SPECTATORS = [
   { shirt:W_.sky, shirtPat:'stripe', collar:'shirt', cardigan:W_.burgundy, outerPat:'knit', pants:W_.oat, cut:'straight', glasses:true, shoes:W_.brown },   // burgundy knit over a striped shirt
   { shirt:W_.ecru, shirtPat:'knit', turtle:true, cardigan:W_.sage, trim:'tailored', trimCol:W_.ecru, pants:W_.sage, cut:'wide', shoes:W_.brown },  // a soft sage suit with a roll neck
   { shirt:W_.butter, trim:'hoodie', trimCol:W_.ecru, collar:'hood', print:'flaner', ink:W_.brown, pants:W_.denim, cut:'wide', turnup:true, socks:W_.white, shoes:W_.sneaker },   // butter hoodie and wide jeans
-  { shirt:0x3a6f9c, pants:0x33628c, cap:0x214a6b, hair:0x2a2a2a, janitor:true },
-  { shirt:0x3a6f9c, pants:0x33628c, cap:0x214a6b, hair:0x3a2a1a, janitor:true }
+  { shirt:W_.butter, collar:'shirt', cardigan:W_.sage, trim:'chore', trimCol:W_.forest, pants:W_.sage, cut:'straight', turnup:true, socks:W_.butter, shoes:W_.brown, shoeKind:'boot', hairStyle:'curly', hair:0x8e8a84, beard:true, janitor:true },   // the cleaners: a sage work suit with forest pockets
+  { shirt:W_.ecru, shirtPat:'stripe', collar:'shirt', cardigan:W_.sage, trim:'chore', trimCol:W_.forest, pants:W_.sage, cut:'straight', turnup:true, socks:W_.ecru, shoes:W_.brown, shoeKind:'boot', hairStyle:'short', hair:0x3a2a1a, janitor:true }
 ];
 // Blouses, cardigans and blazers, skirts and dresses (a dress is a skirt in the
 // shirt's colour), and trousers too. Same palette as the men's, so a crowd
@@ -3818,7 +3823,7 @@ const WOMEN_OUTFITS = [
   { shirt:W_.cobalt, sleeves:W_.blush, print:'swivel', ink:W_.blush, pants:W_.oat, cut:'wide', headphones:true, shoes:W_.sneaker, sole:W_.cobalt },       // colour-blocked top
   { shirt:W_.forest, skirt:W_.forest, cardigan:W_.ecru, outerPat:'knit', glasses:true, shoes:W_.brown, shoeKind:'boot' },      // forest dress, cream cardigan
   { shirt:W_.ecru, shirtPat:'knit', turtle:true, cardigan:W_.rust, outerPat:'knit', pants:W_.denim, cut:'wide', shoes:W_.camel, shoeKind:'boot' },  // big rust cardigan
-  { shirt:0x3a6f9c, pants:0x33628c, cap:0x214a6b, janitor:true, fem:true, hairStyle:'pony', hair:0x5a3a2a }
+  { shirt:W_.butter, shirtPat:'knit', turtle:true, cardigan:W_.sage, trim:'chore', trimCol:W_.forest, pants:W_.sage, cut:'wide', turnup:true, socks:W_.butter, shoes:W_.brown, shoeKind:'boot', janitor:true, fem:true, hairStyle:'bun', hair:0x5a3a2a }
 ];
 const HAIR_COLOURS = [0x1d1d1d, 0x2a2a2a, 0x3a2a1a, 0x5a3a2a, 0x6b4a2f, 0x8a5a32, 0xb08a52, 0x8e8a84];
 // Weighted by repeating: short is still the most common cut on men.
@@ -4406,7 +4411,7 @@ function styleProp(root) {
 // The props that styleProp runs on: every world prop. Wrapping the builders here
 // (function declarations are hoisted, so this runs before anything is built)
 // means callers need no change and a new prop only needs adding to this list.
-const STYLED_PROPS = ['makeFishTank', 'makeLanePool', 'makeTinPail', 'makeGrandPiano', 'makeDrumKit', 'makeGuitar', 'makeGuitarAmp', 'makeRollingStack', 'makePartyTable', 'makeBalloonBunch', 'makeBunting', 'makeMirrorBall', 'makeDrone', 'makeTestRobot', 'makeTestBoard', 'makeTestCart', 'makeRobotDock', 'makeStartLine', 'makeSeatChair', 'makeFireDoors', 'makeSlidingDoor', 'makeReadingLamp', 'makeStaffBadge', 'makeLoosePage', 'makeSleepingDog', 'makeOfficeColumn', 'makeCoffeeTray', 'makeLaunchRamp', 'makeCopierClutter', 'makePlaneTree', 'makeMorrisColumn', 'makeWallaceFountain', 'makeMetroEntrance', 'makeNewsKiosk', 'makeBistroChair', 'makeBistroTable', 'makeParisLamp', 'makeParisBench', 'makeCityCar', 'makeFlowerStand', 'makeSeatScreen', 'makePartyArch', 'makeDJStage', 'makePartyBar', 'makeHighTable', 'makePicnicTable', 'makeGazebo', 'makePartyGrill', 'makeGiantJenga', 'makeCornhole', 'makeDeckChair', 'makeHotTub', 'makeRoofPool', 'makeFlamingo', 'makeAwardPodium', 'makeIceCreamCart', 'makeTelescope', 'makeHelipad', 'makeHelicopter', 'makePenthouseBay', 'makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeDeckRail', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeCarton', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
+const STYLED_PROPS = ['makeFishTank', 'makeLanePool', 'makeTinPail', 'makeGrandPiano', 'makeDrumKit', 'makeGuitar', 'makeGuitarAmp', 'makeRollingStack', 'makePartyTable', 'makeBalloonBunch', 'makeBunting', 'makeMirrorBall', 'makeDrone', 'makeTestRobot', 'makeTestBoard', 'makeTestCart', 'makeRobotDock', 'makeStartLine', 'makeSeatChair', 'makeFireDoors', 'makeSlidingDoor', 'makeReadingLamp', 'makeStaffBadge', 'makeLoosePage', 'makeSleepingDog', 'makeOfficeColumn', 'makeCoffeeTray', 'makeLaunchRamp', 'makeCopierClutter', 'makePlaneTree', 'makeMorrisColumn', 'makeWallaceFountain', 'makeMetroEntrance', 'makeNewsKiosk', 'makeBistroChair', 'makeBistroTable', 'makeParisLamp', 'makeParisBench', 'makeCityCar', 'makeFlowerStand', 'makeSeatScreen', 'makePartyArch', 'makeDJStage', 'makePartyBar', 'makeHighTable', 'makePicnicTable', 'makeGazebo', 'makePartyGrill', 'makeGiantJenga', 'makeCornhole', 'makeDeckChair', 'makeHotTub', 'makeRoofPool', 'makeFlamingo', 'makeAwardPodium', 'makeIceCreamCart', 'makeTelescope', 'makeHelipad', 'makeHelicopter', 'makePenthouseBay', 'makeHallFan', 'makeCoolingTower', 'makeChillerTank', 'makePenguin', 'makeConsoleDesk', 'makeBeacon', 'makeCableDrum', 'makeGPUCrate', 'makeGreatPlug', 'makeCoreEye', 'makeWashBrush', 'makeWashRoller', 'makeWashCurtain', 'makeFoam', 'makeDryer', 'makeBaySign', 'makeBoat', 'makeHorseBay', 'makeTrike', 'makeCoveredCar', 'makeDeckTube', 'makeBicycle', 'makePennyFarthing', 'makeCageRun', 'makeCRT', 'makeOldPile', 'makeCarpetRolls', 'makeOldMascot', 'makeOldDesk', 'makePump', 'makeLifeguardChair', 'makeTollBooth', 'makeRaisedBarrier', 'makeBusStop', 'makeStreetLamp', 'makeUmbrella', 'makeParkTree', 'makeFlowerDrift', 'makePond', 'makeDuck', 'makeTopiaryChair', 'makeSheeted', 'makeClearDesk', 'makeRoundPod', 'makeBranchColumn', 'makeKeynoteScreen', 'makePickersLadder', 'makeRingModel', 'makeStockChair', 'makeChairRack', 'makeChairPallet', 'makeGiantChair', 'makeChairHeap', 'makeAssemblyLine', 'makeDockTruck', 'makeHighBay', 'makeRollerRun', 'makeDeckRail', 'makeWrapStand', 'makeAisleSign', 'makeTruss', 'makeBulbString', 'makeHackDesk', 'makeBrewTank', 'makeBrewBar', 'makeBarrelTable', 'makeStickyWall', 'makeOfficeSlide', 'makeBallPit', 'makeWorkbench', 'makePegboard', 'makePrototype', 'makeMakerBot', 'makeNapPod', 'makeTent', 'makeHammock', 'makeFoodTruck', 'makeBigFan', 'makeDesk', 'makeDeskBank', 'makeLowCabinet', 'makeHangingSign', 'makePaperShelf', 'makePigeonholes', 'makeBleachers', 'makeLockerRun', 'makeFoosball', 'makePoolTable', 'makeGong', 'makeSortingTable', 'makeMailTrolley', 'makeShutterDoor', 'makeBaffleLight', 'makeLibraryShelf', 'makeStage', 'makeFrontDesk', 'makeLowTable', 'makeLiftDoors', 'makeSpeedGate', 'makeWallClock', 'makeMeetingTable', 'makeWallArt', 'makeWallScreen', 'makeKitchenUnit', 'makeKitchenShelf', 'makeKitchenIsland', 'makeBarStool', 'makePlanterRun', 'makeCanteenTable', 'makeDomePendant', 'makeRingPendant', 'makeLivingWall', 'makePlant', 'makeCrate', 'makeCarton', 'makeForklift', 'makeBigPlant', 'makeWaterCooler', 'makeCoolerCart', 'makeMeetingCalendar', 'makeFilingCabinet', 'makePrinter', 'makeFloorLamp', 'makeWhiteboard', 'makeShelf', 'makePallet', 'makeCone', 'makeCubicleDesk', 'makeCoffeeMachine', 'makeVendingMachine', 'makePhotocopier', 'makeBreakSofa', 'makeCoatRack', 'makeRecycleBins', 'makeServerRack', 'makeStandingFan', 'makeStrayChair', 'makePingPong', 'makeArcade', 'makeBeanBag', 'makeStandingDesk', 'makePhoneBooth', 'makeScooter', 'makeRobotVacuum', 'makeDog', 'makeTree', 'makeHedge', 'makePlanter', 'makeCafeSet', 'makeParasol', 'makeBench', 'makeWaterFeature', 'makeBikeRack', 'makeDeliveryBot', 'makeParkedCar', 'makePillar', 'makeWheelStop', 'makeTicketMachine', 'makeBankerBoxes', 'makeEvictedDesk', 'makeHVACUnit', 'makeTreePlanter', 'makeLoungers', 'makeWaterTower', 'makePergola', 'makeGPURack', 'makeCRAC', 'makeCableRamp', 'makeCoolantBridge', 'makeRobotArm', 'makeMopBucket', 'makeSprinkler', 'makeCrateStack', 'makeRacking', 'makeSolarArray', 'makeBenchRun', 'makeMeetingPod', 'makeInfieldPlant', 'makePhoneBooths', 'makeLaptop', 'makeCup', 'makePhone', 'makeCoffeeBoost'];
 for (const n of STYLED_PROPS) {
   const f = window[n];
   window[n] = function () { return styleProp(f.apply(this, arguments)); };
@@ -8215,17 +8220,10 @@ function smoothStanding(cfg, pose, lod, live) {
     holdInHand(arms[0], tb, 0.1, 0); tb.position.x = -0.15;
   }
   ud.pose = pose || 'stand';
-  if (cfg.janitor) {
-    const mop = new THREE.Group();
-    mop.position.copy(handAt(arms[1])).add(new THREE.Vector3(0.05, 0, 0.2));
-    const pole = new THREE.Mesh(CylG(0.05, 0.05, 2.0, 8), lam(0x9a7b4a));
-    pole.position.set(0, -0.6, 0); mop.add(pole);
-    const mophead = new THREE.Mesh(SphG(0.3, 8, 8), lam(0xd9d2c0));
-    mophead.scale.y = 0.55; mophead.position.set(0, -1.5, 0); mop.add(mophead);
-    g.add(mop); ud.mop = mop;
-  }
+  ud.fem = !!cfg.fem; if (cfg.janitor) { const mop = makeMop(); g.add(mop); ud.mop = mop; }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   tagSkin(g, cfg);
+  if (ud.mop) holdMop(g, 'sweep', 0.1, 0);
   swingOut(g);
   if (lod && !live) bakeBody(g, cfg);
   return g;
@@ -8335,18 +8333,18 @@ function idleFigure(obj, dt) {
 }
 
 // ---------- interactive spectators ----------
-let signTexCache = null;
-function signTex() {
-  if (signTexCache) return signTexCache;
-  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
-  const x = c.getContext('2d');
-  x.fillStyle = '#fffbe6'; x.fillRect(0, 0, 256, 128);
-  x.strokeStyle = '#d33'; x.lineWidth = 8; x.strokeRect(6, 6, 244, 116);
-  x.fillStyle = '#d33'; x.font = 'bold 38px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('GO INTERN!', 128, 64);
-  signTexCache = new THREE.CanvasTexture(c);
-  return signTexCache;
+const _cupAt = new THREE.Vector3();
+// A sign made at somebody's desk: marker on a sheet of card, no two letters quite level.
+function signMat() {
+  return _sharedMat('cheerSign', () => {
+    const [c, g] = _canvas(320, 176), q = mulberry32(9); g.fillStyle = hexCss(PAL.paper); g.fillRect(0, 0, 320, 176); g.lineCap = g.lineJoin = 'round';
+    const line = (pts, hex, w) => { g.strokeStyle = hexCss(hex); for (let k = 0; k < 2; k++) { g.lineWidth = w; g.globalAlpha = k ? 0.55 : 1; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x + (q() - 0.5) * 4, y + (q() - 0.5) * 4)); g.stroke(); } g.globalAlpha = 1; };
+    const arc = (x, y, rx, ry, a, b) => Array.from({ length: 19 }, (_, i) => { const t = a + (b - a) * i / 18; return [x + Math.cos(t) * rx, y + Math.sin(t) * ry]; });
+    line([...arc(74, 84, 36, 42, -0.7, -5.2), [110, 92], [82, 92]].filter(p => p), PAL.terracotta, 15); line(arc(164, 86, 34, 40, -1.5, 4.9), PAL.terracotta, 15); line([[232, 38], [229, 98]], PAL.terracotta, 16); line([[228, 124], [229, 126]], PAL.terracotta, 18);
+    line([[38, 149], [110, 143], [180, 149], [246, 142]], PAL.denim, 7); line(Array.from({ length: 11 }, (_, i) => { const a = -H_X + i * Math.PI / 5, R = i % 2 ? 11 : 26; return [279 + Math.cos(a) * R, 62 + Math.sin(a) * R]; }), PAL.honey, 7);
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.15, side: THREE.DoubleSide }); });
 }
+const signGeo = () => _geo(function () { const g = new THREE.PlaneGeometry(1.36, 0.75, 8, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 0.68; p.setZ(i, -0.05 * x * x); } g.computeVertexNormals(); return g; }, 'cheerSign', []);      // card, bowing back at the sides
 function makePaperPlane() {
   const g = new THREE.Group(); const mat = lam(0xf4f2ec);
   const wingL = new THREE.Mesh(BoxG(0.05, 0.02, 0.3), mat); wingL.rotation.y = 0.4; wingL.position.x = -0.07; g.add(wingL);
@@ -8421,7 +8419,7 @@ function buildSpectator(cfg, type, live, lod) {
   if (type === 'sign') {
     const h = handAt(arms[0]).add(handAt(arms[1])).multiplyScalar(0.5);
     const stick = new THREE.Mesh(BoxG(0.06, 0.7, 0.06), wood(0x8a6a44)); stick.position.set(0, h.y + 0.2, h.z + 0.05); g.add(stick);
-    const sign = new THREE.Mesh(BoxG(1.4, 0.7, 0.05), new THREE.MeshBasicMaterial({ map: signTex() })); sign.position.set(0, h.y + 0.75, h.z + 0.05); g.add(sign);
+    const sign = new THREE.Mesh(signGeo(), signMat()); sign.position.set(0, h.y + 0.75, h.z + 0.05); g.add(sign);
     parts.sign = sign;
   } else if (type === 'airplane') {
     const plane = makePaperPlane(); plane.position.copy(handAt(arms[1])).add(new THREE.Vector3(0, 0.05, 0.08)); g.add(plane);
@@ -8442,8 +8440,6 @@ function buildSpectator(cfg, type, live, lod) {
     held = P => { const q = handAt(arms[1]); cup.position.set(q.x - 0.115, q.y + 0.03, q.z + 0.05); cup.rotation.x = P ? -Math.max(0, q.y - 2.5) * 1.4 * (q.y < 3 ? 1 : 0) : 0; };
     held();
     parts.cup = cup; parts.cupHome = cup.position.clone();
-    const splash = new THREE.Mesh(CircleG(0.36, 12), new THREE.MeshBasicMaterial({ color: 0x6b4a2f, transparent: true, opacity: 0 }));
-    splash.rotation.x = -Math.PI / 2; splash.position.set(0.66, 0.02, 0.5); g.add(splash); parts.splash = splash;
   } else if (type === 'phone') {
     const phone = makePhone(); phone.rotation.set(-0.5, Math.PI / 2, 0, 'YXZ'); g.add(phone);
     held = () => { const q = handAt(arms[1]); phone.position.set(q.x + 0.015, q.y + 0.04, q.z + 0.03); };
@@ -12514,26 +12510,30 @@ function makeWaterCooler() {
     H.lathe([[0.36, 0], [0.34, 0.06], [0.24, 0.1], [0.2, 0.1]], hAt(0, 1.32, 0), PAL.stone, 0.4, H.round(24));
   }));
   // the bottle: ribbed, two thirds full
-  const J = (key, prof, mat) => { const m = new THREE.Mesh(_geo(THREE.LatheGeometry, 'jug' + key, [prof.map(p => new THREE.Vector2(p[0], p[1])), 20]), mat); m.position.y = 1.4; g.add(m); };
-  J('Water', [[0, 0.02], [0.16, 0.02], [0.17, 0.1], [0.38, 0.22], [0.38, 0.72], [0, 0.72]], _sharedMat('coolerWater', () => new THREE.MeshPhongMaterial({ color: PAL.water, transparent: true, opacity: 0.55, specular: 0xffffff, shininess: 90 })));
+  const jug = new THREE.Group(), J = (key, prof, mat) => { const m = new THREE.Mesh(_geo(THREE.LatheGeometry, 'jug' + key, [prof.map(p => new THREE.Vector2(p[0], p[1])), 20]), mat); jug.add(m); return m; }; jug.position.y = 1.4; g.add(jug);
+  g.userData.jug = jug; g.userData.water = J('Water', [[0, 0.02], [0.16, 0.02], [0.17, 0.1], [0.38, 0.22], [0.38, 0.72], [0, 0.72]], _sharedMat('coolerWater', () => new THREE.MeshPhongMaterial({ color: PAL.water, transparent: true, opacity: 0.55, specular: 0xffffff, shininess: 90 })));
   J('Shell', [[0.19, 0], [0.2, 0.1], [0.42, 0.22], [0.42, 0.4], [0.39, 0.43], [0.39, 0.47], [0.42, 0.5], [0.42, 0.68], [0.39, 0.71], [0.39, 0.75], [0.42, 0.78], [0.42, 0.88], [0.36, 0.94], [0, 0.95]], _sharedMat('coolerJug', () => new THREE.MeshPhongMaterial({ color: 0x9fd8f0, transparent: true, opacity: 0.42, specular: 0xffffff, shininess: 90 })));
   g.userData.radius = 0.9;
   return g;
 }
 function makeFilingCabinet() { const g = new THREE.Group(); g.add(kitMesh('fileCabinet', fileCabinetKit)); g.userData.radius = 1.1; return g; }
-function makePrinter() {
+function printerLidKit(H) { H.slab(1.12, 0.86, 0.07, 0.08, hAt(0, 0, 0.43), PAL.putty, 0.45, { b: 0.025 }); if (H.lv < 2) H.slab(1.0, 0.74, 0.02, 0.03, hAt(0, -0.04, 0.43), PAL.paper, 0.3, { b: 0.004 }); }
+function makePrinter(works) {
   const g = new THREE.Group();
-  g.add(kitMesh('printer', H => {
+  const kit = H => {
     H.slab(1.08, 0.88, 0.08, 0.02, hAt(0, 0.04, -0.02), ...HW.black, { open: true });
     H.shade(0.05, 0.6, 0.8, () => H.slab(1.2, 1.0, 0.72, 0.03, hAt(0, 0.44, 0), PAL.oak, 0.25, { b: 0.02 }));
     for (const s of [-1, 1]) { kitFront(H, s * 0.295, 0.43, 0.525, 0.58, 0.62, PAL.camel, 0.25); kitPull(H, s * 0.08, 0.55, 0.53, 0.2, HW.dark, true); }
-    H.slab(1.2, 0.95, 0.5, 0.09, hAt(0, 1.06, 0), PAL.paper, 0.45, { b: 0.05 }); H.slab(1.12, 0.86, 0.07, 0.08, hAt(0, 1.34, -0.02), PAL.putty, 0.45, { b: 0.025 });
+    H.slab(1.2, 0.95, 0.5, 0.09, hAt(0, 1.06, 0), PAL.paper, 0.45, { b: 0.05 }); if (works) H.slab(0.96, 0.7, 0.012, 0.03, hAt(0, 1.31, 0), PAL.graphite, 0.9, { b: 0.003 }); else H.slab(1.12, 0.86, 0.07, 0.08, hAt(0, 1.34, -0.02), PAL.putty, 0.45, { b: 0.025 });
     H.slab(0.94, 0.16, 0.06, 0.02, hAt(0, 1.13, 0.468, H_X), ...HW.black, { open: true, b: 0.01 });   // where the paper comes out
     H.slab(0.84, 0.4, 0.035, 0.04, hAt(0, 1.07, 0.62, 0.12), PAL.putty, 0.35, { b: 0.01 }); H.slab(0.66, 0.36, 0.02, 0.01, hAt(0, 1.105, 0.63, 0.12, 0.03), PAL.paper, 0.05, { sharp: true, open: true });
     H.slab(0.9, 0.5, 0.035, 0.04, hAt(0, 1.52, -0.42, 1.05), PAL.putty, 0.35, { b: 0.01 }); H.slab(0.68, 0.46, 0.025, 0.01, hAt(0, 1.56, -0.39, 1.05), PAL.paper, 0.05, { sharp: true });
-    H.slab(0.36, 0.22, 0.05, 0.03, hAt(0.34, 1.39, 0.28, 0.3), ...HW.black, { b: 0.012, open: true });
-    if (H.lv < 2) { H.slab(0.2, 0.12, 0.01, 0.01, hAt(0.3, 1.42, 0.28, 0.3), PAL.sky, KIT_GLOW, { open: true, sharp: true }); H.disc(0.028, 0.012, 0.004, hAt(0.46, 1.42, 0.28, 0.3), PAL.leaf, KIT_GLOW, 12); H.slab(0.94, 0.012, 0.02, 0, hAt(0, 0.92, 0.47, H_X), ...HW.grey, { open: true, sharp: true }); }
-  }));
+    const px = works ? 0.72 : 0.34, pz = works ? 0.34 : 0.28; H.slab(0.36, 0.22, 0.05, 0.03, hAt(px, 1.39, pz, 0.3), ...HW.black, { b: 0.012, open: true }); if (works) H.tube([[0.56, 1.22, 0.3], [0.66, 1.36, 0.32]], 0.04, ...HW.dark, { sides: 8 });      // on an arm, clear of the lid
+    if (H.lv < 2) { H.slab(0.2, 0.12, 0.01, 0.01, hAt(px - 0.04, 1.42, pz, 0.3), PAL.sky, KIT_GLOW, { open: true, sharp: true }); H.disc(0.028, 0.012, 0.004, hAt(px + 0.12, 1.42, pz, 0.3), PAL.leaf, KIT_GLOW, 12); H.slab(0.94, 0.012, 0.02, 0, hAt(0, 0.92, 0.47, H_X), ...HW.grey, { open: true, sharp: true }); }
+  };
+  if (works) {      // one that can jam: its lid and its warning light are parts of their own
+    const body = new THREE.Group(), lid = kitMesh('printerLid', printerLidKit), lamp = new THREE.Mesh(SphG(0.06, 12, 8), glowMat(PAL.signal, 2.6)); lid.position.set(0, 1.35, -0.44); lamp.scale.y = 0.7; lamp.position.set(-0.5, 1.33, 0.4); lamp.visible = false; body.add(kitMesh('printerWorks', kit), lid, lamp); g.add(body); Object.assign(g.userData, { body, lid, lamp });
+  } else g.add(kitMesh('printer', kit));
   g.userData.radius = 1.1; return g;
 }
 function makeFloorLamp(withLight) {
@@ -16794,11 +16794,19 @@ function makePhoneBooth() {
 // Handlebars now come up to about 1.9, which against a 3.3 figure is roughly
 // waist height, the same as a real one. At 1.15 it was a child's scooter.
 function makeScooter() { const g = new THREE.Group(); g.add(kitMesh('scooter', scooterKit)); g.userData.radius = 0.85; return g; }
+// A robot vacuum: a low round body with a bumper round its front half, a turret that looks about, a
+// brush at one corner, and its two wheels just showing. It looks along +z.
+function robotVacuumKit(H) {
+  const n = H.round(44), D = HW.dark; H.lathe([[0, 0.05], [0.5, 0.05], [0.545, 0.075], [0.55, 0.12], [0.55, 0.2], [0.53, 0.235], [0.47, 0.25], [0, 0.25]], null, PAL.paper, 0.45, n);
+  const arc = (r, y) => Array.from({ length: 15 }, (_, i) => { const a = -1.45 + i * 2.9 / 14; return [Math.sin(a) * r, y, Math.cos(a) * r]; });
+  H.tube(arc(0.555, 0.14), 0.05, PAL.graphite, 0.2, { flat: [0.5, 1.3], across: [0, 0, 1], sides: 10, cap: 0.5 });      // the bumper
+  H.lathe([[0.38, 0.249], [0.385, 0.255], [0.4, 0.255], [0.405, 0.249]], null, PAL.stone, 0.3, n); H.lathe([[0, 0.25], [0.15, 0.25], [0.15, 0.3], [0.165, 0.305], [0.165, 0.335], [0.15, 0.35], [0, 0.352]], hAt(0, 0, -0.14), ...D, H.round(28));
+  H.slab(0.2, 0.07, 0.012, 0.035, hAt(0, 0.254, 0.26), ...D, { sharp: true }); if (H.lv < 2) { for (const s of [-1, 1]) H.disc(0.02, 0.006, 0.002, hAt(s * 0.05, 0.263, 0.26), PAL.sage, 2.2, 12); }
+  for (const s of [-1, 1]) H.slab(0.07, 0.2, 0.13, 0.05, hAt(s * 0.37, 0.065, 0), ...HW.rubber, { b: 0.02 });
+}
 function makeRobotVacuum() {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(CylG(0.55, 0.55, 0.22, 20), lam(0x2b2e34)); body.position.y = 0.12; g.add(body);
-  const top = new THREE.Mesh(CylG(0.5, 0.5, 0.04, 20), new THREE.MeshBasicMaterial({ color: 0x5ce8f2 })); top.position.y = 0.24; g.add(top);
-  g.userData.radius = 0.6; return sized(g, 0.65);
+  const g = new THREE.Group(), b = kitMesh('vacuumBrush', H => { H.disc(0.04, 0.02, 0.005, null, ...HW.dark, 14); for (let k = 0; k < 3; k++) { const a = k * 2.094; for (const q of [-0.14, 0, 0.14]) H.tube([[0, 0, 0], [Math.cos(a + q) * 0.24, -0.018, Math.sin(a + q) * 0.24]], 0.008, PAL.honey, 0.1, { sides: 5, cap: false }); } });
+  b.position.set(0.37, 0.04, 0.36); g.add(kitMesh('robotVacuum', robotVacuumKit), b); g.userData.radius = 0.6; const o = sized(g, 0.65); o.userData.brush = b; return o;
 }
 // The office dog, a golden retriever, looking along +z: one skin over chest, belly, haunches and
 // jointed legs, then ears, eyes, nose, tongue and a collar with a tag. Pose 0 stands; 1 and 2 are
@@ -17061,8 +17069,8 @@ function decorate(mapKey, batcher, CHUNK) {
 
 // ---------- The Startup: what makes its lap its own ----------
 let pickups = [], eventQueue = [], eventActors = [], printerJamT = 0;
-let slicks = [], windZone = null, jumpPads = [], slickSheens = [], neonMats = [];
-function resetStartupSystems() { Drones.clear(); pickups = []; eventQueue = []; eventActors = []; printerJamT = 0; slicks = []; windZone = null; jumpPads = []; slickSheens = []; neonMats = []; mistPuffs = []; dcBoards = []; dcArms = []; dcDrips = []; extraWinds = []; dcCore = null; party = null; robotLab = null; }
+let slicks = [], windZone = null, jumpPads = [], neonMats = [];
+function resetStartupSystems() { Drones.clear(); pickups = []; eventQueue = []; eventActors = []; printerJamT = 0; slicks = []; windZone = null; jumpPads = []; neonMats = []; mistPuffs = []; dcBoards = []; dcArms = []; dcDrips = []; extraWinds = []; dcCore = null; party = null; robotLab = null; }
 function onSlick(pos) { for (const s of slicks) { const dx = pos.x - s.x, dz = pos.z - s.z; if (dx * dx + dz * dz < s.r * s.r) return true; } return false; }
 
 function themeStartup() {
@@ -17071,10 +17079,7 @@ function themeStartup() {
   for (const f of [0.165, 0.18, 0.2]) {
     const i = at(f), pos = waypoints[i];
     slicks.push({ x: pos.x, z: pos.z, r: 3.2 });
-    const puddle = new THREE.Mesh(CircleG(3.2, 20), new THREE.MeshBasicMaterial({ color: 0x6b4a2f, transparent: true, opacity: 0.4 }));
-    puddle.rotation.x = -Math.PI / 2; puddle.position.set(pos.x, 0.05, pos.z); scene.add(puddle);
-    const sheen = new THREE.Mesh(CircleG(3.2, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08 }));
-    sheen.rotation.x = -Math.PI / 2; sheen.position.set(pos.x, 0.06, pos.z); scene.add(sheen); slickSheens.push(sheen);
+    Wet.spill(pos.x, pos.z, 3.9, { from: [pos.x + wpNormal(i).x * 1.5, pos.z + wpNormal(i).z * 1.5], still: true, hex: PAL.walnut });
   }
 
   // The loading ramp in the garage, and the big fan that catches you as you land
@@ -18048,41 +18053,58 @@ function startEvents(mapKey) {
     eventQueue.sort((a, b) => a.at - b.at);
   }
 }
+let jamK = 0;      // how far the paper has closed in, eased both ways
+// A place on the lane by waypoints (any fraction of one), f of half its width to the side.
+function laneAt(k, f) {
+  const i = Math.floor(k), u = k - i, w = q => ((q % WP_COUNT) + WP_COUNT) % WP_COUNT, a = waypoints[w(i)], b = waypoints[w(i + 1)], m = wpNormal(w(i)), n = wpNormal(w(i + 1)), h = TRACK_HALF * f;
+  return new THREE.Vector3(a.x + (b.x - a.x) * u + (m.x + (n.x - m.x) * u) * h, 0, a.z + (b.z - a.z) * u + (m.z + (n.z - m.z) * u) * h);
+}
+// A cooler that got away, along `path` (a place by time) for so long, and then over it goes.
+function runCooler(cart, path, life, from) {
+  const was = cart.position.clone(), way = new THREE.Vector3(), yaw = cart.rotation.y; let turn = 0;
+  trapRoller(cart, life, (o, t, dt) => {
+    const p = path(t), k = from ? _sm(t / 0.6) : 1; if (from) p.lerpVectors(from, p, k); if (t > dt) way.subVectors(p, was).divideScalar(Math.max(dt, 1e-3)); was.copy(p); o.position.copy(p);
+    turn += (0.5 + 1.1 * Math.sin(t * 1.7)) * dt; o.rotation.y = yaw + turn; if (t <= dt) o.userData.tilt[2] = -3.2; rockCooler(o, dt, 1);
+    if (Math.floor(t / 0.45) !== Math.floor((t - dt) / 0.45) && racers[playerIdx] && Math.hypot(p.x - racers[playerIdx].pos.x, p.z - racers[playerIdx].pos.z) < 30) Sound.foley('squeak');
+  }, r => toppleCooler(cart, r, way.clampLength(4, 16)));
+}
+// An empty chair, sent off by a shove: quick at first, spinning slower and slower, and over if a racer hits it.
+function strayChair() { const c = makeLoose(makeStrayChair(), [0.62, 0.95, 0.62]); c.userData.radius = 0.95; c.userData.hr = true; return c; }
+function rollStray(c, from, to, life) {
+  const way = new THREE.Vector3().subVectors(to, from), R = Wet.R, s = R(0, 1) < 0.5 ? -1 : 1, ax = new THREE.Vector3(way.z, 0, -way.x).normalize(); let spin = 0; c.position.copy(from);
+  trapRoller(c, life, (o, t, dt) => {
+    const u = Math.min(1, t / life), e = u * (1.45 - 0.45 * u), v = (1.45 - 0.9 * u); o.position.lerpVectors(from, to, e); spin += s * 6.5 * v * v * dt * 0.5;
+    const lean = 0.16 * Math.exp(-t * 3) * Math.cos(t * 11) + 0.02 * Math.sin(t * 23) * v, p = o.userData.piv; p.quaternion.setFromAxisAngle(ax, lean).multiply(_spinQ.setFromAxisAngle(_spinUp, spin)); p.position.y = o.userData.half[1] + Math.abs(lean) * 0.5;
+  }, r => { if (r) { Loose.knock(c, r, {}); Sound.foley('thud'); } else Loose.leave(c, 2); });
+}
+const _spinQ = new THREE.Quaternion(), _spinUp = new THREE.Vector3(0, 1, 0);
+// Paper blown in over the lane from one side, n sheets over the next second, from here to `span` waypoints on.
+function paperGust(at, n, span) {
+  const R = Wet.R, s = R(0, 1) < 0.5 ? -1 : 1; let t = 0, out = 0;
+  eventActors.push({ update: dt => { t += dt; while (out < n && out < n * t / 1.3) { out++; const k = at + R(1, span), p = laneAt(k, s * R(1.0, 1.35)), m = wpNormal(((Math.floor(k) % WP_COUNT) + WP_COUNT) % WP_COUNT), v = -s * R(9, 22); Papers.send(p.x, R(0.6, 3.4), p.z, m.x * v, R(2, 6), m.z * v, 0.35); } return out < n; } });
+}
 function triggerEvent(type) {
   const p = racers[playerIdx];
   if (type === 'rogueChair') {
     // an empty office chair rolls across the track — a hard hazard that spins you out
     let i = (p.nextWp + 24) % WP_COUNT; for (let t = 0; t < WP_COUNT && !laneRuns(i, 13); t++) i = (i + 1) % WP_COUNT;   // never over an edge
     const n = wpNormal(i), side = Math.random() < 0.5 ? 1 : -1;
-    const chair = makeStrayChair(); chair.userData.radius = 0.95; chair.userData.crash = true; chair.userData.hr = true;
+    const chair = strayChair();
     chair.position.copy(waypoints[i]).addScaledVector(n, side * (TRACK_HALF + 7)).setY(0);
-    scene.add(chair); obstacles.push(chair);
-    const dir = n.clone().multiplyScalar(-side); let travelled = 0; const total = (TRACK_HALF + 7) * 2;
-    eventActors.push({ update: (dt) => { const spd = 10; chair.position.addScaledVector(dir, spd * dt); chair.rotation.y += dt * 5; travelled += spd * dt; return travelled < total; }, done: () => { scene.remove(chair); const idx = obstacles.indexOf(chair); if (idx >= 0) obstacles.splice(idx, 1); } });
+    rollStray(chair, chair.position.clone(), waypoints[i].clone().addScaledVector(n, -side * (TRACK_HALF + 7)).setY(0), 2.7);
     Sound.click();
   } else if (type === 'wetFloor') {
     // a temporary slippery puddle appears on the racing line, then dries up
     const i = (p.nextWp + 20) % WP_COUNT, pos = waypoints[i];
-    const s = { x: pos.x, z: pos.z, r: 4.0 }; slicks.push(s);
-    const puddle = new THREE.Mesh(floorDisc(4.0, 22), new THREE.MeshBasicMaterial({ color: 0x4a7f9f, transparent: true, opacity: 0.5 }));
-    puddle.rotation.x = -Math.PI / 2; puddle.position.set(pos.x, 0.05, pos.z); scene.add(puddle);
-    const sheen = new THREE.Mesh(floorDisc(4.0, 22), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12 }));
-    sheen.rotation.x = -Math.PI / 2; sheen.position.set(pos.x, 0.06, pos.z); scene.add(sheen); slickSheens.push(sheen);
-    let life = 13;
-    eventActors.push({ update: (dt) => { life -= dt; puddle.material.opacity = 0.5 * Math.min(1, life / 2.5); return life > 0; }, done: () => { scene.remove(puddle); scene.remove(sheen); const si = slicks.indexOf(s); if (si >= 0) slicks.splice(si, 1); const hi = slickSheens.indexOf(sheen); if (hi >= 0) slickSheens.splice(hi, 1); } });
-    Sound.paper();
+    trapSlick(pos.x, pos.z, 4.0, 13, { over: 2.2, wait: 0.8, from: [pos.x + wpNormal(i).x * 2.4, pos.z + wpNormal(i).z * 2.4] });
   } else if (type === 'paperStorm') {
     // a blizzard of papers briefly blurs everyone's vision
-    for (let b = 0; b < 6; b++) { const wp = waypoints[(p.nextWp + b * 2) % WP_COUNT]; spawnPapers(wp.x, 2.6, wp.z, 16); }
+    paperGust(p.nextWp, 90, 12);
     printerJamT = 3.6; Sound.paper();
   } else if (type === 'runawayCart') {
     // a runaway water cooler rolls back down the track toward the pack
-    let j = (p.nextWp + 42) % WP_COUNT;
-    const cart = makeWaterCooler(); cart.userData.radius = 0.85; cart.userData.crash = true;
-    cart.position.copy(waypoints[j]).setY(0); scene.add(cart); obstacles.push(cart);
-    let life = 16;
-    eventActors.push({ update: (dt) => { life -= dt; j = (j - 1 + WP_COUNT) % WP_COUNT; const tp = waypoints[j].clone().setY(0); cart.position.lerp(tp, Math.min(dt * 2.5, 1)); cart.rotation.z += dt * 4; return life > 0; }, done: () => { scene.remove(cart); const idx = obstacles.indexOf(cart); if (idx >= 0) obstacles.splice(idx, 1); } });
-    Sound.paper();
+    const j0 = (p.nextWp + 42) % WP_COUNT, cart = makeCoolerCart(); cart.userData.radius = 0.85;
+    runCooler(cart, t => laneAt(j0 - t * 13 / wpSpacing, Math.sin(t * 0.9) * 0.42), 11);
   } else if (type === 'walkingMeeting') {
     // Four people crossing as a group, still talking. Soft obstacles: they scatter.
     const i = (p.nextWp + 26) % WP_COUNT, n = wpNormal(i), side = Math.random() < 0.5 ? 1 : -1;
@@ -18128,19 +18150,18 @@ function triggerEvent(type) {
     const rv = makeRobotVacuum(); rv.position.copy(waypoints[i]).addScaledVector(n, startSide * (TRACK_HALF + 5));
     rv.userData.radius = 0.6; rv.userData.soft = true; rv.userData.hr = true;
     scene.add(rv); obstacles.push(rv);
-    const dir = n.clone().multiplyScalar(-startSide); let travelled = 0;
-    eventActors.push({ update: (dt) => { const spd = 3; rv.position.addScaledVector(dir, spd * dt); rv.rotation.y += dt * 2; travelled += spd * dt; return travelled < (TRACK_HALF + 5) * 2; }, done: () => { scene.remove(rv); const idx = obstacles.indexOf(rv); if (idx >= 0) obstacles.splice(idx, 1); } });
+    const dir = n.clone().multiplyScalar(-startSide), yaw = Math.atan2(dir.x, dir.z); let travelled = 0;      // straight across, nosing a little to either side
+    eventActors.push({ update: (dt) => { const spd = 3; rv.position.addScaledVector(dir, spd * dt); rv.rotation.y = yaw + 0.22 * Math.sin(travelled * 1.1) + 0.06 * Math.sin(travelled * 4.7); rv.userData.brush.rotation.y -= dt * 14; travelled += spd * dt; return travelled < (TRACK_HALF + 5) * 2; }, done: () => { scene.remove(rv); const idx = obstacles.indexOf(rv); if (idx >= 0) obstacles.splice(idx, 1); } });
   } else if (type === 'silent') {
     for (let k = 0; k < SILENT_DRAWS; k++) Math.random();   // see startEvents
   } else if (type === 'printerJam') {
-    for (let b = 0; b < 5; b++) { const wp = waypoints[(p.nextWp + b * 3) % WP_COUNT]; spawnPapers(wp.x, 2.6, wp.z, 14); }
+    paperGust(p.nextWp, 70, 12);
     printerJamT = 3.2; Sound.paper();
   } else if (type === 'coffeeDelivery') {
-    let j = (p.nextWp + 16) % WP_COUNT;
-    const rob = makeRobotVacuum(); const cup = makeCoffeeBoost(); cup.scale.set(0.5, 0.5, 0.5); cup.position.y = 0.1; rob.add(cup);
-    rob.position.copy(waypoints[j]).addScaledVector(wpNormal(j), (TRACK_HALF - 1)).setY(0); scene.add(rob);
-    let life = 14;
-    eventActors.push({ update: (dt) => { life -= dt; j = (j + 1) % WP_COUNT; const tp = waypoints[j].clone().addScaledVector(wpNormal(j), TRACK_HALF - 1).setY(0); rob.position.lerp(tp, Math.min(dt * 3, 1)); rob.rotation.y = Math.atan2(wpDir(j).x, wpDir(j).z); return life > 0; }, done: () => scene.remove(rob) });
+    const j = (p.nextWp + 16) % WP_COUNT;
+    const rob = makeDeliveryBot(), cup = makeCup(); cup.scale.setScalar(1.7); cup.position.y = 1.33; rob.add(cup);      // a large one, carefully
+    const edge = (TRACK_HALF - 1) / TRACK_HALF, at = t => laneAt(j + t * 6 / wpSpacing, edge), now = at(0), next = new THREE.Vector3(); rob.position.copy(now); scene.add(rob); let t = 0;
+    eventActors.push({ update: (dt) => { t += dt; next.copy(at(t)); if (next.distanceToSquared(now) > 1e-8) rob.rotation.y = Math.atan2(next.x - now.x, next.z - now.z); now.copy(next); rob.position.copy(next); return t < 14; }, done: () => scene.remove(rob) });
   }
 }
 function updateEvents(dt) {
@@ -18157,8 +18178,9 @@ function updateEvents(dt) {
     // same corner on every screen.
     withSeed(eventRnd, () => triggerEvent(ev.type));
   }
-  for (let k = eventActors.length - 1; k >= 0; k--) { const a = eventActors[k]; if (!a.update(dt)) { if (a.done) a.done(); eventActors.splice(k, 1); } }
-  if (printerJamT > 0) { printerJamT -= dt; if (scene && scene.fog) scene.fog.near = printerJamT > 0 ? 24 : 60; }
+  for (let k = eventActors.length - 1; k >= 0; k--) { const a = eventActors[k]; if (!a.update(dt)) { eventActors.splice(k, 1); if (a.done) a.done(); } }
+  Wet.tick(dt);
+  if (printerJamT > 0) { printerJamT -= dt; jamK = Math.min(1, jamK + dt * 4, Math.max(0, printerJamT) / 0.6); if (scene && scene.fog) scene.fog.near = printerJamT > 0 ? 60 - 36 * jamK : 60; if (printerJamT <= 0) jamK = 0; }
 }
 // ---------- drones ----------
 // What the floor hazards never do: come from above, for whoever is in front.
@@ -18477,6 +18499,191 @@ const Drones = (() => {
     call(kind) { bag = [kind]; nextAt = now(); }, get state() { return { visits, drops, bits, nextAt }; }
   };
 })();
+// ---------- water, balls and things knocked over ----------
+// What a trap or a hazard lets go of moves like the real thing: water runs out and spreads, a box
+// tumbles and comes to rest on a side, a ball bounces. Nothing appears out of thin air or shrinks
+// away in front of you. All of it has dice of its own, so the race's are never touched.
+const Wet = (() => {
+  const rnd = mulberry32(0x3a71), R = (a, b) => a + (b - a) * rnd(), MAX = 320, D = [];
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
+  let im = null, live = 0, still = [];
+  // A puddle: a run from where it was spilt and a pool at the end of it, with a wet edge that
+  // stands up a little. It shows the floor through it from above and the lamps along it from a chair.
+  const VERT = () => LIFT_GLSL + 'varying vec3 vW;\nvoid main(){ vec3 transformed = position;\n#include <project_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; }';
+  const FRAG = `uniform vec2 uC, uS; uniform float uR, uK, uDry, uT, uSeed, uLamp; uniform vec3 uSky; uniform vec4 uRip[4], uBrew; varying vec3 vW;
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+float field(vec2 w) {
+  float n = vn(w * 0.62 + uSeed) * 0.6 + vn(w * 1.6 - uSeed) * 0.3 + vn(w * 4.6) * 0.1, g = smoothstep(0.22, 1.0, uK);
+  float a = uR * g * (0.58 + 0.72 * n) - length(w - uC);
+  vec2 d = uC - uS; float L = max(dot(d, d), 0.0001), t = clamp(dot(w - uS, d) / L, 0.0, min(1.0, uK * 3.2));
+  float b = (0.3 + 0.95 * n) * min(1.0, uK * 5.0) * min(1.0, L * 4.0) - length(w - uS - d * t);
+  float h = clamp(0.5 + 0.5 * (a - b) / 0.9, 0.0, 1.0), f = mix(b, a, h) + 0.9 * h * (1.0 - h);
+  float drop = smoothstep(0.83, 0.93, vn(w * 2.7 + uSeed * 3.0)) * 0.16 * step(-1.1, f);
+  return max(f, drop - 0.03) - uDry * (uR * 1.1 + 0.2) * (0.35 + 0.65 * n * 1.4); }
+void main() {
+  vec2 w = vW.xz; float f = field(w); if (f < 0.0) discard;
+  const float e = 0.05; vec2 g = vec2(field(w + vec2(e, 0.0)) - f, field(w + vec2(0.0, e)) - f) / e;
+  float deep = smoothstep(0.0, 0.34, f), mask = smoothstep(0.0, 0.035, f);
+  vec2 s = g * (1.0 - deep) * 0.5 + 0.012 * vec2(sin(w.x * 2.1 + w.y * 1.3 + uT * 1.4), cos(w.y * 2.4 - w.x + uT * 1.1));
+  for (int i = 0; i < 4; i++) { vec2 q = w - uRip[i].xy; float d = length(q) + 0.001, a = uRip[i].z, k = d - a * 3.4; s += q / d * cos(k * 9.0) * exp(-k * k * 2.2) * uRip[i].w * exp(-a * 2.4); }
+  float far = length(cameraPosition - vW); s *= min(1.0, 16.0 / far); vec3 n = normalize(vec3(-s.x, 1.0, -s.y)), v = normalize(cameraPosition - vW), r = reflect(-v, n); r.y = max(abs(r.y), 0.05);
+  float F = 0.05 + 0.95 * pow(1.0 - clamp(dot(v, n), 0.0, 1.0), 4.0);
+  vec2 q = w + r.xz / r.y * 7.0; float st = abs(fract(q.x / 8.0) - 0.5) * 8.0, al = abs(fract(q.y / 11.0) - 0.5) * 11.0;
+  float lamp = smoothstep(0.85, 0.45, st) * smoothstep(4.3, 3.7, al) * smoothstep(0.05, 0.22, r.y) * uLamp;
+  vec3 col = uSky * (0.72 + 0.5 * r.y) + lamp * vec3(1.5, 1.38, 1.18); float rim = smoothstep(0.0, 0.05, f) * smoothstep(0.24, 0.08, f);
+  float al2 = mix(0.36, 0.9, F) * (0.72 + 0.28 * deep), brew = uBrew.a * (0.55 + 0.45 * deep);
+  gl_FragColor = vec4((col * (F + lamp * 0.12) + uSky * 0.05 * (1.0 - brew) + rim * mix(uSky + 0.25, uBrew.rgb * 2.0, step(0.01, uBrew.a)) * 0.3 + uBrew.rgb * brew * (1.0 - F)) * mask, max(al2, brew) * mask);
+}`;
+  const shade = () => DUST_SHADE[trackKey] || 1;
+  function puddleMat() {
+    return new THREE.ShaderMaterial({ vertexShader: VERT(), fragmentShader: FRAG, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
+      uniforms: { uLift: { value: LIFT }, uC: { value: new THREE.Vector2() }, uS: { value: new THREE.Vector2() }, uR: { value: 1 }, uK: { value: 0 }, uDry: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 }, uLamp: { value: 1 }, uSky: { value: new THREE.Color() }, uBrew: { value: new THREE.Vector4(0, 0, 0, 0) }, uRip: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 9, 0)) } } });
+  }
+  // o.from: where it was spilt ([x, z]). o.over: how long it takes to run out. o.life: when it is dry again.
+  // o.still: it has been there all day and stays. o.hex: not water but coffee, say.
+  function spill(x, z, r, o) {
+    const src = o.from || [x, z], far = Math.hypot(src[0] - x, src[1] - z), m = new THREE.Mesh(floorDisc((far / 2 + r * 1.35), 36), puddleMat()), U = m.material.uniforms, mx = (src[0] + x) / 2, mz = (src[1] + z) / 2;
+    m.rotation.x = -Math.PI / 2; m.position.set(mx, 0.082, mz); m.renderOrder = 3; m.userData.fx = true; scene.add(m);
+    U.uC.value.set(x, z); U.uS.value.set(src[0], src[1]); U.uR.value = r; U.uSeed.value = R(0, 40); U.uLamp.value = trackKey === 'rooftop' ? 0 : shade();
+    if (scene.fog) U.uSky.value.copy(scene.fog.color).lerp(C.setHex(PAL.paper), 0.2 * shade()).lerp(C.setHex(palStep('water+15')).multiplyScalar(shade()), 0.55); const at = new Map(); let t = 0, next = 0; if (o.hex !== undefined) { C.setHex(o.hex).multiplyScalar(0.55 * shade()); U.uBrew.value.set(C.r, C.g, C.b, 0.78); }
+    const me = { mesh: m, tick(dt) {
+      t += dt; U.uT.value += dt; const k = Math.min(1, t / (o.over || 0.8)); U.uK.value = 1 - (1 - k) * (1 - k); U.uDry.value = o.still ? 0 : Math.max(0, 1 - (o.life - t) / Math.min(3, o.life * 0.4)); if (o.still) U.uK.value = 1; U.uRip.value.forEach(q => { q.z += dt; });
+      for (const c of racers) {      // through it: a ring off the wheels and water off both sides
+        const sp = Math.abs(c.speed), d = Math.hypot(c.pos.x - x, c.pos.z - z), fl = Math.hypot(c.pos.x - camera.position.x, c.pos.z - camera.position.z) < 60; if (sp < 3 || d > r * 0.9 * U.uK.value || U.uDry.value > 0.5 || airY(c) > 0.3) { at.delete(c); continue; }
+        const w = (at.get(c) || 0) - dt * sp; if (w > 0) { at.set(c, w); continue; } if (!at.has(c) && c.isPlayer) Sound.splash(); at.set(c, 1.5); U.uRip.value[next++ % 4].set(c.pos.x, c.pos.z, 0, 0.34); if (!fl) continue;
+        const fx = Math.sin(c.dir), fz = Math.cos(c.dir), v = Math.min(1, sp / 30); for (let i = 0; i < 14; i++) { const sd = i % 2 ? 1 : -1; drop(c.pos.x + fz * sd * 0.5 + R(-0.2, 0.2), 0.12, c.pos.z - fx * sd * 0.5 + R(-0.2, 0.2), fz * sd * R(1.5, 5) * v + fx * sp * 0.3, R(1.5, 4.5) * v + 0.6, -fx * sd * R(1.5, 5) * v + fz * sp * 0.3, R(0.016, 0.042), o.hex); }
+      }
+      return o.still || t < o.life;
+    }, off() { scene.remove(m); m.material.dispose(); } }; if (o.still) { U.uK.value = 1; still.push(me); } return me;
+  }
+  // Drops in the air: one mesh for all of them, each drawn out along the way it flies.
+  function make() {
+    im = new THREE.InstancedMesh(SphG(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.66, depthWrite: false }), MAX);
+    im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3).fill(1), 3); im.frustumCulled = false; im.count = 0; im.renderOrder = 4; im.userData.fx = true;
+    for (let i = 0; i < MAX; i++) D.push({ on: false }); return im;
+  }
+  function drop(x, y, z, vx, vy, vz, size, hex, hold) {
+    if (!im) make(); if (im.parent !== scene) { scene.add(im); D.forEach(d => { d.on = false; }); }
+    const d = D[live++ % MAX]; d.on = true; d.x = x; d.y = y; d.z = z; d.vx = vx; d.vy = vy; d.vz = vz; d.s = size; d.t = 0; d.g = hold || 15;
+    if (hex === undefined) C.setHex(palStep('water+45')).multiplyScalar(1.15 * shade()); else C.setHex(hex).multiplyScalar(shade()); d.r = C.r; d.gg = C.g; d.b = C.b;
+  }
+  function tick(dt) {
+    if (still.length) { still = still.filter(q => q.mesh.parent === scene); for (const q of still) q.tick(dt); }
+    if (!im || im.parent !== scene) return; let n = 0;
+    for (const d of D) {
+      if (!d.on) continue; d.t += dt; d.vy -= d.g * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; if (d.y < 0.06 || d.t > 3) { d.on = false; continue; }
+      const v = Math.hypot(d.vx, d.vy, d.vz); Q.setFromUnitVectors(UP, V.set(d.vx, d.vy, d.vz).divideScalar(v || 1)); im.setMatrixAt(n, M.compose(V.set(d.x, d.y, d.z), Q, S.set(d.s, d.s * (1 + Math.min(3.4, v * 0.28)), d.s)));
+      im.instanceColor.setXYZ(n++, d.r, d.gg, d.b);
+    }
+    im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
+  }
+  // n drops thrown from one place, mostly along (vx, vy, vz)
+  const throwOut = (x, y, z, vx, vy, vz, n, spread, size, hex) => { for (let i = 0; i < n; i++) drop(x + R(-0.1, 0.1), y + R(-0.08, 0.08), z + R(-0.1, 0.1), vx * R(0.5, 1.2) + R(-spread, spread), vy * R(0.6, 1.2), vz * R(0.5, 1.2) + R(-spread, spread), R(0.55, 1.3) * (size || 0.036), hex); };
+  return { spill, drop, throwOut, tick, R, warm() { const g = new THREE.Group(), m = new THREE.Mesh(CircleG(1, 12), puddleMat()); m.rotation.x = -Math.PI / 2; g.add(m, im || make()); im.count = 1; return g; } };
+})();
+// Table tennis balls off the table: they fly, bounce, roll about, and go where a chair sends them.
+function pourBalls(src, x, z, r, life) {
+  const N = 46, R = Wet.R, m = new THREE.InstancedMesh(SphG(0.088, 14, 10), _sharedMat('ttBall', () => new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x555555, shininess: 40 })), N), M = new THREE.Matrix4(), C = new THREE.Color(), B = []; let t = 0;
+  m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); m.frustumCulled = false; m.castShadow = true; scene.add(m);
+  for (let i = 0; i < N; i++) {
+    const a = R(0, 6.283), q = Math.sqrt(R(0, 1)) * r * 0.92, tx = x + Math.cos(a) * q, tz = z + Math.sin(a) * q, sx = src.x + R(-0.5, 0.5), sz = src.z + R(-0.5, 0.5), T = R(0.45, 0.75), vy = (0.09 - 1.55 + 0.5 * 20 * T * T) / T;
+    B.push({ wait: i * 0.011, x: sx, y: 1.55, z: sz, vx: (tx - sx) / T * 0.8, vy, vz: (tz - sz) / T * 0.8, go: life - R(0.1, 1.5), s: 1 }); m.instanceColor.setXYZ(i, ...C.setHex(i % 3 ? PAL.paper : PAL.signal).toArray());
+  }
+  return { tick(dt) {
+    t += dt; const n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n;
+    B.forEach((b, i) => {
+      if (t > b.wait) for (let k = 0; k < n; k++) {
+        b.vy -= 20 * h; b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h;
+        if (b.y < 0.155) { b.y = 0.155; if (b.vy < -0.7) { b.vy *= -0.72; b.vx *= 0.8; b.vz *= 0.8; } else b.vy = 0; const f = Math.exp(-0.55 * h); b.vx *= f; b.vz *= f; }
+      }
+      for (const c of racers) { const dx = b.x - c.pos.x, dz = b.z - c.pos.z, d = Math.hypot(dx, dz), sp = Math.abs(c.speed); if (d > 1.15 || sp < 2 || b.y > 1) continue; const k = 1 / (d || 0.1); b.vx = dx * k * R(2, 7) + Math.sin(c.dir) * sp * 0.5; b.vz = dz * k * R(2, 7) + Math.cos(c.dir) * sp * 0.5; b.vy = R(2, 6.5); b.x += dx * k * 0.3; b.z += dz * k * 0.3; }
+      if (t > b.go) b.s = Math.max(0, b.s - dt * 5); m.setMatrixAt(i, M.makeScale(b.s, b.s, b.s).setPosition(b.x, b.y, b.z));
+    });
+    m.instanceMatrix.needsUpdate = true; return t < life;
+  }, off() { scene.remove(m); m.dispose(); } };
+}
+// Something that can be knocked over. It is put in a frame of its own: the frame stays flat on the
+// road and is what chairs run into, the thing inside it turns about its middle. half: how far it
+// reaches from there, across, up and along.
+function makeLoose(obj, half) {
+  const g = new THREE.Group(), piv = new THREE.Group(); piv.position.y = half[1]; obj.position.y = -half[1]; piv.add(obj); g.add(piv);
+  Object.assign(g.userData, obj.userData, { piv, half, v: new THREE.Vector3(), w: new THREE.Vector3(), up: 0, free: false }); return g;
+}
+const Loose = (() => {
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), E = [0, 1, 2];
+  const reach = g => { const e = g.userData.piv.matrix.elements, h = g.userData.half; g.userData.piv.updateMatrix(); return Math.abs(e[1]) * h[0] + Math.abs(e[5]) * h[1] + Math.abs(e[9]) * h[2]; };
+  // One step of the fall: true while it is still moving.
+  function step(g, dt) {
+    const u = g.userData, p = u.piv; let busy = false; const n = Math.max(1, Math.ceil(dt / 0.017)), h = dt / n;
+    for (let k = 0; k < n; k++) {
+      u.up -= 26 * h; p.position.y += u.up * h; const lo = reach(g), on = p.position.y <= lo + 0.01;
+      if (on) {
+        p.position.y = lo; if (u.up < -2.2) { u.up *= -0.3; u.w.multiplyScalar(0.72); if (u.thud) u.thud(-u.up); } else u.up = 0;
+        const f = Math.exp(-(u.slide || 3.2) * h); u.v.multiplyScalar(f); u.w.multiplyScalar(Math.exp(-3 * h));
+        // it drops onto the side that is nearest the floor; a tall thing only stays up if it is nearly upright
+        let best = -1, bs = -1; E.forEach(i => { A.set(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0).applyQuaternion(p.quaternion); const s = Math.abs(A.y) * (1.2 - 0.35 * u.half[i] / Math.max(...u.half)); if (s > bs) { bs = s; best = i; } });
+        A.set(best === 0 ? 1 : 0, best === 1 ? 1 : 0, best === 2 ? 1 : 0).applyQuaternion(p.quaternion); if (A.y < 0) A.negate(); B.crossVectors(A, UP); const off = B.length(); u.w.addScaledVector(B, 60 * h); u.w.multiplyScalar(Math.exp(-4.5 * h)); busy = off > 0.02 || u.v.lengthSq() > 0.02 || u.w.lengthSq() > 0.02;
+      } else busy = true;
+      const a = u.w.length() * h; if (a > 1e-5) p.quaternion.premultiply(Q.setFromAxisAngle(A.copy(u.w).normalize(), a)).normalize();
+      const nx = g.position.x + u.v.x * h, nz = g.position.z + u.v.z * h; if (ROOMS && ROOMS.walls.some(b => inWall(b, nx, nz, 0.5))) { u.v.multiplyScalar(-0.3); } else { g.position.x = nx; g.position.z = nz; }
+    }
+    return busy;
+  }
+  // Hit by a chair: no longer in the way, off it goes, and it stays lying there until nobody is looking.
+  function knock(g, r, o) {
+    const u = g.userData; if (u.free) return; u.free = true; const k = obstacles.indexOf(g); if (k >= 0) obstacles.splice(k, 1); o = o || {};
+    const R = Wet.R; if (r) { const s = r.speed < 0 ? -1 : 1, ux = Math.sin(r.dir) * s, uz = Math.cos(r.dir) * s, dx = g.position.x - r.pos.x, dz = g.position.z - r.pos.z, side = dx * uz - dz * ux < 0 ? -1 : 1, sp = Math.min(34, Math.abs(r.speed)), lat = 5 + sp * 0.2;
+      u.v.set(ux * sp * 0.34 + uz * side * lat, 0, uz * sp * 0.34 - ux * side * lat).multiplyScalar(o.easy || 1); u.up = 3 + sp * 0.09; u.w.set(uz * sp * 0.2 + R(-1, 1), side * R(1, 4), -ux * sp * 0.2 + R(-1, 1)); }
+    if (o.then) o.then(u); leave(g, 5);
+  }
+  // Left lying where it ended up. Gone once it is out of sight, or after a long while.
+  function leave(g, min, each) {
+    let t = 0; const s0 = g.scale.x; eventActors.push({ update: dt => { t += dt; if (g.userData.free) step(g, dt); if (each) each(t, dt); if (t > 16) g.scale.setScalar(Math.max(0.001, s0 * (1 - (t - 16) / 0.35))); return t < 16.35 && !(t > min && !inSight(g.position, 2)); }, done: () => scene.remove(g) });
+  }
+  return { step, knock, leave };
+})();
+
+// ---------- the stray cooler ----------
+// A cooler on the delivery trolley it came on. It gets away upright, rocking on its casters with the
+// bottle wobbling, until a chair catches it or it tips over by itself: then the bottle jumps
+// off, rolls away and empties itself over the floor.
+function coolerCartKit(H) {
+  for (const s of [-1, 1]) { H.slab(0.1, 1.06, 0.05, 0.02, hAt(s * 0.42, 0.15, 0), PAL.brick, 0.45, { b: 0.012 }); H.slab(0.94, 0.1, 0.05, 0.02, hAt(0, 0.15, s * 0.47), PAL.brick, 0.45, { b: 0.012 }); }
+  for (const x of [-1, 1]) for (const z of [-1, 1]) { kitCaster(H, x * 0.42, z * 0.47, 0.055, 0.14, x * 1.3 + z); if (H.lv < 2) H.slab(0.13, 0.13, 0.07, 0.03, hAt(x * 0.47, 0.17, z * 0.52), ...HW.rubber, { b: 0.02 }); }
+}
+function makeCoolerCart() {
+  const g = new THREE.Group(), c = makeWaterCooler(), lean = new THREE.Group(); lean.add(c); c.position.y = 0.17; lean.add(kitMesh('coolerCart', coolerCartKit)); g.add(lean);
+  Object.assign(g.userData, { radius: 0.9, lean, jug: c.userData.jug, cooler: c, tilt: [0, 0, 0, 0], jolt: 0.2 }); return g;
+}
+// One frame of rolling: px, pz how it speeds up or is turned this frame, in its own frame.
+function rockCooler(g, dt, lively) {
+  const u = g.userData, T = u.tilt, R = Wet.R; if ((u.jolt -= dt) <= 0) { u.jolt = R(0.16, 0.5); T[2] += R(-1.5, 1.5) * lively; T[3] += R(-1.9, 1.9) * lively; if (g.visible && Math.abs(T[0]) + Math.abs(T[1]) > 0.1 && Math.hypot(g.position.x - camera.position.x, g.position.z - camera.position.z) < 45) { const a = g.rotation.y; Wet.throwOut(g.position.x + Math.sin(a) * 0.5, 1.2, g.position.z + Math.cos(a) * 0.5, Math.sin(a) * 1.6, 1.5, Math.cos(a) * 1.6, 3, 0.6, 0.045); } }
+  for (const i of [0, 1]) { T[i + 2] += (-70 * T[i] - 2.4 * T[i + 2]) * dt; T[i] = Math.max(-0.3, Math.min(0.3, T[i] + T[i + 2] * dt)); }
+  u.lean.rotation.set(T[0], 0, T[1]); u.lean.position.y = Math.hypot(T[0], T[1]) * 0.42;      // up on two wheels, not into the floor
+  u.jug.rotation.set(-T[2] * 0.035, 0, -T[3] * 0.035); if (u.water) u.water.rotation.set(-T[0] * 0.8, 0, -T[1] * 0.8);
+}
+// Over it goes. r: whoever hit it, or nobody. way: then, the way it was rolling.
+function toppleCooler(g, r, way) {
+  const u = g.userData, c = u.cooler, jug = u.jug; if (u.free) return; const k = obstacles.indexOf(g); if (k >= 0) obstacles.splice(k, 1);
+  scene.updateMatrixWorld(); const top = jug.getWorldPosition(new THREE.Vector3()), R = Wet.R; jug.parent.remove(jug); u.lean.parent.remove(u.lean); u.free = true; scene.remove(g);
+  const body = makeLoose(u.lean, [0.5, 0.78, 0.5]), q = u.lean.rotation.clone(); u.lean.rotation.set(0, 0, 0); u.lean.position.x = u.lean.position.z = 0; body.position.copy(g.position).setY(0); body.userData.piv.rotation.set(q.x, g.rotation.y, q.z, 'YXZ'); body.userData.slide = 2.4; scene.add(body);
+  if (r) Loose.knock(body, r, { easy: 0.8 }); else { body.userData.free = true; body.userData.v.copy(way).multiplyScalar(0.55); body.userData.w.set(way.z, 0, -way.x).multiplyScalar(0.34); Loose.leave(body, 5); }
+  // the bottle: over the front of it, onto its side, and off it rolls with its mouth pouring
+  const v = body.userData.v.clone().multiplyScalar(1.25).add(new THREE.Vector3(R(-1.5, 1.5), 0, R(-1.5, 1.5))), J = new THREE.Group(), turn = new THREE.Group(); let y = top.y + 0.45, up = 3.2, a = 0, roll = 0, glug = 0; jug.position.set(0, -0.47, 0); jug.rotation.set(0, 0, 0); turn.add(jug); J.add(turn); J.position.copy(top).setY(y); J.rotation.order = 'YXZ'; scene.add(J);
+  const wet = Wet.spill(g.position.x + v.x * 0.5, g.position.z + v.z * 0.5, 2.1, { from: [g.position.x, g.position.z], over: 1.3, life: 9 });
+  eventActors.push({ update: dt => wet.tick(dt), done: wet.off });
+  Loose.leave(J, 5, (t, dt) => {
+    const sp = Math.hypot(v.x, v.z); up -= 24 * dt; y += up * dt; if (y < 0.43) { y = 0.43; up = up < -2 ? -up * 0.32 : 0; v.multiplyScalar(Math.exp(-0.75 * dt)); roll += sp / 0.42 * dt; } a = Math.min(1, a + dt * 3.6);
+    const nx = J.position.x + v.x * dt, nz = J.position.z + v.z * dt; if (ROOMS && ROOMS.walls.some(b => inWall(b, nx, nz, 0.45))) v.multiplyScalar(-0.4); else { J.position.x = nx; J.position.z = nz; } J.position.y = y;
+    J.rotation.y = Math.atan2(v.x, v.z); turn.rotation.set(0, 0, _sm(a) * H_X); jug.rotation.y = 0; J.rotation.x = roll;      // lying across the way it rolls
+    if (t < 2.6 && (glug -= dt) <= 0) { glug = 0.07; const s = Math.cos(J.rotation.y), q = -Math.sin(J.rotation.y); Wet.throwOut(J.position.x + s * 0.45, y, J.position.z + q * 0.45, s * 1.6, 0.9, q * 1.6, 3, 0.5, 0.06); }
+    if (u.water) u.water.scale.setScalar(Math.max(0.01, 1 - t / 2.6));
+  });
+  Wet.throwOut(top.x, top.y, top.z, v.x * 0.5, 3.4, v.z * 0.5, 26, 2.2, 0.075);
+  if (Math.hypot(g.position.x - racers[playerIdx].pos.x, g.position.z - racers[playerIdx].pos.z) < 45) { Sound.splash(); if (!r) Sound.foley('thud'); }
+}
 // ---------- traps: hazards a racer sets off ----------
 // The scripted events fire on a timer, so who they catch is luck. Traps are
 // props parked on the edge of the racing line that go off when somebody drives
@@ -18484,8 +18691,9 @@ const Drones = (() => {
 // the leader to defend with and something for the chasers to read and avoid.
 //
 // Each map gets five: its own signature prop plus a mix of the office regulars.
-// A trap is marked by a soft honey ring on the floor while it is armed, goes
-// quiet for TRAP_RESET seconds once used, and rivals use them too.
+// A trap is marked while it is armed: somebody has taped round the spot on the floor and hung a
+// sticky note over it with an arrow on, and the thing itself fidgets. It goes quiet for
+// TRAP_RESET seconds once used, and rivals use them too.
 //
 // Online, the props are placed inside the seeded world build so every screen
 // has them in the same spots, and a trigger rides along in the position frame
@@ -18501,25 +18709,131 @@ const TRAP_KINDS = {
   rooftop:   ['sprinkler', 'cooler', 'chair', 'sprinkler', 'bucket'],
   servers:   ['printer', 'cooler', 'bucket', 'chair', 'printer']
 };
-const TRAP_LABEL = {
-  cooler: 'Cooler away!', chair: 'Chair launched!', bucket: 'Floor is wet!', printer: 'Paper jam!',
-  crates: 'Stock spill!', pingpong: 'Balls everywhere!', alarm: 'Car alarm!', sprinkler: 'Sprinklers on!'
-};
 let traps = [], trapSeq = 0, trapLastIdx = -1;
 
+// ---------- mops ----------
+// A string mop: a turned wooden handle, a steel collar, a clamp, and cotton strings that lie on the
+// floor and drag behind it. The strings are worked out each frame, because that is what makes it a mop.
+function mopPoleKit(H) {
+  H.lathe([[0, 0.12], [0.036, 0.12], [0.038, 0.5], [0.041, 1.6], [0.038, 2.58], [0.046, 2.6], [0.05, 2.66], [0.046, 2.72], [0.03, 2.75], [0, 2.755]], null, PAL.oak, 0.45, H.round(14));
+  H.lathe([[0.0385, 2.3], [0.044, 2.31], [0.044, 2.5], [0.0395, 2.51]], null, PAL.terracotta, 0.4, H.round(14));      // a painted band near the top
+  H.lathe([[0, 0.07], [0.055, 0.07], [0.058, 0.3], [0.045, 0.33], [0.036, 0.33]], null, ...HW.steel, H.round(14)); if (H.lv < 2) H.disc(0.018, 0.02, 0.005, hAt(0.06, 0.22, 0, 0, 0, H_X), ...HW.steel, 8);
+  H.slab(0.3, 0.1, 0.1, 0.03, hAt(0, 0.055, 0), PAL.signal, 0.45, { b: 0.02 });
+}
+const MOP_N = 46, MOP_S = 7;
+function makeMop() {
+  const g = new THREE.Group(), vn = MOP_N * MOP_S * 4, pos = new Float32Array(vn * 3), nor = new Float32Array(vn * 3), col = new Float32Array(vn * 3), ix = [], geo = new THREE.BufferGeometry(), q = mulberry32(77), C = new THREE.Color(), S = [];
+  for (let k = 0; k < MOP_N; k++) {
+    const u = q(), a = k / MOP_N * 6.283 + q() * 0.3, row = q(); S.push({ x0: (u - 0.5) * 0.24, z0: (q() - 0.5) * 0.06, a, L: 0.4 + 0.22 * q(), r: 0.5 + 0.5 * row, w: q() * 6.28, wd: 0.019 + 0.007 * q() });
+    for (let j = 0; j < MOP_S; j++) for (let c = 0; c < 4; c++) { const i = (k * MOP_S + j) * 4 + c; C.setHex(PAL.paper).lerp(_mopC.setHex(PAL.stone), Math.min(1, 0.15 + 0.5 * q() + 0.45 * j / MOP_S)).toArray(col, i * 3); if (j < MOP_S - 1) { const b = (k * MOP_S + j) * 4, d = (c + 1) % 4; ix.push(b + c, b + 4 + c, b + d, b + d, b + 4 + c, b + 4 + d); } }
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(ix); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 1);
+  const str = new THREE.Mesh(geo, _sharedMat('mopString', () => new THREE.MeshLambertMaterial({ vertexColors: true }))); str.castShadow = true; g.add(kitMesh('mopPole', mopPoleKit), str);
+  g.userData.strings = { m: str, S, pos, nor, lag: new THREE.Vector3() }; layStrings(g, 0.3, 0, 0, 0); return g;
+}
+const _mopC = new THREE.Color(), _mopQ = new THREE.Quaternion(), _mopD = new THREE.Vector3();
+// down: how high the clamp is over the floor; beyond the strings' length they hang free.
+// vx, vz: how the head moves over the floor, so the strings trail. In the mop's own frame, whatever way it leans.
+function layStrings(mop, high, vx, vz, t, lean) {
+  const M = mop.userData.strings, { S, pos, nor, lag } = M; lag.x += (vx - lag.x) * 0.25; lag.z += (vz - lag.z) * 0.25; _mopQ.copy(mop.quaternion); if (lean) _mopQ.premultiply(lean); _mopQ.invert();
+  for (let k = 0; k < S.length; k++) {
+    const s = S[k], ca = Math.cos(s.a), sa = Math.sin(s.a), floor = -Math.max(0.03, high) + s.wd + 0.02 * s.r; let px = 0, py = 0, pz = 0;
+    for (let j = 0; j < MOP_S; j++) {
+      const u = j / (MOP_S - 1), d = u * s.L, lie = Math.max(0, d - Math.max(0, high)), out = (0.05 * Math.sin(Math.min(1, u * 3) * 1.57) + lie) * s.r;
+      let x = ca * out - lag.x * 0.075 * u * u, z = sa * out - lag.z * 0.075 * u * u, y = Math.max(floor + 0.016 * Math.sin(s.w + u * 9) * (lie > 0 ? 1 : 0), -d * (high > 0.5 ? 0.98 : 1)); if (high > 0.5) { x += 0.02 * Math.sin(t * 5 + s.w + u * 3) * u; z += 0.02 * Math.cos(t * 4 + s.w) * u; }
+      _mopD.set(x, y, z).applyQuaternion(_mopQ); x = _mopD.x + s.x0; y = _mopD.y + 0.03; z = _mopD.z + s.z0;
+      let tx = x - px, ty = y - py, tz = z - pz; if (!j) { tx = 0; ty = -1; tz = 0; } const l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l; px = x; py = y; pz = z;
+      // a little square string: two directions across it
+      let ax = -tz, az = tx; const al = Math.hypot(ax, az); if (al < 0.1) { ax = ca; az = sa; } else { ax /= al; az /= al; } const bx = ty * az, by = tz * ax - tx * az, bz = -ty * ax, w = s.wd * (j === MOP_S - 1 ? 0.7 : 1);
+      for (let c = 0; c < 4; c++) { const e = c === 0 ? 1 : c === 2 ? -1 : 0, f = c === 1 ? 1 : c === 3 ? -1 : 0, i = ((k * MOP_S + j) * 4 + c) * 3, nx = ax * e + bx * f, ny = by * f, nz = az * e + bz * f; pos[i] = x + nx * w; pos[i + 1] = y + ny * w; pos[i + 2] = z + nz * w; nor[i] = nx; nor[i + 1] = ny; nor[i + 2] = nz; }
+    }
+  }
+  const A = M.m.geometry.attributes; A.position.needsUpdate = A.normal.needsUpdate = true;
+}
+// Holding it. Where the head is and where the top of the handle is, for each moment of a stroke, in
+// the body's frame; the arms are solved once from that, for both builds of body, and then only read.
+const MOPPING = {
+  // pushed from side to side in a flat figure of eight, both hands on it, the lower arm doing the work
+  sweep: s => { const a = s * 6.283; return { head: [0.05 + 0.72 * Math.sin(a), 0.26 + 0.021 * Math.sin(a * 2), 1.22 + 0.16 * Math.sin(a * 2)], top: [0.1 - 0.13 * Math.sin(a), 2.52, 0.34], hi: 2.5, lo: 1.72 }; },
+  // carried across in front, head low and clear of the floor
+  carry: s => { const a = s * 6.283; return { head: [0.62, 0.62 + 0.03 * Math.sin(a), 1.35], top: [-0.42, 2.62 + 0.02 * Math.sin(a), -0.05], hi: 2.02, lo: 1.28 }; },
+  // stood on the floor beside them in one hand
+  stand: () => ({ head: [0.72, 0.1, 0.5], top: [0.58, 2.84, 0.36], hi: 1.85 })
+};
+const _grip = new THREE.Vector3(), _mopA = new THREE.Vector3(), _mopB = new THREE.Vector3(), _mopX = new THREE.Vector3(), _mopY = new THREE.Vector3(), _mopZ = new THREE.Vector3(), _mopL = new THREE.Quaternion(), _mopE = new THREE.Euler(), _mopM = new THREE.Matrix4();
+function gripAt(arm, out) {
+  const e = arm.userData.elbow; arm.updateMatrix(); arm.children[0].updateMatrix(); e.updateMatrix();
+  return out.set(0, -arm.userData.len / 2 - 0.1, 0).applyMatrix4(e.matrix).applyMatrix4(arm.children[0].matrix).applyMatrix4(arm.matrix);
+}
+// The arm that puts the fist on a point: shoulder x, y, z and elbow, found by trying.
+function solveGrip(arm, to, from, side) {
+  const q = from.slice(), E = arm.userData.elbow, cost = () => { arm.rotation.set(q[0], q[1], q[2]); E.rotation.x = q[3]; const d = gripAt(arm, _grip).distanceToSquared(to); return d * 60 + 0.05 * (q[1] + side * 0.35) ** 2 + 0.03 * (q[2] - side * 0.18) ** 2 + (q[3] > -0.12 ? (q[3] + 0.12) ** 2 * 9 : 0) + (q[3] < -2.2 ? (q[3] + 2.2) ** 2 * 9 : 0); };
+  let c = cost(); for (let h = 0.3; h > 0.004; h *= 0.6) for (let n = 0; n < 5; n++) for (let i = 0; i < 4; i++) for (const d of [h, -h]) { q[i] += d; const k = cost(); if (k < c) c = k; else q[i] -= d; }
+  return q;
+}
+const _mopArms = {};
+function mopArms(mesh, mode) {
+  const key = mode + (mesh.userData.fem ? 'f' : ''); if (_mopArms[key]) return _mopArms[key]; const N = mode === 'stand' ? 1 : 24, arms = mesh.userData.arms, keep = arms.map(a => [a.rotation.clone(), a.userData.elbow.rotation.x]), out = [];
+  let R = [-0.9, -0.3, 0.1, -1.2], L = [-0.9, 0.3, -0.1, -0.8]; const turns = N > 1 ? N * 2 : 1;      // twice round, so that the end meets the beginning
+  for (let n = 0; n < turns; n++) { const P = MOPPING[mode](n / N), hd = _mopA.set(...P.head), dir = _mopB.set(...P.top).sub(hd).normalize(); R = solveGrip(arms[1], _mopX.copy(hd).addScaledVector(dir, P.hi), R, 1); if (P.lo) L = solveGrip(arms[0], _mopX.copy(hd).addScaledVector(dir, P.lo), L, -1); out[n % N] = { R, L: P.lo ? L : null }; }
+  arms.forEach((a, i) => { a.rotation.copy(keep[i][0]); a.userData.elbow.rotation.x = keep[i][1]; }); return (_mopArms[key] = out);
+}
+// The fist closed round the handle: its grip runs along local z, the fingers on from the forearm.
+function fistOn(arm, dir) {
+  const h = arm.userData.hand; if (!h) return; _mopM.copy(arm.matrix).multiply(arm.children[0].matrix).multiply(arm.userData.elbow.matrix); _mopQ.setFromRotationMatrix(_mopM).invert(); _mopZ.copy(dir).applyQuaternion(_mopQ);
+  _mopY.set(0, 1, 0).addScaledVector(_mopZ, -_mopZ.y).normalize(); _mopX.crossVectors(_mopY, _mopZ); setHand(arm, 'fist', undefined, _mopQ.setFromRotationMatrix(_mopM.makeBasis(_mopX, _mopY, _mopZ)));
+}
+// mode: sweep, carry or stand. s: how far into the stroke (any number, 1 is once round). k: how far to go from the pose on screen.
+function holdMop(mesh, mode, s, dt, k) {
+  const ud = mesh.userData, mop = ud.mop; if (!mop || !ud.arms[1].userData.elbow) return; if (k === undefined) k = 1; swingBack(ud);
+  const T = mopArms(mesh, mode), N = T.length, f = ((s % 1) + 1) % 1 * N, i = Math.floor(f) % N, a = T[i], b = T[(i + 1) % N], u = f - Math.floor(f), P = MOPPING[mode](s);
+  const set = (arm, A, B) => { const q = A.map((v, j) => v + (B[j] - v) * u), r = arm.rotation, e = arm.userData.elbow.rotation; r.set(r.x + (q[0] - r.x) * k, r.y + (q[1] - r.y) * k, r.z + (q[2] - r.z) * k); e.x += (q[3] - e.x) * k; };
+  set(ud.arms[1], a.R, b.R); if (a.L) set(ud.arms[0], a.L, b.L);
+  // the handle goes through the hands as they are, so it never floats between two poses
+  const hd = _mopA.set(...P.head), R = gripAt(ud.arms[1], _grip), dir = a.L ? _mopB.copy(R).sub(gripAt(ud.arms[0], _mopX)) : _mopB.copy(R).sub(hd); if (dir.lengthSq() < 0.01) dir.set(0, 1, 0); dir.normalize(); const low = _mopD.copy(R).addScaledVector(dir, -P.hi); const mr = mesh.rotation; if (mode !== 'carry') low.y = ((0.1 + low.z * Math.sin(mr.x)) / Math.cos(mr.x) - low.x * Math.sin(mr.z)) / Math.cos(mr.z);      // on the floor, however far they lean over it
+  dir.copy(R).sub(low).normalize();
+  const S = mop.userData.strings, was = S.at || (S.at = low.clone()), v = dt > 0 ? 1 / dt : 0, vx = Math.max(-5, Math.min(5, (low.x - was.x) * v)), vz = Math.max(-5, Math.min(5, (low.z - was.z) * v)); was.copy(low);
+  mop.position.copy(low); mop.quaternion.setFromUnitVectors(_mopY.set(0, 1, 0), dir); mop.visible = true; const px = low.x, py = low.y, dx = dir.x, dy = dir.y, dz = dir.z;
+  layStrings(mop, mode === 'carry' ? py : 0.1, vx, vz + (mode === 'carry' ? 1.2 : 0), elapsed, _mopL.setFromEuler(_mopE.set(mr.x, 0, mr.z, 'YXZ'))); _mopB.set(dx, dy, dz); ud.arms.forEach((m, j) => { if (j || a.L) fistOn(m, _mopB); }); return px;
+}
+// ---- the cleaner at work ----
+// Their bucket and sign stand by them for as long as they are about, and the floor they have just done is wet.
+function cleanerKit(c) {
+  if (!c.pail) { c.pail = makeMopBucket(); c.pail.userData.pail.children[1].visible = false; c.pail.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; }); } const p = c.mesh.position, a = c.mesh.rotation.y;
+  if (c.pail.parent !== scene) scene.add(c.pail); c.pail.visible = true; c.pv = null; c.pail.position.set(p.x - Math.cos(a) * 1.75 - Math.sin(a) * 0.2, 0, p.z + Math.sin(a) * 1.75 - Math.cos(a) * 0.2); c.pail.rotation.y = a + 0.6;
+  c.wet = Wet.spill(p.x + Math.sin(a) * 1.2, p.z + Math.cos(a) * 1.2, 1.15, { over: 3, life: 14 }); const w = c.wet; eventActors.push({ update: dt => w.tick(dt), done: w.off });
+}
+// A chair that comes that way sends the bucket rolling.
+function nudgePail(c, dt) {
+  const g = c.pail; if (!g || !g.visible) return; if (!c.active && !inSight(g.position)) { g.visible = false; return; }
+  for (const r of racers) { const dx = g.position.x - r.pos.x, dz = g.position.z - r.pos.z, d = Math.hypot(dx, dz); if (d < 1.5 && Math.abs(r.speed) > 3) { c.pv = [dx / (d || 1) * (3 + Math.abs(r.speed) * 0.35), dz / (d || 1) * (3 + Math.abs(r.speed) * 0.35)]; Wet.throwOut(g.position.x, 0.8, g.position.z, c.pv[0] * 0.4, 2.4, c.pv[1] * 0.4, 8, 1, 0.06); } }
+  if (c.pv) { const x = g.position.x + c.pv[0] * dt, z = g.position.z + c.pv[1] * dt; if (noFloor(x, z)) c.pv[0] = c.pv[1] = 0; else { g.position.x = x; g.position.z = z; } const f = Math.exp(-1.8 * dt); c.pv[0] *= f; c.pv[1] *= f; g.rotation.y += Math.hypot(c.pv[0], c.pv[1]) * dt * 0.5; }
+}
+function mopBucketKit(H) {
+  const Y = PAL.safety;
+  H.lathe([[0, 0.14], [0.38, 0.14], [0.42, 0.18], [0.5, 0.74], [0.54, 0.76], [0.54, 0.8], [0.47, 0.8], [0.44, 0.66], [0.36, 0.2], [0, 0.2]], null, Y, 0.4, H.round(28));
+  for (const x of [-1, 1]) for (const z of [-1, 1]) kitCaster(H, x * 0.29, z * 0.29, 0.065, 0.17, x * 2 + z);
+  // the wringer hung on the rim, with its slotted sides, and its lever
+  H.slab(0.72, 0.36, 0.26, 0.05, hAt(0, 0.86, -0.2), ...HW.grey, { b: 0.025 }); if (H.lv < 2) { H.slab(0.56, 0.2, 0.02, 0.03, hAt(0, 0.995, -0.2), ...HW.black, { open: true }); for (let k = -2; k < 3; k++) H.slab(0.05, 0.16, 0.012, 0.02, hAt(k * 0.12, 0.86, -0.015, H_X), ...HW.black, { open: true, sharp: true }); }
+  H.tube([[0.4, 0.86, -0.2], [0.46, 1.36, -0.34]], 0.028, ...HW.steel, { sides: 10 }); H.ball(0.05, hAt(0.46, 1.38, -0.345), ...HW.black);
+  if (H.lv < 2) H.tube([[-0.53, 0.72, 0], [-0.5, 0.5, 0.34], [0, 0.42, 0.56], [0.5, 0.5, 0.34], [0.53, 0.72, 0]], 0.02, ...HW.steel, { fil: 0.16, sides: 8 });      // the carrying handle, hanging down in front
+}
+// Two boards hinged at the top, with a person slipping on each.
+function wetSignKit(H) {
+  const Y = PAL.safety, K = HW.black;
+  for (const s of [-1, 1]) H.at(hAt(0, 0.46, s * 0.14, H_X - s * 0.27), () => {
+    H.slab(0.6, 0.94, 0.03, 0.06, null, Y, 0.35, { b: 0.01 }); if (H.lv > 1) { H.slab(0.07, 0.3, 0.036, 0.02, null, ...K, { b: 0.003 }); return; }
+    const f = s > 0 ? 1 : -1, bar = (x0, y0, x1, y1, w) => { const a = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); H.slab(L + w, w, 0.006, w * 0.45, hAt((x0 + x1) / 2, f * 0.017, (y0 + y1) / 2 * f, 0, -a * f), ...K, { b: 0.001, open: true }); };
+    for (const u of [1]) { H.disc(0.052, 0.006, 0.002, hAt(-0.1, f * 0.0175, -0.2 * f, f > 0 ? 0 : Math.PI), ...K, 14); bar(-0.06, -0.12, 0.03, 0.06, 0.075); bar(0.03, 0.07, 0.17, 0.0, 0.052); bar(0.03, 0.07, 0.15, 0.18, 0.052); bar(-0.05, -0.1, 0.1, -0.14, 0.04); bar(-0.06, -0.09, -0.15, 0.02, 0.04); bar(-0.2, 0.26, 0.2, 0.26, 0.03); }
+  });
+  H.tube([[-0.2, 0.92, 0], [0.2, 0.92, 0]], 0.028, ...HW.black, { sides: 8 });
+}
+// The bucket with the mop standing in its wringer, and the sign beside it. ud.pail is what falls over.
 function makeMopBucket() {
-  const g = new THREE.Group();
-  g.add(kitMesh('mopBucket', H => {
-    const Y = PAL.safety;
-    H.lathe([[0, 0.14], [0.38, 0.14], [0.42, 0.18], [0.5, 0.74], [0.54, 0.76], [0.54, 0.8], [0.47, 0.8], [0.44, 0.66]], null, Y, 0.4, H.round(28)); H.lathe([[0, 0.67], [0.46, 0.67], [0.46, 0.66]], null, PAL.denim, 0.8, H.round(24));
-    for (const x of [-1, 1]) for (const z of [-1, 1]) kitCaster(H, x * 0.29, z * 0.29, 0.065, 0.17, x * 2 + z);
-    // the wringer hung on the rim, and its lever
-    H.slab(0.72, 0.36, 0.26, 0.05, hAt(0, 0.86, -0.2), ...HW.grey, { b: 0.025 }); if (H.lv < 2) H.slab(0.56, 0.2, 0.02, 0.03, hAt(0, 0.995, -0.2), ...HW.black, { open: true }); H.tube([[0.4, 0.86, -0.2], [0.46, 1.36, -0.34]], 0.028, ...HW.steel, { sides: 10 }); H.ball(0.05, hAt(0.46, 1.38, -0.345), ...HW.black);
-    H.tube([[0.02, 0.7, 0.12], [0.34, 2.46, 0.02]], 0.034, PAL.camel, 0.35, { sides: 10 });
-    // the wet floor sign: two boards hinged at the top
-    H.at(hAt(0.95, 0, 0.3, 0, 0.35), () => { for (const s of [-1, 1]) { H.slab(0.6, 0.94, 0.03, 0.06, hAt(0, 0.46, s * 0.14, H_X - s * 0.27), Y, 0.35, { b: 0.01 }); H.slab(0.07, 0.3, 0.008, 0.02, hAt(0, 0.56, s * 0.135, H_X - s * 0.27), ...HW.black, { b: 0.003 }); } H.tube([[-0.2, 0.92, 0], [0.2, 0.92, 0]], 0.028, ...HW.black, { sides: 8 }); });
-  }));
-  return g;
+  const g = new THREE.Group(), pail = new THREE.Group(), sign = kitMesh('wetSign', wetSignKit), m = makeMop(); pail.add(kitMesh('mopBucket', mopBucketKit));
+  m.position.set(0.02, 0.96, -0.16); m.rotation.set(-0.06, 0.5, -0.13); m.scale.set(1, 0.72, 1); pail.add(m);
+  const wet = new THREE.Mesh(CircleG(0.44, 24), _sharedMat('pailWater', () => new THREE.MeshPhongMaterial({ color: palStep('denim-20'), specular: 0x999999, shininess: 90 }))); wet.rotation.x = -H_X; wet.position.y = 0.66; pail.add(wet);
+  sign.position.set(0.95, 0, 0.3); sign.rotation.y = 0.35; g.add(pail, sign); Object.assign(g.userData, { pail, wet }); return g;
 }
 function makeSprinkler() {
   const g = new THREE.Group(); g.add(kitMesh('sprinkler', sprinklerKit)); const nozzle = kitMesh('sprinklerHead', sprinklerHeadKit); nozzle.position.y = 0.34; g.add(nozzle); g.userData.spin = nozzle; return g;
@@ -18532,11 +18846,31 @@ function makeCrateStack() {
   return g;
 }
 
+// The note: two thin sheets off a honey pad, the corner curling, an arrow in felt tip pointing down.
+function trapNote() {
+  const geo = _geo(function () { const g = new THREE.PlaneGeometry(0.92, 0.92, 8, 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 0.92 + 0.5, y = 0.5 - p.getY(i) / 0.92, c = Math.max(0, y - 0.15) ** 2 * 0.2 + Math.max(0, x + y - 1.25) ** 2 * 0.5; p.setZ(i, c); } g.computeVertexNormals(); return g; }, 'trapNote', []);
+  const mat = _sharedMat('trapNote', () => { const [c, g] = _canvas(256, 256); g.fillStyle = hexCss(palStep('honey+12')); g.fillRect(0, 0, 256, 256); const l = g.createLinearGradient(0, 0, 0, 60); l.addColorStop(0, 'rgba(0,0,0,0.13)'); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(0, 0, 256, 60);
+    g.strokeStyle = hexCss(PAL.brown); g.lineWidth = 27; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(130, 54); g.quadraticCurveTo(120, 120, 127, 196); g.moveTo(74, 146); g.quadraticCurveTo(108, 170, 127, 200); g.quadraticCurveTo(146, 168, 186, 142); g.stroke();
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; const m = new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }); m.color.setScalar(1.25); m.userData.glow = null; return m; });
+  return new THREE.Mesh(geo, mat);
+}
+// Tape round the spot: four corners, torn by hand, and a little of its own colour on the floor.
+function trapTape() {
+  const g = new THREE.Group(), tape = new THREE.Mesh(_geo(function () {
+    const pos = [], ix = [], q = mulberry32(51), strip = (x0, z0, x1, z1, w) => { const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz), nx = -dz / L * w, nz = dx / L * w, b = pos.length / 3, n = 5; for (let i = 0; i <= n; i++) { const t = i / n, j = i === 0 || i === n ? 0.05 : 0.008, a = (q() - 0.5) * j, c = (q() - 0.5) * j; pos.push(x0 + dx * t + nx + dx / L * a, 0, z0 + dz * t + nz + dz / L * a, x0 + dx * t - nx + dx / L * c, 0, z0 + dz * t - nz + dz / L * c); if (i < n) ix.push(b + i * 2, b + i * 2 + 1, b + i * 2 + 2, b + i * 2 + 1, b + i * 2 + 3, b + i * 2 + 2); } };
+    const e = 1.75, l = 1.05; for (const x of [-1, 1]) for (const z of [-1, 1]) { strip(x * (e + 0.13), z * e, x * (e - l), z * e, 0.13); strip(x * e, z * (e + 0.1), x * e, z * (e - l), 0.13); }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setIndex(ix); G.computeVertexNormals(); return G;
+  }, 'trapTape', []), _sharedMat('trapTape', () => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(PAL.honey).multiplyScalar(1.15), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); m.userData.glow = null; return m; }));
+  const pool = new THREE.Mesh(PlaneG(6.4, 6.4), new THREE.MeshBasicMaterial({ map: glowPool(), color: new THREE.Color(PAL.honey).multiplyScalar(1.3), transparent: true, opacity: 0.3, depthWrite: false })); pool.material.userData.glow = null; pool.rotation.x = -Math.PI / 2; pool.position.y = -0.005;
+  g.add(pool, tape); g.userData.pool = pool; return g;
+}
+// Light lying on a floor: bright in the middle, gone at the edge.
+function glowPool() {
+  if (glowPool.t) return glowPool.t; const [c, g] = _canvas(128, 128), l = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (let i = 0; i <= 8; i++) { const t = i / 8; l.addColorStop(t, `rgba(255,255,255,${(0.9 * (1 - t) ** 1.7).toFixed(3)})`); } g.fillStyle = l; g.fillRect(0, 0, 128, 128); return (glowPool.t = new THREE.CanvasTexture(c));
+}
 function placeTraps(mapKey) {
   traps = []; trapSeq = 0; trapLastIdx = -1;
   const kinds = TRAP_KINDS[mapKey] || TRAP_KINDS.office;
-  const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffcf6b).multiplyScalar(1.6), transparent: true, opacity: 0.6, depthWrite: false }); ringMat.userData.glow = null;
-  const tagMat = _sharedMat('trapTag', () => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffcf6b).multiplyScalar(2.2) }); m.userData.glow = null; return m; });
   TRAP_SITES.forEach((f, k) => {
     const kind = kinds[k];
     let i = Math.round(f * WP_COUNT) % WP_COUNT;
@@ -18551,10 +18885,10 @@ function placeTraps(mapKey) {
     const propOff = kind === 'alarm' ? TRACK_HALF + 2.6 : kind === 'pingpong' ? TRACK_HALF + 1.6 : TRACK_HALF - 1.0;
     const trig = wp.clone().addScaledVector(n, side * (TRACK_HALF - 1.0)).setY(0);
     let mesh;
-    if (kind === 'cooler') mesh = makeWaterCooler();
+    if (kind === 'cooler') mesh = makeCoolerCart();
     else if (kind === 'chair') mesh = makeStrayChair();
     else if (kind === 'bucket') mesh = makeMopBucket();
-    else if (kind === 'printer') mesh = makePrinter();
+    else if (kind === 'printer') mesh = makePrinter(true);
     else if (kind === 'crates') mesh = makeCrateStack();
     else if (kind === 'pingpong') mesh = makePingPong();
     else if (kind === 'alarm') mesh = makeParkedCar([0xb8423a, 0x3f6f9c, 0xd8d4c8][k % 3]);
@@ -18562,7 +18896,7 @@ function placeTraps(mapKey) {
     mesh.position.copy(wp).addScaledVector(n, side * propOff).setY(0);
     // Big props run along the road; small ones face it.
     mesh.rotation.y = big ? Math.atan2(d.x, d.z) : Math.atan2(-n.x * side, -n.z * side);
-    mesh.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    mesh.traverse(o => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
     scene.add(mesh);
     if (big) {
       // Solid like any other parked thing; only the kerbside trigger is live.
@@ -18571,84 +18905,67 @@ function placeTraps(mapKey) {
     }
     let flash = null;
     if (kind === 'alarm') {
-      flash = [];
-      for (const z of [4.4, -4.4]) for (const sx of [-1, 1]) {
-        const l = boxM(1.0, 0.5, 0.12, glowMat(0xffb347, 3.0)); l.position.set(sx * 1.17, 1.27, z); l.visible = false; mesh.add(l); flash.push(l);
+      // the lamps lit up, each with its own glow, and amber thrown on the floor round the car
+      flash = []; const V = CARS.saloon, lit = glowMat(PAL.signal, 3.0), halo = new THREE.SpriteMaterial({ map: glowPool(), color: new THREE.Color(PAL.signal).multiplyScalar(1.7), transparent: true, opacity: 0.6, depthWrite: false });
+      for (const sz of [-1, 1]) for (const sx of [-1, 1]) {
+        const l = new THREE.Mesh(RBoxG(0.72, 0.24, 0.08, 0.035, 3), lit), h = new THREE.Sprite(halo); l.position.set(sx * V.lampX, V.lampY - 0.03, sz * (V.end + 0.07)); h.position.set(sx * V.lampX, V.lampY, sz * (V.end + 0.3)); h.scale.setScalar(1.9); for (const o of [l, h]) { o.visible = false; mesh.add(o); flash.push(o); }
       }
-      for (const sx of [-1, 1]) { const m = boxM(0.14, 0.3, 0.5, glowMat(0xffb347, 3.0)); m.position.set(sx * 1.85, 1.95, 1.0); m.visible = false; mesh.add(m); flash.push(m); }
+      const pool = new THREE.Mesh(PlaneG(15, 19), new THREE.MeshBasicMaterial({ map: glowPool(), color: new THREE.Color(PAL.signal).multiplyScalar(1.3), transparent: true, opacity: 0, depthWrite: false })); pool.rotation.x = -Math.PI / 2; pool.position.y = 0.09; mesh.add(pool); mesh.userData.pool = pool;
     }
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.3, 32), ringMat.clone());
-    ring.rotation.x = -Math.PI / 2; ring.position.copy(trig).setY(0.06); scene.add(ring);
-    // A small glowing marker over the trigger, so a trap reads from down the straight.
-    const tag = new THREE.Mesh(_geo(THREE.OctahedronGeometry, 'oct', [0.38, 0]), tagMat);
-    tag.scale.set(1, 1.5, 1); tag.position.copy(trig).setY(3.4); scene.add(tag);
+    const ring = trapTape(); ring.position.copy(trig).setY(0.07); ring.rotation.y = Math.atan2(d.x, d.z); scene.add(ring);
+    // The note hangs over the spot, so a trap reads from down the straight.
+    const tag = trapNote(); tag.position.copy(trig).setY(3.5); scene.add(tag);
     traps.push({ kind, i, side, trig, mesh, ring, tag, flash, home: { rx: mesh.rotation.x, rz: mesh.rotation.z, y: mesh.position.y },
                  armed: true, resetT: 0, by: null, fx: 0 });
   });
 }
 
-// Something rolled down the road toward the pack. `path` gives position by time.
-function trapRoller(obj, life, step) {
+// Something rolled down the road toward the pack. `step` moves it by time. Hit by a chair, or at the end
+// of its run, it stops being a hazard and falls where it falls (`over`).
+function trapRoller(obj, life, step, over) {
   obj.userData.crash = true; obj.userData.hr = true;
   scene.add(obj); obstacles.push(obj);
-  let t = 0, noted = false;
+  let t = 0, noted = false, off = false;
   const by = trapOwner, kind = trapOwnerKind;
+  const note = r => { if (!noted && r.isPlayer && by && !by.isPlayer) { noted = true; noteTrapHit(by, kind); } };
+  obj.userData.onHit = r => { note(r); if (off) return; off = true; over(r); };
   eventActors.push({
     update: dt => {
+      if (off) return false;
       t += dt; step(obj, t, dt);
-      const me = racers[playerIdx];
-      if (!noted && by && !by.isPlayer && me && !me.finished) {
-        const dx = me.pos.x - obj.position.x, dz = me.pos.z - obj.position.z, rr = (obj.userData.radius || 1) + 1.4;
-        if (dx * dx + dz * dz < rr * rr) { noted = true; noteTrapHit(by, kind); }
+      const rr = (obj.userData.radius || 1) + 1.4;
+      for (const r of racers) {
+        if (r.finished) continue; const dx = r.pos.x - obj.position.x, dz = r.pos.z - obj.position.z, d = Math.hypot(dx, dz); if (d > rr) continue;
+        if (r === racers[playerIdx]) note(r);
+        if (r.isRemote && d < rr - 0.2 && Math.abs(r.speed) > 8) { obj.userData.onHit(r); return false; }      // their own screen does the rest
       }
-      return t < life;
+      if (t >= life) { off = true; over(null); } return !off;
     },
-    done: () => { scene.remove(obj); const k = obstacles.indexOf(obj); if (k >= 0) obstacles.splice(k, 1); }
+    done: () => { const k = obstacles.indexOf(obj); if (k >= 0) obstacles.splice(k, 1); if (!off) scene.remove(obj); }
   });
 }
-function trapSlick(x, z, r, life, dots) {
-  const s = { x, z, r }; slicks.push(s);
-  const puddle = new THREE.Mesh(floorDisc(r, 24), new THREE.MeshBasicMaterial({ color: 0x4a7f9f, transparent: true, opacity: 0.5, depthWrite: false }));
-  puddle.rotation.x = -Math.PI / 2; puddle.position.set(x, 0.05, z); scene.add(puddle);
-  let balls = null;
-  if (dots) {
-    puddle.material.opacity = 0;
-    balls = new THREE.Group();
-    const g = SphG(0.14, 8, 6), m = lam(0xff8a3d), w = lam(0xf6f2ea);
-    for (let k = 0; k < 34; k++) {
-      const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * r * 0.95;
-      const b = new THREE.Mesh(g, k % 3 ? w : m); b.position.set(Math.cos(a) * rr, 0.14, Math.sin(a) * rr); balls.add(b);
-    }
-    balls.position.set(x, 0, z); scene.add(balls);
-  }
-  let t = life, noted = false;
-  const by = trapOwner, kind = trapOwnerKind;
+// A slippery patch. o.from is where it came from, o.balls a table to pour them off instead of water.
+function trapSlick(x, z, r, life, o) {
+  o = o || {}; const s = { x, z, r }; let t = 0, noted = false;
+  const what = o.balls ? pourBalls(o.balls, x, z, r, life) : Wet.spill(x, z, r * 1.08, { from: o.from, over: o.over || 0.7, life: life + 0.4 }), by = trapOwner, kind = trapOwnerKind, wait = o.wait === undefined ? 0.35 : o.wait;
   eventActors.push({
     update: dt => {
-      t -= dt;
+      t += dt; what.tick(dt); if (t >= wait && t - dt < wait) slicks.push(s);      // not before it has got there
       const me = racers[playerIdx];
-      if (!noted && by && !by.isPlayer && me && !me.finished && (me.pos.x - x) ** 2 + (me.pos.z - z) ** 2 < r * r) { noted = true; noteTrapHit(by, kind); }
-      if (!dots) puddle.material.opacity = 0.5 * Math.min(1, t / 2.5);
-      else balls.scale.setScalar(Math.min(1, t / 1.5));
-      return t > 0;
+      if (!noted && t > wait && by && !by.isPlayer && me && !me.finished && (me.pos.x - x) ** 2 + (me.pos.z - z) ** 2 < r * r) { noted = true; noteTrapHit(by, kind); }
+      return t < life;
     },
-    done: () => { scene.remove(puddle); if (balls) scene.remove(balls); const k = slicks.indexOf(s); if (k >= 0) slicks.splice(k, 1); }
+    done: () => { what.off(); const k = slicks.indexOf(s); if (k >= 0) slicks.splice(k, 1); }
   });
 }
 // A patch of road that does something to whoever drives through it for a while.
-function trapZone(x, z, r, life, by, effect, tick, hex) {
-  let t = 0, disc = null, noted = false;
+function trapZone(x, z, r, life, by, effect, tick, end) {
+  let t = 0, noted = false;
   const kind = trapOwnerKind;
-  // The patch is drawn, so you can see where not to drive.
-  if (hex) {
-    disc = new THREE.Mesh(floorDisc(r, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(1.4), transparent: true, opacity: 0, depthWrite: false }));
-    disc.rotation.x = -Math.PI / 2; disc.position.set(x, 0.07, z); scene.add(disc);
-  }
   eventActors.push({
-    done: () => { if (disc) scene.remove(disc); },
+    done: () => { if (end) end(); },
     update: dt => {
       t += dt;
-      if (disc) disc.material.opacity = Math.min(1, t * 4, (life - t) * 2) * (0.16 + Math.abs(Math.sin(t * 7)) * 0.14);
       if (tick) tick(t, dt);
       for (const o of racers) {
         if (o === by || o.finished || o.isRemote) continue;
@@ -18678,7 +18995,7 @@ function fireTrap(idx, by) {
   const tp = traps[idx];
   if (!tp || !tp.armed) return;
   tp.armed = false; tp.resetT = TRAP_RESET; tp.by = by; tp.fx = 0;
-  tp.ring.visible = false; tp.tag.visible = false;
+  tp.ring.visible = false; tp.drop = { t: 0, a: 0 };      // the note comes off and flutters down
   const i = tp.i, n = wpNormal(i);
   const back = k => waypoints[(i - k + WP_COUNT) % WP_COUNT];
   const lane = (k, f) => back(k).clone().addScaledVector(wpNormal((i - k + WP_COUNT) % WP_COUNT), tp.side * TRACK_HALF * f).setY(0);
@@ -18686,70 +19003,65 @@ function fireTrap(idx, by) {
   trapOwner = by; trapOwnerKind = tp.kind;
   const near = mine || (racers[playerIdx] && racers[playerIdx].pos.distanceTo(tp.trig) < 60);
 
+  const home = tp.mesh.position.clone().setY(0), u = tp.mesh.userData, W = Wet.R;
   if (tp.kind === 'cooler') {
-    // Tips over and rolls back down the road toward the pack.
-    tp.mesh.visible = false;
-    const c = makeWaterCooler(); c.scale.setScalar(1.35); c.userData.radius = 1.3;
-    const steps = 14 / wpSpacing;
-    trapRoller(c, 4.6, (o, t) => {
-      const k = 3 + t * steps, f = 0.55 - Math.min(t / 3, 1) * 0.5;
-      o.position.copy(lane(Math.floor(k), f));
-      o.rotation.set(0, 0, Math.PI / 2); o.rotateX(-t * 9);
-    });
+    // Gets away on its trolley, back down the road toward the pack.
+    tp.mesh.visible = false; const c = makeCoolerCart(); c.userData.radius = 1.1; c.position.copy(home); c.rotation.y = tp.mesh.rotation.y;
+    runCooler(c, t => laneAt(i - 3 - t * 14 / wpSpacing, tp.side * (0.55 - Math.min(t / 3, 1) * 0.5)), 4.6, home);
   } else if (tp.kind === 'chair') {
     // Shoved across the road, angled back the way you came.
-    tp.mesh.visible = false;
-    const c = makeStrayChair(); c.userData.radius = 0.95;
-    const from = lane(2, 0.85), to = lane(16, -1.25);
-    trapRoller(c, 2.6, (o, t) => { o.position.lerpVectors(from, to, t / 2.6); o.rotation.y += 0.25; });
+    tp.mesh.visible = false; rollStray(strayChair(), home, lane(16, -1.25), 2.6);
   } else if (tp.kind === 'bucket') {
-    tp.mesh.rotation.z = tp.side * 1.3; tp.mesh.position.y = 0.4;
-    const p = lane(5, 0.35);
-    trapSlick(p.x, p.z, 4.4, 11);
+    // Kicked over toward the lane: the bucket goes down on its side, the mop with it, and the water runs out.
+    const p = lane(5, 0.35), pail = u.pail, q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, tp.mesh.rotation.y, 0)).invert(), dir = new THREE.Vector3().subVectors(p, home).normalize(), ax = new THREE.Vector3(dir.z, 0, -dir.x).applyQuaternion(q0), d = dir.clone().applyQuaternion(q0); let pour = 0;
+    trapSlick(p.x, p.z, 4.4, 11, { from: [home.x + dir.x * 0.9, home.z + dir.z * 0.9], over: 0.9 });
+    eventActors.push({ update: dt => {
+      tp.fx += dt; const t = tp.fx, a = t < 0.34 ? (t / 0.34) ** 2 : 1 - 0.16 * Math.exp(-(t - 0.34) * 5) * Math.abs(Math.sin((t - 0.34) * 11)), A = a * 1.62, slide = 0.75 * (1 - Math.exp(-t * 3.5));
+      pail.quaternion.setFromAxisAngle(ax, A); pail.position.set(d.x * (0.5 * a + slide), Math.sin(Math.min(1, a) * 1.5708) * 0.5, d.z * (0.5 * a + slide)); if (t > 0.25) u.wet.visible = false;
+      if (t > 0.22 && t < 1.3 && (pour -= dt) <= 0) { pour = 0.035; Wet.throwOut(home.x + dir.x * (1.25 + slide), 0.5, home.z + dir.z * (1.25 + slide), dir.x * 6 * (1.4 - t), 1.6, dir.z * 6 * (1.4 - t), 10, 1.1, 0.048); } return t < 2.4 && !tp.armed;
+    } }); if (near) Sound.splash();
   } else if (tp.kind === 'printer') {
-    const p = lane(3, 0.3);
-    if (near) for (let b = 0; b < 4; b++) { const w = lane(b * 2, 0.2); spawnPapers(w.x, 2.4, w.z, 14); }
+    // Jammed: it shakes, the lid claps, and the whole drawer of paper comes out over the road.
+    const p = lane(3, 0.3), f = new THREE.Vector3(Math.sin(tp.mesh.rotation.y), 0, Math.cos(tp.mesh.rotation.y)); let out = 0, puff = 0;
     trapZone(p.x, p.z, 8, 4.5, by, blind, (t, dt) => {
-      tp.fx -= dt;
-      if (near && tp.fx <= 0) { tp.fx = 0.35; spawnPapers(p.x + (Math.random() - 0.5) * 6, 2.6, p.z + (Math.random() - 0.5) * 6, 6); }
-    }, 0xfff0d0);
+      const e = Math.min(1, (4.5 - t) * 1.2); u.body.rotation.set(Math.sin(t * 61) * 0.018 * e, 0, Math.sin(t * 53) * 0.03 * e); u.body.position.y = Math.abs(Math.sin(t * 31)) * 0.05 * e; u.lid.rotation.x = -(0.12 + 0.62 * Math.abs(Math.sin(t * 9.5)) * (0.6 + 0.4 * Math.sin(t * 23))) * e; u.lamp.visible = Math.floor(t * 6) % 2 === 0;
+      if (!near) return; if ((puff -= dt) <= 0 && t < 3.6) { puff = 0.16; spawnDust(home.x + f.x * 0.2, home.z + f.z * 0.2, false, null, 0.8, 1.55); }
+      const want = t < 0.5 ? t * 74 : 37 + (Math.min(t, 4.1) - 0.5) * 19;
+      for (; out < want; out++) { const up = out % 3 === 0, a = W(0, 6.283), q = Math.sqrt(W(0, 1)) * 7, tx = p.x + Math.cos(a) * q - home.x, tz = p.z + Math.sin(a) * q - home.z, T = W(0.45, 0.8); Papers.send(home.x + f.x * (up ? 0 : 0.6), up ? 1.5 : 1.2, home.z + f.z * (up ? 0 : 0.6), tx / T * 0.8, (up ? 5 : 3) + T * W(3, 7), tz / T * 0.8, T * 0.75); }
+    }, () => { u.body.rotation.set(0, 0, 0); u.body.position.y = 0; u.lid.rotation.x = 0; u.lamp.visible = false; }); if (near) Sound.paper();
   } else if (tp.kind === 'crates') {
-    // The top crate and two more come down across the road behind you.
-    tp.mesh.visible = false;
+    // The stack goes over, and its three boxes come down across the road behind you.
+    tp.mesh.visible = false; const q = tp.mesh.quaternion;
     for (let k = 0; k < 3; k++) {
-      const c = makeCrate(1.4); c.userData.radius = 1.2;
-      const p = lane(4 + k * 3, 0.7 - k * 0.65), spin = (Math.random() - 0.5) * 2;
-      trapRoller(c, 8, (o, t) => {
-        o.position.set(p.x, Math.max(0, 3 - t * 9), p.z);
-        if (t < 0.35) o.rotation.y += spin * 0.1;
-        if (t > 7) o.scale.setScalar(Math.max(0.01, 8 - t));
-      });
+      const s = k === 2 ? 1.3 : 1.5, c = makeLoose(makeCrate(s), [s / 2, s / 2, s / 2]), p = lane(4 + k * 3, 0.7 - k * 0.65), from = new THREE.Vector3(k === 2 ? 0 : k ? 0.8 : -0.8, 0, 0).applyQuaternion(q).add(home), T = 0.55 + k * 0.13, V = c.userData;
+      V.radius = 1.2; c.position.copy(from); V.piv.position.y = s / 2 + (k === 2 ? 1.5 : 0); V.piv.quaternion.copy(q); V.up = 13 * T; const hx = (p.z - from.z) / T, hz = -(p.x - from.x) / T; V.w.set(hx * 0.42, W(-3, 3), hz * 0.42); V.slide = 6;
+      V.thud = v => { if (near && v > 1) { for (let n = 0; n < 5; n++) spawnDust(c.position.x + Math.cos(n * 1.25) * 0.9, c.position.z + Math.sin(n * 1.25) * 0.9, false); if (v > 2) Sound.foley('thud'); } };
+      trapRoller(c, 8, (o, t, dt) => { V.v.set(0, 0, 0); Loose.step(o, dt); const e = Math.min(1, t / T); o.position.lerpVectors(from, p, e); }, r => { if (r) Loose.knock(c, r, {}); else Loose.leave(c, 0); });
     }
   } else if (tp.kind === 'pingpong') {
-    const p = lane(4, 0.2);
-    trapSlick(p.x, p.z, 4.6, 10, true);
+    const p = lane(4, 0.2); let t = 0, y0 = tp.home.y;
+    trapSlick(p.x, p.z, 4.6, 10, { balls: home });
+    eventActors.push({ update: dt => { t += dt; tp.mesh.rotation.z = tp.home.rz + Math.sin(t * 30) * 0.03 * Math.exp(-t * 5); tp.mesh.position.y = y0 + Math.abs(Math.sin(t * 15)) * 0.1 * Math.exp(-t * 6); return t < 1; }, done: () => { tp.mesh.rotation.z = tp.home.rz; tp.mesh.position.y = y0; } });
+    if (near) Sound.foley('pat');
   } else if (tp.kind === 'alarm') {
-    const p = lane(3, 0.1);
+    // The car jumps on its springs and every lamp flashes, throwing amber over the road.
+    const p = lane(3, 0.1); let glow = 0;
     if (near) Sound.alarm();
     trapZone(p.x, p.z, 9, 5, by, rattle, (t, dt) => {
-      const on = Math.floor(t * 4) % 2 === 0;
-      for (const l of tp.flash) l.visible = on && t < 5;
+      const on = t * 2.4 % 1 < 0.5; glow += ((on ? 1 : 0) - glow) * Math.min(1, dt * (on ? 26 : 9));
+      for (const l of tp.flash) l.visible = glow > 0.3; u.pool.material.opacity = glow * 0.75; tp.mesh.rotation.z = tp.home.rz + Math.sin(t * 17) * 0.016 * Math.exp(-(t % 1.0) * 2.5);
       tp.fx -= dt;
       if (near && tp.fx <= 0) { tp.fx = 1.0; Sound.alarm(); }
-      if (t >= 4.95) for (const l of tp.flash) l.visible = false;
-    }, 0xffa040);
+    }, () => { for (const l of tp.flash) l.visible = false; u.pool.material.opacity = 0; tp.mesh.rotation.z = tp.home.rz; });
   } else if (tp.kind === 'sprinkler') {
-    const p = lane(4, 0.15);
-    trapSlick(p.x, p.z, 5, 7);
+    // The head ticks round and back, and its jet reaches over the road and lands there.
+    const p = lane(4, 0.15), to = Math.atan2(p.x - home.x, p.z - home.z), far = Math.hypot(p.x - home.x, p.z - home.z); let acc = 0;
+    trapSlick(p.x, p.z, 5, 7, { from: [home.x + (p.x - home.x) * 0.45, home.z + (p.z - home.z) * 0.45], over: 1.5, wait: 0.5 });
     trapZone(p.x, p.z, 6, 6, by, rattle, (t, dt) => {
-      if (tp.mesh.userData.spin) tp.mesh.userData.spin.rotation.y += dt * 12;
-      tp.fx -= dt;
-      if (near && tp.fx <= 0) {
-        tp.fx = 0.08;
-        const a = Math.random() * Math.PI * 2, rr = 1 + Math.random() * 5;
-        spawnDust(p.x + Math.cos(a) * rr, p.z + Math.sin(a) * rr, true, 0x9fd8f0);
-      }
-    }, 0x7fc8e8);
+      const sw = t * 0.9 % 2, a = to + (sw < 1.5 ? -0.55 + Math.floor(sw / 1.5 * 15) / 15 * 1.1 : 0.55 - (sw - 1.5) / 0.5 * 1.1); u.spin.rotation.y = a - tp.mesh.rotation.y - H_X;
+      if (!near || t > 5.6) return; acc += dt * 150; for (; acc >= 1; acc--) { const reach = far * W(0.35, 1.45), T = W(0.62, 0.95), b = a + W(-0.05, 0.05), v = reach / T; Wet.drop(home.x + Math.sin(a) * 0.3, 0.42, home.z + Math.cos(a) * 0.3, Math.sin(b) * v, 7.5 * T, Math.cos(b) * v, W(0.014, 0.034)); }
+      if ((tp.fx -= dt) <= 0) { tp.fx = 0.1; const k = W(0.4, 1.2); spawnDust(home.x + Math.sin(a) * far * k, home.z + Math.cos(a) * far * k, false, null, 0.7); }
+    }); if (near) Sound.splash();
   }
 
   trapOwner = null; trapOwnerKind = null;
@@ -18849,17 +19161,25 @@ function updateTraps(dt) {
   if (!traps.length) return;
   for (let k = 0; k < traps.length; k++) {
     const tp = traps[k];
+    if (tp.drop) {
+      const q = tp.drop, n = tp.tag; q.t += dt; n.position.y = Math.max(0.09, n.position.y - dt * (1.5 + 0.8 * Math.sin(q.t * 7))); const air = n.position.y > 0.1; if (air) { n.position.x = tp.trig.x + Math.sin(q.t * 5) * 0.5; n.rotation.x = -Math.min(1.57, q.t * 1.6) + Math.sin(q.t * 7) * 0.35; n.rotation.z = Math.sin(q.t * 5) * 0.4; } else n.rotation.x = -1.57;
+      if (q.t > 5) { tp.drop = null; n.visible = false; }
+    }
     if (!tp.armed) {
       tp.resetT -= dt;
       if (tp.resetT <= 0) {
         // Back to how it started, ready for the next lap.
-        tp.armed = true; tp.ring.visible = true; tp.tag.visible = true; tp.mesh.visible = true;
+        const u = tp.mesh.userData; tp.armed = true; tp.drop = null; tp.ring.visible = true; tp.tag.visible = true; tp.mesh.visible = true; tp.tag.position.copy(tp.trig); tp.tag.rotation.set(0, 0, 0);
         tp.mesh.rotation.x = tp.home.rx; tp.mesh.rotation.z = tp.home.rz; tp.mesh.position.y = tp.home.y;
+        if (u.pail) { u.pail.position.set(0, 0, 0); u.pail.quaternion.identity(); u.wet.visible = true; }
       }
       continue;
     }
-    tp.ring.material.opacity = 0.4 + Math.abs(Math.sin(elapsed * 2.4 + k)) * 0.4;
-    tp.tag.rotation.y = elapsed * 2; tp.tag.position.y = 3.3 + Math.sin(elapsed * 3 + k) * 0.25;
+    { // waiting: the tape breathes a little, the note swings on its thread and turns to you, and the thing can't keep still
+      const b = 0.5 + 0.5 * Math.sin(elapsed * 2.1 + k), n = tp.tag, u = tp.mesh.userData, d = Math.hypot(camera.position.x - tp.trig.x, camera.position.z - tp.trig.z); tp.ring.userData.pool.material.opacity = 0.2 + 0.2 * b;
+      if (d < 130) { n.position.y = 3.5 + 0.1 * Math.sin(elapsed * 2.1 + k); n.rotation.set(0.06 * Math.sin(elapsed * 2.7 + k), Math.atan2(camera.position.x - n.position.x, camera.position.z - n.position.z), 0.1 * Math.sin(elapsed * 1.9 + k * 2)); }
+      if (d < 60) { if (u.lean) { rockCooler(tp.mesh, dt, 0.25); } else if (u.body) { const j = Math.max(0, Math.sin(elapsed * 1.7 + k) - 0.55); u.body.rotation.z = Math.sin(elapsed * 47) * 0.012 * j; u.lamp.visible = j > 0 && Math.sin(elapsed * 9) > 0; } else if (u.pail) u.pail.rotation.z = 0.02 * Math.sin(elapsed * 1.6); }
+    }
     // Only chairs simulated on this machine can set one off. A remote chair's
     // trigger arrives in its position frame instead.
     for (const r of racers) {
@@ -25313,7 +25633,7 @@ function warmUpScene() {
     // One of each thing that only turns up mid-race: the hazards from
     // triggerEvent, dust, sparks and shock rings. Built here,
     // drawn once in this frame, then taken away again.
-    for (const mk of [makeStrayChair, makeWaterCooler, () => { const d = makeDog(true); d.children[1].visible = true; return d; }, makeRobotVacuum, makeCoffeeBoost]) {
+    for (const mk of [makeStrayChair, makeCoolerCart, Wet.warm, () => { const d = makeDog(true); d.children[1].visible = true; return d; }, makeRobotVacuum, makeCoffeeBoost, makeMop, makeDeliveryBot, () => makePrinter(true), makeMeetingCalendar, () => { const g = new THREE.Group(); g.add(trapNote(), trapTape()); return g; }]) {
       try { const o = mk(); o.position.set(at.x, 0, at.z); scene.add(o); zoo.push(o); } catch (e) {}
     }
     spawnDust(at.x, at.z, false); spawnDust(at.x, at.z, true); spawnDust(at.x, at.z, false, 0xffd34d);
@@ -25457,7 +25777,7 @@ function fxMesh(geo, color, opacity, double) {
   const puff = geo === puffGeo, pool = fxPool[puff ? 2 : double ? 1 : 0];
   let m = pool.pop();
   if (!m) m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-    transparent: true, depthWrite: false, map: puff ? puffTexture() : null, side: double ? THREE.DoubleSide : THREE.FrontSide }));
+    transparent: true, depthWrite: false, map: puff ? puffTexture() : null, vertexColors: !!double, side: double ? THREE.DoubleSide : THREE.FrontSide }));
   else { m.geometry = geo; m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); }
   if (color && color.isColor) m.material.color.copy(color); else m.material.color.setHex(color);
   m.material.opacity = opacity;
@@ -25660,7 +25980,7 @@ const Papers = (() => {
   function settle(p, k) { const s = Math.cos(p.a) < 0 ? -1 : 1; p.bx += (s * p.cx - p.bx) * k; p.by += (s * p.cy - p.by) * k; p.bt += (0 - p.bt) * k; }
   function fresh(p, x, y, z) {
     p.x = x; p.y = y; p.z = z; p.r = R(0, 6.28); p.side = rnd() < 0.5 ? 0 : 1; p.spin = p.side * Math.PI / 2 + R(-0.4, 0.4); p.kind = Math.floor(R(0, 4)); p.a = 0; p.va = 0; p.w = R(-1.3, 1.3); p.rock = R(3.4, 5); p.wide = R(0.26, 0.42); p.vx = p.vy = p.vz = 0;
-    p.cx = R(0.1, 1); p.cy = R(0, 1.1); if (p.cx > 0.5) p.cy *= 0.25; p.bx = p.cx; p.by = p.cy; p.bt = 0; p.born = age;
+    p.glide = 0; p.cx = R(0.1, 1); p.cy = R(0, 1.1); if (p.cx > 0.5) p.cy *= 0.25; p.bx = p.cx; p.by = p.cy; p.bt = 0; p.born = age;
   }
   function make() { mesh = sheetMesh(MAX); mesh.castShadow = true; P = [...Array(MAX).keys()].map(() => ({ st: OFF })); }
   function begin() { home = scene; homes = []; spouts = []; gate = null; if (!mesh) make(); scene.add(mesh); clear(); }
@@ -25679,6 +25999,10 @@ const Papers = (() => {
   }
   function unseen(p) { const e = camera.matrixWorld.elements, x = p.x - e[12], z = p.z - e[14]; return x * x + z * z > 3000 || x * e[8] + z * e[10] > 2; }
   function throwOne(x, y, z, vx, vy, vz) { const i = spare(), p = P[i]; fresh(p, x, y, z); p.st = FLY; p.vx = vx; p.vy = vy; p.vz = vz; p.a = R(0, 6.28); p.va = R(4, 11) * (rnd() < 0.5 ? -1 : 1); return p; }
+  // One sheet sent somewhere: edge on for `glide` seconds, so it gets there, and then it is paper again.
+  function send(x, y, z, vx, vy, vz, glide) {
+    if (!mesh) make(); if (mesh.parent !== scene) { scene.add(mesh); clear(); } const p = throwOne(x, y, z, vx, vy, vz); p.glide = glide || 0; return p;
+  }
   function burst(x, y, z, n) {
     if (!mesh) make(); if (mesh.parent !== scene) { scene.add(mesh); clear(); }
     for (let k = 0; k < n; k++) { const a = R(0, 6.28), q = R(2, 9); throwOne(x + R(-0.3, 0.3), y + R(-0.3, 0.2), z + R(-0.3, 0.3), Math.cos(a) * q, R(3, 9), Math.sin(a) * q); }
@@ -25723,6 +26047,7 @@ const Papers = (() => {
     }
     // thin plate: the air stops it hard face on and hardly at all edge on, so it slides where it is tipped
     const c = Math.cos(p.a), s = Math.sin(p.a), nx = s * Math.cos(p.r), nz = s * Math.sin(p.r), ux = p.vx - W[0], uy = p.vy - W[1], uz = p.vz - W[2], n = ux * nx + uy * c + uz * nz, kn = Math.min(0.85, dt * (7 + 0.7 * Math.abs(n))), kt = Math.min(0.5, dt * 1.1);
+    if (p.glide > 0) { p.glide -= dt; p.x += p.vx * dt; p.vy -= G * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.a += p.va * 0.5 * dt; if (p.y > lo) { put(p, i); return; } p.glide = 0; }
     p.vx += -n * nx * kn - (ux - n * nx) * kt; p.vy += -n * c * kn - (uy - n * c) * kt - G * dt; p.vz += -n * nz * kn - (uz - n * nz) * kt;
     // it rocks about flat, and a hard throw turns it over and over first
     let d = p.a - Math.round(p.a / Math.PI) * Math.PI; const g = p.y - lo, low = g < 0.5 ? 1 - g / 0.5 : 0;
@@ -25747,7 +26072,7 @@ const Papers = (() => {
     tally();
     if (rested && heard <= 0) { const me = racers[playerIdx]; if (me && Math.abs(me.speed) > 5 && P.some(p => p.st === FLY && age - p.born < 0.05 && Math.hypot(p.x - me.pos.x, p.z - me.pos.z) < 4)) { heard = 0.5; Sound.paper(); } }
   }
-  return { begin, clear, lay, burst, startLine, toWorld, tick, get all() { return P; }, get mesh() { return mesh; } };
+  return { begin, clear, lay, burst, send, startLine, toWorld, tick, get all() { return P; }, get mesh() { return mesh; } };
 })();
 const clearPapers = () => Papers.clear();
 function spawnPapers(x, y, z, n) { Sound.paper(); Papers.burst(x, y, z, n); }
@@ -26513,31 +26838,30 @@ function spawnCrosser(c) {
     c.phase = 'sweep';
     c.sweepT = 4 + Math.random() * 7;
     c.off = c.side * (CROSS_START + 1.5);
-    c.speed = 1.9 + Math.random() * 1.1;
+    c.speed = 1.9 + Math.random() * 1.1; c.dropped = false; c.mesh.userData.mop.visible = true;
   }
   const at = waypoints[c.i], n = wpNormal(c.i); c.mesh.position.set(at.x + n.x * c.off, 0, at.z + n.z * c.off);   // not one frame where they last stood
+  if (c.jan) { c.mesh.rotation.y = Math.atan2(-n.x * c.side, -n.z * c.side); cleanerKit(c); }
 }
 
 // Sweeping: the mop swings across the body and the janitor shuffles a little
 // along the edge, so it reads as work rather than an idle pose.
 function updateJanitorSweep(c, dt) {
-  c.sweepT -= dt;
-  c.swing += dt * 2.4;
-  const swing = Math.sin(c.swing);
-  const n = wpNormal(c.i);
-  // drift slowly along the track edge while working
-  c.off = c.side * (CROSS_START + 1.5 + swing * 0.35);
-  const p = waypoints[c.i].clone().addScaledVector(n, c.off);
-  c.mesh.position.set(p.x, 0, p.z);
-  // face the track, with a slight sway into each stroke
-  const wd = n.clone().multiplyScalar(-c.side);
-  c.mesh.rotation.y = Math.atan2(wd.x, wd.z) + swing * 0.22;
-  const mop = c.mesh.userData.mop;
-  if (mop) { mop.rotation.z = swing * 0.5; mop.rotation.x = 0.32 + Math.cos(c.swing) * 0.12; }
+  const m = c.mesh, ud = m.userData, n = wpNormal(c.i), d = wpDir(c.i);
+  c.sweepT -= dt; c.swing += dt * 2.9; c.along = (c.along || 0) + dt * 0.1;
+  const a = c.swing, sw = Math.sin(a), face = Math.atan2(-n.x * c.side, -n.z * c.side), p = waypoints[c.i], step = Math.sin(c.along * 3) * 0.45;
+  c.off = c.side * (CROSS_START + 1.5); const was = m.rotation.y;
+  m.position.set(p.x + n.x * c.off + d.x * step, 0, p.z + n.z * c.off + d.z * step);
+  // bent over it, the weight going from one foot to the other with the stroke, the eyes on the floor
+  const look = watchRace(m, face, dt); animatePerson(m, elapsed + c.i, false);
+  m.rotation.order = 'YXZ'; m.rotation.set(0.13, was + normAngle(face + sw * 0.16 - was) * Math.min(1, dt * 8), sw * 0.03);
+  const foot = -Math.sin(0.13); ud.legs[0].rotation.x = -0.13 + foot * 0.2 - 0.2; ud.legs[1].rotation.x = -0.13 + 0.22; ud.legs[0].rotation.z = -0.05 - sw * 0.03; ud.legs[1].rotation.z = 0.05 - sw * 0.03; if (ud.knees) { ud.knees[0].rotation.x = 0.26 + 0.08 * sw; ud.knees[1].rotation.x = 0.14 - 0.08 * sw; }
+  if (!look) { ud.head.rotation.set(0.3, -sw * 0.22, 0); setFace(ud.head, 'calm'); } holdMop(m, 'sweep', a / 6.283, dt); swingOut(m, dt);
   if (c.sweepT <= 0) { c.phase = 'cross'; c.easeT = 0.5; }   // sets off from where they stood
 }
 function updateCrossers(dt) {
   for (const c of crossers) {
+    if (c.jan) nudgePail(c, dt);
     // Online the next walk is in the diary: whatever is left of this one is dropped.
     if (netSession() && c.active && (c.knocked || c.phase === 'off') && roomClock() >= c.nextAt) endCrosser(c);
     // Somebody else's chair ran into them: their screen shows it, and so does this one.
@@ -26589,11 +26913,8 @@ function updateCrossers(dt) {
     const wd = n.clone().multiplyScalar(-c.side), face = Math.atan2(wd.x, wd.z);
     c.mesh.rotation.y += normAngle(face - c.mesh.rotation.y) * (c.easeT > 0 ? Math.min(1, dt * 7) : 1);
     setFace(c.mesh.userData.head, watchRace(c.mesh, c.mesh.rotation.y, dt) ? 'worry' : 'smile');
-    // carried upright while walking, with the head of the mop swinging gently
-    if (c.jan) {
-      const mop = c.mesh.userData.mop;
-      if (mop) { mop.rotation.z = Math.sin(elapsed * 4.5) * 0.12; mop.rotation.x = 0.1; }
-    }
+    // carried low in both hands while walking, dripping
+    if (c.jan && !c.dropped) { holdMop(c.mesh, 'carry', T * 7 / 6.283, dt, c.easeT > 0 ? Math.min(1, dt * 9) : 1); if ((c.drip = (c.drip || 0) - dt) <= 0 && c.mesh.userData.mop) { c.drip = 0.16; const q = c.mesh.userData.mop.getWorldPosition(_lowP); Wet.drop(q.x, 0.3, q.z, 0, -0.5, 0, 0.035); } }
     if (away ? left < 0.3 : c.off * c.side <= -CROSS_START) { // reached the far side
       endCrosser(c); c.linger = CROSS_UNSEEN(); c.mesh.visible = c.linger;
     }
@@ -26602,7 +26923,6 @@ function updateCrossers(dt) {
 function endCrosser(c) {
   c.active = c.knocked = false; c.phase = 'cross'; c.startleT = 0; c.mesh.visible = false;
   c.mesh.rotation.x = c.mesh.rotation.z = 0;
-  if (c.mesh.userData.mop) c.mesh.userData.mop.rotation.set(0, 0, 0);
   if (!netSession()) c.cd = c.jan ? 7 + Math.random() * 9 : CROSS_CD();
 }
 // Round a chair that is standing in the way, rather than through it.
@@ -26639,7 +26959,7 @@ function crosserPose(c, dt, mx, mz) {
     c.mesh.position.set(p.x, Math.sin(Math.PI * u) * 0.9, p.z);
     c.mesh.rotation.x = -0.25 * Math.sin(Math.PI * u);
     if (arms) {
-      arms[0].rotation.set(-0.4, 0, -2.6); if (!ud.mop) arms[1].rotation.set(-0.4, 0, 2.6);
+      arms[0].rotation.set(-0.4, 0, -2.6); if (!ud.mop || c.dropped) arms[1].rotation.set(-0.4, 0, 2.6);
       for (const a of arms) if (a.userData.elbow) a.userData.elbow.rotation.x = -0.35;
     }
     if (legs) { legs[0].rotation.x = -0.6; legs[1].rotation.x = 0.5; }
@@ -26657,7 +26977,7 @@ function crosserPose(c, dt, mx, mz) {
     arms[0].rotation.x = -0.35;
     arms[0].rotation.z = -2.45 + Math.sin(elapsed * 22) * 0.12;
     if (arms[0].userData.elbow) arms[0].userData.elbow.rotation.x = -0.7 + Math.sin(elapsed * 22) * 0.35;   // shaking from the elbow
-    if (!ud.mop) { arms[1].rotation.x = 0; arms[1].rotation.z = 0.25; }
+    if (!ud.mop || c.dropped) arms[1].rotation.set(0, 0, 0.25); else holdMop(c.mesh, 'stand', 0, dt);
   }
   if (c.startleT <= 0) {
     // put the arm back where the walk cycle expects it
@@ -26677,7 +26997,10 @@ const FALLS = {
   front: [[0.62, 0, 1.35, 0.25, 0.05, 0.5, 0.2, -2.1, 0.45, -0.5], [0.2, 0.7, 1.5, 0.03, 0.1, 0.12, 0.02, -2.2, 0.6, -0.9],
           [0.5, 0.3, 1.12, -0.95, -1.1, 1.55, 1.5, -1.25, 0.12, -0.1], [0.38, 0.05, 0.5, -1.75, -1.2, 2.05, 1.75, -0.75, 0.2, -0.5], [0.42, 0, 0, 0, 0, 0, 0, 0, 0.1, -0.14]]
 };
-const MOP_FALL = [0, -0.05, -0.9, -1.4, 0];      // the pole goes with them, clear of the floor
+function flingMop(c, r) {
+  c.dropped = true; c.mesh.userData.mop.visible = false; const mop = makeMop(), L = makeLoose(mop, [0.16, 1.38, 0.16]), p = c.mesh.position; layStrings(mop, 9, 0, 0, 0); L.position.set(p.x, 0, p.z); L.userData.piv.position.y = 1.7; L.userData.slide = 2; scene.add(L);
+  Loose.knock(L, r, { then: u => { u.up = 6; u.w.multiplyScalar(0.8); } }); Wet.throwOut(p.x, 0.9, p.z, c.vel ? c.vel.x : 0, 4, c.vel ? c.vel.z : 0, 14, 2, 0.06);
+}
 const _lowP = new THREE.Vector3(), _hipV = new THREE.Vector3();
 function knockCrosser(c, r) {
   const m = c.mesh, ud = m.userData, away = c.phase === 'off';
@@ -26691,11 +27014,11 @@ function knockCrosser(c, r) {
   c.toss = s;
   m.rotation.order = 'YXZ';
   c.hip = new THREE.Vector3(0, BODY.hipY, 0).applyEuler(m.rotation).add(m.position);
-  // On their back, unless it came from right behind. With a mop, always on their back.
-  const way = Math.atan2(c.vel.x, c.vel.z), front = !ud.mop && Math.abs(normAngle(way - m.rotation.y)) < 0.9;
+  // On their back, unless it came from right behind. The mop goes flying.
+  const way = Math.atan2(c.vel.x, c.vel.z), front = Math.abs(normAngle(way - m.rotation.y)) < 0.9;
   c.fall = FALLS[front ? 'front' : 'back']; c.yaw = front ? way : way + Math.PI;
   c.step = 0; c.stepT = 0; c.from = tumbleNow(ud, m);
-  if (!away) spawnPapers(m.position.x, 1.5, m.position.z, 9);
+  if (ud.mop && !c.dropped) flingMop(c, r); else if (!away) spawnPapers(m.position.x, 1.5, m.position.z, 9);
   if (r.isPlayer) { Sound.crash(); Sound.cheer(); camKick = 0.055; crowdFlinch(r.pos.x, r.pos.z); Haptics.knock(); }
 }
 const tumbleNow = (ud, m) => { const [a, b] = ud.arms, [k0, k1] = ud.knees || []; return [m.rotation.x, ud.legs[0].rotation.x, ud.legs[1].rotation.x, k0 ? k0.rotation.x : 0, k1 ? k1.rotation.x : 0, (a.rotation.x + b.rotation.x) / 2, (b.rotation.z - a.rotation.z) / 2, (a.userData.elbow.rotation.x + b.userData.elbow.rotation.x) / 2]; };
@@ -26751,7 +27074,6 @@ function tumble(c, dt) {
   ud.legs[0].rotation.x = g(1); ud.legs[1].rotation.x = g(2);
   if (ud.knees) { ud.knees[0].rotation.x = g(3); ud.knees[1].rotation.x = g(4); }
   ud.arms.forEach((a, i) => { a.rotation.set(g(5), 0, (i ? 1 : -1) * g(6)); a.userData.elbow.rotation.x = g(7); });
-  if (ud.mop) ud.mop.rotation.set(MOP_FALL[Math.max(0, c.step - 1)] + (MOP_FALL[c.step] - MOP_FALL[Math.max(0, c.step - 1)]) * k, 0, 0);
   const dizzy = c.step === 2 ? _win(c.stepT, 0.3, 1.05, 0.2) : 0;      // sat up, shaking it off
   ud.head.rotation.set(c.step === 1 ? 0.12 : 0.1 * dizzy, 0.4 * Math.sin(c.kt * 13) * dizzy, 0);
   setFace(ud.head, c.step < 2 ? 'ouch' : c.step === 2 ? 'wince' : 'glare');
@@ -27972,8 +28294,7 @@ function bpKick(r) {
   spawnFlash(r.pos.x, 1.2, r.pos.z, tint, 2);
   const bx = -Math.sin(r.dir), bz = -Math.cos(r.dir);
   for (let k = 0; k < 6; k++) {
-    spawnBit(pixGeo(), k & 1 ? tint : 0xf4f2ea, r.pos.x + bx, 1.2 + Math.random() * 0.8, r.pos.z + bz,
-      new THREE.Vector3(bx * (4 + Math.random() * 3) + (Math.random() - 0.5) * 3, 1 + Math.random() * 1.5, bz * (4 + Math.random() * 3) + (Math.random() - 0.5) * 3), 0.6, 3, 4);
+    Papers.send(r.pos.x + bx, 1.8 + Math.random() * 0.8, r.pos.z + bz, bx * (4 + Math.random() * 3) + (Math.random() - 0.5) * 3, 2 + Math.random() * 2, bz * (4 + Math.random() * 3) + (Math.random() - 0.5) * 3, 0);
   }
   if (r.isPlayer) { Sound.bpKick(r.bpKicks); camKick = Math.max(camKick, 0.03); Haptics.pickup(); }
 }
@@ -28284,7 +28605,7 @@ function updateRacer(r, dt, controlsOn) {
       if (S.glide && wasFast) throneClang(r);
       r.speed *= (abil && abil.impact) ? keep + (1 - keep) * abil.impact : keep;
       if (o.userData.crash && wasFast && r.crashCd <= 0 && !(abil && abil.impact === 1)) {
-        spawnPapers(o.position.x, 1.8, o.position.z, 9);
+        if (o.userData.onHit) o.userData.onHit(r); else spawnPapers(o.position.x, 1.8, o.position.z, 9);
         r.crashCd = 1.0; r.speed *= 0.5;
         r.dir += (Math.random() - 0.5) * 0.5;
         r.slip *= 0.3;
@@ -28411,34 +28732,63 @@ function updateRacer(r, dt, controlsOn) {
 // ---------- ability visual effects ----------
 // Geometry is shared and particles reuse the existing pool, so this stays cheap
 // with four racers on screen.
-let _auraGeo, _pixGeo, _sparkGeo, _shockGeo, _calTex;
-const auraGeo  = () => _auraGeo  || (_auraGeo  = new THREE.RingGeometry(1.25, 1.95, 28));
-const pixGeo   = () => _pixGeo   || (_pixGeo   = new THREE.BoxGeometry(0.16, 0.16, 0.16));
+// Rings on the floor are light, so they have no hard edge: a[] is how strong it is from the inside out.
+function softRing(r0, r1, a, n) {
+  const g = new THREE.RingGeometry(r0, r1, n, a.length - 1), c = new Float32Array((n + 1) * a.length * 4).fill(1);
+  a.forEach((v, j) => { for (let i = 0; i <= n; i++) c[(j * (n + 1) + i) * 4 + 3] = v; }); g.setAttribute('color', new THREE.BufferAttribute(c, 4)); return g;
+}
+let _auraGeo, _keycapGeo, _coinGeo, _sparkGeo, _shockGeo;
+const auraGeo  = () => _auraGeo  || (_auraGeo  = softRing(0.95, 2.1, [0, 0.1, 0.3, 0.62, 1, 0.55, 0], 64));
+const keycapGeo   = () => _keycapGeo   || (_keycapGeo   = new THREE.CylinderGeometry(0.075, 0.115, 0.1, 4).rotateY(Math.PI / 4));   // a key off a keyboard
+const coinGeo  = () => _coinGeo  || (_coinGeo  = new THREE.CylinderGeometry(0.13, 0.13, 0.035, 18).rotateX(Math.PI / 2));
 const sparkGeo = () => _sparkGeo || (_sparkGeo = new THREE.BoxGeometry(0.09, 0.24, 0.09));
-const shockGeo = () => _shockGeo || (_shockGeo = new THREE.RingGeometry(0.72, 1.0, 48));
+const shockGeo = () => _shockGeo || (_shockGeo = softRing(0.66, 1.03, [0, 0.12, 0.4, 1, 0], 64));
 
 const _plateTex = {};
 function plateTex(a) {                     // floating name shown above a rival
   if (_plateTex[a.name]) return _plateTex[a.name];
-  const c = document.createElement('canvas'); c.width = 512; c.height = 96;
-  const x = c.getContext('2d');
-  x.fillStyle = 'rgba(9,14,18,.78)'; x.fillRect(0, 0, 512, 96);
-  x.fillStyle = a.css; x.fillRect(0, 0, 512, 7);
-  x.font = 'bold 44px Verdana, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillStyle = a.css; x.fillText(a.name.toUpperCase(), 256, 56);
+  const [c, x] = _canvas(512, 96); x.font = "750 46px 'Archivo', sans-serif"; x.textAlign = 'left'; x.textBaseline = 'middle';
+  const w = Math.min(400, x.measureText(a.name).width), L = (512 - w - 84) / 2;      // as wide as its words: the same slab as the cards on the HUD
+  x.fillStyle = hexCss(PAL.soot); x.globalAlpha = 0.9; x.beginPath(); x.roundRect(L, 8, w + 84, 80, 22); x.fill(); x.globalAlpha = 1;
+  x.fillStyle = a.css; x.beginPath(); x.roundRect(L + 20, 28, 12, 40, 6); x.fill(); x.fillStyle = hexCss(PAL.paper); x.fillText(a.name, L + 50, 50, 400);
   return (_plateTex[a.name] = new THREE.CanvasTexture(c));
 }
-function calTex() {                        // the Mandatory Meeting invite
-  if (_calTex) return _calTex;
-  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
-  const x = c.getContext('2d');
-  x.fillStyle = '#f4f2ea'; x.fillRect(0, 0, 128, 128);
-  x.fillStyle = '#e0703a'; x.fillRect(0, 0, 128, 32);
-  x.fillStyle = '#f4f2ea'; x.fillRect(30, 6, 10, 18); x.fillRect(88, 6, 10, 18);
-  x.fillStyle = '#2b3238'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = 'bold 54px Verdana, sans-serif'; x.fillText('9', 64, 78);
-  x.font = 'bold 15px Verdana, sans-serif'; x.fillText('AM', 64, 110);
-  return (_calTex = new THREE.CanvasTexture(c));
+// The Mandatory Meeting: a tear-off calendar springs up over the Manager. Everyone in reach gets a
+// page of it, torn off and sent over, and it hangs over them for as long as they sit in the meeting.
+function pageMat() {
+  return _sharedMat('meetingPage', () => {
+    const [c, g] = _canvas(256, 220), ink = hexCss(PAL.soot), red = hexCss(PAL.terracotta); g.fillStyle = hexCss(PAL.paper); g.fillRect(0, 0, 256, 220);
+    g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = "800 104px 'Archivo', sans-serif"; g.fillText('9:00', 128, 84, 232);
+    for (let i = 0; i < 10; i++) { const x = 50 + i % 5 * 39, y = 160 + Math.floor(i / 5) * 31; g.fillStyle = i === 3 ? red : hexCss(PAL.stone); g.beginPath(); g.roundRect(x - 13, y - 10, 26, 20, 5); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; const m = new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide }); return m; });
+}
+const pageGeo = () => _geo(function () { const g = new THREE.PlaneGeometry(0.94, 0.8, 6, 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = 0.5 - p.getY(i) / 0.8, u = p.getX(i) / 0.94; p.setZ(i, v * v * 0.1 + Math.max(0, v + u - 0.9) ** 2 * 0.35); } g.computeVertexNormals(); return g; }, 'meetingPage', []);
+function calendarKit(H) {
+  const R = H_X; H.slab(1.02, 0.84, 0.13, 0.03, hAt(0, -0.13, 0, R), PAL.stone, 0.1, { b: 0.01 });      // the leaves
+  for (const s of [-1, 1]) H.slab(1.0, 0.82, 0.012, 0.03, hAt(0, -0.13, s * 0.07, R), PAL.paper, 0.1, { sharp: true });
+  H.slab(1.08, 0.27, 0.19, 0.06, hAt(0, 0.38, 0, R), PAL.terracotta, 0.35, { b: 0.03 });
+  for (const s of [-1, 1]) { for (const z of [-1, 1]) H.disc(0.05, 0.006, 0.002, hAt(s * 0.27, 0.4, z * 0.097, z * R), PAL.soot, 0.05, 16); H.tube([[s * 0.27, 0.4, 0.1], [s * 0.27, 0.5, 0.15], [s * 0.27, 0.62, 0.08], [s * 0.27, 0.62, -0.08], [s * 0.27, 0.5, -0.15], [s * 0.27, 0.4, -0.1]], 0.026, ...HW.steel, { fil: 0.06, sides: 12 }); }
+}
+function makeMeetingCalendar() {
+  const g = new THREE.Group(), b = new THREE.Group(); b.add(kitMesh('meetingCalendar', calendarKit)); g.add(b); g.userData.b = b; b.position.y = -0.62;      // it swings from its rings
+  for (const s of [0, 1]) { const p = new THREE.Mesh(PlaneG(0.94, 0.8), pageMat()); p.position.set(0, -0.13, s ? -0.08 : 0.08); p.rotation.y = s * Math.PI; b.add(p); } return g;
+}
+const _pgA = new THREE.Vector3(), _pgE = new THREE.Euler(0, 0, 0, 'YXZ');
+const CAL_Y = 4.05;      // its rings, clear of the tallest hair
+function meetingPages(r, rig, live, dt) {
+  const a = ABILITIES.manager; rig.swing = (rig.swing || 0) + dt; const b = rig.card.userData.b;
+  rig.card.rotation.y = Math.atan2(camera.position.x - r.pos.x, camera.position.z - r.pos.z) - r.mesh.rotation.y + Math.sin(elapsed * 2.1) * 0.1; rig.card.position.y = CAL_Y + Math.sin(elapsed * 2.7) * 0.05;
+  b.parent.children[0].rotation.x = 0.42 * Math.exp(-rig.swing * 2.6) * Math.sin(rig.swing * 9) + 0.03 * Math.sin(elapsed * 3);
+  for (const o of racers) {
+    if (o === r) continue; let p = rig.pages.get(o); const dx = o.pos.x - r.pos.x, dz = o.pos.z - r.pos.z, sits = live && !o.finished && !(abilityOf(o) || {}).steady && dx * dx + dz * dz <= a.radius * a.radius;
+    if (sits && !p) { p = { m: new THREE.Mesh(pageGeo(), pageMat()), t: 0, hold: 0, ph: rig.pages.size * 1.7, from: rig.card.getWorldPosition(new THREE.Vector3()) }; p.from.y -= 0.5; p.m.castShadow = true; scene.add(p.m); rig.pages.set(o, p); rig.swing = 0; if (o.isPlayer) Sound.paper(); }
+    if (!p) continue; if (sits) p.hold = 0.3; p.t += dt;
+    const u = Math.min(1, p.t / 0.45), k = u * u * (3 - 2 * u), lag = Math.min(1, Math.abs(o.speed) / 30), fx = Math.sin(o.heading), fz = Math.cos(o.heading), m = p.m;
+    _pgA.set(o.pos.x - fx * 0.25 * lag, airY(o) + 3.72 + 0.06 * Math.sin(elapsed * 3.4 + p.ph), o.pos.z - fz * 0.25 * lag); m.position.lerpVectors(p.from, _pgA, k); m.position.y += Math.sin(u * Math.PI) * 1.1;
+    const cx = camera.position.x - m.position.x, cz = camera.position.z - m.position.z; m.scale.setScalar(1 - 0.24 * k); m.visible = cx * cx + cz * cz > 2.2;
+    m.quaternion.setFromEuler(_pgE.set(0.1 + 0.14 * Math.sin(elapsed * 5.1 + p.ph) * (0.5 + lag) + (1 - k) * 5 * u, Math.atan2(cx, cz) + 0.16 * Math.sin(elapsed * 2.3 + p.ph), 0.07 * Math.sin(elapsed * 4.1 + p.ph) + (1 - k) * 1.6));
+    if (u === 1 && (p.hold -= dt) <= 0) { const q = m.position; Papers.send(q.x, q.y, q.z, fx * o.speed * 0.45, 2.2, fz * o.speed * 0.45, 0); scene.remove(m); rig.pages.delete(o); }      // and it is only paper again
+  }
 }
 
 function spawnBit(geo, color, x, y, z, vel, life, grav, spin, drag) {
@@ -28455,7 +28805,7 @@ function spawnShock(x, z, color, op, grow, life) {
 // what the ability touches, riding along with them.
 let _pingGeo;
 function spawnPing(r, color, radius, op) {
-  const m = fxMesh(_pingGeo || (_pingGeo = new THREE.RingGeometry(0.94, 1.0, 72)), color, op, true);
+  const m = fxMesh(_pingGeo || (_pingGeo = softRing(0.86, 1.01, [0, 0.14, 0.45, 1, 0], 96)), color, op, true);
   m.rotation.x = -Math.PI / 2; m.position.set(r.pos.x, 0.07, r.pos.z); scene.add(m);
   particles.push({ m, t: 0, life: 0.95, shock: true, op, grow: radius - 1, follow: r });
 }
@@ -28497,11 +28847,11 @@ function abilityRig(r) {
   if (r.rig) return r.rig;
   const rig = {};
   rig.ring = new THREE.Mesh(auraGeo(), new THREE.MeshBasicMaterial({
-    color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    color: 0xffffff, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
   rig.ring.rotation.x = -Math.PI / 2; rig.ring.visible = false; scene.add(rig.ring);
   // A second ring that keeps rippling outwards off the first while it lasts.
   rig.pulse = new THREE.Mesh(auraGeo(), new THREE.MeshBasicMaterial({
-    color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    color: 0xffffff, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
   rig.pulse.rotation.x = -Math.PI / 2; rig.pulse.visible = false; scene.add(rig.pulse);
   // k eases 0 -> 1 when the ability starts and back to 0 after it ends; every
   // part of the rig grows, fades and settles off it, so nothing pops.
@@ -28532,9 +28882,7 @@ function abilityRig(r) {
       const c = new THREE.Mesh(cg, cm); c.visible = false; r.mesh.add(c); rig.coins.push(c); rig.props.push([c, 1, 0.2 + q * 0.12]);
     }
   } else if (r.charKey === 'manager') {
-    const card = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9),
-      new THREE.MeshBasicMaterial({ map: calTex(), transparent: true, depthWrite: false }));
-    card.position.set(0, 2.98, 0); card.visible = false; r.mesh.add(card); rig.card = card; rig.props.push([card, 1, 0.1]);
+    const card = makeMeetingCalendar(); rig.pages = new Map(); card.position.set(0, CAL_Y, 0); card.visible = false; r.mesh.add(card); rig.card = card; rig.props.push([card, 1, 0.1]);
   } else if (r.charKey === 'ceo') {
     // A stream of gold arcing from whoever she is taking over back to her: a
     // camera-facing ribbon rebuilt along a curve each frame, its streaks
@@ -28596,54 +28944,16 @@ function fadeGhost(r, k) {
   for (const g of r.ghostMats) g.opacity = op;
 }
 
-// Each character throws something different, not the same puff recoloured.
+// Each character throws something different, and each is a real thing: keys, coffee, coins, paper.
 function abilityBurst(r, a) {
-  const p = r.pos;
-  if (r.charKey === 'itguy') {                       // electronics coming apart
-    for (let k = 0; k < 20; k++) {
-      const ang = Math.random() * 6.283, sp = 4 + Math.random() * 7;
-      spawnBit(pixGeo(), ABILITIES.itguy.tint, p.x, 1.1 + Math.random() * 1.3, p.z,
-        new THREE.Vector3(Math.cos(ang) * sp, 1.6 + Math.random() * 3, Math.sin(ang) * sp), 0.75, 6, 5);
-    }
-  } else if (r.charKey === 'intern') {               // espresso going everywhere
-    for (let k = 0; k < 12; k++) {
-      const ang = Math.random() * 6.283, sp = 2 + Math.random() * 3.5;
-      spawnBit(pixGeo(), 0x6b4a2f, p.x, 0.7, p.z,
-        new THREE.Vector3(Math.cos(ang) * sp, 2 + Math.random() * 2.2, Math.sin(ang) * sp), 0.6, 8, 4);
-    }
-  } else if (r.charKey === 'founder') {              // money rising off the floor
-    for (let k = 0; k < 16; k++) {
-      const ang = Math.random() * 6.283, rad = 0.8 + Math.random() * 1.3;
-      spawnBit(sparkGeo(), 0xffd34d, p.x + Math.cos(ang) * rad, 0.15, p.z + Math.sin(ang) * rad,
-        new THREE.Vector3(0, 2.4 + Math.random() * 2, 0), 1.0, 0, 1.5);
-    }
-    spawnShock(p.x, p.z, 0xffd34d);
-  } else if (r.charKey === 'ceo') {                  // gold coins rising, a shock
-    for (let k = 0; k < 14; k++) {
-      const ang = Math.random() * 6.283, sp = 1.5 + Math.random() * 2;
-      spawnBit(sparkGeo(), 0xd9b44a, p.x, 1.2, p.z,
-        new THREE.Vector3(Math.cos(ang) * sp, 3 + Math.random() * 2, Math.sin(ang) * sp), 0.9, 6, 6);
-    }
-    spawnShock(p.x, p.z, 0xd9b44a);
-  } else if (r.charKey === 'freelancer') {           // signing off: a soft puff
-    for (let k = 0; k < 12; k++) {
-      const ang = Math.random() * 6.283;
-      spawnBit(pixGeo(), 0x7fd1a8, p.x + Math.cos(ang) * 1.2, 0.8 + Math.random() * 1.6, p.z + Math.sin(ang) * 1.2,
-        new THREE.Vector3(Math.cos(ang) * 0.8, 1.2, Math.sin(ang) * 0.8), 0.8, 0, 2);
-    }
-  } else if (r.charKey === 'consultant') {           // slides flying off the deck
-    for (let k = 0; k < 10; k++) {
-      const ang = Math.random() * 6.283, sp = 2 + Math.random() * 3;
-      spawnBit(pixGeo(), k & 1 ? 0xc58ad6 : 0xf4f2ea, p.x, 1.7, p.z,
-        new THREE.Vector3(Math.cos(ang) * sp, 1.6 + Math.random() * 1.4, Math.sin(ang) * sp), 0.9, 3, 4);
-    }
-  } else if (r.charKey === 'manager') {              // invites fanning out
-    for (let k = 0; k < 10; k++) {
-      const ang = Math.random() * 6.283, sp = 2.5 + Math.random() * 3;
-      spawnBit(pixGeo(), 0xf4f2ea, p.x, 1.6 + Math.random(), p.z,
-        new THREE.Vector3(Math.cos(ang) * sp, 1.4 + Math.random() * 1.6, Math.sin(ang) * sp), 0.9, 3, 3);
-    }
-  }
+  const p = r.pos, R = (a, b) => a + (b - a) * Math.random(), v = Math.abs(r.speed) * 0.5, fx = Math.sin(r.heading) * v, fz = Math.cos(r.heading) * v;
+  const ring = (n, f) => { for (let k = 0; k < n; k++) { const q = (k + Math.random()) / n * 6.283; f(Math.cos(q), Math.sin(q), k); } };
+  if (r.charKey === 'itguy') ring(20, (x, z, k) => { const sp = R(4, 11); spawnBit(k % 4 ? keycapGeo() : sparkGeo(), k % 4 ? (k % 4 === 1 ? a.tint : k % 4 === 2 ? PAL.paper : PAL.stone) : a.tint, p.x, R(1.1, 2.4), p.z, new THREE.Vector3(x * sp, R(1.6, 4.6), z * sp), 0.75, 9, 9); });   // the keys off a keyboard, and a few sparks
+  else if (r.charKey === 'intern') ring(34, (x, z) => { const sp = R(1, 4.4); Wet.drop(p.x + x * 0.3, R(1.5, 2), p.z + z * 0.3, fx + x * sp, R(2, 5.5), fz + z * sp, R(0.02, 0.055), 0x6b4a2f); });      // coffee over the brim
+  else if (r.charKey === 'founder' || r.charKey === 'ceo') { ring(16, (x, z) => { const q = R(0.7, 1.9); spawnBit(coinGeo(), a.tint, p.x + x * q, 0.3, p.z + z * q, new THREE.Vector3(fx + x * 0.8, R(4, 7), fz + z * 0.8), 0.95, 9, 12); }); }
+  else if (r.charKey === 'freelancer') ring(9, (x, z) => spawnDust(p.x + x * 1.1, p.z + z * 1.1, false, a.tint, R(0.9, 1.6), R(0.8, 2.4)));      // signing off
+  else if (r.charKey === 'consultant') ring(9, (x, z) => { const sp = R(2, 6); Papers.send(p.x + x * 0.5, 2, p.z + z * 0.5, fx + x * sp, R(3, 6), fz + z * sp, 0); });      // the deck goes up in the air
+  else if (r.charKey === 'manager') ring(5, (x, z) => { const sp = R(2, 5); Papers.send(p.x + x * 0.4, 3.3, p.z + z * 0.4, fx + x * sp, R(3, 5), fz + z * sp, 0); });
   for (let k = 0; k < 7; k++) spawnDust(p.x, p.z, false, a.tint);
   spawnFlash(p.x, 1.3, p.z, a.tint, 2.6);
   spawnShock(p.x, p.z, a.tint, 0.5, 7, 0.7);
@@ -29135,6 +29445,7 @@ function updateRig(r, rig, dt) {
     if (a && rig.ring.visible) spawnShock(r.pos.x, r.pos.z, a.tint, 0.32, 3.2, 0.45);
   }
   rig.k = clamp01(rig.k + (live ? dt / RIG_IN : -dt / RIG_OUT));
+  if (rig.card && (rig.k > 0 || rig.pages.size)) meetingPages(r, rig, live, dt);
   const k = rig.k;
   if (rig.trails) for (const tr of rig.trails) updateTrail(tr, r, live, dt);
   if (live) {
@@ -29172,10 +29483,6 @@ function updateRig(r, rig, dt) {
     for (const [o, base, delay] of rig.props) {
       const pk = live ? easeOutBack(clamp01((k - delay) / (1 - delay))) : easeOut(k);
       o.scale.setScalar(base * Math.max(0.001, pk));
-    }
-    if (rig.card) {
-      rig.card.rotation.y = -r.mesh.rotation.y + Math.sin(elapsed * 2.4) * 0.12;   // keep the invite facing out, swaying
-      rig.card.position.y = 2.98 + Math.sin(elapsed * 3.1) * 0.08;
     }
     if (rig.wheelRing) {
       rig.wheelRing.material.opacity = (0.62 + Math.sin(elapsed * 5) * 0.2) * fade;
@@ -29387,7 +29694,7 @@ function abilityTrail(r, a, dt) {
     r._pxAcc = (r._pxAcc || 0) + dt * PIX_HZ;
     for (; r._pxAcc >= 1; r._pxAcc--) {
       const ang = Math.random() * 6.283;
-      spawnBit(pixGeo(), ABILITIES.itguy.tint, r.pos.x, 1.4, r.pos.z,
+      spawnBit(keycapGeo(), ABILITIES.itguy.tint, r.pos.x, 1.4, r.pos.z,
         new THREE.Vector3(Math.cos(ang) * 3.6, 1.8, Math.sin(ang) * 3.6), 0.55, 5, 4);
     }
   }
@@ -30952,14 +31259,13 @@ function crowdTick(dt, active) {
         if (s.t < 0.9) {
           p.cup.position.y = Math.max(0.14, p.cupHome.y - (0.9 - s.t) * 3.2);
           p.cup.rotation.z += dt * 7;
-          if (p.cup.position.y <= 0.2 && p.splash) p.splash.material.opacity = 0.7;
+          if (p.cup.position.y <= 0.2 && !s.spilt) { s.spilt = true; const q = p.cup.getWorldPosition(_cupAt); if (q.distanceToSquared(camera.position) < 2500) Wet.throwOut(q.x, 0.15, q.z, 0, 3, 0, 14, 1.3, 0.03, 0x6b4a2f); }
         }
-        if (p.splash && s.t < 0.55) p.splash.material.opacity = Math.max(0, p.splash.material.opacity - dt * 0.7);
       }
       if (s.t <= 0) {
         s.t = 3 + Math.random() * 3.5;
         if (p.cup) { p.cup.position.copy(p.cupHome); p.cup.rotation.z = 0; }
-        if (p.splash) p.splash.material.opacity = 0;
+        s.spilt = false;
       }
     } else if (s.type === 'boo') {
       s.lean = Math.sin(elapsed * 4 + s.phase) * 0.06;
@@ -33201,7 +33507,7 @@ const Hours = (() => {
         if (d < 1.9) { const k = (1.9 - d) / Math.max(d, 0.01); g.x -= dx * k; g.z -= dz * k; } g.o.position.set(m.p.ox + g.x, 0, m.p.oz + g.z); g.o.rotation.y = g.a;
       } else {
         const ud = g.o.userData, look = Math.max(0, 1 - Math.max(0, d - 9) / 8), yaw = normAngle(Math.atan2(dx, dz) - g.s[2]); animatePerson(g.o, elapsed, false);
-        const sw = N(g.t * 1.5); g.o.rotation.y = g.s[2] + sw * 0.1; if (ud.mop) { ud.mop.rotation.z = sw * 0.42; ud.mop.rotation.x = 0.3 + C(g.t * 1.5) * 0.1; }
+        const sw = N(g.t * 1.5); g.o.rotation.y = g.s[2] + sw * 0.1; if (ud.mop) { holdMop(g.o, 'sweep', g.t * 1.5 / 6.283, dt); swingOut(g.o, dt); }
         g.look = (g.look || 0) + ((look > 0.05 ? Math.max(-1.15, Math.min(1.15, yaw)) * look : 0) - (g.look || 0)) * Math.min(1, dt * 3.4); if (ud.head) { ud.head.rotation.y = g.look; ud.head.rotation.x = look * 0.1 * Math.max(0, N(Math.min(Math.PI, Math.max(0, 9 - d) * 0.9))); if (g.f !== (look > 0.5)) { g.f = look > 0.5; setFace(ud.head, g.f ? 'smile' : 'calm'); } }
       }
     }
@@ -33580,7 +33886,6 @@ function gameFrame(unseen) {
     updateRoutines(dt);
     updatePickups(dt);
     if (active) updateTraps(dt);
-    for (let k = 0; k < slickSheens.length; k++) slickSheens[k].material.opacity = 0.06 + Math.abs(Math.sin(elapsed * 1.6 + k * 1.7)) * 0.07;
     if ((frame & 1) === 0) for (let k = 0; k < neonMats.length; k++) neonMats[k].opacity = (Math.random() < 0.008 ? 0.45 : 1) * (0.92 + Math.sin(elapsed * 2.2 + k * 2.1) * 0.08);
     if (active) { updateEvents(dt); Drones.update(dt); }
     if (crowdHypeT > 0) crowdHypeT = Math.max(0, crowdHypeT - dt);
