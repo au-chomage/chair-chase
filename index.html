@@ -595,6 +595,11 @@
   .setRows { flex:none; border-top:1px solid rgba(var(--faint-rgb),.28); padding-top:8px; }
   .setRow { width:100%; display:flex; align-items:center; justify-content:space-between; padding:7px 2px; min-height:42px; font:inherit; font-size:14px; color:var(--text-2); background:none; border:none; cursor:pointer; }
   .setRow:hover { color:var(--text); }
+  .pickRow { flex-wrap:wrap; gap:8px; cursor:default; }
+  #gfxPick { display:flex; gap:6px; width:100%; }
+  #gfxPick button { flex:1 1 auto; min-height:36px; padding:0 8px; font:inherit; font-size:13px; color:var(--text-2); background:var(--ink-3); border:none; border-radius:var(--r-s); cursor:pointer; }
+  #gfxPick button:hover { color:var(--text); }
+  #gfxPick button[aria-checked="true"] { background:var(--clay); color:var(--ink); }
   :is(#pauseHint, #hoursHint) { margin:8px 0 0; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; line-height:1.5; color:var(--muted); text-align:center; }
   /* ---- faces ---- */
   .face { display:block; flex:none; width:44px; height:44px; border-radius:var(--r-m); background:var(--ink-3) center/cover no-repeat; }
@@ -675,6 +680,7 @@
     #pauseWhere { font-size:12px; margin-bottom:9px; }
     .cardTiles { margin:13px 0 12px; gap:8px; } .tile { padding:8px 2px 7px; font-size:12px; gap:4px; } .tile .ico { font-size:18px; }
     .setRows { display:flex; gap:6px; padding-top:8px; } .setRow { flex-direction:column; justify-content:center; gap:5px; padding:3px 0; font-size:12px; }
+    .setRows { flex-wrap:wrap; } .setRow:not(.pickRow) { flex:1; width:auto; min-height:38px; } .pickRow { flex-flow:row nowrap; gap:12px; min-height:0; } #gfxPick { width:auto; flex:1; } #gfxPick button { min-height:32px; font-size:12px; }
     :is(#pauseHint, #hoursHint) { display:none; }
     #abilMine { padding:9px 12px 9px 9px; gap:12px; margin-bottom:8px; } #abilMine .face { width:70px; height:70px; } #abilMine .an { font-size:17px; }
     #board { padding:calc(14px + var(--sat)) calc(18px + var(--sar)) calc(22px + var(--sab)) calc(18px + var(--sal)); }
@@ -1737,6 +1743,7 @@ const Loader = (() => {
       <button class="setRow" id="soundBtn" role="switch" aria-checked="true"><span>Sound</span><span class="sw" aria-hidden="true"><span class="kn"></span></span></button>
       <button class="setRow" id="camBtn" role="switch" aria-checked="true"><span>Team call</span><span class="sw" aria-hidden="true"><span class="kn"></span></span></button>
       <button class="setRow hidden" id="vibeBtn" role="switch" aria-checked="true"><span>Vibration</span><span class="sw" aria-hidden="true"><span class="kn"></span></span></button>
+      <div class="setRow pickRow" role="radiogroup" aria-label="Graphics"><span>Graphics</span><div id="gfxPick"><button role="radio" data-gfx="auto">Auto</button><button role="radio" data-gfx="low">Low</button><button role="radio" data-gfx="standard">Standard</button><button role="radio" data-gfx="high">High</button></div></div>
     </div>
     <p id="pauseHint">Arrows / WASD to steer · Space to boost · V to drift · X Ability · F for first person · C for team call · Esc to pause</p>
     <p id="hoursHint">Arrows / WASD to steer · F for first person · C for team call · Esc to pause</p>
@@ -12830,6 +12837,34 @@ renderer.toneMapping = THREE.NoToneMapping;
 gameBox.appendChild(renderer.domElement);
 camera = new THREE.PerspectiveCamera(66, gameBox.clientWidth/gameBox.clientHeight, 0.1, 500);
 
+// ---------- graphics setting ----------
+// What the player picked in the pause menu, kept on this device:
+//   auto      the rich look, and Pace takes things away again if the machine is too slow
+//   low       the standard look drawn with fewer pixels
+//   standard  the look every track has always had
+//   high      the rich look, whatever it costs
+// The rich look is a glossy floor that reflects the room, haze in the distance and deeper
+// darks. Only tracks in RICH have one; on the others auto and high are the standard look.
+const Gfx = (() => {
+  const KEY = 'chairchase.gfx', LEVELS = ['auto', 'low', 'standard', 'high'], RICH = { servers: 1 };
+  let pick = 'auto', track = null;
+  try { const k = localStorage.getItem(KEY); if (LEVELS.includes(k)) pick = k; } catch (e) {}
+  const api = {
+    LEVELS, get pick() { return pick; },
+    look: 0,          // 0 standard, 1 rich: glides between them, so a change in the menu is a fade
+    shine: 0,         // the same for the floor's reflection, which Pace can take away by itself
+    get can() { return !!RICH[track] && Post.enabled; },
+    get rich() { return api.can && (pick === 'auto' || pick === 'high'); },
+    begin(mapKey) { track = mapKey; Pace.begin(); api.look = api.rich ? 1 : 0; api.shine = api.rich && Pace.refl ? 1 : 0; },
+    set(k) { pick = k; try { localStorage.setItem(KEY, k); } catch (e) {} Pace.reset(); },
+    tick(dt) {
+      const go = (v, to) => v + Math.max(-dt * 2, Math.min(dt * 2, to - v));
+      api.look = go(api.look, api.rich ? 1 : 0); api.shine = go(api.shine, api.rich && Pace.refl ? 1 : 0);
+    }
+  };
+  return api;
+})();
+
 // ---------- post-processing ----------
 // Hand-rolled instead of three's EffectComposer: the r128 post-processing examples are
 // not published alongside the core build on cdnjs, and inlining keeps the single-file
@@ -12880,7 +12915,7 @@ ${OKAY}
 
   const COMP_FRAG = `
     uniform sampler2D tDiffuse, tBloomA, tBloomB;
-    uniform float bloom, exposure, saturation, contrast, vignette;
+    uniform float bloom, exposure, saturation, contrast, vignette, deep;
     uniform vec3 lift, gain;
     varying vec2 vUv;
     // Three's exact ACES fit, not the cheaper Narkowicz curve: the game was authored
@@ -12913,6 +12948,8 @@ ${OKAY}
       c = mix(vec3(l), c, saturation);
       c = (c - 0.5) * contrast + 0.5;
       c = c * gain + lift;
+      // the rich look: only the darks go down, and the middle and the lights stay put
+      c *= 1.0 - deep * exp(-9.0 * max(0.0, dot(c, vec3(0.2126, 0.7152, 0.0722))));
       vec2 q = vUv - 0.5;
       c *= 1.0 - vignette * dot(q, q);
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
@@ -12951,6 +12988,7 @@ ${OKAY}
     saturation: { value: 1.06 },
     contrast:   { value: 1.045 },
     vignette:   { value: 0.16 },
+    deep:       { value: 0 },
     lift: { value: new THREE.Vector3(0.004, 0.004, 0.010) },  // cool shadows
     gain: { value: new THREE.Vector3(1.020, 1.000, 0.972) }   // warm highlights
   });
@@ -13106,7 +13144,7 @@ ${OKAY}
       // the shipped look without anyone having to remember to reset it.
       const gr = (sc.userData && sc.userData.grade) || GRADE_DEFAULT, U = matComp.uniforms;
       U.lift.value.fromArray(gr.lift); U.gain.value.fromArray(gr.gain);
-      U.vignette.value = gr.vig; U.saturation.value = gr.sat;
+      U.vignette.value = gr.vig; U.saturation.value = gr.sat; U.deep.value = sc === scene ? Gfx.look * 0.42 : 0;
       const size = renderer.getDrawingBufferSize(new THREE.Vector2());
       if (!api.enabled || size.x < 4 || size.y < 4) return api.direct(sc, cam);
       // Any failure in here must not cost the player the picture: fall back to drawing
@@ -13191,6 +13229,7 @@ const RayLook = (() => {
     uAO: { value: null }, uAOB: { value: new THREE.Vector4() }, uAOk: { value: 0 },
     uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflT: { value: new THREE.Vector2() },
     uCam: { value: new THREE.Vector3() },
+    uShine: { value: 0 }, uPlane: { value: new THREE.Vector4(0, 1, 0, 0) },
     uEnvHi: { value: new THREE.Color(0xffe2b0) }, uEnvLo: { value: new THREE.Color(0x2a241e) }
   };
   const AO_K = 0.2;   // toned down ~70% from the first version (0.68)
@@ -13252,6 +13291,36 @@ const RayLook = (() => {
                    * smoothstep(0.0, 0.03, ruv.y) * (1.0 - smoothstep(0.97, 1.0, ruv.y));
         float k = min(${k.toFixed(2)} * F * (1.0 - smoothstep(22.0, 46.0, dist)) * edge, 0.09);
         outgoingLight = outgoingLight * (1.0 - k * 0.45) + r * k; }
+      gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
+  });
+
+  // The rich look's floor (see Gfx): polished like wet stone. Same picture of the room as above,
+  // but the floor here goes up and down, so the mirror is laid on the slope under the player
+  // and the shine fades out where the floor leaves it. Patched in from the start and turned
+  // up and down by uShine, so changing the setting never waits for a shader.
+  const GLOSS = { rooms: 1, epoxy: 0.85 };
+  const shinePatch = (m, k) => patch(m, 'shine' + k, sh => {
+    Object.assign(sh.uniforms, { uRefl: U.uRefl, uReflM: U.uReflM, uReflT: U.uReflT, uCam: U.uCam, uShine: U.uShine, uPlane: U.uPlane, uWear: { value: detailTexture() } });
+    sh.vertexShader = 'varying vec3 vRlD;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vRlD = (modelMatrix * vec4(transformed, 1.0)).xyz; vRlD.y += liftY;`);
+    sh.fragmentShader = 'varying vec3 vRlD; uniform sampler2D uRefl, uWear; uniform mat4 uReflM; uniform vec2 uReflT; uniform vec3 uCam; uniform float uShine; uniform vec4 uPlane;\n'
+      + sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
+      { vec3 vd = uCam - vRlD; float dist = length(vd); vd /= dist;
+        // worn paths and the slight swell of the tiles: nothing polished is a perfect mirror
+        vec2 wear = texture2D(uWear, vRlD.xz * 0.021).gr, swell = texture2D(uWear, vRlD.xz * 0.16).rg - 0.5;
+        vec4 rp = uReflM * vec4(vRlD, 1.0); vec2 ruv = rp.xy / rp.w + swell * vec2(0.010, 0.022);
+        vec2 o = uReflT * vec2(0.9 + dist * 0.03, 2.2 + dist * 0.05);
+        vec3 r = texture2D(uRefl, ruv).rgb * 0.20
+               + (texture2D(uRefl, ruv + vec2(o.x, 0.0)).rgb + texture2D(uRefl, ruv - vec2(o.x, 0.0)).rgb) * 0.10
+               + (texture2D(uRefl, ruv + vec2(0.0, o.y)).rgb + texture2D(uRefl, ruv - vec2(0.0, o.y)).rgb) * 0.15
+               + (texture2D(uRefl, ruv + vec2(0.0, o.y * 2.3)).rgb + texture2D(uRefl, ruv - vec2(0.0, o.y * 2.3)).rgb) * 0.10
+               + (texture2D(uRefl, ruv + vec2(0.0, o.y * 4.0)).rgb + texture2D(uRefl, ruv - vec2(0.0, o.y * 4.0)).rgb) * 0.05;
+        r = min(r, vec3(1.5));   // a lamp is a soft streak, never a white hole in the floor
+        float F = 0.20 + 0.80 * pow(1.0 - clamp(dot(vd, uPlane.xyz), 0.0, 1.0), 3.0);
+        float off = abs(dot(vRlD, uPlane.xyz) + uPlane.w);
+        vec2 e = smoothstep(vec2(0.0), vec2(0.04), ruv) * (1.0 - smoothstep(vec2(0.96), vec2(1.0), ruv));
+        float k = uShine * ${k.toFixed(2)} * (0.55 + 0.6 * wear.x) * (1.0 - smoothstep(0.25, 1.1, off)) * (1.0 - smoothstep(38.0, 62.0, dist));
+        outgoingLight = outgoingLight * (1.0 - k * (0.36 + 0.42 * F)) + r * k * F * 0.95 * e.x * e.y; }
       gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
   });
 
@@ -13363,13 +13432,21 @@ const RayLook = (() => {
   }
 
   // ---- reflections ----
-  let rt = null, flat = [], hideInRefl = [], reflOn = false, frame = 0, dirty = false;
+  const NOTHING = [];
+  let rt = null, flat = [], hideInRefl = [], reflOn = false, shineOn = false, frame = 0, dirty = false;
   const mcam = new THREE.PerspectiveCamera();
   const P = new THREE.Vector3(), D = new THREE.Vector3(), UP = new THREE.Vector3(), SZ = new THREE.Vector2();
+  // The floor under the player as it is drawn: that spot is always at height 0 (see LIFT).
+  const NRM = new THREE.Vector3(0, 1, 0), TO = new THREE.Vector3(); let PW = 0;
+  function tiltPlane() {
+    const p = camRacer().pos, e = 1.5, d = (a, b) => { const q = (a - b) / (2 * e); return Math.abs(q) < 0.35 ? q : 0; };   // steeper than that is a wall
+    TO.set(d(groundAt(p.x - e, p.z), groundAt(p.x + e, p.z)), 1, d(groundAt(p.x, p.z - e), groundAt(p.x, p.z + e))).normalize();
+    NRM.copy(TO); PW = -(NRM.x * p.x + NRM.z * p.z); U.uPlane.value.set(NRM.x, NRM.y, NRM.z, PW);
+  }
   const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   function reflPass(cam) {
     renderer.getDrawingBufferSize(SZ);
-    const w = Math.max(1, SZ.x >> 2), h = Math.max(1, SZ.y >> 2);
+    const fine = shineOn && Pace.refl > 1 ? 1 : 2, w = Math.max(1, SZ.x >> fine), h = Math.max(1, SZ.y >> fine);
     if (!rt || rt.width !== w || rt.height !== h) {
       if (rt) rt.dispose();
       rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RGBAFormat,
@@ -13379,16 +13456,24 @@ const RayLook = (() => {
     cam.updateMatrixWorld();
     P.setFromMatrixPosition(cam.matrixWorld); cam.getWorldDirection(D);
     UP.set(0, 1, 0).applyQuaternion(cam.quaternion);
-    mcam.fov = cam.fov; mcam.aspect = cam.aspect; mcam.near = cam.near; mcam.far = 24;
+    mcam.fov = cam.fov; mcam.aspect = cam.aspect; mcam.near = cam.near; mcam.far = shineOn ? 62 : 24;
     mcam.updateProjectionMatrix();
-    mcam.position.set(P.x, -P.y, P.z); mcam.up.set(UP.x, -UP.y, UP.z);
-    mcam.lookAt(P.x + D.x, -P.y - D.y, P.z + D.z);
+    if (shineOn) {
+      tiltPlane();
+      const flip = (v, w) => v.addScaledVector(NRM, -2 * (v.dot(NRM) + w));
+      D.add(P); U.uCam.value.copy(P); flip(P, PW); flip(D, PW); flip(UP, 0);
+      mcam.position.copy(P); mcam.up.copy(UP); mcam.lookAt(D); P.copy(U.uCam.value);
+    } else {
+      mcam.position.set(P.x, -P.y, P.z); mcam.up.set(UP.x, -UP.y, UP.z);
+      mcam.lookAt(P.x + D.x, -P.y - D.y, P.z + D.z);
+    }
     mcam.updateMatrixWorld();
     U.uReflM.value.copy(BIAS).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse);
     U.uCam.value.copy(P);
     const vis = [];
     for (const o of flat) { vis.push(o.visible); o.visible = false; }
-    for (const o of hideInRefl) { vis.push(o.visible); o.visible = false; }
+    const thin = !shineOn || Pace.refl < 2 ? hideInRefl : NOTHING;   // the finest reflection has the whole room in it
+    for (const o of thin) { vis.push(o.visible); o.visible = false; }
     const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     const prev = renderer.getRenderTarget();
     renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, mcam);
@@ -13396,7 +13481,7 @@ const RayLook = (() => {
     renderer.shadowMap.autoUpdate = au;
     let i = 0;
     for (const o of flat) o.visible = vis[i++];
-    for (const o of hideInRefl) o.visible = vis[i++];
+    for (const o of thin) o.visible = vis[i++];
   }
   // Every lit material in the race scene gets the corner shading, and only the
   // glowing things and the chairs go into the reflection: the dark bodies of
@@ -13419,7 +13504,7 @@ const RayLook = (() => {
     glossChair,
     markDirty() { dirty = true; },
     // After hours: the rooms move about, so there is no baked shading to keep.
-    none() { if (U.uAO.value) { U.uAO.value.dispose(); U.uAO.value = null; } envFrom(MAPS.startup, raceEnv); flat = []; reflOn = false; dirty = true; },
+    none() { Gfx.begin(null); if (U.uAO.value) { U.uAO.value.dispose(); U.uAO.value = null; } envFrom(MAPS.startup, raceEnv); flat = []; reflOn = shineOn = false; dirty = true; },
     // after buildScene: bake the shading, find the floor-level meshes, set the floor gloss
     build(mapKey) {
       const M = MAPS[mapKey], surf = MAP_SURFACE[mapKey] || MAP_SURFACE.office;
@@ -13441,6 +13526,11 @@ const RayLook = (() => {
         const k = POLISH[o.userData.surface];
         if (k) { reflPatch(m, k); reflOn = true; }
       }
+      shineOn = false;
+      if (Gfx.can) for (const o of flat.concat(...Object.values(ROOMS ? ROOMS.loose : {}))) {
+        const k = o.material && o.material.isMeshLambertMaterial && o.material.map && GLOSS[o.userData.surface];
+        if (k) { shinePatch(o.material, k); if (!flat.includes(o)) flat.push(o); shineOn = true; }
+      }
       dirty = true;
     },
     // before every Post.render
@@ -13448,12 +13538,14 @@ const RayLook = (() => {
       const race = sc === scene;
       const env = race ? raceEnv : menuEnv;
       U.uEnvHi.value.copy(env[0]); U.uEnvLo.value.copy(env[1]);
-      U.uAOk.value = race && U.uAO.value ? AO_K : 0;
+      U.uAOk.value = race && U.uAO.value ? AO_K * (1 + Gfx.look * 1.2) : 0;
+      U.uShine.value = race && shineOn ? Gfx.shine : 0;
       if (!race) return;
       if (dirty) patchScene();
       // every third frame: the floor reads the last one in between, which is
       // projected from where it was rendered, so it still lines up
       if (reflOn && Post.enabled && (frame++ % 3) === 0) reflPass(cam);
+      else if (shineOn && U.uShine.value > 0 && Post.enabled && (frame++ % (Pace.refl > 1 ? 2 : 3)) === 0) reflPass(cam);
     }
   };
 })();
@@ -23521,9 +23613,16 @@ function coreSay(C, s, lines, mood, loud) {
   s.lines = lines; s.t = 0; s.n = 0; s.words = lines.join(' ').split(' ').length; if (mood) { C.mood = mood; C.moodT = 5; }
   if (loud && mode === 'race') Sound.aiVoice(lines.join(' '), mood);
 }
+// The same for the rich look (see Gfx). The haze starts closer and is lighter than the room, so
+// what is far away goes pale and what is near stays dark; each room keeps its own warmth.
+const DC_HAZE = {
+  rowa: [0.25, 0.05, 0.2, 14, 165, 0x252323], rowb: [0.25, 0.05, 0.2, 14, 165, 0x252323], noc: [0.36, 0.08, 0.2, 20, 150, 0x362f2a], cool: [0.36, 0.07, 0.28, 16, 150, 0x3a4046],
+  lib: [0.3, 0.07, 0.18, 18, 150, 0x2a221b], core: [0.22, 0.045, 0.12, 22, 170, 0x17191f], bend: [0.29, 0.06, 0.2, 18, 140, 0x3d372f], hot: [0.22, 0.05, 0.13, 10, 105, 0x432a1b], goods: [0.3, 0.08, 0.24, 14, 130, 0x393129]
+};
+const _hazeA = new THREE.Color(), _hazeB = new THREE.Color();
 function coreTick(dt) {
   const p = racers[playerIdx], C = dcCore, u = scene.userData; if (!C || !p) return;
-  const k = areaAt(p.pos.x, p.pos.z), M = DC_MOOD[k] || DC_MOOD.rowa;
+  const k = areaAt(p.pos.x, p.pos.z), S0 = DC_MOOD[k] || DC_MOOD.rowa, S1 = DC_HAZE[k] || DC_HAZE.rowa, g = Gfx.look, M = g ? S0.map((v, i) => i < 5 ? v + (S1[i] - v) * g : _hazeA.setHex(v).lerp(_hazeB.setHex(S1[i]), g).getHex()) : S0;
   if (!u.dc) u.dc = { hemi: scene.children.find(o => o.isHemisphereLight), amb: scene.children.find(o => o.isAmbientLight), v: M.slice(0, 5), c: new THREE.Color(M[5]), to: new THREE.Color() };
   const q = u.dc, e = Math.min(1, dt * 2.6); for (let i = 0; i < 5; i++) q.v[i] += (M[i] - q.v[i]) * e; q.c.lerp(q.to.setHex(M[5]), e);
   q.hemi.intensity = q.v[0]; q.amb.intensity = q.v[1]; sunLight.intensity = q.v[2]; scene.fog.color.copy(q.c); scene.background.copy(q.c); scene.fog.far = q.v[4]; if (printerJamT <= 0) scene.fog.near = q.v[3];
@@ -24422,6 +24521,7 @@ function buildScene(mapKey) {
 
   // Baked before pickups and traps go down: they come and go, so they must not
   // leave shading on the floor.
+  Gfx.begin(mapKey);
   RayLook.build(mapKey);
   placePickups();
   placeTraps(mapKey);
@@ -29962,11 +30062,19 @@ function refreshVibeBtn() {
 // not touched). If two steps bring nothing the pixels were not the problem, so they
 // are given back and it stops trying.
 const Pace = (() => {
-  const STEPS = [1, 0.82, 0.68, 0.56], base = renderer.getPixelRatio();
-  let lv = 0, n = 0, t = 0, skip = 0, bad = 0, avg = [], done = false;
-  const apply = () => { renderer.setPixelRatio(base * STEPS[lv]); const s = renderer.getDrawingBufferSize(new THREE.Vector2()); Post.resize(s.x, s.y); skip = 12; n = t = 0; };
+  //
+  // With the graphics setting on auto the rich look goes first: a coarser reflection, then
+  // fewer pixels, then none. Each step is [pixels, reflection: 2 fine, 1 coarse, 0 none].
+  const PLAIN = [[1, 0], [0.82, 0], [0.68, 0], [0.56, 0]], RICH = [[1, 2], [1, 1], [0.82, 1], [0.82, 0], [0.68, 0], [0.56, 0]];
+  const LOW = [[0.68, 0]], HIGH = [[1, 2]], PHONE = RICH.slice(1), base = renderer.getPixelRatio();
+  let lv = 0, n = 0, t = 0, skip = 0, bad = 0, avg = [], done = false, steps = PLAIN;
+  const ladder = () => Gfx.pick === 'low' ? LOW : !Gfx.rich ? PLAIN : Gfx.pick === 'high' ? HIGH : MOBILE_GPU ? PHONE : RICH;
+  const apply = () => { renderer.setPixelRatio(base * steps[lv][0]); const s = renderer.getDrawingBufferSize(new THREE.Vector2()); Post.resize(s.x, s.y); skip = 12; n = t = 0; };
+  const reset = () => { const px = steps[lv][0]; steps = ladder(); lv = bad = 0; avg = []; done = false; if (steps[0][0] !== px) apply(); };
   return {
-    get level() { return lv; },
+    get level() { return lv; }, get refl() { return steps[lv][1]; }, reset,
+    // a new track: the rich look may have come or gone with it
+    begin() { if (ladder() !== steps) reset(); },
     tick(raw) {
       if (mode !== 'race') done = false;   // a new race, a new try
       if (done || mode !== 'race' || !running || paused || document.hidden || raw > 0.5) { n = t = 0; skip = 12; return; }
@@ -29976,8 +30084,10 @@ const Pace = (() => {
       avg[lv] = t / n; n = t = 0;
       if (avg[lv] < 1 / 48) { bad = 0; return; }
       if (lv === 0 && ++bad < 2) return;   // one slow second can be anything
-      if (lv >= 2 && avg[lv] > avg[lv - 2] * 0.9) { lv -= 2; done = true; apply(); return; }
-      if (lv === STEPS.length - 1) { done = true; return; }
+      const plain = steps.findIndex(x => !x[1]), last = lv === steps.length - 1;
+      if (plain > 0 && last && avg[lv] > avg[0] * 0.9) { lv = 0; done = true; apply(); return; }   // nothing helped: it was never the picture
+      if (lv >= plain + 2 && plain >= 0 && avg[lv] > avg[lv - 2] * 0.9) { lv -= 2; done = true; apply(); return; }
+      if (last) { done = true; return; }
       lv++; apply();
     }
   };
@@ -32572,7 +32682,7 @@ const Hours = (() => {
 // rather than fall behind: hence the longer step it is allowed to take there.
 function gameFrame(unseen) {
   const raw = clock.getDelta(), rdt = Math.min(raw, unseen ? 1 : netRace ? 0.5 : 0.1);   // real time, unscaled
-  Pace.tick(raw);
+  Pace.tick(raw); Gfx.tick(rdt);
   Pad.poll(rdt);
   // The finish sequence runs on real time so it always lasts the same wall-clock
   // length, but everything it drives runs on the scaled clock. Slowest right at
@@ -32922,7 +33032,7 @@ function pauseGame() {
   // The frame loop stops here, so the floor has to be told. Left alone it would
   // hold its last level and hiss quietly underneath the pause menu.
   Sound.rollOff();
-  refreshVibeBtn(); refreshCamBtn(); refreshSound();
+  refreshVibeBtn(); refreshCamBtn(); refreshSound(); refreshGfx();
   document.getElementById('pauseWhere').textContent = pauseWhere();
   Story.wayOut(document.getElementById('menuBtn'));
   closeAbilityCard();
@@ -32974,6 +33084,8 @@ const abilityCardOpen = () => !document.getElementById('abilityCard').classList.
 function closeAbilityCard() { document.getElementById('abilityCard').classList.add('hidden'); }
 document.getElementById('abilBtn').onclick = () => { Sound.click(); showAbilityCard(); };
 document.getElementById('abilBackBtn').onclick = () => { Sound.back(); closeAbilityCard(); };
+function refreshGfx() { for (const b of document.querySelectorAll('#gfxPick button')) b.setAttribute('aria-checked', b.dataset.gfx === Gfx.pick); }
+document.getElementById('gfxPick').onclick = e => { const b = e.target.closest('button'); if (!b) return; Sound.click(); Gfx.set(b.dataset.gfx); refreshGfx(); };
 document.getElementById('vibeBtn').onclick = () => { Sound.click(); Haptics.toggle(); refreshVibeBtn(); };
 document.getElementById('menuBtn').onclick = () => { Sound.click(); bankRun(); running = false; Story.job ? Story.back() : showTitle(); };
 

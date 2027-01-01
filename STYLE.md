@@ -385,7 +385,7 @@ furnishes the office, `buildLoft` the Startup, `buildShed` the Warehouse, `build
   for a straight line. The lane is `TRACK_HALF` wide everywhere, as on every other map.
 - From about 35 units away a batch is drawn with simpler shapes (`chunkDetail`), and
   things under 0.35 units are left out. The rooms have no floor reflections, which
-  would mean drawing the scene twice.
+  would mean drawing the scene twice. The AI Data Centre's rich look is the exception (see `Gfx`).
 - What holds the building up must meet it. A column (`makeOfficeColumn`) has a kick plate at the
   floor and a moulding at the ceiling; beams run wall to wall and land on a plate (`beamsX`, `beamsZ`);
   a blind has its bottom rail and cord. Look up as well as down before calling a room done.
@@ -505,6 +505,10 @@ machines in it, so the lighting has to be held back.
   three hundred of them, so anything more turns into a fairground.
 - Ceilings and walls are darker than the floor, so the lane is the first thing you see.
   `DC_MOOD` holds each room's general light and fog, and `coreTick` blends between them.
+  `DC_HAZE` is the same table for the rich look (the Graphics setting on Auto or High, see `Gfx`):
+  haze starts nearer and is a little lighter than the room, darks go deeper, and the floor
+  reflects the room (`shinePatch` in `RayLook`). Keep both tables in step when a room changes,
+  and keep haze colours dark: a doorway must never read as a pale square.
 - The AI talks on its own screen and with `Sound.aiVoice`, never in a pop-up. It speaks when you
   come in and once more over the way out. New remarks go in `CORE_SAYS`: a test, the words, a mood.
 - An opening marked `'glass'` in `DATA_DOORS` is a window: you see through it and can't drive
