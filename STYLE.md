@@ -524,6 +524,8 @@ machines in it, so the lighting has to be held back.
   wrong, `null` for a mark that comes and goes. `glow` in `RICH` is how strong; the sign stays the brightest thing.
   Surfaces get their own fine relief (`finePatch`): leather, weave, brushed metal, wood. It must be gone at
   racing distance and never read as a pattern: if you can count the threads from across the desk, it is too coarse.
+  Matt things have theirs in `mattPatch`, drawn as light and shade (`MATT`): paint on flat walls, stone, carpet, grass, card and
+  paper, leaves, skin. A new floor picture goes in `MATT_OF`. Skin stays smooth at a glance, concrete is sanded, not hide.
   Dust, sparks, steam and caster scuffs are in `Rich`. Scuffs are two thin lines of office casters, not tyre marks.
 - The AI talks on its own screen and with `Sound.aiVoice`, never in a pop-up. It speaks when you
   come in and once more over the way out. New remarks go in `CORE_SAYS`: a test, the words, a mood.
@@ -802,9 +804,9 @@ one solid thing in it.
   camera numbers. A new map needs its first few waypoints clear; look at its results screen.
 - **Pause is quick.** The HUD steps aside, the picture slides clear of the panel, Resume is the big button.
   On/off settings are switches (`.setRow`) under the line, places to go are tiles above it.
-- **Settings is one card with four tabs**: Graphics, Controls, Game, Support (`showSet`). Tabs are separate cards,
+- **Settings is one card with four tabs**: Graphics, Controls, Game, Donate (`showSet`; never "Support", it reads as customer support). Tabs are separate cards,
   a choice inside a tab is a quieter chip or row, and a change shows at once in the room behind. Each choice says what
-  it does for you in one line. Asking for support stays a small row, never a banner. A new game mode gets a line in Game.
+  it does for you in one line. Asking for a donation stays a small row, never a banner. A new game mode gets a line in Game.
 - **The leaderboard hangs on the cubicle's left wall.** `WallBoard` sizes the oak frame to `#boardFace` every
   frame, so lay the screen out in CSS and the board follows. Rows are paper, yours is a yellow note that
   never scrolls out of sight. Keep the desk under it in view: that end belongs to the season.
