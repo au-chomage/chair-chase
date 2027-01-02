@@ -774,6 +774,10 @@ what is there and what happens.
   sparks bloom). Around the chair there is the soft ring on the floor, a little coloured smoke, and the thing itself, lit by the room.
 - An ability's `css` is its colour on cards, `tint` the same colour in the room, a little deeper: check it in a picture, since
   a pale green comes out teal. Hostile Takeover is `takeShares`, Series A Energy `fxCoin`, Mandatory Meeting `meetingPages`.
+- **The floor and the furniture answer** (High only, `Crumbs`): a slide scrapes up what that floor is made of (`groundUnder`: cardboard,
+  brick, carpet wool, grit, grass, water) and a knock throws off what that thing would lose (`SHED_KINDS`: leaves, clips and pens, packing
+  peanuts). Real small things, lit by the room, low and short-lived, never across the lens and never touching the race. A new map
+  needs its floors in `groundUnder`; a new plant, desk or box gets its bits by its kit name.
 - Corner arrows (`chevronTexture`) glow honey in dark rooms and are terracotta with a cream edge
   in daylight (`daylit`), where a pale glow disappears. Strokes have round ends.
 - Lane edges come from `laneLine`, which keeps them smooth inside tight bends. Don't offset

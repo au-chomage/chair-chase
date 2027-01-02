@@ -9674,7 +9674,7 @@ function kitGeo(key, make, wood) {
     if (wood) { const C = g.attributes.color, o = new THREE.Color(PAL.oak); const U = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < C.count; i++) { C.setXYZ(i, C.getX(i) / o.r, C.getY(i) / o.g, C.getZ(i) / o.b); if (!U.getX(i) && !U.getY(i)) U.setXY(i, P.getX(i) * 0.34, (P.getZ(i) + P.getY(i)) * 0.34); } }
     return g;
   };
-  const L = [0, 1, 2].map(at), g = L[0]; g.userData.lods = L; g.userData.lowPoly = L[2];
+  const L = [0, 1, 2].map(at), g = L[0]; g.userData.lods = L; g.userData.lowPoly = L[2]; g.userData.key = key;
   return (_kitGeo[key] = g);
 }
 // The kit's material is the racers' hardware with two things added: a weave for mesh
@@ -13248,6 +13248,20 @@ function nearestAmb() {
   _ambNear.pan = d > 0.5 ? (dx * e[0] + dz * e[2]) / d : 0;
   return _ambNear;
 }
+// What the High setting's bits and pieces (see Crumbs) need to know about a track: what each floor is
+// made of, and which of the things standing on it lose something when a chair runs into them.
+let grounds = [], sheds = [];
+const SHED_KINDS = [[/^(park_|platane|yardTree|treeBox)/, 'tree'], [/^(plant|bigPlant\d|hedge|planter\d+)$/, 'leaf'], [/^(wood\|)?(desk|bank\d|standing|hack\d|old$|clear|console\d|meet\d|pileDesk)/, 'desk'], [/^(carton_|strapBox|sort\d)/, 'box'], [/^bankerBox/, 'file']];
+function shedKind(geo) { const k = geo && geo.userData.key; if (!k || /^(wood\|)?deskChair/.test(k)) return null; const q = SHED_KINDS.find(q => q[0].test(k)); return q ? q[1] : null; }
+function shedKindOf(obj) { let k = null; obj.traverse(o => { k = k || (o.isMesh && shedKind(o.geometry)) || null; }); return k; }
+const _shedBox = new THREE.Box3();
+function noteShed(geo, M) {
+  const kind = shedKind(geo); if (!kind) return;
+  if (!geo.boundingBox) geo.computeBoundingBox(); const b = _shedBox.copy(geo.boundingBox).applyMatrix4(M); if (b.min.y > 3 && kind !== 'tree') return;
+  let { min: { x: x0, z: z0 }, max: { x: x1, z: z1, y } } = b; if (kind === 'tree') { const x = M.elements[12], z = M.elements[14]; x0 = x - 0.8; x1 = x + 0.8; z0 = z - 0.8; z1 = z + 0.8; }   // only the trunk is down here
+  sheds.push({ kind, x0, x1, z0, z1, y });
+}
+function noteGround(x0, x1, z0, z1, tex) { const k = Object.keys(_surfCache).find(k => _surfCache[k] === tex), m = k && /^(.*?)(\d+)$/.exec(k); grounds.push({ x0, x1, z0, z1, kind: m ? m[1] : 'smooth', hex: m ? +m[2] : PAL.stone }); }
 function makeBatcher() {
   const chunks = new Map();
   return {
@@ -13266,6 +13280,7 @@ function makeBatcher() {
           }
         }
         if (!o.isMesh || o.geometry === NO_HAIR) return;
+        noteShed(o.geometry, o.matrixWorld);
         const tint = o.userData.tint;
         let mat = tint ? tint.mat : o.material;
         if (o.geometry.userData.soft) mat = softMat(mat);   // a tint's plain material needs the bevel patch too
@@ -17047,8 +17062,7 @@ function buildRoad(M, mapKey) {
   // carries on; across the open plan the lane is a runner laid on the carpet.
   const over = (w, off, i) => crossing && (wpApart(w, crossing.i) < 9 || wpApart(w, crossing.j) < 9) && inOtherPass(laneLine(off)[i], w);
   const indoors = ROOMS ? i => !OPEN_PLAN[wpArea(i)] : null, narrow = ROOMS ? i => wpArea(i) === 'cor' : null;
-  const road = ribbonMesh(0, TRACK_HALF, 0.02,
-    new THREE.MeshLambertMaterial({ map: surfaceTexture(surf.lane, M.lane ? palStep(M.lane) : _mixHex(M.road, M.floor, 0.38)) }), indoors);
+  const laneHex = M.lane ? palStep(M.lane) : _mixHex(M.road, M.floor, 0.38), road = ribbonMesh(0, TRACK_HALF, 0.02, new THREE.MeshLambertMaterial({ map: surfaceTexture(surf.lane, laneHex) }), indoors); grounds.lane = laneHex;
   road.receiveShadow = true;
   road.userData.surface = surf.lane;
   scene.add(road);
@@ -17651,7 +17665,7 @@ function decorate(mapKey, batcher, CHUNK) {
 // ---------- The Startup: what makes its lap its own ----------
 let pickups = [], eventQueue = [], eventActors = [], printerJamT = 0;
 let slicks = [], windZone = null, jumpPads = [], neonMats = [];
-function resetStartupSystems() { Drones.clear(); LightThings.reset(); pickups = []; eventQueue = []; eventActors = []; printerJamT = 0; slicks = []; windZone = null; jumpPads = []; neonMats = []; mistPuffs = []; dcBoards = []; dcArms = []; dcDrips = []; extraWinds = []; dcCore = null; party = null; robotLab = null; }
+function resetStartupSystems() { grounds = []; sheds = []; Drones.clear(); LightThings.reset(); pickups = []; eventQueue = []; eventActors = []; printerJamT = 0; slicks = []; windZone = null; jumpPads = []; neonMats = []; mistPuffs = []; dcBoards = []; dcArms = []; dcDrips = []; extraWinds = []; dcCore = null; party = null; robotLab = null; }
 function onSlick(pos) { for (const s of slicks) { const dx = pos.x - s.x, dz = pos.z - s.z; if (dx * dx + dz * dz < s.r * s.r) return true; } return false; }
 
 function themeStartup() {
@@ -19240,7 +19254,7 @@ const LightThings = (() => {
   let all = [];
   function stand(prop) {
     const L = prop.userData.light, yaw = prop.rotation.y, at = prop.position.clone(), bits = L.stack ? prop.children.slice() : [prop], up = new THREE.Vector3(0, 1, 0);
-    const T = { L, hr: prop.userData.hr, down: false, t: 0, bits: bits.map(b => {
+    const T = { L, sheds: shedKindOf(prop), hr: prop.userData.hr, down: false, t: 0, bits: bits.map(b => {
       const p = L.stack ? b.position.clone().applyAxisAngle(up, yaw) : new THREE.Vector3(), turn = yaw + (L.stack ? b.rotation.y : 0); b.position.set(0, L.stack ? 0 : b.position.y, 0); b.rotation.y = 0;
       const o = new THREE.Group(); if (L.stack) b.position.y = L.half[1]; o.add(b); const g = makeLoose(o, L.half); Object.assign(g.userData, { pts: L.pts, rests: L.rests, solid: true });
       const y = L.stack ? p.y : L.half[1]; g.position.set(at.x + p.x, 0, at.z + p.z); g.userData.piv.rotation.y = turn; g.userData.piv.position.y = y; scene.add(g); return { g, x: g.position.x, z: g.position.z, y, turn, again: 0 }; }) };
@@ -19250,7 +19264,7 @@ const LightThings = (() => {
   const near = r => Math.hypot(r.pos.x - camera.position.x, r.pos.z - camera.position.z) < 40;
   function hit(T, r) {
     if (T.down) return; T.down = true; T.t = 0; const k = obstacles.indexOf(T.ob); if (k >= 0) obstacles.splice(k, 1); if (T.L.fold) T.L.fold(true);
-    for (const b of T.bits) kick(b, r); if (near(r)) Sound.foley('thud'); if (r.isRemote) return;
+    Crumbs.spill(T.sheds, T.ob.position, r); for (const b of T.bits) kick(b, r); if (near(r)) Sound.foley('thud'); if (r.isRemote) return;
     const a = abilityOf(r), keep = T.L.keep; r.speed *= a && a.impact ? keep + (1 - keep) * a.impact : keep; r.bpHit = true;
     if (T.hr && r.hrCd <= 0) { r.hr++; r.hrCd = 0.7; } if (r.isPlayer && Math.abs(r.speed) > 8) { camKick = Math.max(camKick, 0.02); Haptics.crash(0.3); }
   }
@@ -19673,7 +19687,7 @@ function fireTrap(idx, by) {
     for (let k = 0; k < 3; k++) {
       const s = k === 2 ? 1.3 : 1.5, c = makeLoose(makeCrate(s), [s / 2, s / 2, s / 2]), p = lane(4 + k * 3, 0.7 - k * 0.65), from = new THREE.Vector3(k === 2 ? 0 : k ? 0.8 : -0.8, 0, 0).applyQuaternion(q).add(home), T = 0.55 + k * 0.13, V = c.userData;
       V.radius = 1.2; c.position.copy(from); V.piv.position.y = s / 2 + (k === 2 ? 1.5 : 0); V.piv.quaternion.copy(q); V.up = 13 * T; const hx = (p.z - from.z) / T, hz = -(p.x - from.x) / T; V.w.set(hx * 0.42, W(-3, 3), hz * 0.42); V.slide = 6;
-      V.thud = v => { if (near && v > 1) { for (let n = 0; n < 5; n++) spawnDust(c.position.x + Math.cos(n * 1.25) * 0.9, c.position.z + Math.sin(n * 1.25) * 0.9, false); if (v > 2) Sound.foley('thud'); } };
+      V.thud = v => { if (near && v > 1) { if (!V.burst) { V.burst = true; Crumbs.spill('box', c.position); } for (let n = 0; n < 5; n++) spawnDust(c.position.x + Math.cos(n * 1.25) * 0.9, c.position.z + Math.sin(n * 1.25) * 0.9, false); if (v > 2) Sound.foley('thud'); } };
       trapRoller(c, 8, (o, t, dt) => { V.v.set(0, 0, 0); Loose.step(o, dt); const e = Math.min(1, t / T); o.position.lerpVectors(from, p, e); }, r => { if (r) Loose.knock(c, r, {}); else Loose.leave(c, 0); });
     }
   } else if (tp.kind === 'pingpong') {
@@ -20714,6 +20728,7 @@ function slideAlong(r, nx, nz, abil) {
   let vx = Math.sin(r.dir) * r.speed, vz = Math.cos(r.dir) * r.speed;
   const into = -(vx * nx + vz * nz);
   if (into <= 0 || sp < 0.01) return;
+  Crumbs.knock(r, nx, nz, into);
   const f = into / sp, tough = abil && abil.impact ? abil.impact : 0;
   vx += nx * into * 1.04; vz += nz * into * 1.04;
   if (f < 0.85 && Math.hypot(vx, vz) > 1) r.dir = Math.atan2(vx * sg, vz * sg);
@@ -20740,6 +20755,7 @@ function glanceOff(r, thing, nx, nz, cost, abil, dt) {
   const sg = r.speed < 0 ? -1 : 1, vx = Math.sin(r.dir) * sg, vz = Math.cos(r.dir) * sg;
   const f = -(vx * nx + vz * nz);
   if (f <= 0 || Math.abs(r.speed) < 0.01) return 0;
+  if (fresh) Crumbs.knock(r, nx, nz, f * Math.abs(r.speed));
   const tough = abil && abil.impact ? abil.impact : 0;
   r.speed *= 1 - f * (fresh ? cost : Math.min(1, GLANCE.rub * dt)) * (1 - tough);
   // Round whichever side it was already heading for.
@@ -22956,7 +22972,7 @@ function buildRooms(batcher, people) {
     const m = new THREE.Mesh(g, up ? new THREE.MeshLambertMaterial({ map: tex }) : new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(...surface) }));
     tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
     m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
-    if (up) { m.receiveShadow = true; m.userData.surface = surface; }
+    if (up) { m.receiveShadow = true; m.userData.surface = surface; if (y < 0.1) noteGround(x0, x1, z0, z1, tex); }
     return loose(m);
   }
   const decal = (x, z, w, d, mat, y, ry) => { const m = new THREE.Mesh(PlaneG(1, 1), mat); m.scale.set(w, d, 1); m.rotation.set(-Math.PI / 2, 0, ry || 0); m.position.set(x, y || 0.07, z); m.renderOrder = 2; batcher.add(m, CH); };
@@ -23141,7 +23157,7 @@ function buildRooms(batcher, people) {
     const c = P.cor, fr = lam(PAL.graphite), top = 5.0;
     slab(c.x0, c.x1, -131, r_z(), 0.012, surfaceTexture('carpet', PAL.camel), 6, 'carpet', true);
     function r_z() { return P.rec.z1; }
-    const run = new THREE.Mesh(new THREE.PlaneGeometry(c.x1 - c.x0, 12.4), new THREE.MeshLambertMaterial({ map: (() => { const t = surfaceTexture('carpet', PAL.denim).clone(); t.needsUpdate = true; t.repeat.set((c.x1 - c.x0) / 6, 2); return t; })() })); run.rotation.x = -E; run.position.set((c.x0 + c.x1) / 2, 0.03, -112); run.receiveShadow = true; loose(run);
+    const run = new THREE.Mesh(new THREE.PlaneGeometry(c.x1 - c.x0, 12.4), new THREE.MeshLambertMaterial({ map: (() => { const t = surfaceTexture('carpet', PAL.denim).clone(); t.needsUpdate = true; t.repeat.set((c.x1 - c.x0) / 6, 2); return t; })() })); run.rotation.x = -E; run.position.set((c.x0 + c.x1) / 2, 0.03, -112); noteGround(c.x0, c.x1, -118.2, -105.8, surfaceTexture('carpet', PAL.denim)); run.receiveShadow = true; loose(run);
     for (const s of [-1, 1]) block(c.x0, c.x1, 0, 0.045, -112 + s * 6.0 - 0.13, -112 + s * 6.0 + 0.13, lam(PAL.terracotta));
     slab(c.x0, c.x1, c.z0, c.z1, c.h, plankCeil(), 7, [0.98, 0.84, 0.66]);
     for (const s of [-1, 1]) { block(c.x0, c.x1, c.h - 0.07, c.h - 0.01, -112 + s * 3.1 - 0.2, -112 + s * 3.1 + 0.2, glowMat(0xffefd2, 1.7)); block(c.x0, c.x1, c.h - 0.13, c.h, -112 + s * 3.1 - 0.34, -112 + s * 3.1 - 0.2, fr); block(c.x0, c.x1, c.h - 0.13, c.h, -112 + s * 3.1 + 0.2, -112 + s * 3.1 + 0.34, fr); }
@@ -26109,7 +26125,7 @@ function buildScene(mapKey) {
     prop.position.copy(waypoints[i]).addScaledVector(wpNormal(i), side * (TRACK_HALF - 1.5));
     prop.rotation.y = Math.random() * Math.PI * 2;
     if (prop.userData.light) { LightThings.stand(prop); continue; }      // these give way
-    scene.add(prop);
+    scene.add(prop); prop.updateMatrixWorld(true); prop.traverse(o => { if (o.isMesh) noteShed(o.geometry, o.matrixWorld); });
     obstacles.push(prop);
   }
 
@@ -26317,7 +26333,7 @@ function warmUpScene() {
     for (const o of [takeThread(), fxShare(), fxCoin()]) { o.visible = true; o.position.set(at.x, o.geometry === shareGeo() ? 1 : 0, at.z); scene.add(o); zoo.push(o); }
     // somebody from the crowd in a cap and glasses, on the player's own outfit, which is made already
     if (Finish.on && racers && racers[0]) for (const more of [{ cap: PAL.forest }, { cap: undefined, beanie: undefined, glasses: true, beard: true }]) { const o = buildStanding(Object.assign({}, dressed(selChar, lookOf(selChar)), more), 'stand', 0, true); o.position.set(at.x, 0, at.z); scene.add(o); zoo.push(o); }
-    const scuffs = Rich.warm(); if (scuffs) { scene.add(scuffs); zoo.push(scuffs); }
+    const scuffs = Rich.warm(); if (scuffs) { scene.add(scuffs); zoo.push(scuffs); } const bits = Crumbs.warm(); if (bits) { bits.position.set(at.x, 0.1, at.z); scene.add(bits); zoo.push(bits); }
     // Nothing has placed the camera yet, so none of them may be culled either.
     for (const p of particles.slice(nParticles)) zoo.push(p.m);
     for (const o of zoo) o.traverse(c => { c.frustumCulled = false; });
@@ -26505,7 +26521,7 @@ const Rich = (() => {
   }
   function dust(p, hot, tint) {
     p.rot = R(0, 6.28); p.turn = R(-1.4, 1.4); if (hot || tint) { p.life = 0.5; return; }
-    p.life = R(0.9, 1.5); p.s0 *= 1.1; p.soft = { grow: R(2.6, 4), rise: R(0.5, 1.1), op: 0.34, vx: R(-0.9, 0.9), vz: R(-0.9, 0.9) };
+    p.life = R(0.9, 1.5); p.s0 *= 1.1; p.soft = { grow: R(2.6, 4), rise: R(0.5, 1.1), op: Crumbs.dusty(p.m), vx: R(-0.9, 0.9), vz: R(-0.9, 0.9) };
   }
   function puff(x, y, z, hex, k, o) {
     const m = fxMesh(puffGeo, C.setHex(hex).multiplyScalar(k), 0, false), p = { m, t: 0, life: o.life, s0: o.size, y0: y, rot: R(0, 6.28), turn: R(-0.5, 0.5), soft: o };
@@ -26558,8 +26574,167 @@ const Rich = (() => {
   }
   return { smoke, dust, streak, sparks, tick, warm: () => { if (Gfx.can) { if (!marks) { marks = makeMarks(); marks.now = 0; } const m = new THREE.Mesh(marks.m.geometry, marks.m.material); m.frustumCulled = false; return m; } } };
 })();
+// ---------- bits and pieces ----------
+// High only. What a sliding chair scrapes off the floor it is on, and what falls off a thing it
+// runs into: real small things, lit by the room, that fly low, land, lie a moment and are gone. Nothing
+// here touches the race, and it has dice of its own. One mesh for each shape, drawn only while there are any.
+const Crumbs = (() => {
+  const rnd = mulberry32(0x51c3), R = (a, b) => a + (b - a) * rnd(), pick = a => a[Math.floor(rnd() * a.length)], MAX = MOBILE_GPU ? 110 : 260, LENS = 2.6;
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+  let P = [], set = null, home = null;
+  // g: how fast it falls, air: how soon the air stops it, hop: how much of a fall it bounces back, rub: how soon the floor stops it,
+  // h: how high its middle lies. turn: a leaf or a shaving rocks down instead of tumbling.
+  const SHAPES = {
+    chip:   { g: 12, air: 1.9, hop: 0.12, rub: 5, h: 0.012, turn: true },       // a shaving of cardboard
+    fuzz:   { g: 7,  air: 3.0, hop: 0,    rub: 7, h: 0.03, flat: true },        // carpet pile, or a ball of dust
+    grit:   { g: 18, air: 0.5, hop: 0.34, rub: 4, h: 0.03 },                    // brick, stone, rubber
+    blade:  { g: 10, air: 2.6, hop: 0,    rub: 8, h: 0.012, turn: true },       // grass
+    leaf:   { g: 5,  air: 2.5, hop: 0,    rub: 5, h: 0.02, turn: true },
+    clip:   { g: 20, air: 0.3, hop: 0.3,  rub: 4, h: 0.014 },
+    pen:    { g: 20, air: 0.2, hop: 0.32, rub: 1.7, h: 0.022 },
+    peanut: { g: 9,  air: 1.7, hop: 0.45, rub: 2.6, h: 0.04 }
+  };
+  // All of them are made lying down, longest along z.
+  function strip(rows, bend, hex) {   // rows: [z, half width], bend(x, z): how high it is there
+    const pos = [], ix = [], col = []; rows.forEach(([z, w], i) => { for (const x of [-w, 0, w]) { pos.push(x, bend(x, z), z); C.setScalar(x ? 1 : hex || 1).toArray(col, col.length); } if (i) for (const c of [0, 1]) { const a = (i - 1) * 3 + c, b = i * 3 + c; ix.push(a, b, a + 1, a + 1, b, b + 1); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+  }
+  function wire(pts, r, n, sides, fat) {
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'centripetal'), n, r, sides, false), p = g.attributes.position; if (fat) { for (let i = 0; i < p.count; i++) fat(p, i); g.computeVertexNormals(); } return bare(g, 1, true);
+  }
+  function bare(g, paint, round) {   // position, normal and colour only, so that the pieces of one thing can be joined
+    const o = new THREE.BufferGeometry(), q = g.index ? g.toNonIndexed() : g; o.setAttribute('position', q.attributes.position); o.setAttribute('color', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * 3).fill(paint === undefined ? 1 : paint), 3)); if (round) o.setAttribute('normal', q.attributes.normal); else o.computeVertexNormals(); return o;
+  }
+  function joined(list) {
+    const o = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const a = []; for (const g of list) for (const v of g.attributes[k].array) a.push(v); o.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); } return o;
+  }
+  function lump(r, rough, seed, flat) { const q = mulberry32(seed), g = new THREE.IcosahedronGeometry(r, 0), p = g.attributes.position, at = new Map(); for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(3)).join(); if (!at.has(k)) at.set(k, 1 - rough + 2 * rough * q()); const s = at.get(k); p.setXYZ(i, p.getX(i) * s, p.getY(i) * s * flat, p.getZ(i) * s * 1.2); } return bare(g); }
+  const GEO = {
+    chip: () => {      // torn off a box: five ragged corners, a fold, and the brown wave inside showing along one edge
+      const c = [[-0.07, 0.004, -0.06], [0.045, 0.03, -0.085], [0.085, 0.022, 0.01], [0.03, 0.0, 0.08], [-0.06, 0.014, 0.05]], f = (a, k) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a.flat(), 3)); return bare(g, k); }, o = [0.008, 0, 0], un = v => [v[0], v[1] - 0.014, v[2]];
+      return joined([f(c.flatMap((v, i) => [o, c[(i + 1) % 5], v]), 1), f([0, 1].flatMap(i => [c[i], c[i + 1], un(c[i + 1]), c[i], un(c[i + 1]), un(c[i])]), 0.55)]); },
+    fuzz: () => {      // a pill of wool: a few soft lumps rolled together
+      const q = mulberry32(21); return joined([[0, 0, 0, 0.04], [0.034, 0.006, 0.026, 0.03], [-0.03, 0, 0.032, 0.027], [0.004, 0.012, -0.038, 0.029]].map(([x, y, z, r]) => { const g = new THREE.SphereGeometry(r, 7, 5), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (1 + 0.12 * Math.sin(i * 2.1 + q())) + x, p.getY(i) * 0.8 + y, p.getZ(i) + z); const N = g.attributes.normal; for (let i = 0; i < N.count; i++) { V.set(N.getX(i) * 0.3, 1 + N.getY(i) * 0.25, N.getZ(i) * 0.3).normalize(); N.setXYZ(i, V.x, V.y, V.z); } return bare(g, 1, true); })); },      // wool has no dark side
+    grit: () => lump(0.045, 0.32, 7, 0.75),
+    blade: () => strip([[-0.14, 0.012], [-0.04, 0.018], [0.06, 0.014], [0.15, 0.002]], (x, z) => 1.6 * z * z + 3 * Math.abs(x), 0.8),
+    leaf: () => strip([[-0.2, 0.006], [-0.14, 0.008], [-0.08, 0.06], [0, 0.085], [0.08, 0.06], [0.17, 0.004]], (x, z) => 0.9 * z * z + 0.35 * Math.abs(x), 0.72),
+    clip: () => wire([[0.018, 0, -0.035], [0.018, 0, 0.05], [0, 0, 0.068], [-0.018, 0, 0.05], [-0.018, 0, -0.06], [0.004, 0, -0.085], [0.03, 0, -0.06], [0.03, 0, 0.065], [0.004, 0, 0.09], [-0.03, 0, 0.065], [-0.03, 0, -0.03]], 0.0065, 34, 4),
+    pen: () => { const along = (r0, r1, l, z, c) => bare(new THREE.CylinderGeometry(r1, r0, l, 8).rotateX(Math.PI / 2).translate(0, 0, z), c, true); return joined([along(0.019, 0.019, 0.2, -0.02, 1), along(0.019, 0.005, 0.045, 0.1025, 0.28), along(0.0205, 0.0205, 0.012, 0.072, 0.5), along(0.009, 0.009, 0.03, -0.133, 0.28), bare(new THREE.BoxGeometry(0.008, 0.007, 0.09).translate(0, 0.024, -0.07), 0.6)]); },
+    peanut: () => wire([[0.02, 0, -0.075], [-0.006, 0, -0.045], [-0.016, 0, 0], [-0.006, 0, 0.045], [0.02, 0, 0.075]], 0.034, 9, 7, (p, i) => { const z = p.getZ(i), k = 0.78 + 0.3 * Math.min(1, Math.abs(z) / 0.05), e = Math.abs(z) > 0.066 ? 0.3 : 1; p.setXYZ(i, -0.016 + 7 * z * z + (p.getX(i) + 0.016 - 7 * z * z) * k * e, p.getY(i) * k * e, z * 1.12); })
+  };
+  function make() {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); set = {};
+    mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('( gl_FrontFacing ) ? vLightFront : vLightBack', 'mix(vLightFront, vLightBack, gl_FrontFacing ? 0.35 : 0.65)'); };      // thin and small: some of the light comes round
+    mat.customProgramCacheKey = () => 'crumbs'; home = new THREE.Group(); home.userData.fx = true;
+    for (const k in SHAPES) { const im = set[k] = new THREE.InstancedMesh(GEO[k](), mat, MAX); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3).fill(1), 3); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceColor.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.visible = false; im.count = 0; im.userData.fx = true; home.add(im); }
+  }
+  // hex is its colour, rest how long it lies there. Floor dirt makes way for what fell off something.
+  function add(k, x, y, z, vx, vy, vz, hex, rest, size) {
+    if (P.length >= MAX) { const i = P.findIndex(p => p.rest < 3); P.splice(i < 0 ? 0 : i, 1); }
+    C.setHex(hex).multiplyScalar(R(0.86, 1.1));
+    const f = SHAPES[k].flat ? 0 : 1; P.push({ k, s: SHAPES[k], x, y, z, vx, vy, vz, r: C.r, gg: C.g, b: C.b, yaw: R(0, 6.28), a: f * R(-3, 3), c: f * R(-3, 3), wy: R(-7, 7), wa: f * R(-12, 12), wc: f * R(-12, 12), ph: R(0, 6.28), t: 0, lie: 0, rest, size: size || 1, again: 0 });
+  }
+
+  // ---- the floor ----
+  const hard = { kind: 'lint', hex: PAL.stone };
+  function groundUnder(x, z) {
+    if (onSlick({ x, z })) return { kind: 'wet' }; const T = trackKey, area = ROOMS ? areaAt(x, z) : '';
+    if (T === 'carpark') return { kind: area === 'street' || area === 'wash' ? 'wet' : 'grit', hex: palStep('stone-20') };
+    if (T === 'rooftop') return { kind: 'grit', hex: PAL.putty };
+    if (T === 'hq') return area === 'park' || area === 'front' ? { kind: distToTrack(V.set(x, 0, z)) > TRACK_HALF ? 'grass' : 'path', hex: PAL.stone } : hard;
+    if (T === 'warehouse') return { kind: 'card' };
+    let g = null; for (const q of grounds) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1) g = q;
+    if (g && g.kind === 'carpet') return { kind: 'carpet', hex: OPEN_PLAN && OPEN_PLAN[area] && grounds.lane !== undefined && distToTrack(V.set(x, 0, z)) < TRACK_HALF ? grounds.lane : g.hex };
+    if (T === 'startup') return { kind: 'brick' }; return area === 'post' ? { kind: 'card' } : hard;
+  }
+  const RATE = { card: 62, carpet: 62, brick: 74, grit: 64, path: 56, grass: 70, lint: 16, wet: 110 };      // pieces a second in a full slide
+  function scrape(g, x, z, vx, vz, ox, oz) {   // v: the way the chair travels, o: out to the side of the slide
+    const k = R(0.3, 0.86), q = R(0.4, 3.4), X = x + R(-0.16, 0.16), Z = z + R(-0.16, 0.16), fx = vx * k + ox * q, fz = vz * k + oz * q, up = R(1.2, 4.4);
+    if (g.kind === 'wet') return Wet.drop(X, 0.1, Z, fx, up * 1.15, fz, R(0.014, 0.036));
+    if (g.kind === 'card') add('chip', X, 0.1, Z, fx, up, fz, pick([PAL.camel, PAL.cork, PAL.oak, PAL.tan]), R(0.5, 1.5), R(0.6, 1.2));
+    else if (g.kind === 'carpet') add('fuzz', X, 0.1, Z, fx, up * 0.9, fz, mixed(g.hex, PAL.paper, R(0.35, 0.8)), R(0.4, 1.3), R(0.5, 1.05));
+    else if (g.kind === 'brick') add('grit', X, 0.1, Z, fx, up, fz, pick([PAL.brick, PAL.terracotta, PAL.coral, PAL.blush]), R(0.4, 1.2), R(0.6, 1.6));
+    else if (g.kind === 'grass' || (g.kind === 'path' && rnd() < 0.35)) add('blade', X, 0.1, Z, fx, up * 1.1, fz, pick([PAL.leaf, PAL.moss, PAL.sage]), R(0.5, 1.5), R(0.9, 1.4));
+    else if (g.kind === 'lint') add('fuzz', X, 0.1, Z, fx, up * 0.7, fz, pick([PAL.stone, PAL.putty]), R(0.6, 1.4), R(0.5, 0.9));
+    else add('grit', X, 0.1, Z, fx, up, fz, g.hex, R(0.4, 1.1), R(0.55, 1.35));
+  }
+  const mixed = (a, b, k) => C.setHex(a).lerp(_dustCol.setHex(b), k).getHex();
+  // A puff takes a little of its floor's colour, and there is hardly any over a wet one.
+  const TINGE = { brick: ['brick', 0.5], card: ['camel', 0.3], grass: ['moss', 0.3] };
+  function dusty(m) {   // gives back how thick the puff is
+    if (!on()) return 0.34; const g = groundUnder(m.position.x, m.position.z), t = TINGE[g.kind]; if (g.kind === 'wet') return 0.08;
+    if (t) m.material.color.lerp(C.setHex(PAL[t[0]]).multiplyScalar((DUST_SHADE[trackKey] || 1) * 1.25), t[1]); return 0.34;
+  }
+
+  // ---- what falls off things ----
+  const inReach = (x, z, d) => Math.abs(x - camera.position.x) + Math.abs(z - camera.position.z) < (d || 60);
+  // o: where it goes, away from the thing; e: along with the chair. v: how hard the knock was.
+  function shed(kind, x, y, z, ox, oz, ex, ez, v) {
+    const k = Math.min(1, v / 26) * (MOBILE_GPU ? 0.7 : 1), go = (s, n, hex, up, out, rest) => { for (let i = 0; i < n; i++) { const a = R(-1, 1), q = R(0.4, 1) * out; add(s, x - oz * a * 0.8 + ox * 0.1, y + R(-0.25, 0.3), z + ox * a * 0.8 + oz * 0.1, ox * q * 0.8 - oz * a * out * 1.5 + ex * R(0, 0.2), R(0.4, 1) * up, oz * q * 0.8 + ox * a * out * 1.5 + ez * R(0, 0.2), pick(hex), R(rest * 0.7, rest * 1.3), R(0.85, 1.2)); } };
+    if (kind === 'leaf') go('leaf', Math.round(4 + 10 * k), [PAL.leaf, PAL.leafDark, PAL.moss], 5, 5, 7);
+    else if (kind === 'desk') { go('clip', Math.round(4 + 7 * k), [PAL.steel, PAL.steel, PAL.stone, PAL.terracotta, PAL.honey], 6.2, 3.2, 7); go('pen', Math.round(1 + 2.4 * k), [PAL.denim, PAL.terracotta, PAL.graphite, PAL.forest], 6.6, 3, 8); }
+    else if (kind === 'box') go('peanut', Math.round(8 + 14 * k), [PAL.paper, PAL.paper, PAL.linen], 7, 5, 7);
+    else if (kind === 'file') { Papers.burst(x, y, z, 3); go('clip', 4, [PAL.steel, PAL.honey], 3.2, 2.6, 6); }
+    else if (kind === 'tree') for (let i = 0, n = 6 + 9 * k; i < n; i++) { const a = R(0, 6.28), q = Math.sqrt(rnd()) * 2.4; add('leaf', x + Math.cos(a) * q + ox, R(3.2, 5.4), z + Math.sin(a) * q + oz, R(-0.7, 0.7), R(-1, 0.4), R(-0.7, 0.7), pick([PAL.leaf, PAL.leafDark, PAL.moss, PAL.sage]), R(4, 7), R(0.8, 1.15)); }
+  }
+  const TOP = { leaf: 1.5, desk: 1.6, box: 1.3, tree: 0 }, on = () => Gfx.most && !Hours.on && !!trackKey;
+  // r ran into something: (nx, nz) is the way out of it, v how hard. Is it something that loses bits?
+  function knock(r, nx, nz, v) {
+    if (v < 5 || !on() || r._shedAt > elapsed - 0.45 && r._shedAt <= elapsed || !inReach(r.pos.x, r.pos.z)) return;
+    const x = r.pos.x - nx * CHAIR_R, z = r.pos.z - nz * CHAIR_R; let b = null, bd = 0.9;
+    for (const s of sheds) { const d = Math.hypot(Math.max(s.x0 - x, 0, x - s.x1), Math.max(s.z0 - z, 0, z - s.z1)); if (d < bd) { bd = d; b = s; } }
+    if (!b) return; r._shedAt = elapsed; shed(b.kind, x, Math.min(TOP[b.kind], b.y), z, nx, nz, Math.sin(r.dir) * r.speed, Math.cos(r.dir) * r.speed, v);
+  }
+  // A box that is knocked over or comes down: what it was packed with, out of the top.
+  function spill(kind, p, r) {
+    if (!kind || !on() || !inReach(p.x, p.z)) return; const a = r ? r.dir : R(0, 6.28), v = r ? r.speed : 4; shed(kind, p.x, 0.9, p.z, Math.sin(a), Math.cos(a), Math.sin(a) * v, Math.cos(a) * v, r ? Math.abs(v) : 16);
+  }
+
+  // ---- every frame ----
+  function slides(r, dt) {
+    const sp = Math.abs(r.speed), S = r.stats || {}; if (!inReach(r.pos.x, r.pos.z, 55)) return;
+    if (r.isRemote) {   // their own screen works out the knock: here it shows as a sudden loss of speed beside something
+      r._ran = Math.max(sp, (r._ran || 0) - 30 * dt); if (r._ran - sp > 5) { for (const s of sheds) { const cx = Math.max(s.x0, Math.min(s.x1, r.pos.x)), cz = Math.max(s.z0, Math.min(s.z1, r.pos.z)), dx = r.pos.x - cx, dz = r.pos.z - cz, d = Math.hypot(dx, dz); if (d < 1.7 && d > 0.01) { knock(r, dx / d, dz / d, r._ran - sp); break; } } r._ran = sp; }
+    }
+    if (r.air && r.air.t > 0 || S.hover || sp < 9) return;
+    const s = Math.min(1, Math.max(0, (Math.abs(r.slip) - 0.1) / 0.3)), x = r.pos.x - Math.sin(r.heading) * 0.55, z = r.pos.z - Math.cos(r.heading) * 0.55;
+    if (!s && (r._look = (r._look || 0) - dt) > 0 && !(r._under && /wet|grass/.test(r._under.kind))) return;
+    if (!r._under || r._look <= 0) { r._under = groundUnder(x, z); r._look = 0.12; } else r._look -= s ? dt : 0;
+    const g = r._under, k = Math.max(s, g.kind === 'wet' || g.kind === 'grass' ? 0.3 : 0) * Math.min(1, sp / 24); if (!k) return;
+    r._crumb = Math.min(4, (r._crumb || 0) + dt * RATE[g.kind] * k * (r.isPlayer ? 1 : 0.45) * (MOBILE_GPU ? 0.5 : 1) * (REDUCED_MOTION ? 0.4 : 1));
+    const cx = Math.cos(r.heading), cz = -Math.sin(r.heading), side = Math.sign(r.slip) || 1, vx = Math.sin(r.dir) * r.speed, vz = Math.cos(r.dir) * r.speed;
+    for (; r._crumb >= 1; r._crumb--) { const w = s ? (rnd() < 0.7 ? side : -side) : rnd() < 0.5 ? 1 : -1; scrape(g, x + cx * w * 0.5, z + cz * w * 0.5, vx, vz, cx * w, cz * w); }
+  }
+  function tick(dt) {
+    if (!on() || !racers.length) { if (P.length || set && home.parent) { P = []; if (home) { if (home.parent) home.parent.remove(home); } } return; }
+    if (!set) make(); if (home.parent !== scene) { P = []; scene.add(home); } dt = Math.min(dt, 0.05);
+    if (mode === 'race') for (const r of racers) if (r.mesh) slides(r, dt);
+    const n = {}; for (const k in set) n[k] = 0;
+    for (let i = P.length - 1; i >= 0; i--) {
+      const p = P[i], s = p.s, lo = 0.066 + s.h * p.size; p.t += dt;
+      if (p.lie > 0) {
+        p.lie += dt; if (p.lie > p.rest + 0.3) { P.splice(i, 1); continue; }
+        if (p.rest > 3 && (p.again -= dt) <= 0) for (const r of racers) { const dx = p.x - r.pos.x, dz = p.z - r.pos.z, v = Math.abs(r.speed); if (v > 7 && dx * dx + dz * dz < 1.5 && !(r.air && r.air.t > 0)) { const d = Math.hypot(dx, dz) || 1, q = Math.min(1, v / 30); p.vx = dx / d * 3 * q + Math.sin(r.dir) * v * 0.28; p.vz = dz / d * 3 * q + Math.cos(r.dir) * v * 0.28; p.vy = R(1, 3) * q; if (!s.flat) { p.wa = R(-10, 10); p.wc = R(-10, 10); } p.again = 0.6; p.rest = Math.max(3.1, p.rest - p.lie); p.lie = 0; break; } }
+      }
+      const loose = p.lie ? 0 : 1, drag = Math.exp(-s.air * dt); if (loose) { p.vx *= drag; p.vz *= drag; p.vy = (p.vy - s.g * dt) * (s.turn || s.air > 1.5 ? drag : 1); p.y += p.vy * dt; }
+      if (s.turn && loose) { const w = Math.sin(p.t * 5 + p.ph) * 1.1; p.x += Math.cos(p.yaw) * w * dt; p.z += Math.sin(p.yaw) * w * dt; }
+      p.x += p.vx * dt; p.z += p.vz * dt;
+      if (p.y <= lo) {
+        p.y = lo; if (p.vy < -1.4 && s.hop) { p.vy *= -s.hop; p.wa *= 0.6; p.wc *= 0.6; } else { p.vy = 0; if (!p.lie) p.lie = 0.001; }
+        const f = Math.exp(-s.rub * dt); p.vx *= f; p.vz *= f; p.wy *= f; const q = Math.exp(-16 * dt); if (p.lie) { p.a = near(p.a) + (p.a - near(p.a)) * q; p.c = near(p.c) + (p.c - near(p.c)) * q; }
+      } else if (s.turn && p.t > 0.25) { p.a += (Math.sin(p.t * 5 + p.ph) * 0.6 - p.a) * Math.min(1, dt * 5); p.c += (Math.cos(p.t * 4.1 + p.ph) * 0.5 - p.c) * Math.min(1, dt * 5); } else { p.a += p.wa * dt; p.c += p.wc * dt; }
+      p.yaw += p.wy * dt;
+      const dx = p.x - camera.position.x, dy = p.y - camera.position.y, dz = p.z - camera.position.z, end = p.lie > p.rest ? Math.max(0, 1 - (p.lie - p.rest) / 0.3) : 1; if (dx * dx + dy * dy + dz * dz < LENS) continue;      // never one across the lens
+      const im = set[p.k], j = n[p.k]++; im.setMatrixAt(j, M.compose(V.set(p.x, p.y, p.z), Q.setFromEuler(E.set(p.a, p.yaw, p.c)), S.setScalar(p.size * end * Math.min(1, 0.3 + p.t * 10)))); im.instanceColor.setXYZ(j, p.r, p.gg, p.b);
+    }
+    for (const k in set) { const im = set[k]; im.count = n[k]; im.visible = n[k] > 0; if (n[k]) im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true; }
+  }
+  const near = a => Math.round(a / Math.PI) * Math.PI;   // flat, whichever side is up
+  return { tick, knock, spill, dusty, add, groundUnder, get all() { return P; }, warm() {
+    if (!Gfx.can) return; if (!set) make(); const g = new THREE.Group(); for (const k in set) { const im = new THREE.InstancedMesh(set[k].geometry, set[k].material, 1); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); im.setMatrixAt(0, M.identity()); g.add(im); } return g; } };
+})();
 function updateParticles(dt) {
-  Rich.tick(dt);
+  Rich.tick(dt); Crumbs.tick(dt);
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.t += dt;
