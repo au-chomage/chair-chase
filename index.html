@@ -2200,8 +2200,8 @@ const Sound = (() => {
     { bass: 'A2', chord: ['E3','G3','Db4','G4'], walk: ['A2','G2','E2','Eb2'] }
   ];
   // ---------- race music per track ----------
-  // The Open Office keeps the band above exactly as it was, and so does the
-  // menu: the lounge walking-bass groove is the game's own tune. Every other
+  // The Open Office keeps the band above exactly as it was (in a race it also
+  // has a second section, OFFICE_SECOND), and so does the menu: the lounge walking-bass groove is the game's own tune. Every other
   // track gets its own key, tempo, swing, instrument colours and drum pattern,
   // built from the same small band (chords, bass, brushes, kick, ride) plus one
   // melody voice of its own (mel), so a race on each map is recognisably that
@@ -2438,6 +2438,218 @@ const Sound = (() => {
       }
     }
   };
+  // ---------- the second section of each race tune ----------
+  // The tunes above are four bars long, which is seven or eight seconds, so a race hears one
+  // dozens of times. Each has a second section: eight bars in the same key, at the same tempo and
+  // on the same instruments, with other chords, its own melody and a lighter beat to begin with.
+  // The tune plays four times as it always has, then the second section once, and round again
+  // (FORM, in bars). The last bar always leans back into the first bar of the tune.
+  // tune[] is one list per bar of [eighth, note, length], played by line() below.
+  const FORM = { first: 16, all: 24 };
+  Object.assign(THEMES.warehouse, { second: {
+    // Down to A minor, the bass stops popping and struts, and the whistler gets a whole tune.
+    prog: [
+      { chord: ['E3','G3','A3','C4'],   line: ['A1',0,0,'A1','C2',0,'D2','E2'] },
+      { chord: ['E3','G3','A3','C4'],   line: ['A1',0,0,'A1','G2',0,'E2','D#2'] },
+      { chord: ['E3','G3','B3','D4'],   line: ['E2',0,0,'E2','G2',0,'E2','D2'] },
+      { chord: ['E3','G3','B3','D4'],   line: ['E2',0,0,'E2','D2',0,'B1','D2'] },
+      { chord: ['E3','G3','B3','C4'],   line: ['C2',0,0,'C2','E2',0,'G2','C2'] },
+      { chord: ['F#3','A3','C4','D4'],  line: ['D2',0,0,'D2','F#2',0,'A2','C2'] },
+      { chord: ['E3','F#3','A3','B3'],  line: ['B1',0,0,'B1','A2',0,'F#2','B1'] },
+      { chord: ['D#3','F#3','A3','B3'], line: ['B1',0,0,'B1','B1','C2','C#2','D#2'] }
+    ],
+    tune: [
+      [[0,'C5','8n'],[2,'E5','16n'],[3,'G5','8n'],[5,'E5','4n']],
+      [[2,'D5','16n'],[3,'C5','8n'],[5,'A4','4n']],
+      [[0,'B4','8n'],[2,'D5','16n'],[3,'E5','8n'],[5,'G5','4n']],
+      [[2,'F#5','16n'],[3,'E5','8n'],[5,'D5','16n'],[6,'B4','4n']],
+      [[0,'E5','8n'],[2,'G5','16n'],[3,'B5','8n'],[5,'G5','4n']],
+      [[0,'F#5','8n'],[2,'A5','16n'],[3,'F#5','8n'],[5,'D5','4n']],
+      [[0,'E5','4n'],[3,'F#5','8n'],[4,'A5','8n'],[6,'F#5','8n']],
+      [[0,'D#5','4n'],[4,'B4','16n'],[5,'C5','16n'],[6,'C#5','16n'],[7,'D#5','16n']]
+    ],
+    play(s, e, time, p, bar) {
+      if (p.line[e]) bass.triggerAttackRelease(p.line[e], e === 0 ? '8n' : '16n', time, hum(e === 0 ? 0.95 : 0.74, 0.1));
+      if (e === 2 || e === 5) chords.triggerAttackRelease(p.chord, '16n', time, hum(0.42, 0.08));
+      if (e === 0 || e === 4 && bar > 1 || e === 3 && bar > 3) kick.triggerAttackRelease('C1', '8n', time, e === 3 ? 0.4 : 0.6);
+      if (e === 2 || e === 6) brush.triggerAttackRelease('8n', time, hum(bar < 2 ? 0.6 : 0.85, 0.1));
+      if (bar > 1 || e % 2) hat.triggerAttackRelease('32n', time, hum(e % 2 ? 0.34 : 0.18, 0.06));
+      line(this.tune, bar, e, time, 0.56);
+    }
+  } });
+  Object.assign(THEMES.startup, { second: {
+    // Starts on the fourth, as if the sun had come round to the sofa. This time the pluck does
+    // finish its sentence.
+    prog: [
+      { chord: ['D3','F3','A3','A#3'],  walk: ['A#1', 'F2', 'A#1'] },
+      { chord: ['E3','G3','A3','C4'],   walk: ['A1', 'E2', 'A1'] },
+      { chord: ['D3','F3','G3','A#3'],  walk: ['G1', 'D2', 'G1'] },
+      { chord: ['F3','G3','A#3','D4'],  walk: ['C2', 'G2', 'C2'] },
+      { chord: ['D3','F3','A3','A#3'],  walk: ['A#1', 'F2', 'A#1'] },
+      { chord: ['E3','G3','A3','C#4'],  walk: ['A1', 'E2', 'C#2'] },
+      { chord: ['F3','A3','C4','D4'],   walk: ['D2', 'A2', 'D2'] },
+      { chord: ['E3','G3','A#3','C4'],  walk: ['C2', 'G2', 'E2'] }
+    ],
+    tune: [
+      [[0,'D5','8n'],[2,'F5','8n'],[3,'D5','8n'],[5,'C5','8n']],
+      [[0,'C5','8n'],[3,'A4','8n'],[4,'G4','8n'],[6,'E4','8n']],
+      [[1,'G4','8n'],[2,'A#4','8n'],[3,'D5','8n'],[5,'F5','8n']],
+      [[0,'D5','8n'],[3,'C5','8n'],[6,'G4','8n']],
+      [[0,'D5','8n'],[2,'F5','8n'],[3,'A5','8n'],[5,'G5','8n']],
+      [[0,'E5','8n'],[3,'C#5','8n'],[4,'A4','8n'],[6,'G4','8n']],
+      [[0,'F4','8n'],[2,'A4','8n'],[3,'D5','8n'],[5,'C5','8n']],
+      [[0,'A#4','8n'],[2,'G4','8n'],[4,'A4','8n'],[6,'C5','8n']]
+    ],
+    play(s, e, time, p, bar) {
+      if (e === 0 || e === 5) chords.triggerAttackRelease(p.chord, e ? '8n' : '2n', time, hum(e ? 0.3 : 0.42, 0.08));
+      if (e === 0) bass.triggerAttackRelease(p.walk[0], '4n', time, hum(0.9, 0.08));
+      if (e === 3) bass.triggerAttackRelease(p.walk[1], '8n', time, hum(0.7, 0.08));
+      if (e === 6) bass.triggerAttackRelease(p.walk[2], '8n', time, hum(0.75, 0.08));
+      if (e === 0 || e === 3 && bar > 1) kick.triggerAttackRelease('C1', '8n', time, e ? 0.45 : 0.65);
+      if (e === 4 || e === 7 && bar % 4 === 3) brush.triggerAttackRelease('8n', time, hum(e === 4 ? 0.95 : 0.5, 0.06));
+      if (bar > 1 || e % 2 === 0) hat.triggerAttackRelease('32n', time, hum(e % 2 ? 0.16 : 0.26, 0.06));
+      line(this.tune, bar, e, time, 0.55);
+    }
+  } });
+  Object.assign(THEMES.carpark, { second: {
+    // The dub: the skank all but drops out, the bass does the talking and the melodica plays a
+    // long line into its own echo. The kick walks in on every beat for the second half.
+    prog: [
+      { chord: ['G3','C4','D#4'],  bass: ['C2','C2','D#2','G2','F2'] },
+      { chord: ['G3','C4','D#4'],  bass: ['C2','C2','G1','A#1','B1'] },
+      { chord: ['G3','A#3','D4'],  bass: ['G1','G1','A#1','D2','C2'] },
+      { chord: ['G3','A#3','D4'],  bass: ['G1','G1','D2','F2','D2'] },
+      { chord: ['G3','A#3','D#4'], bass: ['D#2','D#2','G1','A#1','D2'] },
+      { chord: ['A3','C4','F4'],   bass: ['F2','F2','C2','A1','F1'] },
+      { chord: ['G3','A#3','D4'],  bass: ['G1','G1','A#1','D2','G2'] },
+      { chord: ['F#3','A3','D4'],  bass: ['D2','D2','A1','C2','F#1'] }
+    ],
+    tune: [
+      [[0,'C5','4n'],[3,'D5','8n'],[4,'D#5','4n.']],
+      [[2,'D5','8n'],[4,'C5','4n']],
+      [[0,'A#4','4n'],[3,'C5','8n'],[4,'D5','4n.']],
+      [],
+      [[0,'G5','4n'],[3,'F5','8n'],[4,'D#5','4n.']],
+      [[0,'F5','4n'],[3,'D#5','8n'],[4,'C5','4n.']],
+      [[0,'D5','2n']],
+      [[4,'A4','8n'],[6,'C5','8n']]
+    ],
+    play(s, e, time, p, bar) {
+      const b = [0, 2, 3, 6, 7].indexOf(e), late = bar > 3;
+      if (b >= 0) bass.triggerAttackRelease(p.bass[b], b ? '8n' : '4n', time, hum(b ? 0.74 : 0.95, 0.06));
+      if (e === 2 && bar % 2 === 0 || late && e === 6) chords.triggerAttackRelease(p.chord, '16n', time, hum(0.5, 0.08));
+      if (e === 4 || late && e % 2 === 0) kick.triggerAttackRelease('C1', '8n', time, e === 4 ? 0.7 : 0.5);
+      if (e === 4) brush.triggerAttackRelease('8n', time, hum(1, 0.04));
+      if (e % 2) hat.triggerAttackRelease('32n', time, hum(0.2, 0.05));
+      line(this.tune, bar, e, time, 0.5);
+    }
+  } });
+  Object.assign(THEMES.hq, { second: {
+    // The bridge: up to D, then it slips sideways through the minor and comes home the long way.
+    prog: [
+      { chord: ['D3','F#3','A3','C#4'],  root: 'D2',  fifth: 'A1' },
+      { chord: ['D3','F3','A3','B3'],    root: 'G1',  fifth: 'D2' },
+      { chord: ['E3','G#3','B3','C#4'],  root: 'C#2', fifth: 'G#1' },
+      { chord: ['E3','A#3','C#4','F#4'], root: 'F#1', fifth: 'C#2' },
+      { chord: ['F#3','A3','B3','D4'],   root: 'B1',  fifth: 'F#2' },
+      { chord: ['F3','A3','B3','D4'],    root: 'B1',  fifth: 'F2' },
+      { chord: ['E3','A3','C#4','E4'],   root: 'E2',  fifth: 'A1' },
+      { chord: ['E3','G#3','B3','D4'],   root: 'E2',  fifth: 'B1' }
+    ],
+    tune: [
+      [[0,'C#5','4n.'],[3,'D5','8n'],[4,'F#5','4n'],[6,'A5','4n']],
+      [[0,'B5','4n.'],[3,'A5','8n'],[5,'F5','4n']],
+      [[0,'G#5','4n.'],[3,'E5','8n'],[5,'B4','4n']],
+      [[2,'A#4','4n'],[4,'C#5','4n'],[6,'E5','4n']],
+      [[0,'D5','4n.'],[3,'F#5','8n'],[5,'A5','4n']],
+      [[0,'A5','4n.'],[3,'F5','8n'],[5,'D5','4n']],
+      [[0,'E5','4n.'],[3,'C#5','8n'],[5,'A4','4n']],
+      [[0,'B4','4n'],[2,'D5','4n'],[4,'F5','4n'],[6,'E5','4n']]
+    ],
+    play(s, e, time, p, bar) {
+      if (e === 0 || e === 4) bass.triggerAttackRelease(e ? p.fifth : p.root, '4n', time, hum(e ? 0.76 : 0.9, 0.06));
+      if (e === 3 || e === 7 && bar % 2) bass.triggerAttackRelease(p.root, '8n', time, hum(0.64, 0.06));
+      if (bar % 2 ? e === 1 || e === 4 : e === 0 || e === 3 || e === 6) chords.triggerAttackRelease(p.chord, '8n', time, hum(e ? 0.3 : 0.38, 0.06));
+      if (bar > 1 && THEMES.hq.clave[bar % 2].indexOf(e) >= 0) brush.triggerAttackRelease('32n', time, hum(0.6, 0.08));
+      hat.triggerAttackRelease('32n', time, hum(e % 2 ? 0.2 : 0.3, 0.05));
+      if (e === 0) kick.triggerAttackRelease('C1', '8n', time, 0.4);
+      line(this.tune, bar, e, time, 0.46);
+    }
+  } });
+  Object.assign(THEMES.rooftop, { second: {
+    // The sun goes down: longer whistled notes over a bass that stays low, one cloud (G minor),
+    // and then straight back to the hook.
+    prog: [
+      { chord: ['D3','E3','G3','B3'],   b: ['E2','B1','E2','G2'] },
+      { chord: ['C#3','E3','A3','B3'],  b: ['A1','E2','A2','G2'] },
+      { chord: ['C#3','E3','F#3','A3'], b: ['F#2','C#2','F#2','A2'] },
+      { chord: ['D3','F#3','A3','B3'],  b: ['B1','F#2','B2','A2'] },
+      { chord: ['D3','F#3','G3','B3'],  b: ['G1','D2','G2','F#2'] },
+      { chord: ['D3','E3','G3','A#3'],  b: ['G1','D2','G2','A#2'] },
+      { chord: ['D3','F#3','A3','D4'],  b: ['A1','A2','F#2','D2'] },
+      { chord: ['C#3','E3','G3','A3'],  b: ['A1','E2','A2','C#2'] }
+    ],
+    tune: [
+      [[0,'G5','4n'],[2,'F#5','8n'],[3,'E5','4n'],[5,'B4','8n'],[6,'E5','4n']],
+      [[0,'E5','4n.'],[3,'C#5','8n'],[4,'A4','4n']],
+      [[0,'A5','4n'],[2,'F#5','8n'],[3,'E5','4n'],[5,'C#5','8n'],[6,'E5','4n']],
+      [[0,'D5','4n.'],[3,'F#5','8n'],[4,'B5','4n.']],
+      [[0,'B5','4n'],[2,'A5','8n'],[3,'F#5','4n'],[5,'D5','8n'],[6,'F#5','4n']],
+      [[0,'G5','4n'],[2,'E5','8n'],[3,'D5','4n'],[5,'A#4','8n'],[6,'D5','4n']],
+      [[0,'F#5','4n.'],[3,'A5','8n'],[4,'D6','4n.']],
+      [[0,'B5','8n'],[1,'A5','8n'],[2,'G5','8n'],[3,'E5','8n'],[4,'C#5','4n'],[6,'E5','4n']]
+    ],
+    play(s, e, time, p, bar, sx) {
+      if (e % 2 === 0) bass.triggerAttackRelease(p.b[e / 2], '8n', time, hum(e === 0 ? 0.9 : 0.68, 0.08));
+      if (e === 0 || e === 3 || e === 6 && bar > 3) chords.triggerAttackRelease(p.chord, e ? '8n' : '4n', time, hum(0.32, 0.06));
+      if (e === 0 || e === 4 && bar > 1) kick.triggerAttackRelease('C1', '8n', time, 0.6);
+      if (e === 6 || e === 2 && bar > 1) brush.triggerAttackRelease('8n', time, hum(0.75, 0.08));
+      hat.triggerAttackRelease('32n', time, hum(0.24, 0.05));
+      if (bar > 3) hat.triggerAttackRelease('32n', time + sx, hum(0.12, 0.04));
+      line(this.tune, bar, e, time, 0.53);
+    }
+  } });
+  Object.assign(THEMES.servers, { second: {
+    // The kick goes quiet and the arpeggio slows to eighths in threes, climbing a step at a time
+    // over a held pad, as if the room were thinking. Halfway the beat and the sixteenths return.
+    prog: [
+      { chord: ['C3','D#3','F3','G#3'],  root: 'F1',  arp: ['F4','G#4','C5','D#5'] },
+      { chord: ['C3','D#3','F3','G#3'],  root: 'F1',  arp: ['F4','G#4','C5','G5'] },
+      { chord: ['D3','F3','G3','A#3'],   root: 'G1',  arp: ['G4','A#4','D5','F5'] },
+      { chord: ['D3','F3','G3','A#3'],   root: 'G1',  arp: ['G4','A#4','D5','G5'] },
+      { chord: ['C3','D#3','G3','G#3'],  root: 'G#1', arp: ['G#4','C5','D#5','G5'] },
+      { chord: ['D3','F3','G#3','A#3'],  root: 'A#1', arp: ['A#4','D5','F5','G#5'] },
+      { chord: ['C3','F3','G#3','C4'],   root: 'F1',  arp: ['F4','G#4','C5','F5'] },
+      { chord: ['B2','D3','F3','G3'],    root: 'G1',  arp: ['G4','B4','D5','F5'] }
+    ],
+    play(s, e, time, p, bar, sx) {
+      const late = bar > 3, i = bar % 2 * 8 + e;
+      if (e === 0) chords.triggerAttackRelease(p.chord, '1m', time, 0.48);
+      if (late || e % 2 === 0) bass.triggerAttackRelease(late && e % 2 ? N(p.root, 12) : p.root, late ? '16n' : '8n', time, hum(e % 2 ? 0.6 : 0.85, 0.06));
+      if (late ? e % 2 === 0 : e === 0) kick.triggerAttackRelease('C1', '8n', time, late ? 0.6 : 0.5);
+      if (e % 2) hat.triggerAttackRelease('32n', time, hum(0.3, 0.05));
+      if (late && (e === 2 || e === 6)) brush.triggerAttackRelease('16n', time, hum(0.6, 0.08));
+      mel.triggerAttackRelease(p.arp[late ? [3, 1, 0][i * 2 % 3] : i % 3 + (i % 6 > 2 ? 1 : 0)], late ? '32n' : '16n', time, hum(0.54, 0.1));
+      if (late) mel.triggerAttackRelease(p.arp[[3, 1, 0][(i * 2 + 1) % 3]], '32n', time + sx, hum(0.38, 0.1));
+    }
+  } });
+  // The Open Office: only the chords, the walking bass and the tune on top change. The band plays on.
+  const OFFICE_SECOND = {
+    prog: [
+      { chord: ['E3','G3','A3','C4'],  walk: ['F2','A2','C3','B2'] },
+      { chord: ['D3','G#3','C4','F4'], walk: ['A#2','G#2','F2','D#2'] },
+      { chord: ['D3','G3','B3','D4'],  walk: ['E2','G2','B2','A#2'] },
+      { chord: ['E3','G3','C4','E4'],  walk: ['A2','C3','E2','D#2'] },
+      { chord: ['F#3','A3','C4','E4'], walk: ['D2','F#2','A2','G#2'] },
+      { chord: ['F3','A3','B3','D4'],  walk: ['G2','B2','D3','C#3'] },
+      { chord: ['E3','G3','B3','D4'],  walk: ['C3','B2','G2','A#2'] },
+      { chord: ['E3','G3','C#4','G4'], walk: ['A2','G2','E2','D#2'] }
+    ],
+    tune: [
+      [[1,'A4'],[2,'C5'],[4,'E5']], [[0,'D5'],[3,'C5'],[5,'G#4']], [[1,'G4'],[2,'B4'],[4,'D5']], [[0,'C5'],[3,'B4'],[5,'G4']],
+      [[1,'F#4'],[2,'A4'],[4,'E5']], [[0,'D5'],[3,'B4'],[5,'A4']], [[0,'G4'],[2,'E4'],[5,'G4']], [[0,'C#5'],[3,'E5'],[5,'G4']]
+    ]
+  };
   // ---------- cutscene music ----------
   // Scored like a film rather than looped like a race: slow, few drums, and one tune that
   // belongs to the Intern (a step up from below: G C D E). It is hopeful at the start, warm
@@ -2588,7 +2800,7 @@ const Sound = (() => {
       }
     }
   };
-  let stageV = 0, theme = THEMES.office, musicKey = 'office', playErr = false;
+  let stageV = 0, theme = THEMES.office, musicKey = 'office', playErr = false, formFrom = 0;
   // Swap the band's instruments and the groove over to a theme. The menu and
   // the Open Office always get THEMES.office, which is the original sound.
   function applyTheme(th) {
@@ -3015,9 +3227,10 @@ const Sound = (() => {
     const RIDE = [0, 2, 3, 4, 6, 7];
 
     Tone.Transport.scheduleRepeat((time) => {
-      const s = step % 32, barI = ((s / 8) | 0) % 4, e = s % 8, p = prog[barI];
+      const s = step % 32, barI = ((s / 8) | 0) % 4, e = s % 8, n2 = raceMode ? ((step >> 3) - formFrom) % FORM.all - FORM.first : -1, p = n2 >= 0 ? OFFICE_SECOND.prog[n2] : prog[barI];
       if (raceMode && theme.play) {
-        try { theme.play(s, e, time, theme.prog[barI], barI, Tone.Time('16n').toSeconds()); }
+        const n = ((step >> 3) - formFrom) % FORM.all - FORM.first, part = theme.second && n >= 0 ? theme.second : theme, bar = part === theme ? barI : n;
+        try { part.play(s, e, time, part.prog[bar], bar, Tone.Time('16n').toSeconds()); }
         catch (err) { if (!playErr) { playErr = true; console.warn('race music', err); } }
         step++;
         return;
@@ -3038,12 +3251,16 @@ const Sound = (() => {
       if (e === 2 || e === 6) brush.triggerAttackRelease('8n', time, hum(0.5, 0.12));
       if (raceMode && e === 0) kick.triggerAttackRelease('C1', '8n', time, 0.55);
 
-      if (raceMode && (e === 2 || e === 5 || e === 7)) lead.triggerAttackRelease(Tone.Frequency(p.chord[s % 4]).transpose(12), '16n', time, hum(0.55, 0.12));
+      if (n2 >= 0) { for (const m of OFFICE_SECOND.tune[n2]) if (m[0] === e) lead.triggerAttackRelease(m[1], '8n', time, hum(0.55, 0.12)); }
+      else if (raceMode && (e === 2 || e === 5 || e === 7)) lead.triggerAttackRelease(Tone.Frequency(p.chord[s % 4]).transpose(12), '16n', time, hum(0.55, 0.12));
       step++;
     }, '8n');
     ready = true;
     applyTheme(theme);
   }
+  // Ramping to the tempo it is already at can send Tone.js into an endless loop (it froze the page at
+  // the Rooftop's 138), so a tempo that is already right is set, which also cancels any ramp under way.
+  function tempo(v, secs) { const b = Tone.Transport.bpm; if (Math.abs(b.value - v) < 0.01) b.value = v; else b.rampTo(v, secs); }
   function rawCtx() {
     try { const c = Tone.getContext(); return c.rawContext || c._context || c; } catch (e) { return null; }
   }
@@ -3082,10 +3299,10 @@ const Sound = (() => {
     },
     setMode(m) {
       if (!ready) return;
-      raceMode = (m === 'race');
+      raceMode = (m === 'race'); formFrom = (step >> 3) & ~3;      // every race opens with the tune, never the second section
       const th = raceMode ? (THEMES[musicKey] || THEMES.office) : THEMES.office;
       applyTheme(th);
-      try { Tone.Transport.bpm.rampTo(raceMode ? th.bpm : 104, 0.6); crowdGain.gain.rampTo(raceMode && musicKey !== 'hours' ? 0.03 : 0, 0.8); } catch (e) {}
+      try { tempo(raceMode ? th.bpm : 104, 0.6); crowdGain.gain.rampTo(raceMode && musicKey !== 'hours' ? 0.03 : 0, 0.8); } catch (e) {}
       // Leaving the track takes the floor with it. Without this the carpet keeps
       // hissing quietly over the results screen.
       if (!raceMode) api.rollOff();
@@ -3095,8 +3312,8 @@ const Sound = (() => {
       if (!ready) return;
       const th = SCORES[k] || THEMES[musicKey] || THEMES.office;
       try { chords.releaseAll(); if (SCORES[k]) filmBand(); if (band) { band.bows.releaseAll(); for (const g of [band.out, band.wet]) { g.gain.cancelScheduledValues(Tone.now()); g.gain.rampTo(SCORES[k] ? g === band.wet ? 1.5 : 1 : 0, SCORES[k] ? 0.05 : 0.8); } } } catch (e) {}
-      applyTheme(th); step = 0;
-      try { Tone.Transport.bpm.rampTo(th.bpm, 0.02); crowdGain.gain.rampTo(SCORES[k] ? 0.01 : 0.03, 0.4); } catch (e) {}
+      applyTheme(th); step = 0; formFrom = 0;
+      try { tempo(th.bpm, 0.02); crowdGain.gain.rampTo(SCORES[k] ? 0.01 : 0.03, 0.4); } catch (e) {}
     },
     duck(on, to = 0.3) { if (master) try { master.gain.rampTo(on ? to : 0.85, 0.3); } catch (e) {} },
     nav() { if (ready) try { click.triggerAttackRelease('C6', '16n'); } catch (e) {} },
