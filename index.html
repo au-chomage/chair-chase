@@ -116,29 +116,9 @@
   /* Broken by hand into two lines. 32ch wrapped the second sentence onto a third
      line, and the break belongs between the sentences rather than wherever the
      measure happens to land. */
-  .tagline { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:clamp(13px,1.8vw,17px); color:var(--text); margin:20px 0 0; max-width:46ch; line-height:1.35; text-shadow:1px 1px 3px rgba(0,0,0,.7); }
-  #start.title { align-items:flex-start; justify-content:center; padding-left:7vw; background:linear-gradient(90deg, rgba(var(--soot-rgb),.95) 0%, rgba(var(--soot-rgb),.86) 26%, rgba(var(--soot-rgb),.5) 52%, rgba(var(--soot-rgb),.08) 74%, rgba(var(--soot-rgb),0) 88%); }
-  .titleInner { text-align:left; max-width:min(500px,92vw); }
-  @media (max-width:600px){
-    #start.title { padding-left:0; align-items:center; background:linear-gradient(180deg, rgba(var(--soot-rgb),.32), rgba(var(--soot-rgb),.84)); }
-    .titleInner { text-align:center; }
-    .titleBtns { margin-left:auto; margin-right:auto; }
-    .titleBtns .go { padding:13px 18px; }
-    .joinRow { align-items:center; margin-left:auto; margin-right:auto; }
-  }
   button.go { margin-top:28px; font:inherit; font-size:20px; letter-spacing:0; color:var(--ink); background:var(--clay); border:2px solid transparent; padding:14px 46px; cursor:pointer; border-radius:var(--r-m); }
   button.go:hover { background:var(--clay-hi); transform: translateY(-2px); }
 
-  /* Title menu: four buttons in one ragged column read as a list of equals and
-     crowd the wordmark. A grid gives them a shared right edge and lets the two
-     ways to play sit above the two things that are only reference material. */
-  .titleBtns { display:grid; grid-template-columns:1fr 1fr; column-gap:18px; row-gap:13px;
-    width:min(490px,100%); margin-top:26px; }
-  /* One type size across all four. Width and colour already say which two matter
-     more, and a fourth signal saying the same thing read as the text having been
-     shrunk to fit rather than chosen. Wider grid and tighter side padding so the
-     longest label still fits a half-width cell at full size. */
-  .titleBtns .go { margin-top:0; width:100%; padding:14px 14px; white-space:nowrap; }
   /* Multiplayer is a way to play, not a menu item, so it keeps its own dark
      cast without competing with Quick race for the eye. */
   /* Deliberately not .go.alt: that rule lives further down the sheet and, at equal
@@ -814,10 +794,7 @@
   @media (max-width:900px) and (orientation:landscape) {
     /* Short and wide: shrink the vertical furniture so the buttons stay reachable. */
     .brand { margin-bottom:12px; }
-    .tagline { margin-top:10px; font-size:12px; }
     button.go { margin-top:14px; }
-    .titleBtns { margin-top:12px; row-gap:9px; }
-    .joinRow { margin-top:9px; gap:7px; }
     .joinLink { font-size:12px; }
     .codeInput { font-size:16px; padding:7px 4px 7px 9px; }
     .boardTabs { margin:8px 0 10px; }
@@ -838,7 +815,6 @@
     .boardTab { font-size:12px; padding:8px 13px; min-height:40px; }
     #board .boardRow { flex-direction:column; align-items:center; gap:4px; }
     .nameInput { width:min(300px,78vw); font-size:16px; }
-    .titleBtns { margin-left:auto; margin-right:auto; }
     :is(#pauseHint, #hoursHint) { display:none; }
     .pauseBtns .go { min-width:min(260px,80vw); }
   }
@@ -1041,43 +1017,22 @@
   #inviteCard .nameInput { width:100%; box-sizing:border-box; text-align:center; }
   .nameInput::placeholder { color:var(--text-2); letter-spacing:.5px; }
   .nameInput:focus { border-color:var(--honey); background:rgba(var(--soot-rgb),.9); }
-  /* The ways to play are four equal cards, each saying what you get; what is only for reading sits smaller underneath. */
-  .titleBtns { column-gap:14px; row-gap:15px; }
-  .titleBtns .go.mode { display:flex; align-items:center; gap:12px; padding:12px 14px 13px; text-align:left; font-size:18px; line-height:1.2; }
-  .titleBtns .mode .ico { flex:none; margin:0; font-size:23px; }
-  .titleBtns .mode .tx { flex:1; min-width:0; }
-  .titleBtns .mode small { display:block; margin-top:2px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:14px; line-height:1.3; color:var(--text-2); }
-  .titleBtns #startBtn { grid-column:auto; } .titleBtns #startBtn small { color:inherit; }
-  .titleBtns .go.alt { padding:10px 14px; font-size:16px; }
-  @media (max-width:600px) {
-    .titleBtns { grid-template-columns:1fr 1fr; column-gap:10px; }
-    .titleBtns .go.mode { position:relative; flex-direction:column; align-items:flex-start; gap:7px; padding:11px 12px 12px; font-size:clamp(13.5px,4vw,16px); }
-    .titleBtns .mode small { font-size:13px; white-space:normal; } .titleBtns .lock { position:absolute; top:12px; right:11px; }
-    .titleBtns .go.alt { padding:10px 8px; font-size:15px; }
-  }
-
   /* ---- joining by code ----
-     Collapsed to one line of text at rest. The title screen already carries a
-     logo, a name field, four buttons and a tagline, and on a landscape phone
-     there are about 330 pixels for all of it. A permanently open field would
-     have cost three lines to serve the less urgent of the two paths. */
-  /* Left aligned to sit under the button column, since the desktop title screen
-     is a left-hand panel over the scene. The narrow breakpoint centres it along
-     with everything else. */
-  .joinRow { margin-top:14px; display:flex; flex-direction:column; align-items:flex-start; gap:9px;
-    width:min(490px,100%); }
+     In the Multiplayer card, under the button that opens a room of your own. */
+  #netCard .or { margin:20px 0 8px; font-family:var(--f-body); font-stretch:100%; font-size:14px; color:var(--text-2); }
+  #netCard .joinOpen { display:flex; align-items:stretch; }
+  #netCard .codeInput { flex:1; min-width:0; width:auto; }
+  #netCard .copyBtn { padding:0 22px; }
+  #netCard .joinErr { margin-top:12px; font-size:13px; }
   .joinLink { font:inherit; font-family:var(--f-body); font-stretch:100%; font-weight:bold; font-size:13px;
     letter-spacing:.4px; color:var(--muted); background:none; border:none; padding:4px 6px; cursor:pointer;
     text-decoration:underline; text-underline-offset:3px; text-decoration-color:rgba(var(--muted-rgb),.45); }
   .joinLink:hover { color:var(--text-2); text-decoration-color:rgba(var(--text-2-rgb),.7); }
-  .joinRow .joinOpen { display:flex; gap:0; align-items:stretch; }
-  .joinRow .joinOpen.hidden { display:none; }
   .codeInput { font:inherit; font-size:17px; letter-spacing:6px; text-transform:uppercase; text-align:center;
     color:var(--text); background:rgba(var(--soot-rgb),.72); border:2px solid rgba(var(--clay-rgb),.55); border-right:none;
     padding:9px 4px 9px 10px; width:min(150px,42vw); outline:none; }
   .codeInput::placeholder { color:var(--faint); letter-spacing:4px; }
   .codeInput:focus { border-color:var(--honey); background:rgba(var(--soot-rgb),.92); }
-  .joinRow .copyBtn { padding:0 18px; }
   .joinErr { font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:12px; color:var(--warn);
     margin:0; max-width:34ch; }
   .joinErr.hidden { display:none; }
@@ -1491,54 +1446,60 @@
 
   /* title logo */
   /* Down a tenth from where it was, to buy back the height the join row costs. */
-  .titleLogo { width:min(423px,43.2vw); height:auto; display:block; margin:0 0 6px; filter:drop-shadow(0 8px 14px rgba(0,0,0,.45)); }
-  @media (max-width:600px){ .titleLogo{ width:min(342px,73.8vw); margin-left:auto; margin-right:auto; } }
-  /* ---- title screen on a narrow screen ----
-     At the end of the sheet for the same reason as the block below it: the base
-     rules live further down than the early max-width breakpoint does, so half of
-     what that block says was quietly being overridden. */
-  @media (max-width:600px) {
-    /* Was zero on the left against 16 on the right, so the whole button column
-       sat off centre and the skewed corners bled off the edge of the screen. */
-    #start.title { padding-left:calc(16px + var(--sal)); padding-right:calc(16px + var(--sar)); }
-    .titleInner { max-width:min(500px,100%); }
-    .titleLogo { width:min(300px,68vw); }
-    /* Name field, buttons, join row and tagline all share one measure. Four
-       different widths stacked up read as ragged rather than as a menu. */
-    .nameRow { width:min(490px,100%); margin:12px auto 4px; }
-    .nameInput { width:100%; }
-    .nameField { display:block; }
-    .joinRow { align-items:center; margin:12px auto 0; }
-    .nameNote { justify-content:center; margin:6px auto 0; }
-    .tagline { margin:12px auto 0; }
-    /* Pinned to the bottom right of the viewport, which on a narrow screen is
-       exactly where the tagline ends up. Back into the flow it goes. */
-    #studio { position:static; margin-top:12px; align-self:center; }
+  /* ---- title screen ----
+     Quick race is the one big button, the other ways to play are three small cards
+     under it. Your name, settings and sound sit along the top. On a wide screen the
+     menu is a column on the left; upright, the logo is at the top, the buttons are
+     under your thumb, and whoever sits between them is framed by MenuStage.aim. */
+  #start.title { align-items:flex-start; justify-content:center; padding-left:7vw; background:linear-gradient(90deg, rgba(var(--soot-rgb),.95) 0%, rgba(var(--soot-rgb),.86) 26%, rgba(var(--soot-rgb),.5) 52%, rgba(var(--soot-rgb),.08) 74%, rgba(var(--soot-rgb),0) 88%); }
+  .titleInner { display:flex; flex-direction:column; width:452px; max-width:100%; }
+  .titleLogo { width:min(423px,100%); height:auto; display:block; margin:0 0 26px; filter:drop-shadow(0 8px 14px rgba(0,0,0,.45)); }
+  .titleBtns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 12px; }
+  .titleBtns .go { margin:0; width:100%; min-height:0; white-space:nowrap; }
+  .titleBtns .go.mode { display:flex; flex-direction:column; align-items:flex-start; gap:7px; padding:12px 12px 13px; text-align:left; font-size:16px; line-height:1.2; }
+  .titleBtns .mode .ico { flex:none; margin:0; font-size:23px; }
+  .titleBtns .mode small { display:block; margin-top:2px; font-family:var(--f-body); font-stretch:100%; font-weight:normal; font-size:13px; line-height:1.3; color:var(--text-2); }
+  .titleBtns #startBtn { grid-column:1 / -1; flex-direction:row; align-items:center; justify-content:flex-start; gap:16px; padding:15px 20px 16px; font-size:25px; }
+  .titleBtns #startBtn .ico { font-size:31px; }
+  .titleBtns #startBtn small { font-size:15px; color:inherit; }
+  .titleBtns #boardBtn { grid-column:1 / -1; padding:10px 14px; font-size:16px; }
+  .titleTop { position:fixed; top:12px; right:62px; z-index:1; display:flex; align-items:center; gap:10px; }
+  .titleTop .nameRow { margin:0; }
+  .titleTop .nameField { display:block; }
+  .titleTop .nameInput { width:180px; height:40px; box-sizing:border-box; padding:0 36px 0 13px; font-size:16px; border-radius:var(--r-l); background:rgba(var(--ink-2-rgb),.6); }
+  .titleTop .nameEdit { right:11px; width:17px; height:17px; }
+  .titleTop .nameNote { position:absolute; top:calc(100% + 8px); right:0; width:max-content; max-width:min(330px,calc(100vw - 32px)); margin:0; background:rgba(var(--soot-rgb),.94); }
+  #settingsBtn { flex:none; width:40px; height:40px; box-sizing:border-box; padding:0; display:flex; align-items:center; justify-content:center; cursor:pointer;
+    border:2px solid rgba(var(--clay-rgb),.55); border-radius:var(--r-l); background:rgba(var(--ink-2-rgb),.6); color:var(--text-2); }
+  #settingsBtn:hover { background:rgba(var(--clay-deep-rgb),.75); }
+  /* Upright */
+  @media (max-aspect-ratio:11/10) {
+    #start.title { align-items:center; justify-content:flex-start; padding:calc(62px + var(--sat)) 16px calc(16px + var(--sab));
+      background:linear-gradient(180deg, rgba(var(--soot-rgb),.5) 0%, rgba(var(--soot-rgb),.12) 24%, rgba(var(--soot-rgb),0) 40%, rgba(var(--soot-rgb),0) 58%, rgba(var(--soot-rgb),.82) 76%, rgba(var(--soot-rgb),.95) 100%); }
+    #start.title::before, #start.title::after { content:none; }
+    .titleInner { flex:1 0 auto; width:min(560px,100%); }
+    .titleLogo { width:auto; height:min(15.4vh,200px); max-width:100%; object-fit:contain; margin:0 auto 20px; }
+    .titleBtns { margin-top:auto; gap:12px 9px; }
+    .titleBtns .go.mode { gap:6px; padding:10px 9px 11px; font-size:14px; }
+    .titleBtns .mode small { font-size:12px; }
+    .titleBtns #startBtn { gap:16px; padding:11px 18px 12px; font-size:24px; }
+    .titleBtns #boardBtn { grid-column:1 / -1; justify-self:start; width:auto; height:36px; padding:0 14px; font-size:14px; }
+    .titleTop { top:calc(12px + var(--sat)); left:16px; }
+    .titleTop .nameRow { margin-right:auto; }
+    .titleTop .nameNote { right:auto; left:0; }
+    #studio { right:max(16px, calc(50vw - 280px)); bottom:calc(18px + var(--sab)); background:var(--ink-2); }
   }
-
-  /* ---- title screen on a short, wide screen ----
-     A landscape phone gives about 330 pixels of height for a logo, a name field,
-     four buttons, a join line and a tagline. Scoped to short AND wide so a phone
-     held in portrait keeps its single column of full-width buttons. */
-  @media (max-height:560px) and (min-width:601px) {
-    /* Cap by height rather than width: on a short screen the constraint is
-       vertical, and 43vw of an 852 wide phone is a third of the viewport. */
-    .titleLogo { width:auto; max-width:86vw; max-height:15vh; margin-bottom:2px; }
-    /* Trimmed on the title only. The other screens are shorter and can keep the
-       breathing room. Safe-area insets stay, since this is where notches live. */
-    #start.title { padding-top:calc(12px + var(--sat)); padding-bottom:calc(14px + var(--sab)); }
-    .nameRow { margin:8px 0 2px; }
-    .nameInput { font-size:15px; padding:8px 12px; }
-    .nameField .nameInput { padding-right:38px; }
-    .nameEdit { right:11px; width:17px; height:17px; }
-    .titleBtns { display:grid; grid-template-columns:1fr 1fr; column-gap:12px; row-gap:7px; margin-top:8px; }
-    .titleBtns .go { width:auto; margin-top:0; min-height:38px; padding:6px 14px; font-size:15px; }
-    .titleBtns .go.mode { padding:5px 12px 6px; gap:10px; font-size:15px; } .titleBtns .mode .ico { font-size:19px; } .titleBtns .mode small { margin-top:0; font-size:12px; line-height:1.2; }
-    .titleBtns .go.alt { min-height:34px; padding:4px 12px; font-size:14px; }
-    .joinRow { margin-top:8px; gap:6px; }
-    .joinLink { font-size:11px; padding:2px 4px; }
-    .codeInput { font-size:15px; padding:6px 4px 6px 8px; }
-    .tagline { margin-top:7px; font-size:12px; line-height:1.28; }
+  @media (max-aspect-ratio:11/10) and (max-width:375px) { .titleBtns .go.mode:not(#startBtn) { padding-left:8px; padding-right:4px; font-size:13px; } .titleBtns .mode:not(#startBtn) small { font-size:11.5px; } }
+  @media (max-aspect-ratio:11/10) and (min-width:600px) { .titleBtns .go.mode:not(#startBtn) { padding:13px 14px 14px; font-size:17px; } .titleBtns .mode:not(#startBtn) small { font-size:14px; } }
+  /* A phone on its side: about 330 pixels for all of it */
+  @media (max-height:560px) and (min-aspect-ratio:11/10) {
+    #start.title { padding:calc(10px + var(--sat)) 16px calc(14px + var(--sab)) calc(24px + var(--sal)); }
+    .titleInner { width:min(390px,52vw); }
+    .titleLogo { width:auto; max-width:100%; height:min(34vh,170px); object-fit:contain; align-self:flex-start; margin-bottom:10px; }
+    .titleBtns { gap:10px 9px; }
+    .titleBtns .go.mode { gap:3px; padding:7px 9px 8px; font-size:13.5px; } .titleBtns .mode .ico { font-size:18px; } .titleBtns .mode small { margin-top:0; font-size:12px; }
+    .titleBtns #startBtn { gap:13px; padding:7px 15px 8px; font-size:19px; } .titleBtns #startBtn .ico { font-size:23px; } .titleBtns #startBtn small { font-size:12.5px; }
+    .titleBtns #boardBtn { padding:6px 12px; font-size:13.5px; }
   }
   /* ---- toy depth ----
      A light top lip, an edge of the piece's own darker colour below, and a soft
@@ -1848,8 +1809,7 @@ const Loader = (() => {
 </div>
 
 <div id="start" class="screen title">
-  <div class="titleInner">
-    <img id="titleLogo" class="titleLogo" alt="Chair Chase">
+  <div class="titleTop">
     <div class="nameRow"><label class="nameField" title="Your name"><input id="playerName" class="nameInput" type="text" maxlength="14" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name"><svg class="nameEdit" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.2 4.6 L19.4 8.8 L8.6 19.6 L3.6 20.4 L4.4 15.4 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.8 7 L17 11.2" stroke="currentColor" stroke-width="2.2"/></svg></label></div>
     <!-- Only there when a name was refused. -->
     <div class="nameNote hidden" id="nameNote">
@@ -1860,24 +1820,17 @@ const Loader = (() => {
         <button class="copyBtn" type="submit">Use</button>
       </form>
     </div>
+    <button id="settingsBtn" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M21.6 6.6 L17.9 10.3 L14.6 9.4 L13.7 6.1 L17.4 2.4 A6.2 6.2 0 0 0 9.5 10.3 L2.9 16.9 A2.97 2.97 0 0 0 7.1 21.1 L13.7 14.5 A6.2 6.2 0 0 0 21.6 6.6 Z" fill="currentColor"/></svg></button>
+  </div>
+  <div class="titleInner">
+    <img id="titleLogo" class="titleLogo" alt="Chair Chase">
     <div class="titleBtns">
       <button class="go mode" id="startBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.85em" height="0.85em" aria-hidden="true"><path d="M6 4 L20 12 L6 20 Z" fill="currentColor"/></svg></span><span class="tx">Quick race<small>You choose the track</small></span></button>
       <button class="go netGo mode" id="storyBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 6 C9.5 4.3 6.3 4 3 4.6 V18.6 C6.3 18 9.5 18.3 12 20 C14.5 18.3 17.7 18 21 18.6 V4.6 C17.7 4 14.5 4.3 12 6 Z"/><path d="M12 6 V20"/></svg></span><span class="tx">Story<small id="storySub">Chapters 1 to 3</small></span></button>
-      <button class="go netGo mode" id="netBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" aria-hidden="true"><circle cx="8.6" cy="6.6" r="3.4" fill="currentColor"/><path d="M2.4 20.5 C2.4 15.6 5.2 13.2 8.6 13.2 C12 13.2 14.8 15.6 14.8 20.5 Z" fill="currentColor"/><circle cx="18" cy="8.4" r="2.7" fill="currentColor" opacity=".62"/><path d="M14.2 20.5 C14.2 16.6 15.9 14.8 18 14.8 C20.1 14.8 21.8 16.6 21.8 20.5 Z" fill="currentColor" opacity=".62"/></svg></span><span class="tx">Multiplayer<small>Online, in your own room</small></span></button>
+      <button class="go netGo mode" id="netBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" aria-hidden="true"><circle cx="8.6" cy="6.6" r="3.4" fill="currentColor"/><path d="M2.4 20.5 C2.4 15.6 5.2 13.2 8.6 13.2 C12 13.2 14.8 15.6 14.8 20.5 Z" fill="currentColor"/><circle cx="18" cy="8.4" r="2.7" fill="currentColor" opacity=".62"/><path d="M14.2 20.5 C14.2 16.6 15.9 14.8 18 14.8 C20.1 14.8 21.8 16.6 21.8 20.5 Z" fill="currentColor" opacity=".62"/></svg></span><span class="tx">Multiplayer<small>With friends</small></span></button>
       <button class="go netGo mode" id="hoursBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" aria-hidden="true"><path d="M20 14.6 A8.6 8.6 0 1 1 9.4 4 A7 7 0 0 0 20 14.6 Z" fill="currentColor"/></svg></span><span class="tx">After hours<small>One long ride</small></span></button>
       <button class="go alt" id="boardBtn"><span class="ico"><svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden="true"><rect x="3" y="12" width="5" height="9" fill="currentColor"/><rect x="9.5" y="6" width="5" height="15" fill="currentColor"/><rect x="16" y="9" width="5" height="12" fill="currentColor"/></svg></span>Leaderboard</button>
-      <button class="go alt" id="settingsBtn"><span class="ico"><svg viewBox="0 0 24 24" width="1.05em" height="1.05em" aria-hidden="true"><path d="M21.6 6.6 L17.9 10.3 L14.6 9.4 L13.7 6.1 L17.4 2.4 A6.2 6.2 0 0 0 9.5 10.3 L2.9 16.9 A2.97 2.97 0 0 0 7.1 21.1 L13.7 14.5 A6.2 6.2 0 0 0 21.6 6.6 Z" fill="currentColor"/></svg></span>Settings</button>
     </div>
-    <div class="joinRow">
-      <button class="joinLink" id="joinToggle">Have a game code? Join here.</button>
-      <div class="joinOpen hidden" id="joinOpen">
-        <input id="joinCode" class="codeInput" type="text" maxlength="40" placeholder="CODE"
-               autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">
-        <button class="copyBtn" id="joinGo">Join</button>
-      </div>
-      <p class="joinErr hidden" id="joinErr"></p>
-    </div>
-    <p class="tagline">Fast chairs. Slow promotions.<br>Productivity has officially been postponed.</p>
   </div>
   <a id="studio" aria-label="au ch&ocirc;mage studios, support the game" href="https://buymeacoffee.com/chairchase" target="_blank" rel="noopener noreferrer">au ch&ocirc;mage studios &copy;</a>
 </div>
@@ -1893,6 +1846,21 @@ const Loader = (() => {
     <button class="go wide" type="submit">Join the room</button>
   </div>
 </form>
+
+<div id="netCard" class="screen side left hidden">
+  <div class="card">
+    <div class="brand small"><span class="l1">Multiplayer</span></div>
+    <button class="go wide" id="netNew">Start a room</button>
+    <p class="or">Have a game code?</p>
+    <div class="joinOpen">
+      <input id="joinCode" class="codeInput" type="text" maxlength="40" placeholder="CODE"
+             autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">
+      <button class="copyBtn" id="joinGo">Join</button>
+    </div>
+    <p class="joinErr hidden" id="joinErr" role="status"></p>
+    <button class="go alt cardBack" id="netBack">Back</button>
+  </div>
+</div>
 
 <div id="story" class="screen side left hidden">
   <div class="card">
@@ -15232,13 +15200,25 @@ const MenuStage = (() => {
   }
   const TAN = Math.tan(25 * Math.PI / 180);
   const goal = { x: 0, y: 2.9, z: 7.6, tx: 0, ty: 1.9, tz: -0.2, ox: 0, oy: 0 }, cam = Object.assign({}, goal);
+  // How high whoever is on the title reaches. A balloon may float out of the top.
+  let tallOf = null, tallIs = 4;
+  function tallness() {
+    if (showcase && tallOf !== showcase) { tallOf = showcase; tallIs = Math.max(3.6, Math.min(4.8, new THREE.Box3().setFromObject(showcase).max.y)); }
+    return tallIs;
+  }
   function aim() {
     const W = innerWidth, H = innerHeight, g = goal;
     if (Trailer.on) { Trailer.aim(g, TAN); return; }
     if (mode === 'title') {
+      const logo = document.getElementById('titleLogo').getBoundingClientRect(), on = logo.width > 0;   // the title itself, not a card over it
+      if (on && W < H * 1.1) {
+        // upright: they sit between the logo and the buttons, with room to turn round
+        const t = logo.bottom, b = document.getElementById('startBtn').getBoundingClientRect().top, tall = tallness(), d = Math.max((tall + 1.3) * H / (2 * TAN * Math.max(60, b - t)), 3.7 * H / (2 * TAN * W));
+        g.x = g.tx = g.ox = 0; g.tz = 0.4; g.z = 0.4 + d; g.ty = tall * 0.48; g.y = g.ty + 0.95; g.oy = H / 2 - (t + b) / 2; return;
+      }
       // pan the scene right on the title so the hero clears the text column
-      g.x = g.tx = W > 760 ? -3.1 : 0; g.y = 2.9; g.z = 7.6; g.ty = 1.9; g.tz = -0.2; g.ox = 0;
-      g.oy = W < H && !['settings', 'story'].every(k => document.getElementById(k).classList.contains('hidden')) ? H * 0.09 : 0; return;   // up into view over the card
+      g.x = g.tx = W > 760 || on ? -3.1 : 0; g.y = 2.9; g.z = 7.6; g.ty = 1.9; g.tz = -0.2; g.ox = 0;
+      g.oy = W < H && !['settings', 'story', 'netCard'].every(k => document.getElementById(k).classList.contains('hidden')) ? H * 0.09 : 0; return;   // up into view over the card
     }
     const map = stepIdx === 2, chair = stepIdx === 0, h = Math.max(60, free.b - free.t), w = Math.max(60, free.r - free.l);
     const need = map ? [2.3, free.wide ? 5.1 : 3.45] : chair ? [free.wide ? 3.9 : 3.6, 2.5] : [free.wide ? 5.0 : 4.6, 3.0];
@@ -32254,7 +32234,7 @@ const Story = (() => {
     tidy(); selChair = S.chair; selChar = 'intern'; myTouch = S.touch;
   }
   // What the title screen says under Story.
-  function sub() { const n = next(); el('storySub').textContent = !isDone(0, 0) ? 'Chapters 1 to ' + STORY.length : n ? 'Continue chapter ' + (n[0] + 1) : 'Play a chapter again'; }
+  function sub() { const n = next(); el('storySub').textContent = !isDone(0, 0) ? 'Chapters 1 to ' + STORY.length : n ? 'Chapter ' + (n[0] + 1) : 'Play it again'; }
   function leave() {
     sub(); job = R = null; LAPS = FULL_LAPS; storyFlow = false; document.body.classList.remove('storyTask');
     if (kept) { [selChair, selChar, selMap, myTouch] = kept; kept = null; }
@@ -34885,6 +34865,7 @@ addEventListener('keydown', e => {
     // Both of these live over the title screen and previously trapped you until
     // you found the Back button.
     const sets = document.getElementById('settings'), board = document.getElementById('board');
+    if (!document.getElementById('netCard').classList.contains('hidden')) { document.getElementById('netBack').click(); e.preventDefault(); return; }
     if (sets && !sets.classList.contains('hidden')) {
       document.getElementById('settingsBackBtn').click(); e.preventDefault(); return;
     }
@@ -35112,6 +35093,12 @@ document.getElementById('vibeBtn').onclick = () => { Sound.click(); Haptics.togg
 document.getElementById('menuBtn').onclick = () => { Sound.click(); bankRun(); running = false; Story.job ? Story.back() : showTitle(); };
 
 // ---------- title / results ----------
+// Whoever you last raced as, in your chair and clothes. Before your first pick, the manager.
+function titleHero() {
+  let picked = false; try { picked = !!localStorage.getItem(PICKS_KEY); } catch (e) {}
+  if (!picked) return buildChair('ergo', CHARACTERS.manager);
+  const f = buildChair(selChair, dressed(selChar, lookOf(selChar))); wearTouch(f, selChair, myTouch); return f;
+}
 function showTitle() {
   mode = 'title'; running = false; paused = false; resumeT = 0;
   Cut.drop(); Story.leave(); Hours.end();
@@ -35143,9 +35130,10 @@ function showTitle() {
   document.getElementById('start').classList.remove('hidden');
   document.getElementById('board').classList.add('hidden');
   document.getElementById('settings').classList.add('hidden');
+  document.getElementById('netCard').classList.add('hidden');
   ensureName(); showName();
   document.getElementById('muteBtn').style.display = 'block';
-  setShowcase(buildChair('ergo', CHARACTERS.manager), 1.35);
+  setShowcase(titleHero(), 1.35);
 }
 // ================= LEADERBOARD =================
 // Point this at your deployed Worker to make the board global and shared.
@@ -37045,6 +37033,7 @@ const specBar = document.getElementById('specBar');
 
 function showLobby() {
   mode = 'title';
+  document.getElementById('netCard').classList.add('hidden');
   running = false;
   startPending = false;   // cancels a scene build queued a frame or two ago
   endFreeDrive();
@@ -37673,9 +37662,21 @@ function endFreeDrive() {
 }
 
 // ---------- wiring ----------
+const netCard = document.getElementById('netCard');
 document.getElementById('netBtn').onclick = () => {
   Sound.unlock(); Sound.select();
   typedName();
+  joinCode.value = ''; joinFail('');
+  document.getElementById('start').classList.add('hidden');
+  netCard.classList.remove('hidden');
+};
+document.getElementById('netBack').onclick = () => {
+  Sound.back();
+  netCard.classList.add('hidden');
+  document.getElementById('start').classList.remove('hidden');
+};
+document.getElementById('netNew').onclick = () => {
+  Sound.select();
   joinedByCode = false;
   if (!RACE_URL.trim()) { showLobby(); return; }
   Net.connect(makeRoomCode());
@@ -37683,8 +37684,6 @@ document.getElementById('netBtn').onclick = () => {
 };
 
 // ---------- joining a room by its code ----------
-const joinToggle = document.getElementById('joinToggle');
-const joinOpen = document.getElementById('joinOpen');
 const joinCode = document.getElementById('joinCode');
 const joinErr = document.getElementById('joinErr');
 
@@ -37705,15 +37704,6 @@ function cleanCode(raw) {
   for (const ch of body) if (CODE_ALPHABET.indexOf(ch) >= 0) out += ch;
   return out.slice(0, 4);
 }
-
-function openJoin() {
-  joinOpen.classList.remove('hidden');
-  joinToggle.classList.add('hidden');
-  joinFail('');
-  joinCode.focus();
-}
-
-joinToggle.onclick = () => { Sound.unlock(); Sound.click(); openJoin(); };
 
 joinCode.addEventListener('input', () => {
   const c = cleanCode(joinCode.value);
@@ -37776,12 +37766,6 @@ document.getElementById('lobbyLeaveBtn').onclick = () => {
   Net.leave();
   joinedByCode = false;
   lobbyEl.classList.add('hidden');
-  // Collapse the code row again, so coming back to the title is the same title
-  // screen you left rather than one with a field hanging open on it.
-  joinOpen.classList.add('hidden');
-  joinToggle.classList.remove('hidden');
-  joinCode.value = '';
-  joinFail('');
   showTitle();
 };
 

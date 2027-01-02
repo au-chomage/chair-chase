@@ -106,8 +106,10 @@ actions, honey for highlights, the cream label-tape titles.
 - **Teal is for AI things** in the UI too (ChairGPT's card and icon). Your own
   ability card has a honey edge, a rival's a red one. Only a token named `ai*` may
   be teal. Character ability colours are effect glows and keep their own tints.
-- **The title screen** has four ways to play as equal cards, a name and one line on what you get, with Quick race in
-  terracotta. Something not made yet is a dashed, muted card with a padlock and "Coming soon".
+- **The title screen** has one wide terracotta button, Quick race, and the other ways to play as three small cards
+  under it, each a name and a line of one or two words. The name tag, settings and sound sit along the top. Upright, the
+  buttons are at the bottom and the racer you last picked sits clear of everything in the middle (`MenuStage.aim`), so
+  nothing new goes there. Something not made yet is a dashed, muted card with a padlock and "Coming soon".
 - **The share card is a photo** (`Curtain.photo`, `drawShareCard`): you in your chair over the finish line, taking your
   result the way your character does, with place, track, best lap and HR complaints over the title screen's fall of
   shade. Upright type, no stripes. A dark map gets more light on the face (`FLASH`).
