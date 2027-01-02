@@ -3458,30 +3458,31 @@ const Sound = (() => {
 })();
 // ================= end audio =================
 
+// weight is how long, in seconds, a chair takes to lean into a turn (see easeSteer).
 const CHAIRS = {
-  gaming:  { name:'Gaming Chair',    desc:'Fast, hard to steer',      color:0xd32f2f, maxSpeed:46.5, accel:31, steer:1.55, grip:0.45 },
-  ergo:    { name:'Ergonomic Chair', desc:'Balanced all-rounder',     color:0x24262e, maxSpeed:45, accel:28, steer:2.1, grip:0.7 },
+  gaming:  { name:'Gaming Chair',    desc:'Fast, hard to steer',      color:0xd32f2f, maxSpeed:46.5, accel:31, steer:1.55, grip:0.45, weight:0.08 },
+  ergo:    { name:'Ergonomic Chair', desc:'Balanced all-rounder',     color:0x24262e, maxSpeed:45, accel:28, steer:2.1, grip:0.7, weight:0.07 },
   // Raised from 41. At 41 it lapped 4.6s off the pace, which is not a trade-off,
   // it is just the worse chair. Acceleration was measured and does nothing here -
   // on these circuits you sit at the ceiling almost the whole lap, so the ceiling
   // is the only stat that moves lap times. Still the slowest by a clear margin,
   // and still by far the sharpest steering.
-  folding: { name:'Folding Chair',   desc:'Slower, turns on a dime',  color:0x8a8f9c, maxSpeed:45, accel:25, steer:2.8, grip:0.92 },
-  wheelchair: { name:'Wheelchair',   desc:'Quick off the line, super agile', color:0x2f7fbf, maxSpeed:43, accel:36, steer:2.4, grip:0.68 },
-  boardroom:  { name:'Boardroom Chair', desc:'Slow to wind up, then unstoppable', color:0x7a4426, maxSpeed:48, accel:24, steer:2.2, grip:0.55 },
+  folding: { name:'Folding Chair',   desc:'Slower, turns on a dime',  color:0x8a8f9c, maxSpeed:45, accel:25, steer:2.8, grip:0.92, weight:0.025 },
+  wheelchair: { name:'Wheelchair',   desc:'Quick off the line, super agile', color:0x2f7fbf, maxSpeed:43, accel:36, steer:2.4, grip:0.68, weight:0.045 },
+  boardroom:  { name:'Boardroom Chair', desc:'Slow to wind up, then unstoppable', color:0x7a4426, maxSpeed:48, accel:24, steer:2.2, grip:0.55, weight:0.1 },
   // The AI hover chair. No wheels, so spilled coffee never touches it, and it
   // handles beautifully. The catch is the copilot: once a race it takes the
   // wheel for 6 seconds (see COPILOT). Shown as ChairGPT; the key stays
   // 'copilot' because saved leaderboard rows name the chair by key. Appended
   // last on purpose: online kits send the chair as its index in this object,
   // so never reorder it.
-  copilot:    { name:'ChairGPT', desc:'Hovers. Once a race, it drives itself', color:0x3fd2dc, maxSpeed:44.5, accel:30, steer:2.5, grip:0.82, hover:true },
+  copilot:    { name:'ChairGPT', desc:'Hovers. Once a race, it drives itself', color:0x3fd2dc, maxSpeed:44.5, accel:30, steer:2.5, grip:0.82, weight:0.05, hover:true },
   // The Chair of Thrones. A solid iron body down to the floor hides whatever it
   // rolls on, so it glides rather than rattles. Heaviest seat in the game: slowest off
   // the line and wide in the bends, but it holds a high top speed and mass makes
   // bumps from other chairs barely move it (see chairMass). Appended last for the
   // same reason as the copilot: online kits send this object's index.
-  throne:     { name:'Chair of Thrones', desc:'Heavy iron. Slow to start, impossible to shove', color:0x8e2330, maxSpeed:46.5, accel:22, steer:1.7, grip:0.6, mass:2.4, glide:true, camLift:0.55 }
+  throne:     { name:'Chair of Thrones', desc:'Heavy iron. Slow to start, impossible to shove', color:0x8e2330, maxSpeed:46.5, accel:22, steer:1.7, grip:0.6, weight:0.12, mass:2.4, glide:true, camLift:0.55 }
 };
 // Menu order only. New chairs sit among the old ones rather than trailing at
 // the end; online code still uses Object.keys(CHAIRS), which must never reorder.
@@ -20486,21 +20487,49 @@ function roomCollide(r, abil) {
       const s = [[x - w.x0, -1, 0], [w.x1 - x, 1, 0], [z - w.z0, 0, -1], [w.z1 - z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
       nx = s[1]; nz = s[2]; r.pos.x += nx * (s[0] + R); r.pos.z += nz * (s[0] + R);
     } else { nx /= d; nz /= d; r.pos.x = cx + nx * R; r.pos.z = cz + nz * R; }
-    r.bpHit = true;
-    const sp = Math.abs(r.speed), sg = r.speed < 0 ? -1 : 1;
-    let vx = Math.sin(r.dir) * r.speed, vz = Math.cos(r.dir) * r.speed;
-    const into = -(vx * nx + vz * nz);
-    if (into <= 0 || sp < 0.01) continue;
-    const f = into / sp, tough = abil && abil.impact ? abil.impact : 0;
-    vx += nx * into * 1.04; vz += nz * into * 1.04;
-    if (f < 0.85 && Math.hypot(vx, vz) > 1) r.dir = Math.atan2(vx * sg, vz * sg);
-    r.speed *= 1 - f * 0.62 * (1 - tough);
-    if (into > 13 && r.crashCd <= 0) {
-      r.crashCd = 0.8; r.slip *= 0.4;
-      if (r.stats.glide) throneClang(r);
-      if (r.isPlayer) { Sound.crash(); camKick = 0.05; crowdFlinch(r.pos.x, r.pos.z); Haptics.crash(0.7); }
-    }
+    slideAlong(r, nx, nz, abil);
   }
+}
+// A flat wall facing (nx, nz): what was going into it is lost, the rest carries on along it.
+function slideAlong(r, nx, nz, abil) {
+  r.bpHit = true;
+  const sp = Math.abs(r.speed), sg = r.speed < 0 ? -1 : 1;
+  let vx = Math.sin(r.dir) * r.speed, vz = Math.cos(r.dir) * r.speed;
+  const into = -(vx * nx + vz * nz);
+  if (into <= 0 || sp < 0.01) return;
+  const f = into / sp, tough = abil && abil.impact ? abil.impact : 0;
+  vx += nx * into * 1.04; vz += nz * into * 1.04;
+  if (f < 0.85 && Math.hypot(vx, vz) > 1) r.dir = Math.atan2(vx * sg, vz * sg);
+  r.speed *= 1 - f * 0.62 * (1 - tough);
+  if (into > 13) thump(r);
+}
+function thump(r) {
+  if (r.crashCd > 0) return;
+  r.crashCd = 0.8; r.slip *= 0.4;
+  if (r.stats.glide) throneClang(r);
+  if (r.isPlayer) { Sound.crash(); camKick = 0.05; crowdFlinch(r.pos.x, r.pos.z); Haptics.crash(0.7); }
+}
+// A desk, a plant, a pillar: something round enough to go round. The knock is paid for once,
+// by how squarely it was hit, and the chair is turned to follow the edge. Charging for every
+// frame of contact would glue it there. Returns how square the hit was, 1 being head on, or 0
+// when it is the same knock still going on.
+const GLANCE = { cost: 0.62, soft: 0.3, again: 0.35, round: 4, rub: 4 };
+function glanceOff(r, thing, nx, nz, cost, abil, dt) {
+  r.bpHit = true;
+  if (!(raceT - r.glanceT < GLANCE.again)) r.glanceA = r.glanceB = null;
+  const fresh = r.glanceA !== thing && r.glanceB !== thing;   // two, so a gap between a pair of desks is not a new knock every frame
+  if (fresh) { r.glanceB = r.glanceA; r.glanceA = thing; }
+  r.glanceT = raceT;
+  const sg = r.speed < 0 ? -1 : 1, vx = Math.sin(r.dir) * sg, vz = Math.cos(r.dir) * sg;
+  const f = -(vx * nx + vz * nz);
+  if (f <= 0 || Math.abs(r.speed) < 0.01) return 0;
+  const tough = abil && abil.impact ? abil.impact : 0;
+  r.speed *= 1 - f * (fresh ? cost : Math.min(1, GLANCE.rub * dt)) * (1 - tough);
+  // Round whichever side it was already heading for.
+  const side = vx * nz - vz * nx >= 0 ? 1 : -1;
+  const turn = normAngle(Math.atan2(side * nz * sg, -side * nx * sg) - r.dir);
+  r.dir += fresh && f < 0.85 ? turn : Math.max(-GLANCE.round * dt, Math.min(GLANCE.round * dt, turn));
+  return fresh ? f : 0;
 }
 // A rival knocked round the back of a rack would steer at the lane straight through it for
 // the rest of the race. After a few seconds without reaching a waypoint, it heads for the
@@ -24767,7 +24796,7 @@ function buildData(K) {
     K.go(k);
   };
   const crowdBy = (k, i, s, type, off) => { const w = waypoints[i], n = wpNormal(i), o = s * (TRACK_HALF + (off || 1.6)); people.push([w.x + n.x * o, w.z + n.z * o, Math.atan2(-n.x * s, -n.z * s), type]); };
-  const ramp = i => { const p = waypoints[i], d = wpDir(i); at(wpArea(i), p.x, p.z); jumpPads.push({ x: p.x, z: p.z, r: 3 }); put(makeCableRamp(), p.x, 0, p.z, Math.atan2(d.x, d.z)); K.go(CH); };
+  const ramp = i => { const p = waypoints[i], d = wpDir(i); at(wpArea(i), p.x, p.z); jumpPads.push({ x: p.x, z: p.z, r: 3, top: 4.4 }); put(makeCableRamp(), p.x, 0, p.z, Math.atan2(d.x, d.z)); K.go(CH); };
   // A main with tape round it, and what has come out of it.
   const leak = (i, y) => {
     const p = waypoints[i], d = wpDir(i); at(wpArea(i), p.x, p.z); const br = makeCoolantBridge(19), tape = part.box(0.7, 0.52, 0.52, lam(PAL.stone)); _at(br, tape, 0.6, 6.3, -0.3); put(br, p.x, y - 6.3, p.z, Math.atan2(d.x, d.z) + E); K.go(CH);
@@ -27252,7 +27281,7 @@ function rearmCrosser(c) {
 const inSight = (p, pad = 3) => { if (!camera || Math.hypot(p.x - camera.position.x, p.z - camera.position.z) > 130) return false;
   _bProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _bFrustum.setFromProjectionMatrix(_bProj); _bSphere.center.set(p.x, 1.6, p.z); _bSphere.radius = pad; return _bFrustum.intersectsSphere(_bSphere); };
 // Under somebody's flight off a ramp, or where they come down.
-const underJump = i => jumpPads.some(j => { const w = waypoints[i], d = wpDir(i), x = w.x - j.x, z = w.z - j.z, on = x * d.x + z * d.z; return on > -4 && on < 44 && Math.abs(x * d.z - z * d.x) < 9; });
+const underJump = i => jumpPads.some(j => { const w = waypoints[i], d = wpDir(i), x = w.x - j.x, z = w.z - j.z, on = x * d.x + z * d.z; return on > -4 && on < 70 && Math.abs(x * d.z - z * d.x) < 9; });
 function spawnCrosser(c) {
   const spot = () => { const i = Math.floor(Math.random() * WP_COUNT); const C = ROOMS && ROOMS.clear.length ? ROOMS.clear : null, at = n => C ? C[n % C.length] : n % WP_COUNT; let n = i; for (let k = 0; k < 30 && underJump(at(n)); k++) n += 11; return at(n); };   // nobody walks out of a wall, or under a jump
   c.i = spot(); c.linger = false;
@@ -27604,7 +27633,7 @@ function feelEvents(r) {
     S.sqV = (S.sqV || 0) + 3.0;                       // stretch on take-off
     S.tpV = (S.tpV || 0) - 1.2;                       // pushed back into the seat
   } else if (!air && r._wasAir) {
-    const k = Math.min(1.3, (r._airH || 3) / 3.4);
+    const k = Math.min(1.5, (r._airH || 3) / 3.4);
     S.sqV = (S.sqV || 0) - 5.0 * k;                   // squash on landing
     S.cpV = (S.cpV || 0) + 1.6 * k;                   // nose dips
     S.tpV = (S.tpV || 0) + 3.0 * k;                   // body slumps forward
@@ -28754,6 +28783,22 @@ function bumpPerson(r, s, abil) {
 }
 // Has this chair run into this walker? Not from the air above their head.
 const hitsCrosser = (r, c) => c.active && !c.knocked && !c.linger && (r.pos.x - c.mesh.position.x) ** 2 + (r.pos.z - c.mesh.position.z) ** 2 < PERSON_R * PERSON_R && airY(r) < 2.4;
+// Once leant in, a heavy chair turns a touch harder, which pays back the moment it took to get
+// there, so lap times stay close to what they were before chairs had weight.
+const leanGain = S => 1 + (S.weight || 0) * 0.9;
+// A chair leans into a turn and comes back out of it, heavy ones more slowly. Letting go is
+// quicker than leaning in, so that none of them runs on after the key is up.
+function easeSteer(r, want, dt) {
+  const now = r.steerV || 0, w = r.stats.weight || 0.07, out = want * now < 0 || Math.abs(want) < Math.abs(now);
+  return (r.steerV = now + (want - now) * (1 - Math.exp(-dt / (out ? w * 0.6 : w))));
+}
+// A ramp turns speed into lift. Time in the air goes with speed and height with its square, as
+// for anything thrown. dur and H on a pad are the flight at JUMP.speed, a chair at full pace.
+const JUMP = { speed: 43, min: 0.6, max: 1.25 };   // below min the chair would cut through the top of the ramp
+function launchOff(pad, v) {
+  const k = Math.max(JUMP.min, Math.min(JUMP.max, v / JUMP.speed)), dur = (pad.dur || 0.85) * k;
+  return { t: dur, dur, H: Math.min(pad.top || 9, (pad.H || 3.4) * k * k) };   // top: what the ceiling leaves room for
+}
 function updateRacer(r, dt, controlsOn) {
   const S = r.stats;
   if (r.driftBoostT > 0) r.driftBoostT -= dt;
@@ -28798,8 +28843,9 @@ function updateRacer(r, dt, controlsOn) {
       const drifting = !cp && input.drift && Math.abs(r.speed) > 10 && !airborne;
       // Steering turns the direction of travel. Drifting tightens it slightly,
       // which is the reward for taking the risk.
-      const turn = S.steer * steerM * speedGrip * (drifting ? 1.15 : 1) * (slick && !gripAb ? 0.35 : 1);
-      r.dir += steerIn * turn * dt * Math.sign(r.speed || 1);
+      const turn = S.steer * leanGain(S) * steerM * speedGrip * (drifting ? 1.15 : 1) * (slick && !gripAb ? 0.35 : 1);
+      // The copilot is a machine and needs no time to lean.
+      r.dir += (cp ? (r.steerV = steerIn) : easeSteer(r, steerIn, dt)) * turn * dt * Math.sign(r.speed || 1);
       // Slip is the angle between where the chair points and where it is going.
       const slipTarget = drifting ? steerIn * slipMax * speedGrip : 0;
       const slipRate = drifting ? 5.0 : 4.5 + chairGrip * 5;
@@ -28830,6 +28876,7 @@ function updateRacer(r, dt, controlsOn) {
         if (r.driftGrace <= 0) cashDrift(r, maxS);
       }
     } else {
+      r.steerV = 0;
       r.speed -= Math.sign(r.speed) * S.accel * 0.6 * dt;
       r.slip += (0 - r.slip) * Math.min(dt * 6, 1);
     }
@@ -28857,7 +28904,7 @@ function updateRacer(r, dt, controlsOn) {
       // Backing out. Only the AI's decisions are skipped; the movement,
       // collision and lap-counting below still run exactly as normal.
       ai.unstickT -= dt;
-      r.dir += ai.unstickSide * 1.6 * dt;
+      r.dir += ai.unstickSide * 1.6 * dt; r.steerV = 0;
       r.slip += (0 - r.slip) * Math.min(dt * 6, 1);
       r.speed -= S.accel * 1.2 * dt;
     } else {
@@ -28870,8 +28917,9 @@ function updateRacer(r, dt, controlsOn) {
     const target = (ROOMS && roomWayBack(r, dt)) || aiSteerAround(r, Story.line(r, aiTrapTarget(r) || waypoints[(r.nextWp + ai.look) % WP_COUNT], dt));
     const desired = Math.atan2(target.x - r.pos.x, target.z - r.pos.z);
     const diff = normAngle(desired - r.dir);
-    const maxTurn = S.steer * steerM * 1.15 * (slick && !gripAb ? 0.45 : 1) * dt;
-    r.dir += Math.max(-maxTurn, Math.min(maxTurn, diff));
+    const maxTurn = S.steer * leanGain(S) * steerM * 1.15 * (slick && !gripAb ? 0.45 : 1) * dt;
+    // Their chairs have the same weight, so they ease off as they come onto the line or they would weave.
+    r.dir += easeSteer(r, Math.max(-1, Math.min(1, diff * dt / maxTurn / ((S.weight || 0.07) * 1.5 + 0.02))), dt) * maxTurn;
     // Rivals commit to a slide when a corner is tight enough and they are quick
     // enough to hold it. Same physics as the player, so they look the same too.
     if (ai.driftT > 0) ai.driftT -= dt;
@@ -28961,9 +29009,9 @@ function updateRacer(r, dt, controlsOn) {
                   * speedMod(r) * (1 - hill * 0.6);
   r.speed = Math.max(-8, Math.min(ceilNow, r.speed));
 
-  // rooftop launch ramp
+  // launch ramps: the faster you hit one, the higher and the further you fly (see launchOff)
   if (!r.air && jumpPads.length) {
-    for (const jp of jumpPads) { const dx = r.pos.x - jp.x, dz = r.pos.z - jp.z; if (dx * dx + dz * dz < jp.r * jp.r && Math.abs(r.speed) > 17) { r.air = { t: jp.dur || 0.85, dur: jp.dur || 0.85, H: jp.H || 3.4 }; r.speed = Math.min(maxS + 6, r.speed * 1.06 + 4); if (r.isPlayer) Sound.go(); break; } }
+    for (const jp of jumpPads) { const dx = r.pos.x - jp.x, dz = r.pos.z - jp.z; if (dx * dx + dz * dz >= jp.r * jp.r) { if (r.offPad === jp) r.offPad = null; continue; } if (r.offPad !== jp && Math.abs(r.speed) > 17) { r.offPad = jp; r.air = launchOff(jp, Math.abs(r.speed)); r.speed = Math.min(maxS + 6, r.speed * 1.06 + 4); if (r.isPlayer) Sound.go(); break; } }
   }
 
   const dTrack = distToTrack(r.pos);
@@ -28980,13 +29028,12 @@ function updateRacer(r, dt, controlsOn) {
   // The building stops you. Clamped rather than treated as an obstacle, because a
   // long flat wall is a poor fit for the circle-based obstacle test.
   if (bounds) {
-    const lim = 1.4, wk = (abil && abil.impact === 1) ? 1 : 0.45, wx = r.pos.x, wz = r.pos.z;
+    const lim = 1.4;
     if (S.glide && Math.abs(r.speed) > 12 && (Math.abs(r.pos.x) > bounds.x - lim || r.pos.z > bounds.z - lim || r.pos.z < bounds.n + lim)) throneClang(r);
-    if (r.pos.x >  bounds.x - lim) { r.pos.x =  bounds.x - lim; r.speed *= wk; }
-    else if (r.pos.x < -bounds.x + lim) { r.pos.x = -bounds.x + lim; r.speed *= wk; }
-    if (r.pos.z >  bounds.z - lim) { r.pos.z =  bounds.z - lim; r.speed *= wk; }
-    else if (r.pos.z < bounds.n + lim) { r.pos.z = bounds.n + lim; r.speed *= wk; }
-    if (r.pos.x !== wx || r.pos.z !== wz) r.bpHit = true;
+    if (r.pos.x >  bounds.x - lim) { r.pos.x =  bounds.x - lim; slideAlong(r, -1, 0, abil); }
+    else if (r.pos.x < -bounds.x + lim) { r.pos.x = -bounds.x + lim; slideAlong(r, 1, 0, abil); }
+    if (r.pos.z >  bounds.z - lim) { r.pos.z =  bounds.z - lim; slideAlong(r, 0, -1, abil); }
+    else if (r.pos.z < bounds.n + lim) { r.pos.z = bounds.n + lim; slideAlong(r, 0, 1, abil); }
   }
 
   if (ROOMS) roomCollide(r, abil);
@@ -29014,8 +29061,8 @@ function updateRacer(r, dt, controlsOn) {
           const d = Math.sqrt(d2);
           r.pos.x = ox + dx / d * hit;
           r.pos.z = oz + dz / d * hit;
-          r.speed *= (abil && abil.impact === 1) ? 1 : 0.45;
-          r.bpHit = true;
+          const was = Math.abs(r.speed);
+          if (glanceOff(r, c + ',' + rr, dx / d, dz / d, GLANCE.cost, abil, dt) * was > 13) thump(r);
         }
       }
     }
@@ -29030,16 +29077,14 @@ function updateRacer(r, dt, controlsOn) {
       const d = Math.sqrt(d2);
       r.pos.x = o.position.x + dx / d * rad;
       r.pos.z = o.position.z + dz / d * rad;
-      const wasFast = Math.abs(r.speed) > 12;
-      r.bpHit = true;
+      const was = Math.abs(r.speed), wasFast = was > 12;
       if (o.userData.hr && r.hrCd <= 0) { r.hr++; r.hrCd = 0.7; }
-      const keep = o.userData.soft ? 0.8 : 0.45;
       if (S.glide && wasFast) throneClang(r);
-      r.speed *= (abil && abil.impact) ? keep + (1 - keep) * abil.impact : keep;
+      const square = glanceOff(r, o, dx / d, dz / d, o.userData.soft ? GLANCE.soft : GLANCE.cost, abil, dt);
       if (o.userData.crash && wasFast && r.crashCd <= 0 && !(abil && abil.impact === 1)) {
         if (o.userData.onHit) o.userData.onHit(r); else spawnPapers(o.position.x, 1.8, o.position.z, 9);
-        r.crashCd = 1.0; r.speed *= 0.5;
-        r.dir += (Math.random() - 0.5) * 0.5;
+        r.crashCd = 1.0; r.speed *= 1 - 0.5 * square;
+        r.dir += Math.sign(normAngle(Math.atan2(dx, dz) - r.dir)) * Math.random() * 0.25 * (r.speed < 0 ? -1 : 1);   // knocked off line, away from it
         r.slip *= 0.3;
         if (r.isPlayer) { Sound.crash(); camKick = 0.06; crowdFlinch(r.pos.x, r.pos.z); Haptics.crash(1); }
         if (r.isPlayer && cp && !r.cpSorry) { r.cpSorry = true; noteCopilot(COPILOT_SAYS.sorry); }
@@ -29047,7 +29092,7 @@ function updateRacer(r, dt, controlsOn) {
         spawnPapers(o.position.x, 1.8, o.position.z, 7);
         r.crashCd = 0.8;
         if (r.isPlayer) { Sound.crash(); camKick = 0.045; Haptics.crash(0.4); }
-      }
+      } else if (!o.userData.soft && square * was > 13) thump(r);
     }
   }
 
@@ -29154,7 +29199,7 @@ function updateRacer(r, dt, controlsOn) {
   r.roll = (r.roll || 0) + (rollT - (r.roll || 0)) * Math.min(dt * 7, 1);
   r.mesh.rotation.y = r.heading + spinYaw(r);
   r.mesh.rotation.z = r.roll;
-  const lean = r.isPlayer ? -steerInput() * 0.12 * Math.min(r.speed / 30, 1) : 0;
+  const lean = r.isPlayer ? -(r.steerV || 0) * 0.12 * Math.min(r.speed / 30, 1) : 0;
   r.mesh.rotation.z += (lean - r.mesh.rotation.z) * Math.min(dt * 8, 1);
   // heel over into the slide, so a big drift reads from behind even at a glance
   r.mesh.rotation.z += -r.slip * 0.22;
